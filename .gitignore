@@ -1,0 +1,55 @@
+# Unreal Engine generated directories
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+
+# Generated data inside project plugins
+/Plugins/*/Binaries/
+/Plugins/*/Intermediate/
+/Plugins/*/DerivedDataCache/
+/Plugins/*/Saved/
+
+# Generated IDE and project files
+/.vs/
+/.idea/
+/.vscode/
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.code-workspace
+*.xcodeproj
+*.xcworkspace
+*.user
+*.userprefs
+
+# Compiler, linker, and editor artifacts
+*.dll
+*.dylib
+*.exe
+*.exp
+*.ilk
+*.lib
+*.obj
+*.o
+*.pch
+*.pdb
+*.sarif
+*.tmp
+*.log
+
+# Local AI assistant and MCP configuration
+/.codex/
+/.gemini/
+/.cursor/
+/.mcp.json
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
