@@ -105,6 +105,21 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Seat")
 	TArray<bool> PublicSeatBotControlled;
 
+	/** Number of currently connected controllers holding valid gameplay seats. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Lobby")
+	int32 LobbyPlayerCount = 0;
+
+	/** Four public occupancy flags. Active-match seats remain occupied while a bot substitutes. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Lobby")
+	TArray<bool> PublicSeatOccupied;
+
+	/** Stable public mapping: seats 0/2 are Team A, seats 1/3 are Team B. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Lobby")
+	TArray<int32> PublicSeatTeamIndices;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Lobby")
+	bool bCanStartMatch = false;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Timer")
 	EDominoPublicTimerMode CurrentTimerMode = EDominoPublicTimerMode::None;
 

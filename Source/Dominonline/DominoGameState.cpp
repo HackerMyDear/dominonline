@@ -11,6 +11,12 @@ ADominoGameState::ADominoGameState()
 	PublicSeatHandCounts.Init(0, FDominoConnectionRules::PlayerCount);
 	PublicSeatConnected.Init(false, FDominoConnectionRules::PlayerCount);
 	PublicSeatBotControlled.Init(false, FDominoConnectionRules::PlayerCount);
+	PublicSeatOccupied.Init(false, FDominoConnectionRules::PlayerCount);
+	PublicSeatTeamIndices.SetNum(FDominoConnectionRules::PlayerCount);
+	for (int32 SeatIndex = 0; SeatIndex < FDominoConnectionRules::PlayerCount; ++SeatIndex)
+	{
+		PublicSeatTeamIndices[SeatIndex] = SeatIndex % 2;
+	}
 }
 
 void ADominoGameState::GetLifetimeReplicatedProps(
@@ -39,6 +45,10 @@ void ADominoGameState::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(ADominoGameState, PublicSeatHandCounts);
 	DOREPLIFETIME(ADominoGameState, PublicSeatConnected);
 	DOREPLIFETIME(ADominoGameState, PublicSeatBotControlled);
+	DOREPLIFETIME(ADominoGameState, LobbyPlayerCount);
+	DOREPLIFETIME(ADominoGameState, PublicSeatOccupied);
+	DOREPLIFETIME(ADominoGameState, PublicSeatTeamIndices);
+	DOREPLIFETIME(ADominoGameState, bCanStartMatch);
 	DOREPLIFETIME(ADominoGameState, CurrentTimerMode);
 	DOREPLIFETIME(ADominoGameState, CurrentTimerDurationSeconds);
 }

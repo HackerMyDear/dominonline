@@ -21,27 +21,35 @@ ADominoGameMode::ADominoGameMode()
 void ADominoGameMode::PostLogin(APlayerController* NewPlayer)
 {
 	Super::PostLogin(NewPlayer);
-
-	const int32 AssignedSeat = AssignSeatToController(NewPlayer);
-	if (AssignedSeat != INDEX_NONE)
-	{
-		HandlePlayerReconnected(AssignedSeat);
-	}
-	RefreshPublicGameState();
+	HandleControllerJoined(NewPlayer);
 }
 
 void ADominoGameMode::Logout(AController* Exiting)
 {
 	APlayerController* ExitingPlayer = Cast<APlayerController>(Exiting);
-	const int32 SeatIndex = ResolveSeatForController(ExitingPlayer);
-	if (SeatIndex != INDEX_NONE)
-	{
-		HandlePlayerDisconnected(SeatIndex);
-		ControllerSeats.Remove(ExitingPlayer);
-	}
-
+	HandleControllerLeaving(ExitingPlayer);
 	Super::Logout(Exiting);
 	RefreshPublicGameState();
+}
+
+FDominoGameFlowResult ADominoGameMode::TryStartMatchFromLobby(
+	int32 InitialMatchTarget,
+	const FRandomStream& RandomStream)
+{
+	if (!HasAuthority())
+	{
+		return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	}
+	if (GameplayPhase != EDominoGameplayPhase::WaitingForPlayers)
+	{
+		return MakeFailure(EDominoGameFlowFailure::MatchAlreadyStarted);
+	}
+	if (!CanStartMatchFromLobby())
+	{
+		return MakeFailure(EDominoGameFlowFailure::LobbyNotFull);
+	}
+
+	return StartDominoMatch(InitialMatchTarget, RandomStream);
 }
 
 FDominoGameFlowResult ADominoGameMode::StartDominoMatch(
@@ -552,6 +560,74 @@ int32 ADominoGameMode::GetCompletedPhysicalSetCount() const
 	return CompletedPhysicalSetCount;
 }
 
+int32 ADominoGameMode::GetLobbyPlayerCount() const
+{
+	TSet<int32> OccupiedSeats;
+	for (const TPair<TWeakObjectPtr<APlayerController>, int32>& Pair : ControllerSeats)
+	{
+		if (Pair.Key.IsValid() && FDominoConnectionRules::IsValidPlayerIndex(Pair.Value))
+		{
+			OccupiedSeats.Add(Pair.Value);
+		}
+	}
+	return OccupiedSeats.Num();
+}
+
+bool ADominoGameMode::IsLobbySeatOccupied(int32 SeatIndex) const
+{
+	if (!FDominoConnectionRules::IsValidPlayerIndex(SeatIndex))
+	{
+		return false;
+	}
+
+	return IsSeatOwnedByConnectedController(SeatIndex)
+		|| (GameplayPhase != EDominoGameplayPhase::WaitingForPlayers
+			&& ConnectionRules.IsDisconnected(SeatIndex));
+}
+
+bool ADominoGameMode::CanStartMatchFromLobby() const
+{
+	if (GameplayPhase != EDominoGameplayPhase::WaitingForPlayers
+		|| GetLobbyPlayerCount() != FDominoConnectionRules::PlayerCount)
+	{
+		return false;
+	}
+
+	for (int32 SeatIndex = 0; SeatIndex < FDominoConnectionRules::PlayerCount; ++SeatIndex)
+	{
+		if (!IsSeatOwnedByConnectedController(SeatIndex))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool ADominoGameMode::TryRestoreDisconnectedSeat(
+	APlayerController* Controller,
+	int32 SeatIndex)
+{
+	if (!HasAuthority()
+		|| !Controller
+		|| GameplayPhase == EDominoGameplayPhase::WaitingForPlayers
+		|| !FDominoConnectionRules::IsValidPlayerIndex(SeatIndex)
+		|| ControllerSeats.Contains(Controller)
+		|| IsSeatOwnedByConnectedController(SeatIndex)
+		|| !ConnectionRules.IsDisconnected(SeatIndex))
+	{
+		return false;
+	}
+
+	ControllerSeats.Add(Controller, SeatIndex);
+	if (ADominoPlayerState* DominoPlayerState = ResolveDominoPlayerState(Controller))
+	{
+		DominoPlayerState->SeatIndex = SeatIndex;
+	}
+	HandlePlayerReconnected(SeatIndex);
+	RefreshPublicGameState();
+	return true;
+}
+
 TOptional<EDominoTeam> ADominoGameMode::GetTeamForPlayer(int32 PlayerIndex)
 {
 	switch (PlayerIndex)
@@ -816,6 +892,10 @@ void ADominoGameMode::RefreshPublicGameState()
 	PublicState->PublicSeatHandCounts.SetNum(FDominoConnectionRules::PlayerCount);
 	PublicState->PublicSeatConnected.SetNum(FDominoConnectionRules::PlayerCount);
 	PublicState->PublicSeatBotControlled.SetNum(FDominoConnectionRules::PlayerCount);
+	PublicState->LobbyPlayerCount = GetLobbyPlayerCount();
+	PublicState->PublicSeatOccupied.SetNum(FDominoConnectionRules::PlayerCount);
+	PublicState->PublicSeatTeamIndices.SetNum(FDominoConnectionRules::PlayerCount);
+	PublicState->bCanStartMatch = CanStartMatchFromLobby();
 	for (int32 PlayerIndex = 0; PlayerIndex < FDominoConnectionRules::PlayerCount; ++PlayerIndex)
 	{
 		PublicState->PublicSeatHandCounts[PlayerIndex] = ServerHands.IsValidIndex(PlayerIndex)
@@ -826,6 +906,8 @@ void ADominoGameMode::RefreshPublicGameState()
 			&& !ConnectionRules.IsDisconnected(PlayerIndex);
 		PublicState->PublicSeatBotControlled[PlayerIndex] =
 			ConnectionRules.IsBotControlled(PlayerIndex);
+		PublicState->PublicSeatOccupied[PlayerIndex] = IsLobbySeatOccupied(PlayerIndex);
+		PublicState->PublicSeatTeamIndices[PlayerIndex] = GetTeamIndexForPlayer(PlayerIndex);
 	}
 	PublicState->CurrentTimerMode = EDominoPublicTimerMode::None;
 	PublicState->CurrentTimerDurationSeconds = 0;
@@ -899,9 +981,80 @@ void ADominoGameMode::SyncPlayerStateFromServerHands(
 	}
 }
 
-int32 ADominoGameMode::AssignSeatToController(APlayerController* Controller)
+int32 ADominoGameMode::HandleControllerJoined(APlayerController* Controller)
 {
 	if (!Controller)
+	{
+		return INDEX_NONE;
+	}
+
+	if (GameplayPhase == EDominoGameplayPhase::WaitingForPlayers)
+	{
+		const int32 AssignedSeat = AssignSeatToController(Controller);
+		if (AssignedSeat != INDEX_NONE)
+		{
+			HandlePlayerReconnected(AssignedSeat);
+		}
+		RefreshPublicGameState();
+		return AssignedSeat;
+	}
+
+	const ADominoPlayerState* DominoPlayerState = ResolveDominoPlayerState(Controller);
+	const int32 PreviousSeat = DominoPlayerState ? DominoPlayerState->SeatIndex : INDEX_NONE;
+	if (TryRestoreDisconnectedSeat(Controller, PreviousSeat))
+	{
+		return PreviousSeat;
+	}
+
+	if (ADominoPlayerState* MutablePlayerState = ResolveDominoPlayerState(Controller))
+	{
+		MutablePlayerState->SetSeatPublicState(
+			INDEX_NONE,
+			INDEX_NONE,
+			false,
+			false,
+			0);
+		MutablePlayerState->ClearPrivateHand();
+	}
+	RefreshPublicGameState();
+	return INDEX_NONE;
+}
+
+void ADominoGameMode::HandleControllerLeaving(APlayerController* Controller)
+{
+	const int32 SeatIndex = ResolveSeatForController(Controller);
+	if (SeatIndex == INDEX_NONE)
+	{
+		RefreshPublicGameState();
+		return;
+	}
+
+	if (GameplayPhase == EDominoGameplayPhase::WaitingForPlayers)
+	{
+		ControllerSeats.Remove(Controller);
+		if (ADominoPlayerState* DominoPlayerState = ResolveDominoPlayerState(Controller))
+		{
+			DominoPlayerState->SetSeatPublicState(
+				INDEX_NONE,
+				INDEX_NONE,
+				false,
+				false,
+				0);
+			DominoPlayerState->ClearPrivateHand();
+		}
+	}
+	else
+	{
+		HandlePlayerDisconnected(SeatIndex);
+		ControllerSeats.Remove(Controller);
+	}
+
+	RefreshPublicGameState();
+}
+
+int32 ADominoGameMode::AssignSeatToController(APlayerController* Controller)
+{
+	if (!Controller || GameplayPhase != EDominoGameplayPhase::WaitingForPlayers)
 	{
 		return INDEX_NONE;
 	}
@@ -912,12 +1065,16 @@ int32 ADominoGameMode::AssignSeatToController(APlayerController* Controller)
 	}
 
 	ADominoPlayerState* DominoPlayerState = ResolveDominoPlayerState(Controller);
-	if (DominoPlayerState && DominoPlayerState->HasValidSeat())
+	if (DominoPlayerState)
 	{
-		const int32 ExistingPlayerStateSeat = DominoPlayerState->SeatIndex;
-		ControllerSeats.Add(Controller, ExistingPlayerStateSeat);
-		SyncPlayerStateFromServerHands(*DominoPlayerState);
-		return ExistingPlayerStateSeat;
+		// A joining client cannot request a seat by changing its mirrored PlayerState.
+		DominoPlayerState->SetSeatPublicState(
+			INDEX_NONE,
+			INDEX_NONE,
+			false,
+			false,
+			0);
+		DominoPlayerState->ClearPrivateHand();
 	}
 
 	for (int32 CandidateSeat = 0;
@@ -934,6 +1091,10 @@ int32 ADominoGameMode::AssignSeatToController(APlayerController* Controller)
 			}
 			return CandidateSeat;
 		}
+	}
+	if (DominoPlayerState)
+	{
+		SyncPlayerStateFromServerHands(*DominoPlayerState);
 	}
 	return INDEX_NONE;
 }

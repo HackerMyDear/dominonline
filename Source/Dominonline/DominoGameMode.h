@@ -41,6 +41,8 @@ enum class EDominoGameFlowFailure : uint8
 	AutoPassFailed,
 	AutoMoveFailed,
 	InvalidBoardSide,
+	LobbyNotFull,
+	MatchAlreadyStarted,
 	MalformedAuthoritativeState,
 };
 
@@ -70,6 +72,9 @@ public:
 	virtual void Logout(AController* Exiting) override;
 
 	FDominoGameFlowResult StartDominoMatch(
+		int32 InitialMatchTarget,
+		const FRandomStream& RandomStream);
+	FDominoGameFlowResult TryStartMatchFromLobby(
 		int32 InitialMatchTarget,
 		const FRandomStream& RandomStream);
 	FDominoGameFlowResult TryPlayTile(
@@ -118,6 +123,13 @@ public:
 	const FDominoTieCarryState& GetAuthoritativeTieCarry() const;
 	const FDominoHandStartResult& GetActiveHandStart() const;
 	int32 GetCompletedPhysicalSetCount() const;
+	int32 GetLobbyPlayerCount() const;
+	bool IsLobbySeatOccupied(int32 SeatIndex) const;
+	bool CanStartMatchFromLobby() const;
+	/** Server-only hook for a trusted prototype reconnect association; not a client RPC. */
+	bool TryRestoreDisconnectedSeat(
+		APlayerController* Controller,
+		int32 SeatIndex);
 
 	static TOptional<EDominoTeam> GetTeamForPlayer(int32 PlayerIndex);
 	static int32 GetTeamIndexForPlayer(int32 PlayerIndex);
@@ -159,6 +171,8 @@ private:
 	void RefreshPublicGameState();
 	void SyncPlayerStatesFromServerHands();
 	void SyncPlayerStateFromServerHands(class ADominoPlayerState& DominoPlayerState);
+	int32 HandleControllerJoined(APlayerController* Controller);
+	void HandleControllerLeaving(APlayerController* Controller);
 	int32 AssignSeatToController(APlayerController* Controller);
 	int32 ResolveSeatForController(const APlayerController* Controller) const;
 	class ADominoPlayerState* ResolveDominoPlayerState(
@@ -174,6 +188,7 @@ private:
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDominoGameFlowTestAccessor;
 	friend struct FDominoReplicationTestAccessor;
+	friend struct FDominoLobbyTestAccessor;
 	TObjectPtr<ADominoGameState> TestGameStateOverride;
 #endif
 };
