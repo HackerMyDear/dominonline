@@ -1,0 +1,144 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "DominoAutoMoveRules.h"
+#include "DominoTurnTimerRules.h"
+
+FDominoAutoMoveResult FDominoAutoMoveRules::Execute(
+	FDominoTurnState& TurnState,
+	FDominoBoard& Board,
+	TArray<TArray<FDominoTile>>& AllHands,
+	int32 ActingPlayerIndex,
+	bool bNormalTimeoutExpired,
+	const FRandomStream& RandomStream)
+{
+	FDominoAutoMoveResult Result;
+
+	// 1. Validation reusing TurnTimerRules
+	const FDominoTurnTimerResult TimerResult = FDominoTurnTimerRules::Evaluate(Board, AllHands, ActingPlayerIndex);
+	if (!TimerResult.IsSuccess())
+	{
+		switch (TimerResult.Failure)
+		{
+			case EDominoTurnTimerFailure::InvalidPlayerIndex: Result.Failure = EDominoAutoMoveFailure::InvalidPlayerIndex; break;
+			case EDominoTurnTimerFailure::InvalidHandCount: Result.Failure = EDominoAutoMoveFailure::InvalidHandCount; break;
+			case EDominoTurnTimerFailure::InvalidTileCount: Result.Failure = EDominoAutoMoveFailure::InvalidTileCount; break;
+			case EDominoTurnTimerFailure::InvalidTileInHand: Result.Failure = EDominoAutoMoveFailure::InvalidTileInHand; break;
+			default: Result.Failure = EDominoAutoMoveFailure::InvalidHandCount; break;
+		}
+		return Result;
+	}
+
+	if (TurnState.GetCurrentPlayerIndex() != ActingPlayerIndex)
+	{
+		Result.Failure = EDominoAutoMoveFailure::NotCurrentPlayer;
+		return Result;
+	}
+
+	if (!TimerResult.bHasLegalMove)
+	{
+		Result.Failure = EDominoAutoMoveFailure::NoLegalMoves;
+		return Result;
+	}
+
+	Result.bTimeoutEligible = true;
+
+	if (!bNormalTimeoutExpired)
+	{
+		Result.Failure = EDominoAutoMoveFailure::TimeoutNotExpired;
+		return Result;
+	}
+
+	// 2. Enumerate legal move options (distinct by tile AND side)
+	struct FMoveOption
+	{
+		int32 TileIndex;
+		EDominoBoardSide Side;
+	};
+	TArray<FMoveOption> Options;
+
+	const TArray<FDominoTile>& Hand = AllHands[ActingPlayerIndex];
+	
+	if (Board.IsEmpty())
+	{
+		// On an empty board, any valid tile can be placed. The side doesn't matter,
+		// but we arbitrarily use Left to satisfy the execution signature.
+		for (int32 i = 0; i < Hand.Num(); ++i)
+		{
+			if (Hand[i].IsValid())
+			{
+				Options.Add({i, EDominoBoardSide::Left});
+			}
+		}
+	}
+	else
+	{
+		// Non-empty board: check explicit left and right placements.
+		for (int32 i = 0; i < Hand.Num(); ++i)
+		{
+			const FDominoTile& Tile = Hand[i];
+			if (!Tile.IsValid())
+			{
+				continue;
+			}
+
+			if (Board.CanPlace(Tile, EDominoBoardSide::Left))
+			{
+				Options.Add({i, EDominoBoardSide::Left});
+			}
+			if (Board.CanPlace(Tile, EDominoBoardSide::Right))
+			{
+				Options.Add({i, EDominoBoardSide::Right});
+			}
+		}
+	}
+
+	Result.LegalMoveOptionCount = Options.Num();
+
+	if (Options.IsEmpty())
+	{
+		// Should be impossible given TimerResult.bHasLegalMove was true, but gracefully fail.
+		Result.Failure = EDominoAutoMoveFailure::NoLegalMoves;
+		return Result;
+	}
+
+	// 3. Random selection
+	const int32 SelectedIdx = RandomStream.RandHelper(Options.Num());
+	const FMoveOption& SelectedOption = Options[SelectedIdx];
+
+	Result.SelectedTileIndex = SelectedOption.TileIndex;
+	Result.SelectedSide = SelectedOption.Side;
+
+	// 4. Safely delegate execution to FDominoTurnState
+	FDominoTurnActionResult TurnResult;
+	if (Board.IsEmpty())
+	{
+		TurnResult = TurnState.TryPlayFirstTile(
+			ActingPlayerIndex,
+			Result.SelectedTileIndex,
+			Hand[Result.SelectedTileIndex],
+			AllHands[ActingPlayerIndex],
+			Board);
+	}
+	else
+	{
+		TurnResult = TurnState.TryPlayTile(
+			ActingPlayerIndex,
+			Result.SelectedTileIndex,
+			Hand[Result.SelectedTileIndex],
+			AllHands[ActingPlayerIndex],
+			Board,
+			Result.SelectedSide);
+	}
+
+	if (!TurnResult.IsSuccess())
+	{
+		Result.Failure = EDominoAutoMoveFailure::TurnPlayFailed;
+		return Result;
+	}
+
+	Result.bExecutionSucceeded = true;
+	Result.PlayerBeforeMove = TurnResult.PlayerBeforeAction;
+	Result.PlayerAfterMove = TurnResult.PlayerAfterAction;
+
+	return Result;
+}
