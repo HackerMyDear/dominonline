@@ -101,6 +101,36 @@ FDominoMatchResetResult FDominoMatchState::Reset(int32 NewTarget)
 	return Result;
 }
 
+bool FDominoMatchState::CanExtendTargetByOne() const
+{
+	return !bMatchComplete
+		&& TargetMatchWins < MAX_int32
+		&& TeamAMatchWins == TargetMatchWins - 1
+		&& TeamBMatchWins == TargetMatchWins - 1;
+}
+
+FDominoMatchExtensionResult FDominoMatchState::ExtendTargetByOne()
+{
+	FDominoMatchExtensionResult Result;
+	Result.TargetMatchWins = TargetMatchWins;
+
+	if (TargetMatchWins == MAX_int32)
+	{
+		Result.Failure = EDominoMatchExtensionFailure::TargetOverflow;
+		return Result;
+	}
+	if (!CanExtendTargetByOne())
+	{
+		Result.Failure = EDominoMatchExtensionFailure::ExtensionNotEligible;
+		return Result;
+	}
+
+	++TargetMatchWins;
+	Result.bTargetChanged = true;
+	Result.TargetMatchWins = TargetMatchWins;
+	return Result;
+}
+
 // -------------------------------------------------------------------------
 // Private helpers
 // -------------------------------------------------------------------------

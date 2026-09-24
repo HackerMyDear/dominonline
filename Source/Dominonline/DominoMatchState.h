@@ -23,6 +23,14 @@ enum class EDominoMatchResetFailure : uint8
 	InvalidTarget,
 };
 
+/** Why an accepted match-extension request was rejected. */
+enum class EDominoMatchExtensionFailure : uint8
+{
+	None = 0,
+	ExtensionNotEligible,
+	TargetOverflow,
+};
+
 /** Explicit result snapshot returned after ApplySetResult(). */
 struct DOMINONLINE_API FDominoMatchApplicationResult
 {
@@ -50,12 +58,27 @@ struct DOMINONLINE_API FDominoMatchResetResult
 	}
 };
 
+/** Explicit result returned by ExtendTargetByOne(). */
+struct DOMINONLINE_API FDominoMatchExtensionResult
+{
+	EDominoMatchExtensionFailure Failure = EDominoMatchExtensionFailure::None;
+	bool bTargetChanged = false;
+	int32 TargetMatchWins = 0;
+
+	bool IsSuccess() const
+	{
+		return Failure == EDominoMatchExtensionFailure::None;
+	}
+};
+
 /**
  * Pure-domain persistent match score state for one 101 Domino match.
  *
  * Tracks Team A and Team B match-win counts, the target number of match wins
  * required to win the match, whether the match is complete, and which team
- * won. Supports target values 3, 5, and 6 only. The default target is 6.
+ * won. Initial/reset target values are limited to 3, 5, and 6. The default
+ * target is 6. An active match at the exact tied near-target score can be
+ * extended by one without resetting its score.
  *
  * Match wins accumulate via ApplySetResult(), which consumes a completed
  * FDominoSetResult. Normal set wins award 1 match win; the 101-to-0 special
@@ -104,6 +127,15 @@ struct DOMINONLINE_API FDominoMatchState
 	 * installs the requested target. Rejects invalid targets without mutation.
 	 */
 	FDominoMatchResetResult Reset(int32 NewTarget = DefaultTarget);
+
+	/** Whether the active score is tied at exactly one win below the target. */
+	bool CanExtendTargetByOne() const;
+
+	/**
+	 * Increase the active target by exactly one at an eligible near-target tie.
+	 * Existing match wins are preserved. Invalid requests do not mutate state.
+	 */
+	FDominoMatchExtensionResult ExtendTargetByOne();
 
 private:
 	int32 TeamAMatchWins = 0;
