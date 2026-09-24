@@ -3,6 +3,37 @@
 #include "DominoPlayerController.h"
 
 #include "DominoGameMode.h"
+#include "DominoPrototypeHUDWidget.h"
+#include "Blueprint/UserWidget.h"
+
+ADominoPlayerController::ADominoPlayerController()
+{
+	PrototypeHUDWidgetClass = UDominoPrototypeHUDWidget::StaticClass();
+}
+
+void ADominoPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!IsLocalController() || !PrototypeHUDWidgetClass)
+	{
+		return;
+	}
+
+	PrototypeHUDWidget = CreateWidget<UDominoPrototypeHUDWidget>(
+		this,
+		PrototypeHUDWidgetClass);
+	if (PrototypeHUDWidget)
+	{
+		PrototypeHUDWidget->InitializeForPlayer(this);
+		PrototypeHUDWidget->AddToViewport();
+		UE_LOG(LogTemp, Display, TEXT("Domino prototype HUD created for local player"));
+		bShowMouseCursor = true;
+		FInputModeGameAndUI InputMode;
+		InputMode.SetHideCursorDuringCapture(false);
+		SetInputMode(InputMode);
+	}
+}
 
 void ADominoPlayerController::ServerRequestPlayTile_Implementation(
 	int32 HandTileIndex,
@@ -12,8 +43,12 @@ void ADominoPlayerController::ServerRequestPlayTile_Implementation(
 		? GetWorld()->GetAuthGameMode<ADominoGameMode>()
 		: nullptr)
 	{
-		DominoMode->TryPlayTileForController(this, HandTileIndex, BoardSide);
+		SendGameFlowFeedback(
+			DominoMode->TryPlayTileForController(this, HandTileIndex, BoardSide),
+			TEXT("Move accepted"));
+		return;
 	}
+	ClientReceiveDominoActionFeedback(TEXT("Game server is unavailable"), false);
 }
 
 void ADominoPlayerController::ServerRequestPass_Implementation()
@@ -22,8 +57,13 @@ void ADominoPlayerController::ServerRequestPass_Implementation()
 		? GetWorld()->GetAuthGameMode<ADominoGameMode>()
 		: nullptr)
 	{
-		DominoMode->TryPassForController(this);
+		SendGameFlowFeedback(
+			DominoMode->TryPassForController(this),
+			TEXT("Pass accepted"),
+			true);
+		return;
 	}
+	ClientReceiveDominoActionFeedback(TEXT("Game server is unavailable"), false);
 }
 
 void ADominoPlayerController::ServerSubmitExtensionVote_Implementation(int32 Vote)
@@ -32,8 +72,172 @@ void ADominoPlayerController::ServerSubmitExtensionVote_Implementation(int32 Vot
 		? GetWorld()->GetAuthGameMode<ADominoGameMode>()
 		: nullptr)
 	{
-		DominoMode->SubmitExtensionVoteForController(
-			this,
-			static_cast<EDominoExtensionVote>(Vote));
+		SendGameFlowFeedback(
+			DominoMode->SubmitExtensionVoteForController(
+				this,
+				static_cast<EDominoExtensionVote>(Vote)),
+			TEXT("Vote submitted"));
+		return;
 	}
+	ClientReceiveDominoActionFeedback(TEXT("Game server is unavailable"), false);
+}
+
+void ADominoPlayerController::ServerRequestStartMatch_Implementation(
+	int32 InitialMatchTarget)
+{
+	if (!IsLocalController())
+	{
+		ClientReceiveDominoActionFeedback(TEXT("Only the host can start the match"), false);
+		return;
+	}
+
+	if (ADominoGameMode* DominoMode = GetWorld()
+		? GetWorld()->GetAuthGameMode<ADominoGameMode>()
+		: nullptr)
+	{
+		SendGameFlowFeedback(
+			DominoMode->TryStartMatchFromLobby(
+				InitialMatchTarget,
+				FRandomStream(FMath::Rand())),
+			TEXT("Match started"));
+		return;
+	}
+	ClientReceiveDominoActionFeedback(TEXT("Game server is unavailable"), false);
+}
+
+void ADominoPlayerController::ClientReceiveDominoActionFeedback_Implementation(
+	const FString& Message,
+	bool bSuccess)
+{
+	LatestActionFeedback = Message;
+	bLatestActionSuccessful = bSuccess;
+	++ActionFeedbackRevision;
+	if (PrototypeHUDWidget)
+	{
+		PrototypeHUDWidget->SetFeedbackText(Message, bSuccess);
+	}
+}
+
+void ADominoPlayerController::RequestPlayTileFromHUD(
+	int32 HandTileIndex,
+	int32 BoardSide)
+{
+	LastHUDHandTileIndex = HandTileIndex;
+	LastHUDBoardSide = BoardSide;
+	++HUDRequestRevision;
+	ServerRequestPlayTile(HandTileIndex, BoardSide);
+}
+
+void ADominoPlayerController::RequestPassFromHUD()
+{
+	LastHUDHandTileIndex = INDEX_NONE;
+	LastHUDBoardSide = INDEX_NONE;
+	++HUDRequestRevision;
+	ServerRequestPass();
+}
+
+void ADominoPlayerController::RequestExtensionVoteFromHUD(int32 Vote)
+{
+	LastHUDVote = Vote;
+	++HUDRequestRevision;
+	ServerSubmitExtensionVote(Vote);
+}
+
+void ADominoPlayerController::RequestStartMatchFromHUD(int32 InitialMatchTarget)
+{
+	++HUDRequestRevision;
+	ServerRequestStartMatch(InitialMatchTarget);
+}
+
+UDominoPrototypeHUDWidget* ADominoPlayerController::GetPrototypeHUDWidget() const
+{
+	return PrototypeHUDWidget;
+}
+
+const FString& ADominoPlayerController::GetLatestActionFeedback() const
+{
+	return LatestActionFeedback;
+}
+
+int32 ADominoPlayerController::GetActionFeedbackRevision() const
+{
+	return ActionFeedbackRevision;
+}
+
+bool ADominoPlayerController::WasLatestActionSuccessful() const
+{
+	return bLatestActionSuccessful;
+}
+
+int32 ADominoPlayerController::GetHUDRequestRevision() const
+{
+	return HUDRequestRevision;
+}
+
+int32 ADominoPlayerController::GetLastHUDHandTileIndex() const
+{
+	return LastHUDHandTileIndex;
+}
+
+int32 ADominoPlayerController::GetLastHUDBoardSide() const
+{
+	return LastHUDBoardSide;
+}
+
+int32 ADominoPlayerController::GetLastHUDVote() const
+{
+	return LastHUDVote;
+}
+
+void ADominoPlayerController::SendGameFlowFeedback(
+	const FDominoGameFlowResult& Result,
+	const FString& SuccessMessage,
+	bool bPassRequest)
+{
+	if (Result.IsSuccess())
+	{
+		ClientReceiveDominoActionFeedback(SuccessMessage, true);
+		return;
+	}
+
+	FString Message = TEXT("Action rejected");
+	switch (Result.Failure)
+	{
+	case EDominoGameFlowFailure::NotCurrentPlayer:
+		Message = TEXT("Not your turn");
+		break;
+	case EDominoGameFlowFailure::InvalidTileIndex:
+		Message = TEXT("Select a valid tile");
+		break;
+	case EDominoGameFlowFailure::MandatoryStartingDoubleRequired:
+		Message = TEXT("Required starting double must be played");
+		break;
+	case EDominoGameFlowFailure::ImmediateLockMoveForbidden:
+	case EDominoGameFlowFailure::InvalidBoardSide:
+		Message = TEXT("Illegal move");
+		break;
+	case EDominoGameFlowFailure::TurnActionFailed:
+		Message = bPassRequest || Result.TurnFailure == EDominoTurnActionFailure::LegalMoveAvailable
+			? TEXT("Cannot pass")
+			: TEXT("Illegal move");
+		break;
+	case EDominoGameFlowFailure::LobbyNotFull:
+		Message = TEXT("Four seated players are required");
+		break;
+	case EDominoGameFlowFailure::MatchAlreadyStarted:
+		Message = TEXT("Match already started");
+		break;
+	case EDominoGameFlowFailure::ExtensionVoteOperationFailed:
+		Message = TEXT("Vote unavailable or already submitted");
+		break;
+	case EDominoGameFlowFailure::InvalidPhase:
+		Message = TEXT("Action unavailable in the current phase");
+		break;
+	case EDominoGameFlowFailure::InvalidPlayerIndex:
+		Message = TEXT("No gameplay seat assigned");
+		break;
+	default:
+		break;
+	}
+	ClientReceiveDominoActionFeedback(Message, false);
 }

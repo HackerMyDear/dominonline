@@ -6,6 +6,8 @@
 #include "GameFramework/PlayerController.h"
 #include "DominoPlayerController.generated.h"
 
+class UDominoPrototypeHUDWidget;
+
 /** Client-owned command surface. The GameMode derives the authoritative seat. */
 UCLASS()
 class DOMINONLINE_API ADominoPlayerController : public APlayerController
@@ -13,6 +15,10 @@ class DOMINONLINE_API ADominoPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	ADominoPlayerController();
+
+	virtual void BeginPlay() override;
+
 	UFUNCTION(Server, Reliable)
 	void ServerRequestPlayTile(int32 HandTileIndex, int32 BoardSide);
 
@@ -21,4 +27,46 @@ public:
 
 	UFUNCTION(Server, Reliable)
 	void ServerSubmitExtensionVote(int32 Vote);
+
+	UFUNCTION(Server, Reliable)
+	void ServerRequestStartMatch(int32 InitialMatchTarget);
+
+	UFUNCTION(Client, Reliable)
+	void ClientReceiveDominoActionFeedback(const FString& Message, bool bSuccess);
+
+	/** Local HUD routing seam; these methods only forward to the existing server RPCs. */
+	void RequestPlayTileFromHUD(int32 HandTileIndex, int32 BoardSide);
+	void RequestPassFromHUD();
+	void RequestExtensionVoteFromHUD(int32 Vote);
+	void RequestStartMatchFromHUD(int32 InitialMatchTarget);
+
+	UDominoPrototypeHUDWidget* GetPrototypeHUDWidget() const;
+	const FString& GetLatestActionFeedback() const;
+	int32 GetActionFeedbackRevision() const;
+	bool WasLatestActionSuccessful() const;
+	int32 GetHUDRequestRevision() const;
+	int32 GetLastHUDHandTileIndex() const;
+	int32 GetLastHUDBoardSide() const;
+	int32 GetLastHUDVote() const;
+
+protected:
+	UPROPERTY(EditDefaultsOnly, Category = "Domino|Prototype HUD")
+	TSubclassOf<UDominoPrototypeHUDWidget> PrototypeHUDWidgetClass;
+
+private:
+	UPROPERTY(Transient)
+	TObjectPtr<UDominoPrototypeHUDWidget> PrototypeHUDWidget;
+
+	FString LatestActionFeedback;
+	int32 ActionFeedbackRevision = 0;
+	bool bLatestActionSuccessful = false;
+	int32 HUDRequestRevision = 0;
+	int32 LastHUDHandTileIndex = INDEX_NONE;
+	int32 LastHUDBoardSide = INDEX_NONE;
+	int32 LastHUDVote = INDEX_NONE;
+
+	void SendGameFlowFeedback(
+		const struct FDominoGameFlowResult& Result,
+		const FString& SuccessMessage,
+		bool bPassRequest = false);
 };
