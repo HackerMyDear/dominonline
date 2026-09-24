@@ -5,9 +5,16 @@
 #include "DominoGameMode.h"
 #include "DominoPrototypeHUDWidget.h"
 #include "Blueprint/UserWidget.h"
+#include "Domino3DPrototype.h"
+#include "Camera/CameraActor.h"
+#include "DominoPlayerState.h"
 
 ADominoPlayerController::ADominoPlayerController()
 {
+	PrimaryActorTick.bCanEverTick = true;
+	bShowMouseCursor = true;
+	bEnableClickEvents = true;
+	bEnableMouseOverEvents = true;
 	PrototypeHUDWidgetClass = UDominoPrototypeHUDWidget::StaticClass();
 }
 
@@ -15,23 +22,81 @@ void ADominoPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (!IsLocalController() || !PrototypeHUDWidgetClass)
+	if (!IsLocalController())
 	{
 		return;
 	}
 
-	PrototypeHUDWidget = CreateWidget<UDominoPrototypeHUDWidget>(
-		this,
-		PrototypeHUDWidgetClass);
+	ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(FVector(-400.0f, 0.0f, 500.0f), FRotator(-45.0f, 0.0f, 0.0f));
+	if (Cam)
+	{
+		SetViewTarget(Cam);
+	}
+
+	BoardVisualizer = GetWorld()->SpawnActor<ADominoBoardVisualizer>(FVector::ZeroVector, FRotator::ZeroRotator);
+
+	if (PrototypeHUDWidgetClass)
+	{
+		PrototypeHUDWidget = CreateWidget<UDominoPrototypeHUDWidget>(
+			this,
+			PrototypeHUDWidgetClass);
+		if (PrototypeHUDWidget)
+		{
+			PrototypeHUDWidget->InitializeForPlayer(this);
+			PrototypeHUDWidget->AddToViewport();
+			UE_LOG(LogTemp, Display, TEXT("Domino prototype HUD created for local player"));
+			bShowMouseCursor = true;
+			FInputModeGameAndUI InputMode;
+			InputMode.SetHideCursorDuringCapture(false);
+			SetInputMode(InputMode);
+		}
+	}
+}
+
+void ADominoPlayerController::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (IsLocalController())
+	{
+		RefreshLocalHandVisuals();
+	}
+}
+
+void ADominoPlayerController::RefreshLocalHandVisuals()
+{
+	ADominoPlayerState* PS = GetPlayerState<ADominoPlayerState>();
+	if (!PS) return;
+
+	if (PS->PrivateHand.Num() != LastRenderedHandCount)
+	{
+		LastRenderedHandCount = PS->PrivateHand.Num();
+		for (AActor* A : LocalHandVisuals) { if (A) A->Destroy(); }
+		LocalHandVisuals.Empty();
+
+		for (int32 i = 0; i < PS->PrivateHand.Num(); ++i)
+		{
+			ADominoTileActor* NewTile = GetWorld()->SpawnActor<ADominoTileActor>();
+			NewTile->SetPips(PS->PrivateHand[i].Left, PS->PrivateHand[i].Right);
+			NewTile->HandIndex = i;
+			float YPos = (i - (PS->PrivateHand.Num() / 2.0f)) * 45.0f;
+			NewTile->SetActorLocation(FVector(-250.0f, YPos, 350.0f));
+			NewTile->SetActorRotation(FRotator(45.0f, 0.0f, 0.0f));
+			LocalHandVisuals.Add(NewTile);
+		}
+	}
+
+	int32 SelectedIndex = INDEX_NONE;
 	if (PrototypeHUDWidget)
 	{
-		PrototypeHUDWidget->InitializeForPlayer(this);
-		PrototypeHUDWidget->AddToViewport();
-		UE_LOG(LogTemp, Display, TEXT("Domino prototype HUD created for local player"));
-		bShowMouseCursor = true;
-		FInputModeGameAndUI InputMode;
-		InputMode.SetHideCursorDuringCapture(false);
-		SetInputMode(InputMode);
+		SelectedIndex = PrototypeHUDWidget->GetSelectedHandIndex();
+	}
+
+	for (int32 i = 0; i < LocalHandVisuals.Num(); ++i)
+	{
+		if (LocalHandVisuals[i])
+		{
+			LocalHandVisuals[i]->SetSelected(i == SelectedIndex);
+		}
 	}
 }
 

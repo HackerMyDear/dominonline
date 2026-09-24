@@ -28,6 +28,24 @@ enum class EDominoPublicTimerMode : uint8
 	Pass,
 };
 
+USTRUCT(BlueprintType)
+struct FDominoPublicBoardTile
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Domino")
+	int32 LeftPip = INDEX_NONE;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Domino")
+	int32 RightPip = INDEX_NONE;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Domino")
+	int32 OrientedLeft = INDEX_NONE;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Domino")
+	int32 OrientedRight = INDEX_NONE;
+};
+
 /** Replicated public projection of the server-authoritative domino flow. */
 UCLASS()
 class DOMINONLINE_API ADominoGameState : public AGameStateBase
@@ -39,6 +57,9 @@ public:
 
 	virtual void GetLifetimeReplicatedProps(
 		TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Board")
+	TArray<FDominoPublicBoardTile> PublicPlayedTiles;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Flow")
 	EDominoGameplayPhase GameplayPhase = EDominoGameplayPhase::WaitingForPlayers;

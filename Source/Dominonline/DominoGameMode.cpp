@@ -865,6 +865,18 @@ void ADominoGameMode::RefreshPublicGameState()
 	PublicState->LeftOpenPip = Board.GetLeftOpenPip();
 	PublicState->RightOpenPip = Board.GetRightOpenPip();
 	PublicState->PlayedTileCount = Board.GetPlayedTileCount();
+
+	PublicState->PublicPlayedTiles.Empty(Board.GetPlayedTiles().Num());
+	for (const FDominoBoardTile& Tile : Board.GetPlayedTiles())
+	{
+		FDominoPublicBoardTile PublicTile;
+		PublicTile.LeftPip = Tile.PhysicalTile.Left;
+		PublicTile.RightPip = Tile.PhysicalTile.Right;
+		PublicTile.OrientedLeft = Tile.OrientedLeft;
+		PublicTile.OrientedRight = Tile.OrientedRight;
+		PublicState->PublicPlayedTiles.Add(PublicTile);
+	}
+
 	PublicState->TeamASetScore = SetScoreState.GetTeamAScore();
 	PublicState->TeamBSetScore = SetScoreState.GetTeamBScore();
 	PublicState->TeamAMatchWins = MatchState.GetTeamAMatchWins();

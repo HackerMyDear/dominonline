@@ -49,6 +49,8 @@ public:
 	int32 GetLastHUDBoardSide() const;
 	int32 GetLastHUDVote() const;
 
+	virtual void Tick(float DeltaTime) override;
+
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Domino|Prototype HUD")
 	TSubclassOf<UDominoPrototypeHUDWidget> PrototypeHUDWidgetClass;
@@ -56,6 +58,15 @@ protected:
 private:
 	UPROPERTY(Transient)
 	TObjectPtr<UDominoPrototypeHUDWidget> PrototypeHUDWidget;
+
+	UPROPERTY(Transient)
+	TArray<class ADominoTileActor*> LocalHandVisuals;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class ADominoBoardVisualizer> BoardVisualizer;
+
+	int32 LastRenderedHandCount = -1;
+	void RefreshLocalHandVisuals();
 
 	FString LatestActionFeedback;
 	int32 ActionFeedbackRevision = 0;
@@ -69,4 +80,8 @@ private:
 		const struct FDominoGameFlowResult& Result,
 		const FString& SuccessMessage,
 		bool bPassRequest = false);
+
+#if WITH_DEV_AUTOMATION_TESTS
+	friend struct FDomino3DPrototypeTestAccessor;
+#endif
 };
