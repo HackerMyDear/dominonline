@@ -52,4 +52,5 @@ void ADominoGameState::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(ADominoGameState, bCanStartMatch);
 	DOREPLIFETIME(ADominoGameState, CurrentTimerMode);
 	DOREPLIFETIME(ADominoGameState, CurrentTimerDurationSeconds);
+	DOREPLIFETIME(ADominoGameState, ServerTimerEndTime);
 }

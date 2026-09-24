@@ -151,6 +151,18 @@ private:
 	int32 CompletedPhysicalSetCount = 0;
 	TMap<TWeakObjectPtr<APlayerController>, int32> ControllerSeats;
 
+	FTimerHandle TurnTimerHandle;
+	FTimerHandle BotActionTimerHandle;
+	FTimerHandle ExtensionVoteTimerHandle;
+
+	void StartTurnTimer();
+	void ClearAllTimers();
+	void HandleTurnTimeout();
+	void HandleVoteTimeoutTimer();
+	void ScheduleBotAction();
+	void ExecuteBotAction();
+	void OrchestrateTimers();
+
 	FDominoGameFlowResult StartHand();
 	FDominoGameFlowResult StartPreparedNextSet();
 	FDominoGameFlowResult CompleteSuccessfulAction(
@@ -187,6 +199,7 @@ private:
 
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDominoGameFlowTestAccessor;
+	friend struct FDominoPrototypeRuntimeTestAccessor;
 	friend struct FDominoReplicationTestAccessor;
 	friend struct FDominoLobbyTestAccessor;
 	TObjectPtr<ADominoGameState> TestGameStateOverride;

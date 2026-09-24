@@ -230,6 +230,16 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		bVotePanelVisible =
 			DominoGameState->GameplayPhase == EDominoGameplayPhase::ExtensionVote
 			&& DominoGameState->bExtensionVoteActive;
+
+		if (DominoGameState->CurrentTimerMode != EDominoPublicTimerMode::None)
+		{
+			float Remaining = FMath::Max(0.0f, DominoGameState->ServerTimerEndTime - DominoGameState->GetServerWorldTimeSeconds());
+			TimerSummaryText = FString::Printf(TEXT("Timer: %.1f sec (%s)"), Remaining, DominoGameState->CurrentTimerMode == EDominoPublicTimerMode::Pass ? TEXT("Pass") : TEXT("Turn"));
+		}
+		else
+		{
+			TimerSummaryText = TEXT("");
+		}
 	}
 	else
 	{
@@ -239,13 +249,15 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		SeatSummaryText.Reset();
 		bGameplayInputEnabled = false;
 		bVotePanelVisible = false;
+		TimerSummaryText = TEXT("");
 	}
 
 	if (LobbyTextBlock)
 	{
 		LobbyTextBlock->SetText(FText::FromString(LobbySummaryText));
 		GameTextBlock->SetText(FText::FromString(GameSummaryText));
-		SeatTextBlock->SetText(FText::FromString(SeatSummaryText));
+				SeatTextBlock->SetText(FText::FromString(SeatSummaryText));
+		TimerTextBlock->SetText(FText::FromString(TimerSummaryText));
 		HandTextBlock->SetText(FText::FromString(
 			FString::Printf(TEXT("Your hand: %s"), *PrivateHandSummaryText)));
 		PlayLeftButton->SetIsEnabled(bGameplayInputEnabled && SelectedHandIndex != INDEX_NONE);
@@ -471,6 +483,7 @@ void UDominoPrototypeHUDWidget::BuildWidgetTree()
 	GameTextBlock = AddText(TEXT("GameStatus"));
 	SeatTextBlock = AddText(TEXT("SeatStatus"));
 	HandTextBlock = AddText(TEXT("HandStatus"));
+	TimerTextBlock = AddText(TEXT("TimerStatus"));
 	HandButtonBox = WidgetTree->ConstructWidget<UHorizontalBox>(
 		UHorizontalBox::StaticClass(), TEXT("HandButtons"));
 	Content->AddChildToVerticalBox(HandButtonBox);
@@ -621,4 +634,9 @@ void UDominoPrototypeHUDWidget::HandleVoteNoClicked()
 void UDominoPrototypeHUDWidget::HandleStartMatchClicked()
 {
 	RequestStartMatch();
+}
+
+const FString& UDominoPrototypeHUDWidget::GetTimerSummaryText() const
+{
+	return TimerSummaryText;
 }

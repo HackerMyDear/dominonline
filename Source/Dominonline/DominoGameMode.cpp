@@ -102,6 +102,7 @@ FDominoGameFlowResult ADominoGameMode::StartDominoMatch(
 	CompletedPhysicalSetCount = 0;
 	GameplayPhase = EDominoGameplayPhase::WaitingForOpeningMove;
 	RefreshPublicGameState();
+	OrchestrateTimers();
 	return MakeSuccess();
 }
 
@@ -287,8 +288,17 @@ FDominoGameFlowResult ADominoGameMode::BeginExtensionVote()
 		return Result;
 	}
 
+	ClearAllTimers();
 	GameplayPhase = EDominoGameplayPhase::ExtensionVote;
 	RefreshPublicGameState();
+
+	GetWorld()->GetTimerManager().SetTimer(
+		ExtensionVoteTimerHandle,
+		this,
+		&ADominoGameMode::HandleVoteTimeoutTimer,
+		15.0f,
+		false);
+
 	return MakeSuccess();
 }
 
@@ -352,6 +362,7 @@ FDominoConnectionResult ADominoGameMode::HandlePlayerDisconnected(int32 PlayerIn
 	if (Result.IsSuccess())
 	{
 		RefreshPublicGameState();
+		OrchestrateTimers();
 	}
 	return Result;
 }
@@ -362,6 +373,7 @@ FDominoConnectionResult ADominoGameMode::HandlePlayerReconnected(int32 PlayerInd
 	if (Result.IsSuccess())
 	{
 		RefreshPublicGameState();
+		OrchestrateTimers();
 	}
 	return Result;
 }
@@ -684,6 +696,7 @@ FDominoGameFlowResult ADominoGameMode::StartHand()
 	ActiveHandStart = HandStart;
 	GameplayPhase = EDominoGameplayPhase::WaitingForOpeningMove;
 	RefreshPublicGameState();
+	OrchestrateTimers();
 	return MakeSuccess();
 }
 
@@ -752,6 +765,7 @@ FDominoGameFlowResult ADominoGameMode::CompleteSuccessfulAction(
 
 	GameplayPhase = EDominoGameplayPhase::TurnInProgress;
 	RefreshPublicGameState();
+	OrchestrateTimers();
 	return MakeSuccess();
 }
 
@@ -1183,4 +1197,112 @@ bool ADominoGameMode::IsGameplayInputPhase() const
 {
 	return GameplayPhase == EDominoGameplayPhase::WaitingForOpeningMove
 		|| GameplayPhase == EDominoGameplayPhase::TurnInProgress;
+}
+
+
+void ADominoGameMode::OrchestrateTimers()
+{
+	if (IsGameplayInputPhase())
+	{
+		int32 CurrentPlayer = TurnState.GetCurrentPlayerIndex();
+		if (ShouldBotActForCurrentTurn(CurrentPlayer))
+		{
+			ScheduleBotAction();
+		}
+		else
+		{
+			StartTurnTimer();
+		}
+	}
+	else if (GameplayPhase != EDominoGameplayPhase::ExtensionVote)
+	{
+		ClearAllTimers();
+	}
+}
+
+void ADominoGameMode::StartTurnTimer()
+{
+	if (!IsGameplayInputPhase()) return;
+
+	ClearAllTimers();
+
+	FDominoTurnTimerResult Decision = GetCurrentTurnTimerDecision();
+	ADominoGameState* GS = ResolvePublicGameState();
+	if (GS)
+	{
+		GS->CurrentTimerMode = (Decision.bPassTimerApplies ? EDominoPublicTimerMode::Pass : (Decision.bNormalTimerApplies ? EDominoPublicTimerMode::NormalMove : EDominoPublicTimerMode::None));
+		GS->CurrentTimerDurationSeconds = Decision.DurationSeconds;
+		GS->ServerTimerEndTime = GetWorld()->GetTimeSeconds() + Decision.DurationSeconds;
+	}
+
+	GetWorld()->GetTimerManager().SetTimer(
+		TurnTimerHandle,
+		this,
+		&ADominoGameMode::HandleTurnTimeout,
+		Decision.DurationSeconds,
+		false);
+}
+
+void ADominoGameMode::ClearAllTimers()
+{
+	GetWorld()->GetTimerManager().ClearTimer(TurnTimerHandle);
+	GetWorld()->GetTimerManager().ClearTimer(BotActionTimerHandle);
+	GetWorld()->GetTimerManager().ClearTimer(ExtensionVoteTimerHandle);
+
+	if (ADominoGameState* GS = ResolvePublicGameState())
+	{
+		GS->CurrentTimerMode = EDominoPublicTimerMode::None;
+		GS->CurrentTimerDurationSeconds = 0;
+		GS->ServerTimerEndTime = 0.0f;
+	}
+}
+
+void ADominoGameMode::HandleTurnTimeout()
+{
+	int32 CurrentPlayer = TurnState.GetCurrentPlayerIndex();
+	FDominoTurnTimerResult Decision = GetCurrentTurnTimerDecision();
+
+	if ((Decision.bPassTimerApplies ? EDominoPublicTimerMode::Pass : (Decision.bNormalTimerApplies ? EDominoPublicTimerMode::NormalMove : EDominoPublicTimerMode::None)) == EDominoPublicTimerMode::Pass)
+	{
+		ResolvePassTimeout(CurrentPlayer, true);
+	}
+	else if ((Decision.bPassTimerApplies ? EDominoPublicTimerMode::Pass : (Decision.bNormalTimerApplies ? EDominoPublicTimerMode::NormalMove : EDominoPublicTimerMode::None)) == EDominoPublicTimerMode::NormalMove)
+	{
+		ResolveMoveTimeout(CurrentPlayer, true, DealRandomStream);
+	}
+}
+
+void ADominoGameMode::ScheduleBotAction()
+{
+	ClearAllTimers();
+	GetWorld()->GetTimerManager().SetTimer(
+		BotActionTimerHandle,
+		this,
+		&ADominoGameMode::ExecuteBotAction,
+		1.0f,
+		false);
+}
+
+void ADominoGameMode::ExecuteBotAction()
+{
+	int32 CurrentPlayer = TurnState.GetCurrentPlayerIndex();
+	if (!IsGameplayInputPhase() || !ShouldBotActForCurrentTurn(CurrentPlayer))
+	{
+		return;
+	}
+
+	FDominoTurnTimerResult Decision = GetCurrentTurnTimerDecision();
+	if ((Decision.bPassTimerApplies ? EDominoPublicTimerMode::Pass : (Decision.bNormalTimerApplies ? EDominoPublicTimerMode::NormalMove : EDominoPublicTimerMode::None)) == EDominoPublicTimerMode::Pass)
+	{
+		ResolvePassTimeout(CurrentPlayer, true);
+	}
+	else if ((Decision.bPassTimerApplies ? EDominoPublicTimerMode::Pass : (Decision.bNormalTimerApplies ? EDominoPublicTimerMode::NormalMove : EDominoPublicTimerMode::None)) == EDominoPublicTimerMode::NormalMove)
+	{
+		ResolveMoveTimeout(CurrentPlayer, true, DealRandomStream);
+	}
+}
+
+void ADominoGameMode::HandleVoteTimeoutTimer()
+{
+	ResolveExtensionVoteTimeout();
 }

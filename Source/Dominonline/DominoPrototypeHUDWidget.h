@@ -90,6 +90,7 @@ public:
 	const FString& GetGameSummaryText() const;
 	const FString& GetSeatSummaryText() const;
 	const FString& GetPrivateHandSummaryText() const;
+	const FString& GetTimerSummaryText() const;
 	const FString& GetFeedbackText() const;
 
 protected:
@@ -117,6 +118,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HandTextBlock;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> TimerTextBlock;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> FeedbackTextBlock;
@@ -153,6 +157,7 @@ private:
 	FString GameSummaryText;
 	FString SeatSummaryText;
 	FString PrivateHandSummaryText;
+	FString TimerSummaryText;
 	FString FeedbackText;
 
 	void BuildWidgetTree();

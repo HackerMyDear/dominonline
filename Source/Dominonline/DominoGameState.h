@@ -146,4 +146,7 @@ public:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Timer")
 	int32 CurrentTimerDurationSeconds = 0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Timer")
+	float ServerTimerEndTime = 0.0f;
 };
