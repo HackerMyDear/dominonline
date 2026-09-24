@@ -2,9 +2,771 @@
 
 #include "DominoGameMode.h"
 
+#include "DominoDealer.h"
+#include "DominoFirstResponseRules.h"
+#include "DominoImmediateLockRules.h"
+#include "DominoSetResultRules.h"
+
 ADominoGameMode::ADominoGameMode()
 {
-	// No defaults set here yet.
-	// GameState, PlayerState, PlayerController, Pawn, and HUD
-	// will be assigned in subsequent implementation steps.
+	GameStateClass = ADominoGameState::StaticClass();
+}
+
+FDominoGameFlowResult ADominoGameMode::StartDominoMatch(
+	int32 InitialMatchTarget,
+	const FRandomStream& RandomStream)
+{
+	if (!HasAuthority())
+	{
+		return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	}
+
+	FDominoMatchState NewMatchState;
+	if (!NewMatchState.Reset(InitialMatchTarget).IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::InvalidInitialTarget);
+	}
+
+	FRandomStream NewRandomStream = RandomStream;
+	const FDominoDealResult DealResult = FDominoDealer::DealStandardSet(NewRandomStream);
+	if (!DealResult.IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::DealFailed);
+	}
+
+	FDominoHandStartState NewHandStartState;
+	const FDominoHandStartResult NewHandStart =
+		FDominoHandStartRules::ResolveStart(NewHandStartState, DealResult.Hands);
+	if (!NewHandStart.IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::HandStartFailed);
+	}
+
+	FDominoTurnState NewTurnState;
+	if (!NewTurnState.Initialize(NewHandStart.StartingPlayerIndex).IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::TurnInitializationFailed);
+	}
+
+	MatchState = MoveTemp(NewMatchState);
+	SetScoreState.Reset();
+	TieCarryState.Reset();
+	HandStartState = MoveTemp(NewHandStartState);
+	ActiveHandStart = NewHandStart;
+	Board = FDominoBoard{};
+	TurnState = MoveTemp(NewTurnState);
+	ServerHands = DealResult.Hands;
+	ConnectionRules = FDominoConnectionRules{};
+	ExtensionVoteRules = FDominoExtensionVoteRules{};
+	DealRandomStream = NewRandomStream;
+	CompletedPhysicalSetCount = 0;
+	GameplayPhase = EDominoGameplayPhase::WaitingForOpeningMove;
+	RefreshPublicGameState();
+	return MakeSuccess();
+}
+
+FDominoGameFlowResult ADominoGameMode::TryPlayTile(
+	int32 PlayerIndex,
+	int32 HandTileIndex,
+	EDominoBoardSide Side)
+{
+	if (!HasAuthority())
+	{
+		return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	}
+	if (!IsGameplayInputPhase())
+	{
+		return MakeFailure(EDominoGameFlowFailure::InvalidPhase);
+	}
+	if (!FDominoConnectionRules::IsValidPlayerIndex(PlayerIndex))
+	{
+		return MakeFailure(EDominoGameFlowFailure::InvalidPlayerIndex);
+	}
+	if (TurnState.GetCurrentPlayerIndex() != PlayerIndex)
+	{
+		return MakeFailure(
+			EDominoGameFlowFailure::NotCurrentPlayer,
+			EDominoTurnActionFailure::NotCurrentPlayer);
+	}
+	if (!ServerHands.IsValidIndex(PlayerIndex)
+		|| !ServerHands[PlayerIndex].IsValidIndex(HandTileIndex))
+	{
+		return MakeFailure(
+			EDominoGameFlowFailure::InvalidTileIndex,
+			EDominoTurnActionFailure::InvalidTileIndex);
+	}
+
+	const bool bWasOpeningMove = Board.IsEmpty();
+	if (bWasOpeningMove != (GameplayPhase == EDominoGameplayPhase::WaitingForOpeningMove))
+	{
+		return MakeFailure(EDominoGameFlowFailure::MalformedAuthoritativeState);
+	}
+
+	const FDominoTile CandidateTile = ServerHands[PlayerIndex][HandTileIndex];
+	if (bWasOpeningMove
+		&& ActiveHandStart.bMandatoryStartingDouble
+		&& (!ActiveHandStart.RequiredStartingDouble.IsSet()
+			|| CandidateTile != ActiveHandStart.RequiredStartingDouble.GetValue()))
+	{
+		return MakeFailure(EDominoGameFlowFailure::MandatoryStartingDoubleRequired);
+	}
+
+	if (!bWasOpeningMove)
+	{
+		FDominoImmediateLockCandidate Candidate;
+		Candidate.HandTileIndex = HandTileIndex;
+		Candidate.Side = Side;
+		const FDominoImmediateLockMoveResult ImmediateLockResult =
+			FDominoImmediateLockRules::Evaluate(
+				Board, ServerHands, PlayerIndex, Candidate, TieCarryState);
+		if (!ImmediateLockResult.IsSuccess())
+		{
+			return MakeFailure(
+				EDominoGameFlowFailure::TurnActionFailed,
+				EDominoTurnActionFailure::IllegalBoardPlacement);
+		}
+		if (!ImmediateLockResult.bCandidateAllowed)
+		{
+			return MakeFailure(EDominoGameFlowFailure::ImmediateLockMoveForbidden);
+		}
+	}
+
+	FDominoBoard NextBoard = Board;
+	TArray<TArray<FDominoTile>> NextHands = ServerHands;
+	FDominoTurnState NextTurnState = TurnState;
+	const FDominoTurnActionResult TurnResult = bWasOpeningMove
+		? NextTurnState.TryPlayFirstTile(
+			PlayerIndex, HandTileIndex, CandidateTile, NextHands[PlayerIndex], NextBoard)
+		: NextTurnState.TryPlayTile(
+			PlayerIndex, HandTileIndex, CandidateTile, NextHands[PlayerIndex], NextBoard, Side);
+	if (!TurnResult.IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::TurnActionFailed, TurnResult.Failure);
+	}
+
+	return CompleteSuccessfulAction(
+		PlayerIndex,
+		bWasOpeningMove,
+		MoveTemp(NextBoard),
+		MoveTemp(NextHands),
+		MoveTemp(NextTurnState));
+}
+
+FDominoGameFlowResult ADominoGameMode::TryPass(int32 PlayerIndex)
+{
+	if (!HasAuthority())
+	{
+		return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	}
+	if (GameplayPhase != EDominoGameplayPhase::TurnInProgress || Board.IsEmpty())
+	{
+		return MakeFailure(EDominoGameFlowFailure::InvalidPhase);
+	}
+	if (!FDominoConnectionRules::IsValidPlayerIndex(PlayerIndex))
+	{
+		return MakeFailure(EDominoGameFlowFailure::InvalidPlayerIndex);
+	}
+
+	FDominoTurnState NextTurnState = TurnState;
+	const FDominoTurnActionResult TurnResult = NextTurnState.TryPass(
+		PlayerIndex,
+		ServerHands[PlayerIndex],
+		Board);
+	if (!TurnResult.IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::TurnActionFailed, TurnResult.Failure);
+	}
+
+	return CompleteSuccessfulAction(
+		PlayerIndex,
+		false,
+		FDominoBoard(Board),
+		TArray<TArray<FDominoTile>>(ServerHands),
+		MoveTemp(NextTurnState));
+}
+
+FDominoGameFlowResult ADominoGameMode::BeginExtensionVote()
+{
+	if (!HasAuthority())
+	{
+		return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	}
+	if (GameplayPhase != EDominoGameplayPhase::SetComplete)
+	{
+		return MakeFailure(EDominoGameFlowFailure::InvalidPhase);
+	}
+
+	ExtensionVoteRules = FDominoExtensionVoteRules{};
+	const FDominoExtensionVoteResult VoteResult = ExtensionVoteRules.BeginVote(MatchState);
+	if (!VoteResult.IsSuccess())
+	{
+		FDominoGameFlowResult Result =
+			MakeFailure(EDominoGameFlowFailure::ExtensionVoteOperationFailed);
+		Result.VoteFailure = VoteResult.Failure;
+		return Result;
+	}
+
+	GameplayPhase = EDominoGameplayPhase::ExtensionVote;
+	RefreshPublicGameState();
+	return MakeSuccess();
+}
+
+FDominoGameFlowResult ADominoGameMode::SubmitExtensionVote(
+	int32 PlayerIndex,
+	EDominoExtensionVote Vote)
+{
+	if (!HasAuthority())
+	{
+		return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	}
+	if (GameplayPhase != EDominoGameplayPhase::ExtensionVote)
+	{
+		return MakeFailure(EDominoGameFlowFailure::InvalidPhase);
+	}
+
+	const FDominoExtensionVoteResult VoteResult =
+		ExtensionVoteRules.SubmitVote(PlayerIndex, Vote);
+	if (!VoteResult.IsSuccess())
+	{
+		FDominoGameFlowResult Result =
+			MakeFailure(EDominoGameFlowFailure::ExtensionVoteOperationFailed);
+		Result.VoteFailure = VoteResult.Failure;
+		return Result;
+	}
+
+	if (ExtensionVoteRules.IsResolved())
+	{
+		return FinalizeExtensionVoteIfResolved();
+	}
+
+	RefreshPublicGameState();
+	return MakeSuccess();
+}
+
+FDominoGameFlowResult ADominoGameMode::ResolveExtensionVoteTimeout()
+{
+	if (!HasAuthority())
+	{
+		return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	}
+	if (GameplayPhase != EDominoGameplayPhase::ExtensionVote)
+	{
+		return MakeFailure(EDominoGameFlowFailure::InvalidPhase);
+	}
+
+	const FDominoExtensionVoteResult VoteResult = ExtensionVoteRules.ResolveOnTimeout();
+	if (!VoteResult.IsSuccess())
+	{
+		FDominoGameFlowResult Result =
+			MakeFailure(EDominoGameFlowFailure::ExtensionVoteOperationFailed);
+		Result.VoteFailure = VoteResult.Failure;
+		return Result;
+	}
+	return FinalizeExtensionVoteIfResolved();
+}
+
+FDominoConnectionResult ADominoGameMode::HandlePlayerDisconnected(int32 PlayerIndex)
+{
+	const FDominoConnectionResult Result = ConnectionRules.DisconnectPlayer(PlayerIndex);
+	if (Result.IsSuccess())
+	{
+		RefreshPublicGameState();
+	}
+	return Result;
+}
+
+FDominoConnectionResult ADominoGameMode::HandlePlayerReconnected(int32 PlayerIndex)
+{
+	const FDominoConnectionResult Result = ConnectionRules.ReconnectPlayer(PlayerIndex);
+	if (Result.IsSuccess())
+	{
+		RefreshPublicGameState();
+	}
+	return Result;
+}
+
+bool ADominoGameMode::ShouldBotActForCurrentTurn(int32 PlayerIndex) const
+{
+	return IsGameplayInputPhase()
+		&& ConnectionRules.ShouldBotAct(PlayerIndex, TurnState.GetCurrentPlayerIndex());
+}
+
+FDominoTurnTimerResult ADominoGameMode::GetCurrentTurnTimerDecision() const
+{
+	if (!IsGameplayInputPhase())
+	{
+		FDominoTurnTimerResult Result;
+		Result.Failure = EDominoTurnTimerFailure::InvalidPlayerIndex;
+		return Result;
+	}
+	return FDominoTurnTimerRules::Evaluate(
+		Board,
+		ServerHands,
+		TurnState.GetCurrentPlayerIndex());
+}
+
+FDominoGameFlowResult ADominoGameMode::ResolvePassTimeout(
+	int32 PlayerIndex,
+	bool bPassTimeoutExpired)
+{
+	if (!HasAuthority())
+	{
+		return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	}
+	if (GameplayPhase != EDominoGameplayPhase::TurnInProgress || Board.IsEmpty())
+	{
+		return MakeFailure(EDominoGameFlowFailure::InvalidPhase);
+	}
+
+	FDominoTurnState NextTurnState = TurnState;
+	const FDominoAutoPassResult AutoPassResult = FDominoAutoPassRules::Execute(
+		NextTurnState,
+		Board,
+		ServerHands,
+		PlayerIndex,
+		bPassTimeoutExpired);
+	if (!AutoPassResult.IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::AutoPassFailed);
+	}
+
+	return CompleteSuccessfulAction(
+		PlayerIndex,
+		false,
+		FDominoBoard(Board),
+		TArray<TArray<FDominoTile>>(ServerHands),
+		MoveTemp(NextTurnState));
+}
+
+FDominoGameFlowResult ADominoGameMode::ResolveMoveTimeout(
+	int32 PlayerIndex,
+	bool bNormalTimeoutExpired,
+	const FRandomStream& RandomStream)
+{
+	if (!HasAuthority())
+	{
+		return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	}
+	if (!IsGameplayInputPhase())
+	{
+		return MakeFailure(EDominoGameFlowFailure::InvalidPhase);
+	}
+
+	if (Board.IsEmpty() && ActiveHandStart.bMandatoryStartingDouble)
+	{
+		if (!bNormalTimeoutExpired || !ServerHands.IsValidIndex(PlayerIndex)
+			|| !ActiveHandStart.RequiredStartingDouble.IsSet())
+		{
+			return MakeFailure(EDominoGameFlowFailure::AutoMoveFailed);
+		}
+		const int32 RequiredIndex = ServerHands[PlayerIndex].IndexOfByKey(
+			ActiveHandStart.RequiredStartingDouble.GetValue());
+		if (RequiredIndex == INDEX_NONE)
+		{
+			return MakeFailure(EDominoGameFlowFailure::MalformedAuthoritativeState);
+		}
+		return TryPlayTile(PlayerIndex, RequiredIndex, EDominoBoardSide::Left);
+	}
+
+	FDominoBoard NextBoard = Board;
+	TArray<TArray<FDominoTile>> NextHands = ServerHands;
+	FDominoTurnState NextTurnState = TurnState;
+	const FDominoAutoMoveResult AutoMoveResult = FDominoAutoMoveRules::Execute(
+		NextTurnState,
+		NextBoard,
+		NextHands,
+		PlayerIndex,
+		bNormalTimeoutExpired,
+		RandomStream);
+	if (!AutoMoveResult.IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::AutoMoveFailed);
+	}
+
+	if (!Board.IsEmpty())
+	{
+		FDominoImmediateLockCandidate Candidate;
+		Candidate.HandTileIndex = AutoMoveResult.SelectedTileIndex;
+		Candidate.Side = AutoMoveResult.SelectedSide;
+		const FDominoImmediateLockMoveResult ImmediateLockResult =
+			FDominoImmediateLockRules::Evaluate(
+				Board, ServerHands, PlayerIndex, Candidate, TieCarryState);
+		if (!ImmediateLockResult.IsSuccess() || !ImmediateLockResult.bCandidateAllowed)
+		{
+			return MakeFailure(EDominoGameFlowFailure::ImmediateLockMoveForbidden);
+		}
+	}
+
+	return CompleteSuccessfulAction(
+		PlayerIndex,
+		Board.IsEmpty(),
+		MoveTemp(NextBoard),
+		MoveTemp(NextHands),
+		MoveTemp(NextTurnState));
+}
+
+EDominoGameplayPhase ADominoGameMode::GetGameplayPhase() const
+{
+	return GameplayPhase;
+}
+
+int32 ADominoGameMode::GetCurrentPlayerIndex() const
+{
+	return TurnState.GetCurrentPlayerIndex();
+}
+
+int32 ADominoGameMode::GetServerHandCount() const
+{
+	return ServerHands.Num();
+}
+
+int32 ADominoGameMode::GetServerHandTileCount(int32 PlayerIndex) const
+{
+	return ServerHands.IsValidIndex(PlayerIndex) ? ServerHands[PlayerIndex].Num() : INDEX_NONE;
+}
+
+int32 ADominoGameMode::GetTotalServerTileCount() const
+{
+	int32 TileCount = Board.GetPlayedTileCount();
+	for (const TArray<FDominoTile>& Hand : ServerHands)
+	{
+		TileCount += Hand.Num();
+	}
+	return TileCount;
+}
+
+const FDominoBoard& ADominoGameMode::GetAuthoritativeBoard() const
+{
+	return Board;
+}
+
+const FDominoSetScoreState& ADominoGameMode::GetAuthoritativeSetScore() const
+{
+	return SetScoreState;
+}
+
+const FDominoMatchState& ADominoGameMode::GetAuthoritativeMatchState() const
+{
+	return MatchState;
+}
+
+const FDominoTieCarryState& ADominoGameMode::GetAuthoritativeTieCarry() const
+{
+	return TieCarryState;
+}
+
+const FDominoHandStartResult& ADominoGameMode::GetActiveHandStart() const
+{
+	return ActiveHandStart;
+}
+
+int32 ADominoGameMode::GetCompletedPhysicalSetCount() const
+{
+	return CompletedPhysicalSetCount;
+}
+
+TOptional<EDominoTeam> ADominoGameMode::GetTeamForPlayer(int32 PlayerIndex)
+{
+	switch (PlayerIndex)
+	{
+	case FDominoLockRules::TeamAFirstPlayer:
+	case FDominoLockRules::TeamASecondPlayer:
+		return EDominoTeam::TeamA;
+	case FDominoLockRules::TeamBFirstPlayer:
+	case FDominoLockRules::TeamBSecondPlayer:
+		return EDominoTeam::TeamB;
+	default:
+		return {};
+	}
+}
+
+int32 ADominoGameMode::GetTeammatePlayer(int32 PlayerIndex)
+{
+	return FDominoConnectionRules::IsValidPlayerIndex(PlayerIndex)
+		? FDominoFirstResponseRules::GetTeammate(PlayerIndex)
+		: INDEX_NONE;
+}
+
+FDominoGameFlowResult ADominoGameMode::StartHand()
+{
+	GameplayPhase = EDominoGameplayPhase::Dealing;
+	const FDominoDealResult DealResult = FDominoDealer::DealStandardSet(DealRandomStream);
+	if (!DealResult.IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::DealFailed);
+	}
+
+	const FDominoHandStartResult HandStart =
+		FDominoHandStartRules::ResolveStart(HandStartState, DealResult.Hands);
+	if (!HandStart.IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::HandStartFailed);
+	}
+
+	FDominoTurnState NewTurnState;
+	if (!NewTurnState.Initialize(HandStart.StartingPlayerIndex).IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::TurnInitializationFailed);
+	}
+
+	ServerHands = DealResult.Hands;
+	Board = FDominoBoard{};
+	TurnState = MoveTemp(NewTurnState);
+	ActiveHandStart = HandStart;
+	GameplayPhase = EDominoGameplayPhase::WaitingForOpeningMove;
+	RefreshPublicGameState();
+	return MakeSuccess();
+}
+
+FDominoGameFlowResult ADominoGameMode::StartPreparedNextSet()
+{
+	SetScoreState.Reset();
+	TieCarryState.Reset();
+	return StartHand();
+}
+
+FDominoGameFlowResult ADominoGameMode::CompleteSuccessfulAction(
+	int32 ActingPlayerIndex,
+	bool bWasOpeningMove,
+	FDominoBoard&& NextBoard,
+	TArray<TArray<FDominoTile>>&& NextHands,
+	FDominoTurnState&& NextTurnState)
+{
+	if (bWasOpeningMove)
+	{
+		const FDominoFirstResponseResult FirstResponse =
+			FDominoFirstResponseRules::Evaluate(
+				NextBoard, NextHands, ActingPlayerIndex, HandStartState);
+		if (!FirstResponse.IsSuccess())
+		{
+			return MakeFailure(EDominoGameFlowFailure::FirstResponseEvaluationFailed);
+		}
+		if (FirstResponse.bSpecialRedealRequired)
+		{
+			HandStartState.PrepareRedeal();
+			return StartHand();
+		}
+	}
+
+	FDominoTieCarryState NextTieCarry = TieCarryState;
+	const FDominoHandOutcome Outcome = FDominoHandOutcomeRules::Resolve(
+		NextBoard,
+		NextHands,
+		ActingPlayerIndex,
+		NextTieCarry);
+	if (!Outcome.IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::HandOutcomeResolutionFailed);
+	}
+
+	FDominoSetScoreState NextSetScore = SetScoreState;
+	if (Outcome.IsFinished())
+	{
+		const FDominoSetScoreApplicationResult ScoreResult =
+			NextSetScore.ApplyHandOutcome(Outcome);
+		if (!ScoreResult.IsSuccess())
+		{
+			return MakeFailure(EDominoGameFlowFailure::SetScoreApplicationFailed);
+		}
+	}
+
+	Board = MoveTemp(NextBoard);
+	ServerHands = MoveTemp(NextHands);
+	TurnState = MoveTemp(NextTurnState);
+	TieCarryState = MoveTemp(NextTieCarry);
+	SetScoreState = MoveTemp(NextSetScore);
+
+	if (Outcome.IsFinished())
+	{
+		return CompleteResolvedHand(Outcome, ActingPlayerIndex);
+	}
+
+	GameplayPhase = EDominoGameplayPhase::TurnInProgress;
+	RefreshPublicGameState();
+	return MakeSuccess();
+}
+
+FDominoGameFlowResult ADominoGameMode::CompleteResolvedHand(
+	const FDominoHandOutcome& Outcome,
+	int32 ActingPlayerIndex)
+{
+	GameplayPhase = EDominoGameplayPhase::ResolvingHand;
+	if (SetScoreState.IsSetComplete())
+	{
+		return CompletePhysicalSet();
+	}
+
+	const int32 NextStartingPlayer =
+		ResolveNextHandStartingPlayer(Outcome, ActingPlayerIndex);
+	if (!FDominoConnectionRules::IsValidPlayerIndex(NextStartingPlayer))
+	{
+		return MakeFailure(EDominoGameFlowFailure::MalformedAuthoritativeState);
+	}
+	HandStartState.PrepareNextHand(NextStartingPlayer);
+	return StartHand();
+}
+
+FDominoGameFlowResult ADominoGameMode::CompletePhysicalSet()
+{
+	const FDominoSetResult SetResult = FDominoSetResultRules::Resolve(SetScoreState);
+	if (!SetResult.IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::SetResultClassificationFailed);
+	}
+	const FDominoMatchApplicationResult MatchResult = MatchState.ApplySetResult(SetResult);
+	if (!MatchResult.IsSuccess())
+	{
+		return MakeFailure(EDominoGameFlowFailure::MatchScoreApplicationFailed);
+	}
+
+	++CompletedPhysicalSetCount;
+	GameplayPhase = EDominoGameplayPhase::SetComplete;
+	if (MatchState.IsMatchComplete())
+	{
+		GameplayPhase = EDominoGameplayPhase::MatchComplete;
+		RefreshPublicGameState();
+		return MakeSuccess();
+	}
+
+	// Exactly one start-cycle advancement per completed physical set, even when
+	// the classified result awards two match wins for a 101-to-0 score.
+	HandStartState.PrepareNewSet();
+	if (FDominoExtensionVoteRules::CanOfferExtension(MatchState))
+	{
+		return BeginExtensionVote();
+	}
+	return StartPreparedNextSet();
+}
+
+FDominoGameFlowResult ADominoGameMode::FinalizeExtensionVoteIfResolved()
+{
+	if (!ExtensionVoteRules.IsResolved())
+	{
+		RefreshPublicGameState();
+		return MakeSuccess();
+	}
+
+	if (ExtensionVoteRules.IsAccepted())
+	{
+		const FDominoExtensionVoteResult ApplyResult =
+			ExtensionVoteRules.ApplyAcceptedExtension(MatchState);
+		if (!ApplyResult.IsSuccess())
+		{
+			FDominoGameFlowResult Result =
+				MakeFailure(EDominoGameFlowFailure::ExtensionVoteOperationFailed);
+			Result.VoteFailure = ApplyResult.Failure;
+			return Result;
+		}
+	}
+
+	return StartPreparedNextSet();
+}
+
+int32 ADominoGameMode::ResolveNextHandStartingPlayer(
+	const FDominoHandOutcome& Outcome,
+	int32 ActingPlayerIndex) const
+{
+	if (Outcome.Type == EDominoHandOutcomeType::NormalWin
+		|| Outcome.Type == EDominoHandOutcomeType::LockedTie)
+	{
+		return ActingPlayerIndex;
+	}
+	if (Outcome.Type != EDominoHandOutcomeType::LockedWin
+		|| !Outcome.WinningTeam.IsSet())
+	{
+		return INDEX_NONE;
+	}
+
+	const TOptional<EDominoTeam> ActingTeam = GetTeamForPlayer(ActingPlayerIndex);
+	return ActingTeam.IsSet() && ActingTeam.GetValue() == Outcome.WinningTeam.GetValue()
+		? ActingPlayerIndex
+		: GetTeammatePlayer(ActingPlayerIndex);
+}
+
+void ADominoGameMode::RefreshPublicGameState()
+{
+	ADominoGameState* PublicState = ResolvePublicGameState();
+	if (!PublicState)
+	{
+		return;
+	}
+
+	PublicState->GameplayPhase = GameplayPhase;
+	PublicState->CurrentPlayerIndex = TurnState.GetCurrentPlayerIndex();
+	PublicState->LeftOpenPip = Board.GetLeftOpenPip();
+	PublicState->RightOpenPip = Board.GetRightOpenPip();
+	PublicState->PlayedTileCount = Board.GetPlayedTileCount();
+	PublicState->TeamASetScore = SetScoreState.GetTeamAScore();
+	PublicState->TeamBSetScore = SetScoreState.GetTeamBScore();
+	PublicState->TeamAMatchWins = MatchState.GetTeamAMatchWins();
+	PublicState->TeamBMatchWins = MatchState.GetTeamBMatchWins();
+	PublicState->MatchTarget = MatchState.GetTargetMatchWins();
+	PublicState->RequiredStartingDoublePip =
+		ActiveHandStart.RequiredStartingDouble.IsSet()
+		? ActiveHandStart.RequiredStartingDouble.GetValue().Left
+		: INDEX_NONE;
+	PublicState->bHandActive = IsGameplayInputPhase();
+	PublicState->bSetComplete = SetScoreState.IsSetComplete();
+	PublicState->bMatchComplete = MatchState.IsMatchComplete();
+	const TOptional<EDominoTeam> PublicWinner = MatchState.GetWinningTeam().IsSet()
+		? MatchState.GetWinningTeam()
+		: SetScoreState.GetWinningTeam();
+	PublicState->WinningTeamIndex = PublicWinner.IsSet()
+		? static_cast<int32>(PublicWinner.GetValue())
+		: INDEX_NONE;
+	PublicState->bExtensionVoteActive = ExtensionVoteRules.IsActive();
+	PublicState->ProposedMatchTarget = ExtensionVoteRules.IsActive()
+		? ExtensionVoteRules.GetProposedTarget()
+		: 0;
+	PublicState->bCurrentPlayerBotControlled = ConnectionRules.ShouldBotAct(
+		TurnState.GetCurrentPlayerIndex(), TurnState.GetCurrentPlayerIndex());
+	PublicState->CurrentTimerMode = EDominoPublicTimerMode::None;
+	PublicState->CurrentTimerDurationSeconds = 0;
+
+	if (IsGameplayInputPhase())
+	{
+		const FDominoTurnTimerResult TimerResult = GetCurrentTurnTimerDecision();
+		if (TimerResult.IsSuccess())
+		{
+			PublicState->CurrentTimerMode = TimerResult.bPassTimerApplies
+				? EDominoPublicTimerMode::Pass
+				: EDominoPublicTimerMode::NormalMove;
+			PublicState->CurrentTimerDurationSeconds = TimerResult.DurationSeconds;
+		}
+	}
+	PublicState->ForceNetUpdate();
+}
+
+ADominoGameState* ADominoGameMode::ResolvePublicGameState() const
+{
+#if WITH_DEV_AUTOMATION_TESTS
+	if (TestGameStateOverride)
+	{
+		return TestGameStateOverride;
+	}
+#endif
+	return Cast<ADominoGameState>(GameState);
+}
+
+FDominoGameFlowResult ADominoGameMode::MakeFailure(
+	EDominoGameFlowFailure Failure,
+	EDominoTurnActionFailure TurnFailure) const
+{
+	FDominoGameFlowResult Result;
+	Result.Failure = Failure;
+	Result.TurnFailure = TurnFailure;
+	return Result;
+}
+
+FDominoGameFlowResult ADominoGameMode::MakeSuccess(bool bStateChanged) const
+{
+	FDominoGameFlowResult Result;
+	Result.bStateChanged = bStateChanged;
+	return Result;
+}
+
+bool ADominoGameMode::IsGameplayInputPhase() const
+{
+	return GameplayPhase == EDominoGameplayPhase::WaitingForOpeningMove
+		|| GameplayPhase == EDominoGameplayPhase::TurnInProgress;
 }
