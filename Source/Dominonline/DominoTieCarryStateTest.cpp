@@ -13,14 +13,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 namespace
 {
-	TArray<TArray<FDominoTile>> MakeFourHands()
+	TArray<TArray<FDominoTile>> MakeFourHands_Tie()
 	{
 		TArray<TArray<FDominoTile>> Hands;
 		Hands.SetNum(FDominoLockRules::PlayerCount);
 		return Hands;
 	}
 
-	FDominoBoard MakeSixEndedBoard()
+	FDominoBoard MakeSixEndedBoard_Tie()
 	{
 		FDominoBoard Board;
 		Board.PlaceFirstTile(FDominoTile(6, 6));
@@ -104,13 +104,13 @@ bool FDominoTieCarryStateTest::RunTest(const FString& Parameters)
 		State.GetPendingTiePoints(), 1);
 
 	State.Reset();
-	TArray<TArray<FDominoTile>> TieHands = MakeFourHands();
+	TArray<TArray<FDominoTile>> TieHands = MakeFourHands_Tie();
 	TieHands[0] = {FDominoTile(5, 5)}; // Team A = 10 + 2
 	TieHands[2] = {FDominoTile(0, 2)};
 	TieHands[1] = {FDominoTile(4, 4)}; // Team B = 8 + 4
 	TieHands[3] = {FDominoTile(1, 3)};
 	const FDominoLockResult TieResult =
-		FDominoLockRules::EvaluateLock(MakeSixEndedBoard(), TieHands);
+		FDominoLockRules::EvaluateLock(MakeSixEndedBoard_Tie(), TieHands);
 	TestTrue(TEXT("Synthetic tied lock evaluates successfully"), TieResult.IsSuccess());
 	TestEqual(TEXT("Synthetic lock produces tie outcome"),
 		TieResult.Outcome, EDominoLockOutcome::Tie);
@@ -119,12 +119,12 @@ bool FDominoTieCarryStateTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Lock tie candidate applies successfully"), LockTieApply.IsSuccess());
 	TestEqual(TEXT("Lock tie candidate becomes pending"), State.GetPendingTiePoints(), 24);
 
-	TArray<TArray<FDominoTile>> WinnerHands = MakeFourHands();
+	TArray<TArray<FDominoTile>> WinnerHands = MakeFourHands_Tie();
 	WinnerHands[0] = {FDominoTile(4, 5)}; // Team A = 9
 	WinnerHands[1] = {FDominoTile(5, 5)}; // Team B = 10 + 1
 	WinnerHands[3] = {FDominoTile(0, 1)};
 	const FDominoLockResult WinnerResult =
-		FDominoLockRules::EvaluateLock(MakeSixEndedBoard(), WinnerHands);
+		FDominoLockRules::EvaluateLock(MakeSixEndedBoard_Tie(), WinnerHands);
 	TestTrue(TEXT("Synthetic non-tied lock evaluates successfully"), WinnerResult.IsSuccess());
 	TestEqual(TEXT("Synthetic non-tied lock has Team A winner"),
 		WinnerResult.Outcome, EDominoLockOutcome::TeamAWins);

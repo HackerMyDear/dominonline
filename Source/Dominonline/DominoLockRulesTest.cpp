@@ -12,14 +12,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 namespace
 {
-	TArray<TArray<FDominoTile>> MakeFourHands()
+	TArray<TArray<FDominoTile>> MakeFourHands_Lock()
 	{
 		TArray<TArray<FDominoTile>> Hands;
 		Hands.SetNum(FDominoLockRules::PlayerCount);
 		return Hands;
 	}
 
-	FDominoBoard MakeSixEndedBoard()
+	FDominoBoard MakeSixEndedBoard_Lock()
 	{
 		FDominoBoard Board;
 		Board.PlaceFirstTile(FDominoTile(6, 6));
@@ -49,7 +49,7 @@ bool FDominoLockRulesTest::RunTest(const FString& Parameters)
 	const FDominoResidualScoreResult EmptyScore = FDominoLockRules::CalculateHandScore({});
 	TestEqual(TEXT("Empty hand scores 0"), EmptyScore.Score, 0);
 
-	TArray<TArray<FDominoTile>> MappingHands = MakeFourHands();
+	TArray<TArray<FDominoTile>> MappingHands = MakeFourHands_Lock();
 	MappingHands[0] = {FDominoTile(0, 1)}; // 1
 	MappingHands[1] = {FDominoTile(0, 2)}; // 2
 	MappingHands[2] = {FDominoTile(1, 2)}; // 3
@@ -63,7 +63,7 @@ bool FDominoLockRulesTest::RunTest(const FString& Parameters)
 
 	FDominoBoard OpenBoard;
 	OpenBoard.PlaceFirstTile(FDominoTile(2, 5));
-	TArray<TArray<FDominoTile>> OpenHands = MakeFourHands();
+	TArray<TArray<FDominoTile>> OpenHands = MakeFourHands_Lock();
 	OpenHands[0] = {FDominoTile(0, 1)};
 	OpenHands[1] = {FDominoTile(3, 4)};
 	OpenHands[2] = {FDominoTile(5, 6)};
@@ -76,11 +76,11 @@ bool FDominoLockRulesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Non-locked board awards no points"), OpenResult.AwardedPoints, 0);
 	TestEqual(TEXT("Non-locked board has no tie candidate"), OpenResult.TiePoolCandidate, 0);
 
-	TArray<TArray<FDominoTile>> AWinsHands = MakeFourHands();
+	TArray<TArray<FDominoTile>> AWinsHands = MakeFourHands_Lock();
 	AWinsHands[0] = {FDominoTile(4, 5)}; // Team A = 9
 	AWinsHands[1] = {FDominoTile(5, 5)}; // Team B = 10 + 1
 	AWinsHands[3] = {FDominoTile(0, 1)};
-	const FDominoBoard AWinsBoard = MakeSixEndedBoard();
+	const FDominoBoard AWinsBoard = MakeSixEndedBoard_Lock();
 	const FDominoLockResult AWinsResult =
 		FDominoLockRules::EvaluateLock(AWinsBoard, AWinsHands);
 	TestTrue(TEXT("No player legal move means board is locked"), AWinsResult.bIsLocked);
@@ -90,11 +90,11 @@ bool FDominoLockRulesTest::RunTest(const FString& Parameters)
 		AWinsResult.Outcome, EDominoLockOutcome::TeamAWins);
 	TestEqual(TEXT("Team A award equals losing Team B score"), AWinsResult.AwardedPoints, 11);
 
-	TArray<TArray<FDominoTile>> BWinsHands = MakeFourHands();
+	TArray<TArray<FDominoTile>> BWinsHands = MakeFourHands_Lock();
 	BWinsHands[0] = {FDominoTile(5, 5)}; // Team A = 10 + 1
 	BWinsHands[2] = {FDominoTile(0, 1)};
 	BWinsHands[1] = {FDominoTile(4, 5)}; // Team B = 9
-	const FDominoBoard BWinsBoard = MakeSixEndedBoard();
+	const FDominoBoard BWinsBoard = MakeSixEndedBoard_Lock();
 	const FDominoLockResult BWinsResult =
 		FDominoLockRules::EvaluateLock(BWinsBoard, BWinsHands);
 	TestEqual(TEXT("Locked Team A residual score is 11"), BWinsResult.TeamAScore, 11);
@@ -103,12 +103,12 @@ bool FDominoLockRulesTest::RunTest(const FString& Parameters)
 		BWinsResult.Outcome, EDominoLockOutcome::TeamBWins);
 	TestEqual(TEXT("Team B award equals losing Team A score"), BWinsResult.AwardedPoints, 11);
 
-	TArray<TArray<FDominoTile>> TieHands = MakeFourHands();
+	TArray<TArray<FDominoTile>> TieHands = MakeFourHands_Lock();
 	TieHands[0] = {FDominoTile(5, 5)}; // Team A = 10 + 2
 	TieHands[2] = {FDominoTile(0, 2)};
 	TieHands[1] = {FDominoTile(4, 4)}; // Team B = 8 + 4
 	TieHands[3] = {FDominoTile(1, 3)};
-	const FDominoBoard TieBoard = MakeSixEndedBoard();
+	const FDominoBoard TieBoard = MakeSixEndedBoard_Lock();
 	const TArray<TArray<FDominoTile>> TieHandsBefore = TieHands;
 	const int32 TieBoardCountBefore = TieBoard.GetPlayedTileCount();
 	const int32 TieLeftBefore = TieBoard.GetLeftOpenPip();
@@ -144,7 +144,7 @@ bool FDominoLockRulesTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Invalid tile hand score fails explicitly"), InvalidHandScore.IsSuccess());
 	TestEqual(TEXT("Invalid tile hand score reports InvalidTile"),
 		InvalidHandScore.Failure, EDominoResidualScoreFailure::InvalidTile);
-	TArray<TArray<FDominoTile>> InvalidHands = MakeFourHands();
+	TArray<TArray<FDominoTile>> InvalidHands = MakeFourHands_Lock();
 	InvalidHands[0] = {InvalidTile};
 	const FDominoLockResult InvalidLockResult =
 		FDominoLockRules::EvaluateLock(TieBoard, InvalidHands);
@@ -154,7 +154,7 @@ bool FDominoLockRulesTest::RunTest(const FString& Parameters)
 
 	FDominoBoard EmptyBoard;
 	const FDominoLockResult EmptyBoardResult =
-		FDominoLockRules::EvaluateLock(EmptyBoard, MakeFourHands());
+		FDominoLockRules::EvaluateLock(EmptyBoard, MakeFourHands_Lock());
 	TestFalse(TEXT("Empty board lock evaluation fails explicitly"), EmptyBoardResult.IsSuccess());
 	TestEqual(TEXT("Empty board reports BoardEmpty"),
 		EmptyBoardResult.Failure, EDominoLockEvaluationFailure::BoardEmpty);

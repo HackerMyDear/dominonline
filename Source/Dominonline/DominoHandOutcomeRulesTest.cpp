@@ -12,14 +12,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 namespace
 {
-	TArray<TArray<FDominoTile>> MakeFourHands()
+	TArray<TArray<FDominoTile>> MakeFourHands_Outcome()
 	{
 		TArray<TArray<FDominoTile>> Hands;
 		Hands.SetNum(FDominoLockRules::PlayerCount);
 		return Hands;
 	}
 
-	FDominoBoard MakeSixEndedBoard()
+	FDominoBoard MakeSixEndedBoard_Outcome()
 	{
 		FDominoBoard Board;
 		Board.PlaceFirstTile(FDominoTile(6, 6));
@@ -28,7 +28,7 @@ namespace
 
 	TArray<TArray<FDominoTile>> MakeNormalWinHands()
 	{
-		TArray<TArray<FDominoTile>> Hands = MakeFourHands();
+		TArray<TArray<FDominoTile>> Hands = MakeFourHands_Outcome();
 		Hands[0] = {};
 		Hands[1] = {FDominoTile(5, 5)}; // Losing Team B: 10
 		Hands[2] = {FDominoTile(3, 3)};
@@ -38,7 +38,7 @@ namespace
 
 	TArray<TArray<FDominoTile>> MakeTeamALockedWinHands()
 	{
-		TArray<TArray<FDominoTile>> Hands = MakeFourHands();
+		TArray<TArray<FDominoTile>> Hands = MakeFourHands_Outcome();
 		Hands[0] = {FDominoTile(4, 5)}; // Team A: 9
 		Hands[1] = {FDominoTile(5, 5)}; // Team B: 10 + 1
 		Hands[2] = {FDominoTile(0, 0), FDominoTile(0, 0)}; // Scores zero
@@ -48,7 +48,7 @@ namespace
 
 	TArray<TArray<FDominoTile>> MakeTeamBLockedWinHands()
 	{
-		TArray<TArray<FDominoTile>> Hands = MakeFourHands();
+		TArray<TArray<FDominoTile>> Hands = MakeFourHands_Outcome();
 		Hands[0] = {FDominoTile(5, 5)}; // Team A: 10 + 1
 		Hands[1] = {FDominoTile(4, 5)}; // Team B: 9
 		Hands[2] = {FDominoTile(0, 1)};
@@ -58,7 +58,7 @@ namespace
 
 	TArray<TArray<FDominoTile>> MakeTieHands24()
 	{
-		TArray<TArray<FDominoTile>> Hands = MakeFourHands();
+		TArray<TArray<FDominoTile>> Hands = MakeFourHands_Outcome();
 		Hands[0] = {FDominoTile(5, 5)}; // Team A: 10 + 2
 		Hands[1] = {FDominoTile(4, 4)}; // Team B: 8 + 4
 		Hands[2] = {FDominoTile(0, 2)};
@@ -68,7 +68,7 @@ namespace
 
 	TArray<TArray<FDominoTile>> MakeTieHands30()
 	{
-		TArray<TArray<FDominoTile>> Hands = MakeFourHands();
+		TArray<TArray<FDominoTile>> Hands = MakeFourHands_Outcome();
 		Hands[0] = {FDominoTile(5, 5)}; // Team A: 10 + 5
 		Hands[1] = {FDominoTile(4, 4)}; // Team B: 8 + 7
 		Hands[2] = {FDominoTile(2, 3)};
@@ -79,7 +79,7 @@ namespace
 
 bool FDominoHandOutcomeRulesTest::RunTest(const FString& Parameters)
 {
-	const FDominoBoard SixBoard = MakeSixEndedBoard();
+	const FDominoBoard SixBoard = MakeSixEndedBoard_Outcome();
 
 	FDominoTieCarryState NoCarry;
 	const FDominoHandOutcome NormalNoCarry = FDominoHandOutcomeRules::Resolve(
@@ -192,7 +192,7 @@ bool FDominoHandOutcomeRulesTest::RunTest(const FString& Parameters)
 
 	FDominoBoard OpenBoard;
 	OpenBoard.PlaceFirstTile(FDominoTile(2, 5));
-	TArray<TArray<FDominoTile>> OpenHands = MakeFourHands();
+	TArray<TArray<FDominoTile>> OpenHands = MakeFourHands_Outcome();
 	OpenHands[0] = {FDominoTile(0, 1)};
 	OpenHands[1] = {FDominoTile(3, 4)};
 	OpenHands[2] = {FDominoTile(5, 6)};
@@ -236,7 +236,7 @@ bool FDominoHandOutcomeRulesTest::RunTest(const FString& Parameters)
 
 	TArray<TArray<FDominoTile>> ImmutableHands = MakeTieHands24();
 	const TArray<TArray<FDominoTile>> HandsBefore = ImmutableHands;
-	FDominoBoard ImmutableBoard = MakeSixEndedBoard();
+	FDominoBoard ImmutableBoard = MakeSixEndedBoard_Outcome();
 	const int32 BoardCountBefore = ImmutableBoard.GetPlayedTileCount();
 	const int32 BoardLeftBefore = ImmutableBoard.GetLeftOpenPip();
 	const int32 BoardRightBefore = ImmutableBoard.GetRightOpenPip();
