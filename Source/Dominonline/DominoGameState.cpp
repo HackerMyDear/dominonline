@@ -2,11 +2,15 @@
 
 #include "DominoGameState.h"
 
+#include "DominoConnectionRules.h"
 #include "Net/UnrealNetwork.h"
 
 ADominoGameState::ADominoGameState()
 {
 	bReplicates = true;
+	PublicSeatHandCounts.Init(0, FDominoConnectionRules::PlayerCount);
+	PublicSeatConnected.Init(false, FDominoConnectionRules::PlayerCount);
+	PublicSeatBotControlled.Init(false, FDominoConnectionRules::PlayerCount);
 }
 
 void ADominoGameState::GetLifetimeReplicatedProps(
@@ -32,6 +36,9 @@ void ADominoGameState::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(ADominoGameState, bExtensionVoteActive);
 	DOREPLIFETIME(ADominoGameState, ProposedMatchTarget);
 	DOREPLIFETIME(ADominoGameState, bCurrentPlayerBotControlled);
+	DOREPLIFETIME(ADominoGameState, PublicSeatHandCounts);
+	DOREPLIFETIME(ADominoGameState, PublicSeatConnected);
+	DOREPLIFETIME(ADominoGameState, PublicSeatBotControlled);
 	DOREPLIFETIME(ADominoGameState, CurrentTimerMode);
 	DOREPLIFETIME(ADominoGameState, CurrentTimerDurationSeconds);
 }

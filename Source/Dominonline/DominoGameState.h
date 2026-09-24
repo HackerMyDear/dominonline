@@ -96,6 +96,15 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Connection")
 	bool bCurrentPlayerBotControlled = false;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Seat")
+	TArray<int32> PublicSeatHandCounts;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Seat")
+	TArray<bool> PublicSeatConnected;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Seat")
+	TArray<bool> PublicSeatBotControlled;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Timer")
 	EDominoPublicTimerMode CurrentTimerMode = EDominoPublicTimerMode::None;
 

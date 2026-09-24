@@ -40,6 +40,7 @@ enum class EDominoGameFlowFailure : uint8
 	TimerEvaluationFailed,
 	AutoPassFailed,
 	AutoMoveFailed,
+	InvalidBoardSide,
 	MalformedAuthoritativeState,
 };
 
@@ -64,6 +65,9 @@ class DOMINONLINE_API ADominoGameMode : public AGameModeBase
 
 public:
 	ADominoGameMode();
+
+	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void Logout(AController* Exiting) override;
 
 	FDominoGameFlowResult StartDominoMatch(
 		int32 InitialMatchTarget,
@@ -93,10 +97,20 @@ public:
 		bool bNormalTimeoutExpired,
 		const FRandomStream& RandomStream);
 
+	FDominoGameFlowResult TryPlayTileForController(
+		APlayerController* RequestingController,
+		int32 HandTileIndex,
+		int32 BoardSide);
+	FDominoGameFlowResult TryPassForController(APlayerController* RequestingController);
+	FDominoGameFlowResult SubmitExtensionVoteForController(
+		APlayerController* RequestingController,
+		EDominoExtensionVote Vote);
+
 	EDominoGameplayPhase GetGameplayPhase() const;
 	int32 GetCurrentPlayerIndex() const;
 	int32 GetServerHandCount() const;
 	int32 GetServerHandTileCount(int32 PlayerIndex) const;
+	bool GetServerHandForSeat(int32 PlayerIndex, TArray<FDominoTile>& OutHand) const;
 	int32 GetTotalServerTileCount() const;
 	const FDominoBoard& GetAuthoritativeBoard() const;
 	const FDominoSetScoreState& GetAuthoritativeSetScore() const;
@@ -106,6 +120,7 @@ public:
 	int32 GetCompletedPhysicalSetCount() const;
 
 	static TOptional<EDominoTeam> GetTeamForPlayer(int32 PlayerIndex);
+	static int32 GetTeamIndexForPlayer(int32 PlayerIndex);
 	static int32 GetTeammatePlayer(int32 PlayerIndex);
 
 private:
@@ -122,6 +137,7 @@ private:
 	TArray<TArray<FDominoTile>> ServerHands;
 	FRandomStream DealRandomStream;
 	int32 CompletedPhysicalSetCount = 0;
+	TMap<TWeakObjectPtr<APlayerController>, int32> ControllerSeats;
 
 	FDominoGameFlowResult StartHand();
 	FDominoGameFlowResult StartPreparedNextSet();
@@ -141,6 +157,13 @@ private:
 		int32 ActingPlayerIndex) const;
 
 	void RefreshPublicGameState();
+	void SyncPlayerStatesFromServerHands();
+	void SyncPlayerStateFromServerHands(class ADominoPlayerState& DominoPlayerState);
+	int32 AssignSeatToController(APlayerController* Controller);
+	int32 ResolveSeatForController(const APlayerController* Controller) const;
+	class ADominoPlayerState* ResolveDominoPlayerState(
+		const APlayerController* Controller) const;
+	bool IsSeatOwnedByConnectedController(int32 PlayerIndex) const;
 	ADominoGameState* ResolvePublicGameState() const;
 	FDominoGameFlowResult MakeFailure(
 		EDominoGameFlowFailure Failure,
@@ -150,6 +173,7 @@ private:
 
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDominoGameFlowTestAccessor;
+	friend struct FDominoReplicationTestAccessor;
 	TObjectPtr<ADominoGameState> TestGameStateOverride;
 #endif
 };

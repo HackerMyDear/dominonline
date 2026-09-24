@@ -1,0 +1,57 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "DominoTile.h"
+#include "GameFramework/PlayerState.h"
+#include "UObject/CoreNetTypes.h"
+#include "DominoPlayerState.generated.h"
+
+/** Per-seat replicated state. Exact hand contents are owner-only. */
+UCLASS()
+class DOMINONLINE_API ADominoPlayerState : public APlayerState
+{
+	GENERATED_BODY()
+
+public:
+	static constexpr ELifetimeCondition PrivateHandReplicationCondition = COND_OwnerOnly;
+
+	ADominoPlayerState();
+
+	virtual void GetLifetimeReplicatedProps(
+		TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UFUNCTION()
+	void OnRep_PrivateHand();
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Seat")
+	int32 SeatIndex = INDEX_NONE;
+
+	/** Team A = 0, Team B = 1, INDEX_NONE while unseated. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Seat")
+	int32 DominoTeamIndex = INDEX_NONE;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Seat")
+	bool bSeatConnected = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Seat")
+	bool bBotControlled = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Hand")
+	int32 PublicHandCount = 0;
+
+	UPROPERTY(ReplicatedUsing = OnRep_PrivateHand, BlueprintReadOnly, Category = "Domino|Hand")
+	TArray<FDominoTile> PrivateHand;
+
+	void SetSeatPublicState(
+		int32 InSeatIndex,
+		int32 InTeamIndex,
+		bool bInSeatConnected,
+		bool bInBotControlled,
+		int32 InPublicHandCount);
+	void SetPrivateHand(const TArray<FDominoTile>& InPrivateHand);
+	void ClearPrivateHand();
+
+	bool HasValidSeat() const;
+};
