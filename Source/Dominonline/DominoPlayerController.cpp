@@ -11,6 +11,20 @@
 #include "Components/InputComponent.h"
 #include "InputCoreTypes.h"
 #include "DominoPlayerState.h"
+#include "DominoGameState.h"
+#include "DominoCharacterPresentation.h"
+
+static EDominoCharacterRole GetRelativeCharacterRole(int32 LocalSeat, int32 OpponentSeat)
+{
+	if (LocalSeat < 0 || LocalSeat > 3 || OpponentSeat < 0 || OpponentSeat > 3 || LocalSeat == OpponentSeat)
+	{
+		return EDominoCharacterRole::Invalid;
+	}
+	if (OpponentSeat == (LocalSeat + 1) % 4) return EDominoCharacterRole::Right;
+	if (OpponentSeat == (LocalSeat + 2) % 4) return EDominoCharacterRole::Across;
+	if (OpponentSeat == (LocalSeat + 3) % 4) return EDominoCharacterRole::Left;
+	return EDominoCharacterRole::Invalid;
+}
 
 ADominoPlayerController::ADominoPlayerController()
 {
@@ -105,6 +119,7 @@ void ADominoPlayerController::Tick(float DeltaTime)
 	if (IsLocalController())
 	{
 		RefreshLocalHandVisuals();
+		UpdateCharacterPresentation();
 	}
 }
 
@@ -164,6 +179,76 @@ void ADominoPlayerController::UpdateLocalHandPresentation()
 			Index,
 			LocalHandVisuals.Num(),
 			Tile->bIsSelected));
+	}
+}
+
+void ADominoPlayerController::UpdateCharacterPresentation()
+{
+	if (!ViewRig) return;
+
+	ADominoPlayerState* PS = GetPlayerState<ADominoPlayerState>();
+	ADominoGameState* GS = GetWorld() ? GetWorld()->GetGameState<ADominoGameState>() : nullptr;
+
+	if (!PS || !PS->HasValidSeat() || !GS)
+	{
+		// Clean up if no longer seated or missing state
+		for (auto& KVP : OpponentCharacters)
+		{
+			if (KVP.Value) KVP.Value->Destroy();
+		}
+		OpponentCharacters.Empty();
+		return;
+	}
+
+	const int32 LocalSeat = PS->SeatIndex;
+	const bool bHiddenMode = (ViewMode == EDominoViewMode::ClassicTable);
+
+	for (int32 i = 0; i < 4; ++i)
+	{
+		if (i == LocalSeat) continue;
+
+		EDominoCharacterRole VisualRole = GetRelativeCharacterRole(LocalSeat, i);
+		if (VisualRole == EDominoCharacterRole::Invalid) continue;
+
+		ADominoCharacterPresentation* CharAct = OpponentCharacters.FindRef(i);
+		if (!CharAct)
+		{
+			CharAct = GetWorld()->SpawnActor<ADominoCharacterPresentation>();
+			OpponentCharacters.Add(i, CharAct);
+		}
+
+		if (CharAct)
+		{
+			CharAct->SetPresentationRole(VisualRole, i);
+
+			const bool bIsBot = GS->PublicSeatBotControlled.IsValidIndex(i) && GS->PublicSeatBotControlled[i];
+			const bool bActiveTurn = (GS->CurrentPlayerIndex == i);
+			CharAct->UpdateState(bIsBot, bActiveTurn);
+
+			CharAct->SetPresentationHidden(bHiddenMode);
+
+			// Map to correct anchor
+			USceneComponent* Anchor = nullptr;
+			switch (VisualRole)
+			{
+			case EDominoCharacterRole::Left: Anchor = ViewRig->LeftOpponentAnchor; break;
+			case EDominoCharacterRole::Across: Anchor = ViewRig->AcrossOpponentAnchor; break;
+			case EDominoCharacterRole::Right: Anchor = ViewRig->RightOpponentAnchor; break;
+			default: break;
+			}
+
+			if (Anchor)
+			{
+				CharAct->SetActorTransform(Anchor->GetComponentTransform());
+				// Face the board center (0,0,0 relative to presentation root, which is BoardFocusAnchor)
+				if (ViewRig->BoardFocusAnchor)
+				{
+					FVector Dir = ViewRig->BoardFocusAnchor->GetComponentLocation() - CharAct->GetActorLocation();
+					Dir.Z = 0;
+					CharAct->SetActorRotation(Dir.Rotation());
+				}
+			}
+		}
 	}
 }
 

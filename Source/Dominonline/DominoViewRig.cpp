@@ -37,7 +37,9 @@ ADominoViewRig::ADominoViewRig()
 	ImmersiveHandAnchor = MakeAnchor(TEXT("ImmersiveHandAnchor"), FVector(-390.f, 0.f, 2.5f));
 	LocalSeatAnchor = MakeAnchor(TEXT("LocalSeatAnchor"), FVector(-680.f, 0.f, 0.f));
 	LeftOpponentAnchor = MakeAnchor(TEXT("LeftOpponentAnchor"), FVector(0.f, -680.f, 0.f));
-	AcrossOpponentAnchor = MakeAnchor(TEXT("AcrossOpponentAnchor"), FVector(680.f, 0.f, 0.f));
+	// The far player sits along the opposite rail's left half. This avoids the
+	// central score panel while keeping the actor visually opposite the local seat.
+	AcrossOpponentAnchor = MakeAnchor(TEXT("AcrossOpponentAnchor"), FVector(440.f, -260.f, 0.f));
 	RightOpponentAnchor = MakeAnchor(TEXT("RightOpponentAnchor"), FVector(0.f, 680.f, 0.f));
 	ApplyViewMode(EDominoViewMode::ClassicTable);
 }

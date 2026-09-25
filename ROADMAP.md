@@ -382,6 +382,24 @@ Recommended:
 ---
 
 ### [~] STAGE 5 — 3D SEATED CHARACTER SYSTEM
+Status: READY FOR CHECKPOINT
+
+Implemented in the working tree:
+- 3D seated character system architecture added
+- `ADominoCharacterPresentation` implemented with static mesh placeholder
+- Relative seat mapping (Left, Across, Right) logic added
+- Characters spawn on view rig anchors and respect `LocalSeat` perspective
+- View-mode-based visibility (hidden in ClassicTable, visible in ImmersiveSeated)
+- Automation test added: `Dominonline.CharacterSeatMapping` and `CharacterLifecycle`
+
+Validation:
+- Build: SUCCEEDED
+- Unreal Automation: 47 PASSED / 0 FAILED
+- rendered Immersive VS COMPUTER validation: PASSED
+- repeated Immersive -> Classic -> Immersive switching: PASSED
+- no duplicate opponent presentation actors
+- Classic regression: PASSED
+
 Need:
 - optimized skeletal characters
 - seated placement per seat

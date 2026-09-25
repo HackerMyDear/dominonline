@@ -4,6 +4,7 @@
 #include "DominoGameState.h"
 #include "DominoPrototypeHUDWidget.h"
 #include "Domino3DPrototype.h"
+#include "DominoCharacterPresentation.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
@@ -140,6 +141,39 @@ namespace
 		FScreenshotRequest::RequestScreenshot(
 			FPaths::Combine(FPaths::ProjectSavedDir(), Filename), true, false);
 	}
+
+	void ValidateRenderedOpponentCharacters(
+		FAutomationTestBase* Test, UWorld* World, bool bExpectedHidden, int32 ExpectedActiveSeat)
+	{
+		TArray<AActor*> Characters;
+		UGameplayStatics::GetAllActorsOfClass(World, ADominoCharacterPresentation::StaticClass(), Characters);
+		Test->TestEqual(TEXT("Rendered view has exactly three opponent characters"), Characters.Num(), 3);
+		TSet<int32> AssignedSeats;
+		TSet<EDominoCharacterRole> Roles;
+		int32 ActiveCharacters = 0;
+		for (AActor* Actor : Characters)
+		{
+			ADominoCharacterPresentation* Character = Cast<ADominoCharacterPresentation>(Actor);
+			if (!Character) continue;
+			AssignedSeats.Add(Character->GetAssignedSeatIndex());
+			Roles.Add(Character->GetRole());
+			Test->TestEqual(TEXT("Character visibility follows the active view"),
+				Character->IsHidden(), bExpectedHidden);
+			if (Character->IsActiveTurn())
+			{
+				++ActiveCharacters;
+				Test->TestEqual(TEXT("Active turn character maps to the current opponent seat"),
+					Character->GetAssignedSeatIndex(), ExpectedActiveSeat);
+			}
+		}
+		Test->TestEqual(TEXT("Rendered characters use three unique opponent seats"), AssignedSeats.Num(), 3);
+		Test->TestFalse(TEXT("Rendered characters never include the local seat"), AssignedSeats.Contains(0));
+		Test->TestTrue(TEXT("Rendered characters include Left"), Roles.Contains(EDominoCharacterRole::Left));
+		Test->TestTrue(TEXT("Rendered characters include Across"), Roles.Contains(EDominoCharacterRole::Across));
+		Test->TestTrue(TEXT("Rendered characters include Right"), Roles.Contains(EDominoCharacterRole::Right));
+		Test->TestEqual(TEXT("Exactly one rendered opponent carries active-turn presentation"),
+			ActiveCharacters, ExpectedActiveSeat == INDEX_NONE ? 0 : 1);
+	}
 }
 
 DEFINE_LATENT_AUTOMATION_COMMAND_TWO_PARAMETER(
@@ -212,6 +246,8 @@ bool FPrepareDominoRenderedValidation::Update()
 			Board->Tick(0.f);
 		}
 	}
+	Controller->Tick(0.f);
+	ValidateRenderedOpponentCharacters(Test, Controller->GetWorld(), true, INDEX_NONE);
 	UGameplayStatics::SetGamePaused(Controller->GetWorld(), true);
 	return true;
 }
@@ -240,6 +276,13 @@ bool FSwitchDominoRenderedValidationView::Update()
 	ADominoPlayerState* PlayerState = Controller->GetPlayerState<ADominoPlayerState>();
 	if (!GameState || !PlayerState) return false;
 
+	if (ExpectedMode == EDominoViewMode::ImmersiveSeated)
+	{
+		GameState->CurrentPlayerIndex = 1;
+		Controller->GetPrototypeHUDWidget()->RefreshFromReplicatedState();
+		Controller->Tick(0.f);
+	}
+
 	const TArray<FDominoPublicBoardTile> BoardBefore = GameState->PublicPlayedTiles;
 	const TArray<FDominoTile> HandBefore = PlayerState->PrivateHand;
 	const int32 CurrentPlayerBefore = GameState->CurrentPlayerIndex;
@@ -247,6 +290,7 @@ bool FSwitchDominoRenderedValidationView::Update()
 	const int32 TeamAScoreBefore = GameState->TeamASetScore;
 	const int32 TeamBScoreBefore = GameState->TeamBSetScore;
 	Controller->ToggleViewMode();
+	Controller->Tick(0.f);
 	Test->TestEqual(TEXT("Rendered view switch reaches expected camera"), Controller->GetViewMode(), ExpectedMode);
 	Test->TestTrue(TEXT("Rendered view switch preserves board"), GameState->PublicPlayedTiles == BoardBefore);
 	Test->TestTrue(TEXT("Rendered view switch preserves local hand"), PlayerState->PrivateHand == HandBefore);
@@ -254,6 +298,9 @@ bool FSwitchDominoRenderedValidationView::Update()
 	Test->TestEqual(TEXT("Rendered view switch preserves timer deadline"), GameState->ServerTimerEndTime, TimerEndBefore);
 	Test->TestEqual(TEXT("Rendered view switch preserves Team A score"), GameState->TeamASetScore, TeamAScoreBefore);
 	Test->TestEqual(TEXT("Rendered view switch preserves Team B score"), GameState->TeamBSetScore, TeamBScoreBefore);
+	ValidateRenderedOpponentCharacters(Test, Controller->GetWorld(),
+		ExpectedMode == EDominoViewMode::ClassicTable,
+		1);
 	return true;
 }
 
@@ -278,6 +325,11 @@ bool FDominoClassicRenderedRuntimeTest::RunTest(const FString& Parameters)
 		this, State, EDominoViewMode::ClassicTable));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ClassicReturnValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FSwitchDominoRenderedValidationView(
+		this, State, EDominoViewMode::ImmersiveSeated));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ImmersiveReturnValidation.png")));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
 	return true;
 }

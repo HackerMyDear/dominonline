@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "DominoViewRig.h"
+#include "DominoCharacterPresentation.h"
 #include "GameFramework/PlayerController.h"
 #include "DominoPlayerController.generated.h"
 
@@ -82,6 +83,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<class ADominoBoardVisualizer> BoardVisualizer;
 
+	/** Character presentation actors mapped by their opponent absolute seat index. */
+	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<ADominoCharacterPresentation>> OpponentCharacters;
+
 	/** Local presentation only: never replicated and never sent to GameMode. */
 	UPROPERTY(Transient)
 	EDominoViewMode ViewMode = EDominoViewMode::ClassicTable;
@@ -92,6 +97,7 @@ private:
 	int32 LastRenderedHandCount = -1;
 	void RefreshLocalHandVisuals();
 	void UpdateLocalHandPresentation();
+	void UpdateCharacterPresentation();
 
 	FString LatestActionFeedback;
 	int32 ActionFeedbackRevision = 0;
@@ -109,5 +115,6 @@ private:
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDomino3DPrototypeTestAccessor;
 	friend struct FDominoViewModeTestAccessor;
+	friend struct FDominoCharacterPresentationTestAccessor;
 #endif
 };
