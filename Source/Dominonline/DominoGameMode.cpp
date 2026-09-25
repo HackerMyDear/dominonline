@@ -16,6 +16,8 @@ ADominoGameMode::ADominoGameMode()
 	GameStateClass = ADominoGameState::StaticClass();
 	PlayerControllerClass = ADominoPlayerController::StaticClass();
 	PlayerStateClass = ADominoPlayerState::StaticClass();
+	// The prototype controller supplies its own camera and has no pawn-driven gameplay.
+	DefaultPawnClass = nullptr;
 }
 
 void ADominoGameMode::PostLogin(APlayerController* NewPlayer)
