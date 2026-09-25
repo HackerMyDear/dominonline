@@ -118,8 +118,16 @@ Validation:
 - 43 PASSED / 0 FAILED
 - rendered VS COMPUTER board validation PASSED
 
+### [x] Dual gameplay view architecture
+Safe commit:
+`5e611ac - feat: add dual gameplay view architecture`
+
+Validation:
+- Build SUCCEEDED
+- 44 PASSED / 0 FAILED
+
 Current Safe Baseline:
-`34989a8 - docs: sync current safe baseline`
+`5e611ac - feat: add dual gameplay view architecture`
 
 ---
 
@@ -244,8 +252,8 @@ Do NOT start Visual Quality until Board Layout is committed.
 
 ## 7. FUTURE ROADMAP
 
-### [ ] STAGE 3 — FINAL CLASSIC TABLE VIEW VISUAL SYSTEM
-Next development stage after the Dual Gameplay View architecture checkpoint.
+### [~] STAGE 3 — FINAL CLASSIC TABLE VIEW VISUAL SYSTEM
+Active development stage after the Dual Gameplay View architecture checkpoint.
 Goal:
 - proper domino mesh
 - real pip layout
@@ -260,9 +268,12 @@ Recommended:
 
 ---
 
-### [~] STAGE 4 — DUAL GAMEPLAY VIEW ARCHITECTURE
+### [x] STAGE 4 — DUAL GAMEPLAY VIEW ARCHITECTURE
 
-Status: `READY FOR CHECKPOINT` (not committed)
+Status: `[x] COMPLETED`
+
+Safe committed baseline:
+`5e611ac - feat: add dual gameplay view architecture`
 
 Implemented in the working tree:
 - local-only `EDominoViewMode` with `ClassicTable` and `ImmersiveSeated`
@@ -525,7 +536,7 @@ If a future task seriously breaks the project:
 2. Inspect whether there is valuable uncommitted work.
 
 3. Last known safe committed baseline currently:
-   `34989a8 - docs: sync current safe baseline`
+   `5e611ac - feat: add dual gameplay view architecture`
 
 4. If intentional board-layout work is no longer needed and a full rollback is explicitly approved:
    `git reset --hard 4d37afa`
