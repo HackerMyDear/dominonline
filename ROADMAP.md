@@ -97,7 +97,7 @@ Validation:
 - `DefaultPawn_0` removed from runtime
 
 ### [x] VS COMPUTER prototype mode
-Current Safe Baseline:
+Safe commit:
 `4d37afa - feat: add vs computer prototype mode`
 
 Validation:
@@ -108,6 +108,18 @@ Validation:
 - Bot turns advance
 - Table/camera/HUD visible
 - Working tree was clean at checkpoint
+
+### [x] Deterministic domino board layout
+Safe commit:
+`06694d7 - feat: add deterministic domino board layout`
+
+Validation:
+- Build SUCCEEDED
+- 43 PASSED / 0 FAILED
+- rendered VS COMPUTER board validation PASSED
+
+Current Safe Baseline:
+`514a0ef - docs: update roadmap after board layout checkpoint`
 
 ---
 
