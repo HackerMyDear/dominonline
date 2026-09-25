@@ -119,7 +119,7 @@ Validation:
 - rendered VS COMPUTER board validation PASSED
 
 Current Safe Baseline:
-`514a0ef - docs: update roadmap after board layout checkpoint`
+`34989a8 - docs: sync current safe baseline`
 
 ---
 
@@ -244,8 +244,8 @@ Do NOT start Visual Quality until Board Layout is committed.
 
 ## 7. FUTURE ROADMAP
 
-### [ ] STAGE 3 — VISUAL QUALITY
-Planned after the Dual Gameplay View architecture foundation.
+### [ ] STAGE 3 — FINAL CLASSIC TABLE VIEW VISUAL SYSTEM
+Next development stage after the Dual Gameplay View architecture checkpoint.
 Goal:
 - proper domino mesh
 - real pip layout
@@ -261,6 +261,37 @@ Recommended:
 ---
 
 ### [~] STAGE 4 — DUAL GAMEPLAY VIEW ARCHITECTURE
+
+Status: `READY FOR CHECKPOINT` (not committed)
+
+Implemented in the working tree:
+- local-only `EDominoViewMode` with `ClassicTable` and `ImmersiveSeated`
+- one shared authoritative gameplay backend; no GameMode/GameState/rules fork
+- controller-owned local presentation choice, intentionally not replicated
+- switchable camera rig with classic and seated prototype cameras
+- stable board, hand, seat, opponent, and seated-look pivot anchors
+- shared hand state rendered through mode-specific presentation transforms
+- runtime switching through the temporary HUD button or the `V` key
+- Blueprint-callable view selection seam for future settings/menu integration
+- one new architecture automation test covering default/alternate modes,
+  ownership, anchors, hand/board/timer/turn/score preservation, and switch-back
+
+Validation:
+- Build: SUCCEEDED (`DominonlineEditor Win64 Development`)
+- Unreal Automation: 44 PASSED / 0 FAILED
+- previous 43 tests preserved; `Dominonline.DominoViewMode` added and PASSED
+- rendered runtime launched `/Game/Maps/GAME` and created the local HUD
+- automated Windows UI capture could not enumerate the Unreal window, so a
+  complete visual A/B inspection of both camera modes remains a checkpoint review item
+- `git diff --check`: required before handoff
+
+Visual references used for direction only (no final art implemented):
+- Classic View
+- Immersive View
+- Main Menu
+
+Next stage:
+`Final Classic Table View visual system`
 
 Final game should have TWO gameplay presentation modes using ONE shared gameplay backend.
 
@@ -451,7 +482,7 @@ Recommended:
 
 ## 8. FINAL VISUAL DIRECTION
 
-Two reference concepts have been created:
+Three visual reference concepts have been created:
 
 1. Classic Table gameplay:
 - premium green/gold UI
@@ -494,7 +525,7 @@ If a future task seriously breaks the project:
 2. Inspect whether there is valuable uncommitted work.
 
 3. Last known safe committed baseline currently:
-   `4d37afa - feat: add vs computer prototype mode`
+   `34989a8 - docs: sync current safe baseline`
 
 4. If intentional board-layout work is no longer needed and a full rollback is explicitly approved:
    `git reset --hard 4d37afa`

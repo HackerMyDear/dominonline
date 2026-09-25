@@ -155,6 +155,15 @@ void UDominoPrototypeHUDWidget::NativeTick(
 
 void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 {
+	if (ViewModeButton && OwningDominoController)
+	{
+		if (UTextBlock* Label = Cast<UTextBlock>(ViewModeButton->GetContent()))
+		{
+			Label->SetText(FText::FromString(
+				OwningDominoController->GetViewMode() == EDominoViewMode::ClassicTable
+					? TEXT("Seated View") : TEXT("Table View")));
+		}
+	}
 	// ---- Resolve live pointers ----
 	if (OwningDominoController)
 	{
@@ -797,6 +806,14 @@ void UDominoPrototypeHUDWidget::BuildWidgetTree()
 		this, &UDominoPrototypeHUDWidget::HandleStartMatchClicked);
 	VsComputerButton->OnClicked.AddDynamic(
 		this, &UDominoPrototypeHUDWidget::HandleVsComputerClicked);
+	// Keep this control inside the HUD's narrow hit-test region, even when the
+	// gameplay action row extends visually beyond it.
+	UHorizontalBox* ViewRow = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("ViewModeRow"));
+	Content->AddChildToVerticalBox(ViewRow);
+	ViewModeButton = AddButton(ViewRow, TEXT("ViewMode"), TEXT("Seated View"));
+	ViewModeButton->OnClicked.AddDynamic(
+		this, &UDominoPrototypeHUDWidget::HandleViewModeClicked);
 
 	AddHRule();
 
@@ -935,6 +952,17 @@ bool UDominoPrototypeHUDWidget::RequestVsComputer()
 	}
 	LastRoutedAction = EDominoPrototypeHUDAction::VsComputer;
 	OwningDominoController->RequestStartVsComputerFromHUD(3);
+	return true;
+}
+
+bool UDominoPrototypeHUDWidget::RequestToggleView()
+{
+	if (!OwningDominoController || !OwningDominoController->IsLocalController())
+	{
+		return false;
+	}
+	OwningDominoController->ToggleViewMode();
+	RefreshFromReplicatedState();
 	return true;
 }
 
@@ -1167,4 +1195,9 @@ void UDominoPrototypeHUDWidget::HandleStartMatchClicked()
 void UDominoPrototypeHUDWidget::HandleVsComputerClicked()
 {
 	RequestVsComputer();
+}
+
+void UDominoPrototypeHUDWidget::HandleViewModeClicked()
+{
+	RequestToggleView();
 }

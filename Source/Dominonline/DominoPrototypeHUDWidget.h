@@ -78,6 +78,7 @@ public:
 	bool RequestVoteNo();
 	bool RequestStartMatch();
 	bool RequestVsComputer();
+	bool RequestToggleView();
 
 	void SetFeedbackText(const FString& Message, bool bSuccess = false);
 
@@ -200,6 +201,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> VsComputerButton;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> ViewModeButton;
+
 	// --- Cached state ---
 
 	TArray<FDominoTile> DisplayedPrivateHand;
@@ -254,4 +258,7 @@ private:
 
 	UFUNCTION()
 	void HandleVsComputerClicked();
+
+	UFUNCTION()
+	void HandleViewModeClicked();
 };

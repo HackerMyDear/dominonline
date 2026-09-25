@@ -6,9 +6,10 @@
 #include "DominoPrototypeHUDWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "Domino3DPrototype.h"
-#include "Camera/CameraActor.h"
 #include "Engine/PointLight.h"
 #include "Components/PointLightComponent.h"
+#include "Components/InputComponent.h"
+#include "InputCoreTypes.h"
 #include "DominoPlayerState.h"
 
 ADominoPlayerController::ADominoPlayerController()
@@ -20,6 +21,15 @@ ADominoPlayerController::ADominoPlayerController()
 	PrototypeHUDWidgetClass = UDominoPrototypeHUDWidget::StaticClass();
 }
 
+void ADominoPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+	if (InputComponent)
+	{
+		InputComponent->BindKey(EKeys::V, IE_Pressed, this, &ADominoPlayerController::ToggleViewMode);
+	}
+}
+
 void ADominoPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
@@ -29,10 +39,11 @@ void ADominoPlayerController::BeginPlay()
 		return;
 	}
 
-	ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(FVector(-100.0f, -150.0f, 900.0f), FRotator(-75.0f, 0.0f, 0.0f));
-	if (Cam)
+	ViewRig = GetWorld()->SpawnActor<ADominoViewRig>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (ViewRig)
 	{
-		SetViewTarget(Cam);
+		ViewRig->ApplyViewMode(ViewMode);
+		SetViewTarget(ViewRig);
 	}
 
 	BoardVisualizer = GetWorld()->SpawnActor<ADominoBoardVisualizer>(FVector::ZeroVector, FRotator::ZeroRotator);
@@ -66,6 +77,26 @@ void ADominoPlayerController::BeginPlay()
 	}
 }
 
+void ADominoPlayerController::SetViewMode(EDominoViewMode NewMode)
+{
+	if (NewMode != EDominoViewMode::ClassicTable && NewMode != EDominoViewMode::ImmersiveSeated)
+	{
+		return;
+	}
+	ViewMode = NewMode;
+	if (ViewRig)
+	{
+		ViewRig->ApplyViewMode(NewMode);
+	}
+	UpdateLocalHandPresentation();
+}
+
+void ADominoPlayerController::ToggleViewMode()
+{
+	SetViewMode(ViewMode == EDominoViewMode::ClassicTable
+		? EDominoViewMode::ImmersiveSeated : EDominoViewMode::ClassicTable);
+}
+
 void ADominoPlayerController::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -91,11 +122,9 @@ void ADominoPlayerController::RefreshLocalHandVisuals()
 			ADominoTileActor* NewTile = GetWorld()->SpawnActor<ADominoTileActor>();
 			NewTile->SetPips(PS->PrivateHand[i].Left, PS->PrivateHand[i].Right);
 			NewTile->HandIndex = i;
-			float YPos = (i - (PS->PrivateHand.Num() / 2.0f)) * 45.0f;
-			NewTile->SetActorLocation(FVector(-250.0f, YPos, 350.0f));
-			NewTile->SetActorRotation(FRotator(45.0f, 0.0f, 0.0f));
 			LocalHandVisuals.Add(NewTile);
 		}
+		UpdateLocalHandPresentation();
 	}
 
 	int32 SelectedIndex = INDEX_NONE;
@@ -110,6 +139,25 @@ void ADominoPlayerController::RefreshLocalHandVisuals()
 		{
 			LocalHandVisuals[i]->SetSelected(i == SelectedIndex);
 		}
+	}
+}
+
+void ADominoPlayerController::UpdateLocalHandPresentation()
+{
+	if (!ViewRig)
+	{
+		return;
+	}
+
+	for (int32 Index = 0; Index < LocalHandVisuals.Num(); ++Index)
+	{
+		ADominoTileActor* Tile = LocalHandVisuals[Index];
+		if (!IsValid(Tile)) continue;
+		Tile->SetActorTransform(ViewRig->GetHandTileTransform(
+			ViewMode,
+			Index,
+			LocalHandVisuals.Num(),
+			Tile->bIsSelected));
 	}
 }
 

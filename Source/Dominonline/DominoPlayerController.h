@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "DominoViewRig.h"
 #include "GameFramework/PlayerController.h"
 #include "DominoPlayerController.generated.h"
 
@@ -18,6 +19,7 @@ public:
 	ADominoPlayerController();
 
 	virtual void BeginPlay() override;
+	virtual void SetupInputComponent() override;
 
 	UFUNCTION(Server, Reliable)
 	void ServerRequestPlayTile(int32 HandTileIndex, int32 BoardSide);
@@ -52,6 +54,17 @@ public:
 	int32 GetLastHUDHandTileIndex() const;
 	int32 GetLastHUDBoardSide() const;
 	int32 GetLastHUDVote() const;
+	UFUNCTION(BlueprintPure, Category = "Domino|Presentation")
+	EDominoViewMode GetViewMode() const { return ViewMode; }
+
+	UFUNCTION(BlueprintCallable, Category = "Domino|Presentation")
+	void SetViewMode(EDominoViewMode NewMode);
+
+	UFUNCTION(BlueprintCallable, Category = "Domino|Presentation")
+	void ToggleViewMode();
+
+	UFUNCTION(BlueprintPure, Category = "Domino|Presentation")
+	ADominoViewRig* GetViewRig() const { return ViewRig; }
 
 	virtual void Tick(float DeltaTime) override;
 
@@ -69,8 +82,16 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<class ADominoBoardVisualizer> BoardVisualizer;
 
+	/** Local presentation only: never replicated and never sent to GameMode. */
+	UPROPERTY(Transient)
+	EDominoViewMode ViewMode = EDominoViewMode::ClassicTable;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ADominoViewRig> ViewRig;
+
 	int32 LastRenderedHandCount = -1;
 	void RefreshLocalHandVisuals();
+	void UpdateLocalHandPresentation();
 
 	FString LatestActionFeedback;
 	int32 ActionFeedbackRevision = 0;
@@ -87,5 +108,6 @@ private:
 
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDomino3DPrototypeTestAccessor;
+	friend struct FDominoViewModeTestAccessor;
 #endif
 };
