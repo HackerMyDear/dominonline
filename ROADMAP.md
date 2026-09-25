@@ -150,8 +150,24 @@ Validation:
 - duplicate actor test PASS
 - Classic regression PASS
 
+### [x] Immersive seated camera + left/right look
+Safe commit:
+`3e98140 - feat: add immersive seated camera look controls`
+
+Validation:
+- Build SUCCEEDED
+- 47 PASSED / 0 FAILED
+- Forward framing PASS
+- A / LeftArrow PASS
+- D / RightArrow PASS
+- R recenter PASS
+- MiddleMouse recenter PASS
+- yaw clamp PASS
+- Classic regression PASS
+- duplicate actor validation PASS
+
 Current Safe Baseline:
-`d3ad950 - feat: add seated opponent character presentation`
+`3e98140 - feat: add immersive seated camera look controls`
 
 ---
 
@@ -428,8 +444,9 @@ Avoid overly heavy character solution if Android is a target.
 
 ---
 
-### [~] STAGE 6 — IMMERSIVE SEATED CAMERA + LEFT/RIGHT LOOK
-Status: `[~] READY FOR CHECKPOINT`
+### [x] STAGE 6 — IMMERSIVE SEATED CAMERA + LEFT/RIGHT LOOK
+Status: [x] COMPLETED
+Implementation commit: `3e98140 - feat: add immersive seated camera look controls`
 
 Implemented in the working tree:
 - seated viewpoint adjusted to realistic human eye-level and pitch
@@ -441,28 +458,21 @@ Implemented in the working tree:
 - zero-replication local input system
 - ImmersiveLook input clamp and recenter logic tested in ClassicRenderedRuntime suite
 
-Validation so far:
+Validation:
 - Build: SUCCEEDED
-- Unreal Automation: 47 PASSED / 0 FAILED
-- rendered VS COMPUTER ClassicTable validation PASSED
-- rendered ImmersiveSeated regression PASSED
-- left/right limit clamp PASSED
-- Classic -> Immersive -> Classic validation PASSED
-- real PIE A/Left input PASS
-- real PIE D/Right input PASS
-- real PIE R recenter PASS
-- real PIE Middle Mouse recenter PASS
-- real PIE left/right clamp observed PASS (exact +/-65 limit covered by automation)
-- real PIE Classic A/D/Left/Right isolation PASS
-- real PIE Classic -> Immersive return and gameplay continuity PASS
-- forward immersive framing PASS
-
-Recommended:
-- GPT-6 Luna — High
+- 47 PASSED / 0 FAILED
+- Forward framing PASS
+- A / LeftArrow PASS
+- D / RightArrow PASS
+- R recenter PASS
+- MiddleMouse recenter PASS
+- yaw clamp PASS
+- Classic regression PASS
+- duplicate actor validation PASS
 
 ---
 
-### [ ] STAGE 7 — CAFÉ ENVIRONMENT
+### [~] STAGE 7 — CAFÉ ENVIRONMENT AND PRESENTATION
 Target vibe:
 - Azerbaijani tea-house / café
 - wood
@@ -626,7 +636,7 @@ If a future task seriously breaks the project:
 2. Inspect whether there is valuable uncommitted work.
 
 3. Last known safe committed baseline currently:
-   `d3ad950 - feat: add seated opponent character presentation`
+   `3e98140 - feat: add immersive seated camera look controls`
 
 4. If intentional board-layout work is no longer needed and a full rollback is explicitly approved:
    `git reset --hard 4d37afa`
