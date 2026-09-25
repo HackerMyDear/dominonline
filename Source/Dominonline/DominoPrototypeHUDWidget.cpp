@@ -7,10 +7,12 @@
 #include "DominoPlayerController.h"
 #include "DominoPlayerState.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/VerticalBoxSlot.h"
-#include "Components/ScrollBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 
@@ -322,20 +324,21 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 				? DisplayedPublicHandCounts[SeatIdx]
 				: 0;
 			const bool bIsLocalSeat = (SeatIdx == LocalSeat);
+			FString SeatPanelLine;
 
 			if (bBot)
 			{
-				SeatSummaryText += FString::Printf(
+				SeatPanelLine = FString::Printf(
 					TEXT("Seat %d | Team %s | BOT | Tiles %d%s%s"),
 					SeatIdx,
 					TeamIndex == 0 ? TEXT("A") : TEXT("B"),
 					PublicCount,
 					bOccupied ? TEXT("") : TEXT(" (disconnected seat)"),
-					SeatIdx < 3 ? TEXT("\n") : TEXT(""));
+					TEXT(""));
 			}
 			else
 			{
-				SeatSummaryText += FString::Printf(
+				SeatPanelLine = FString::Printf(
 					TEXT("Seat %d | Team %s | %s | %s | Human | Tiles %d%s%s"),
 					SeatIdx,
 					TeamIndex == 0 ? TEXT("A") : TEXT("B"),
@@ -343,7 +346,27 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 					bConnected ? TEXT("Connected") : TEXT("Disconnected"),
 					PublicCount,
 					bIsLocalSeat ? TEXT(" [You]") : TEXT(""),
-					SeatIdx < 3 ? TEXT("\n") : TEXT(""));
+					TEXT(""));
+			}
+
+			SeatSummaryText += SeatPanelLine;
+			if (SeatIdx < 3) SeatSummaryText += TEXT("\n");
+			if (SeatPanelTextBlocks.IsValidIndex(SeatIdx) && SeatPanelTextBlocks[SeatIdx])
+			{
+				SeatPanelTextBlocks[SeatIdx]->SetText(FText::FromString(SeatPanelLine));
+				SeatPanelTextBlocks[SeatIdx]->SetColorAndOpacity(FSlateColor(
+					SeatIdx == DominoGameState->CurrentPlayerIndex
+						? FLinearColor(0.35f, 1.f, 0.45f, 1.f)
+						: FLinearColor(0.96f, 0.90f, 0.73f, 1.f)));
+			}
+			if (SeatPanelBorders.IsValidIndex(SeatIdx) && SeatPanelBorders[SeatIdx])
+			{
+				SeatPanelBorders[SeatIdx]->SetBrushColor(
+					SeatIdx == DominoGameState->CurrentPlayerIndex
+						? FLinearColor(0.12f, 0.95f, 0.30f, 1.f)
+						: (TeamIndex == 0
+							? FLinearColor(0.10f, 0.48f, 0.78f, 1.f)
+							: FLinearColor(0.72f, 0.16f, 0.12f, 1.f)));
 			}
 		}
 
@@ -513,6 +536,12 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 				? ESlateVisibility::Visible
 				: ESlateVisibility::Collapsed);
 		}
+		if (VoteContainerBorder)
+		{
+			VoteContainerBorder->SetVisibility(bVotePanelVisible
+				? ESlateVisibility::Visible
+				: ESlateVisibility::Collapsed);
+		}
 		if (VotePromptTextBlock)
 		{
 			VotePromptTextBlock->SetText(FText::FromString(FString::Printf(
@@ -594,6 +623,10 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		if (VotePanel)
 		{
 			VotePanel->SetVisibility(ESlateVisibility::Collapsed);
+		}
+		if (VoteContainerBorder)
+		{
+			VoteContainerBorder->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
 
@@ -689,167 +722,224 @@ void UDominoPrototypeHUDWidget::RebuildHandButtons()
 
 void UDominoPrototypeHUDWidget::BuildWidgetTree()
 {
-	UScrollBox* RootScroll = WidgetTree->ConstructWidget<UScrollBox>(
-		UScrollBox::StaticClass(), TEXT("PrototypeHUDRoot"));
-	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>(
-		UVerticalBox::StaticClass(), TEXT("PrototypeHUDContent"));
-	RootScroll->AddChild(Content);
-	WidgetTree->RootWidget = RootScroll;
+	BuildClassicWidgetTree();
+}
 
-	// Helper to add a labelled text block to the vertical layout.
-	auto AddText = [this, Content](const FName Name, FLinearColor Color = FLinearColor::White) -> UTextBlock*
+void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
+{
+	const FLinearColor DeepGreen(0.008f, 0.055f, 0.035f, 0.94f);
+	const FLinearColor PanelGreen(0.012f, 0.095f, 0.060f, 0.94f);
+	const FLinearColor Gold(0.72f, 0.43f, 0.10f, 1.f);
+	const FLinearColor Ivory(0.96f, 0.90f, 0.73f, 1.f);
+	const FLinearColor Muted(0.72f, 0.75f, 0.68f, 1.f);
+
+	UCanvasPanel* RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(
+		UCanvasPanel::StaticClass(), TEXT("ClassicHUDRoot"));
+	WidgetTree->RootWidget = RootCanvas;
+
+	auto AddPanel = [this, RootCanvas, DeepGreen, Gold](
+		const FName Name, const FAnchors& Anchors, const FVector2D& Alignment,
+		const FVector2D& Position, const FVector2D& Size, UBorder*& OutBorder,
+		const FLinearColor& FillColor) -> UVerticalBox*
 	{
-		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(
-			UTextBlock::StaticClass(), Name);
+		OutBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
+		OutBorder->SetBrushColor(Gold);
+		OutBorder->SetPadding(FMargin(2.f));
+		UCanvasPanelSlot* CanvasSlot = RootCanvas->AddChildToCanvas(OutBorder);
+		CanvasSlot->SetAnchors(Anchors);
+		CanvasSlot->SetAlignment(Alignment);
+		CanvasSlot->SetPosition(Position);
+		CanvasSlot->SetSize(Size);
+
+		UBorder* Inner = WidgetTree->ConstructWidget<UBorder>(
+			UBorder::StaticClass(), *FString::Printf(TEXT("%s_Inner"), *Name.ToString()));
+		Inner->SetBrushColor(FillColor);
+		Inner->SetPadding(FMargin(10.f, 7.f));
+		OutBorder->SetContent(Inner);
+
+		UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>(
+			UVerticalBox::StaticClass(), *FString::Printf(TEXT("%s_Content"), *Name.ToString()));
+		Inner->SetContent(Content);
+		return Content;
+	};
+
+	auto AddText = [this, Ivory](UVerticalBox* Parent, const FName Name,
+		int32 Size, const FLinearColor& Color, ETextJustify::Type Justification = ETextJustify::Left)
+	{
+		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
 		Text->SetColorAndOpacity(FSlateColor(Color));
 		Text->SetAutoWrapText(true);
-		Content->AddChildToVerticalBox(Text)->SetPadding(FMargin(8.0f, 3.0f));
+		Text->SetJustification(Justification);
+		FSlateFontInfo Font = Text->GetFont();
+		Font.Size = Size;
+		Text->SetFont(Font);
+		Parent->AddChildToVerticalBox(Text)->SetPadding(FMargin(3.f, 1.f));
 		return Text;
 	};
 
-	auto AddHRule = [this, Content]()
+	auto AddButton = [this, Ivory, Gold](UHorizontalBox* Row, const FName Name, const TCHAR* Label)
 	{
-		// A short spacer text block to visually separate sections.
-		UTextBlock* Spacer = WidgetTree->ConstructWidget<UTextBlock>();
-		Spacer->SetText(FText::FromString(TEXT("─────────────────────")));
-		Spacer->SetColorAndOpacity(FSlateColor(FLinearColor(0.3f, 0.3f, 0.3f, 1.0f)));
-		Content->AddChildToVerticalBox(Spacer);
-	};
-
-	auto AddButton = [this](UHorizontalBox* Row, const FName Name, const TCHAR* Label)
-		-> UButton*
-	{
-		UButton* Button = WidgetTree->ConstructWidget<UButton>(
-			UButton::StaticClass(), Name);
+		UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+		Button->SetBackgroundColor(FLinearColor(0.025f, 0.22f, 0.13f, 1.f));
 		UTextBlock* ButtonLabel = WidgetTree->ConstructWidget<UTextBlock>();
 		ButtonLabel->SetText(FText::FromString(Label));
-		ButtonLabel->SetColorAndOpacity(FSlateColor(FLinearColor::Black));
+		ButtonLabel->SetColorAndOpacity(FSlateColor(Ivory));
+		ButtonLabel->SetJustification(ETextJustify::Center);
+		FSlateFontInfo Font = ButtonLabel->GetFont();
+		Font.Size = 17;
+		ButtonLabel->SetFont(Font);
 		Button->SetContent(ButtonLabel);
-		UHorizontalBoxSlot* ButtonSlot = Row->AddChildToHorizontalBox(Button);
-		if (ButtonSlot)
-		{
-			ButtonSlot->SetPadding(FMargin(4.0f, 2.0f));
-		}
+		UHorizontalBoxSlot* Slot = Row->AddChildToHorizontalBox(Button);
+		Slot->SetPadding(FMargin(5.f, 3.f));
+		Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		return Button;
 	};
 
-	// Turn indicator (big, prominent).
-	TurnIndicatorTextBlock = AddText(TEXT("TurnIndicator"),
-		FLinearColor(0.85f, 0.85f, 0.85f, 1.0f));
-	FSlateFontInfo TurnFont = TurnIndicatorTextBlock->GetFont();
-	TurnFont.Size = 24;
-	TurnIndicatorTextBlock->SetFont(TurnFont);
+	UBorder* TitleBorder = nullptr;
+	UVerticalBox* TitlePanel = AddPanel(TEXT("BrandPanel"), FAnchors(0.f, 0.f),
+		FVector2D::ZeroVector, FVector2D(20.f, 18.f), FVector2D(270.f, 66.f),
+		TitleBorder, PanelGreen);
+	UTextBlock* Brand = AddText(TitlePanel, TEXT("DominonlineBrand"), 30, Ivory);
+	Brand->SetText(FText::FromString(TEXT("DOMINONLINE")));
+	UTextBlock* BrandSub = AddText(TitlePanel, TEXT("DominonlineSubBrand"), 11, Gold);
+	BrandSub->SetText(FText::FromString(TEXT("CLASSIC TABLE")));
 
-	AddHRule();
+	UBorder* TurnBorder = nullptr;
+	UVerticalBox* TurnPanel = AddPanel(TEXT("TurnPanel"), FAnchors(0.f, 0.f),
+		FVector2D::ZeroVector, FVector2D(20.f, 98.f), FVector2D(270.f, 132.f),
+		TurnBorder, DeepGreen);
+	TurnIndicatorTextBlock = AddText(TurnPanel, TEXT("TurnIndicator"), 25, Ivory);
+	PhaseTextBlock = AddText(TurnPanel, TEXT("PhaseStatus"), 14, Muted);
+	TimerTextBlock = AddText(TurnPanel, TEXT("TimerStatus"), 23, Gold);
 
-	// Phase + timer on one line.
-	PhaseTextBlock = AddText(TEXT("PhaseStatus"),
-		FLinearColor(0.75f, 0.80f, 1.00f, 1.0f));
-	TimerTextBlock = AddText(TEXT("TimerStatus"),
-		FLinearColor(1.00f, 0.65f, 0.05f, 1.0f));
+	UBorder* ScoreBorder = nullptr;
+	UVerticalBox* ScorePanel = AddPanel(TEXT("MatchScorePanel"), FAnchors(0.5f, 0.f),
+		FVector2D(0.5f, 0.f), FVector2D(0.f, 14.f), FVector2D(470.f, 110.f),
+		ScoreBorder, DeepGreen);
+	ScorePanelTextBlock = AddText(ScorePanel, TEXT("ScorePanel"), 18, Ivory, ETextJustify::Center);
 
-	AddHRule();
-
-	// Score panel.
-	ScorePanelTextBlock = AddText(TEXT("ScorePanel"),
-		FLinearColor(0.90f, 0.90f, 0.90f, 1.0f));
-
-	AddHRule();
-
-	// Board state.
-	BoardTextBlock = AddText(TEXT("BoardState"),
-		FLinearColor(0.85f, 0.75f, 0.95f, 1.0f));
-
-	AddHRule();
-
-	// Seat overview.
-	SeatTextBlock = AddText(TEXT("SeatStatus"),
-		FLinearColor(0.80f, 0.80f, 0.80f, 1.0f));
-
-	AddHRule();
-
-	// Hand section.
-	HandTextBlock = AddText(TEXT("HandStatus"),
-		FLinearColor(0.95f, 0.90f, 0.75f, 1.0f));
-
-	HandButtonBox = WidgetTree->ConstructWidget<UHorizontalBox>(
-		UHorizontalBox::StaticClass(), TEXT("HandButtons"));
-	Content->AddChildToVerticalBox(HandButtonBox);
-
-	// Legal placement hint line (under the hand).
-	LegalMoveTextBlock = AddText(TEXT("LegalMoveHint"),
-		FLinearColor(0.75f, 0.95f, 0.75f, 1.0f));
-
-	// Pass state label.
-	PassStateTextBlock = AddText(TEXT("PassState"),
-		FLinearColor(1.0f, 0.45f, 0.1f, 1.0f));
-
-	AddHRule();
-
-	// Action row: Play Left, Play Right, Pass.
-	UHorizontalBox* ActionRow = WidgetTree->ConstructWidget<UHorizontalBox>(
-		UHorizontalBox::StaticClass(), TEXT("ActionButtons"));
-	Content->AddChildToVerticalBox(ActionRow);
-	PlayLeftButton  = AddButton(ActionRow, TEXT("PlayLeft"),   TEXT("Play Left"));
-	PlayRightButton = AddButton(ActionRow, TEXT("PlayRight"),  TEXT("Play Right"));
-	PassButton      = AddButton(ActionRow, TEXT("Pass"),       TEXT("Pass"));
-	StartMatchButton = AddButton(ActionRow, TEXT("StartMatch"), TEXT("Start Match"));
-	VsComputerButton = AddButton(ActionRow, TEXT("VsComputer"), TEXT("VS COMPUTER"));
-
-	PlayLeftButton->OnClicked.AddDynamic(
-		this, &UDominoPrototypeHUDWidget::HandlePlayLeftClicked);
-	PlayRightButton->OnClicked.AddDynamic(
-		this, &UDominoPrototypeHUDWidget::HandlePlayRightClicked);
-	PassButton->OnClicked.AddDynamic(
-		this, &UDominoPrototypeHUDWidget::HandlePassClicked);
-	StartMatchButton->OnClicked.AddDynamic(
-		this, &UDominoPrototypeHUDWidget::HandleStartMatchClicked);
-	VsComputerButton->OnClicked.AddDynamic(
-		this, &UDominoPrototypeHUDWidget::HandleVsComputerClicked);
-	// Keep this control inside the HUD's narrow hit-test region, even when the
-	// gameplay action row extends visually beyond it.
+	UBorder* ViewBorder = nullptr;
+	UVerticalBox* ViewPanel = AddPanel(TEXT("ViewPanel"), FAnchors(1.f, 0.f),
+		FVector2D(1.f, 0.f), FVector2D(-20.f, 18.f), FVector2D(170.f, 62.f),
+		ViewBorder, DeepGreen);
 	UHorizontalBox* ViewRow = WidgetTree->ConstructWidget<UHorizontalBox>(
 		UHorizontalBox::StaticClass(), TEXT("ViewModeRow"));
-	Content->AddChildToVerticalBox(ViewRow);
+	ViewPanel->AddChildToVerticalBox(ViewRow);
 	ViewModeButton = AddButton(ViewRow, TEXT("ViewMode"), TEXT("Seated View"));
-	ViewModeButton->OnClicked.AddDynamic(
-		this, &UDominoPrototypeHUDWidget::HandleViewModeClicked);
+	ViewModeButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleViewModeClicked);
 
-	AddHRule();
+	SeatPanelTextBlocks.Reset();
+	SeatPanelBorders.Reset();
+	const FAnchors SeatAnchors[4] = {
+		FAnchors(0.5f, 1.f), FAnchors(0.f, 0.5f), FAnchors(0.5f, 0.f), FAnchors(1.f, 0.5f)
+	};
+	const FVector2D SeatAlignments[4] = {
+		FVector2D(0.5f, 1.f), FVector2D(0.f, 0.5f), FVector2D(0.5f, 0.f), FVector2D(1.f, 0.5f)
+	};
+	const FVector2D SeatPositions[4] = {
+		FVector2D(0.f, -34.f), FVector2D(20.f, -16.f), FVector2D(0.f, 136.f), FVector2D(-20.f, -16.f)
+	};
+	const FVector2D SeatSizes[4] = {
+		FVector2D(270.f, 66.f), FVector2D(230.f, 78.f), FVector2D(230.f, 72.f), FVector2D(230.f, 78.f)
+	};
+	for (int32 Seat = 0; Seat < 4; ++Seat)
+	{
+		UBorder* SeatBorder = nullptr;
+		UVerticalBox* SeatPanel = AddPanel(
+			*FString::Printf(TEXT("SeatPanel%d"), Seat), SeatAnchors[Seat], SeatAlignments[Seat],
+			SeatPositions[Seat], SeatSizes[Seat], SeatBorder, PanelGreen);
+		UTextBlock* SeatText = AddText(SeatPanel,
+			*FString::Printf(TEXT("SeatPanelText%d"), Seat), 15, Ivory, ETextJustify::Center);
+		SeatPanelBorders.Add(SeatBorder);
+		SeatPanelTextBlocks.Add(SeatText);
+	}
+	// The local player already has the dedicated hand panel. Hiding the redundant
+	// local seat card keeps the physical 3D hand and bottom-center table edge clear.
+	SeatPanelBorders[0]->SetVisibility(ESlateVisibility::Collapsed);
 
-	// Vote panel (hidden by default).
+	UBorder* HandBorder = nullptr;
+	UVerticalBox* HandPanel = AddPanel(TEXT("HandPanel"), FAnchors(0.f, 1.f),
+		FVector2D(0.f, 1.f), FVector2D(20.f, -34.f), FVector2D(510.f, 154.f),
+		HandBorder, DeepGreen);
+	HandTextBlock = AddText(HandPanel, TEXT("HandStatus"), 17, Ivory);
+	HandButtonBox = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("HandButtons"));
+	HandPanel->AddChildToVerticalBox(HandButtonBox)->SetPadding(FMargin(0.f, 3.f));
+	LegalMoveTextBlock = AddText(HandPanel, TEXT("LegalMoveHint"), 13,
+		FLinearColor(0.44f, 0.95f, 0.58f, 1.f));
+	PassStateTextBlock = AddText(HandPanel, TEXT("PassState"), 13,
+		FLinearColor(1.f, 0.48f, 0.12f, 1.f));
+	FeedbackTextBlock = AddText(HandPanel, TEXT("Feedback"), 12, Muted);
+
+	UBorder* ActionBorder = nullptr;
+	UVerticalBox* ActionPanel = AddPanel(TEXT("ActionPanel"), FAnchors(1.f, 1.f),
+		FVector2D(1.f, 1.f), FVector2D(-20.f, -34.f), FVector2D(430.f, 112.f),
+		ActionBorder, DeepGreen);
+	UHorizontalBox* ActionRow = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("ActionButtons"));
+	ActionPanel->AddChildToVerticalBox(ActionRow);
+	PlayLeftButton = AddButton(ActionRow, TEXT("PlayLeft"), TEXT("PLAY LEFT"));
+	PlayRightButton = AddButton(ActionRow, TEXT("PlayRight"), TEXT("PLAY RIGHT"));
+	PassButton = AddButton(ActionRow, TEXT("Pass"), TEXT("PASS"));
+	StartMatchButton = AddButton(ActionRow, TEXT("StartMatch"), TEXT("START MATCH"));
+	VsComputerButton = AddButton(ActionRow, TEXT("VsComputer"), TEXT("VS COMPUTER"));
+	PlayLeftButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandlePlayLeftClicked);
+	PlayRightButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandlePlayRightClicked);
+	PassButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandlePassClicked);
+	StartMatchButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleStartMatchClicked);
+	VsComputerButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleVsComputerClicked);
+
+	UBorder* FooterBorder = nullptr;
+	UVerticalBox* FooterPanel = AddPanel(TEXT("BoardFooter"), FAnchors(1.f, 0.f),
+		FVector2D(1.f, 0.f), FVector2D(-20.f, 90.f), FVector2D(270.f, 54.f),
+		FooterBorder, FLinearColor(0.004f, 0.025f, 0.018f, 0.92f));
+	UHorizontalBox* FooterRow = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("FooterRow"));
+	FooterPanel->AddChildToVerticalBox(FooterRow);
+	BoardTextBlock = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("BoardState"));
+	BoardTextBlock->SetColorAndOpacity(FSlateColor(Ivory));
+	BoardTextBlock->SetAutoWrapText(true);
+	BoardTextBlock->SetJustification(ETextJustify::Center);
+	FSlateFontInfo BoardFont = BoardTextBlock->GetFont();
+	BoardFont.Size = 16;
+	BoardTextBlock->SetFont(BoardFont);
+	FooterRow->AddChildToHorizontalBox(BoardTextBlock)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	LobbyTextBlock = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("LobbyStatus"));
+	LobbyTextBlock->SetColorAndOpacity(FSlateColor(Muted));
+	LobbyTextBlock->SetJustification(ETextJustify::Right);
+	LobbyTextBlock->SetVisibility(ESlateVisibility::Collapsed);
+	FooterRow->AddChildToHorizontalBox(LobbyTextBlock)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+	UBorder* VoteBorder = nullptr;
+	UVerticalBox* VoteContainer = AddPanel(TEXT("VoteContainer"), FAnchors(0.5f, 0.5f),
+		FVector2D(0.5f, 0.5f), FVector2D(0.f, 160.f), FVector2D(420.f, 72.f),
+		VoteBorder, DeepGreen);
+	VoteContainerBorder = VoteBorder;
 	VotePanel = WidgetTree->ConstructWidget<UHorizontalBox>(
 		UHorizontalBox::StaticClass(), TEXT("ExtensionVotePanel"));
-	Content->AddChildToVerticalBox(VotePanel);
+	VoteContainer->AddChildToVerticalBox(VotePanel);
 	VotePromptTextBlock = WidgetTree->ConstructWidget<UTextBlock>();
-	VotePromptTextBlock->SetText(FText::FromString(TEXT("Extend match?")));
-	VotePromptTextBlock->SetColorAndOpacity(
-		FSlateColor(FLinearColor(0.2f, 0.6f, 1.0f, 1.0f)));
-	VotePanel->AddChildToHorizontalBox(VotePromptTextBlock);
+	VotePromptTextBlock->SetColorAndOpacity(FSlateColor(Ivory));
+	VotePanel->AddChildToHorizontalBox(VotePromptTextBlock)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	UButton* YesButton = AddButton(VotePanel, TEXT("VoteYes"), TEXT("YES"));
-	UButton* NoButton  = AddButton(VotePanel, TEXT("VoteNo"),  TEXT("NO"));
-	YesButton->OnClicked.AddDynamic(
-		this, &UDominoPrototypeHUDWidget::HandleVoteYesClicked);
-	NoButton->OnClicked.AddDynamic(
-		this, &UDominoPrototypeHUDWidget::HandleVoteNoClicked);
+	UButton* NoButton = AddButton(VotePanel, TEXT("VoteNo"), TEXT("NO"));
+	YesButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleVoteYesClicked);
+	NoButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleVoteNoClicked);
+	VoteContainerBorder->SetVisibility(ESlateVisibility::Collapsed);
 
-	AddHRule();
-
-	// Feedback and legacy summary blocks (kept for existing test assertions).
-	FeedbackTextBlock = AddText(TEXT("Feedback"));
-
-	// Hidden legacy blocks for test compatibility — not shown prominently.
-	LobbyTextBlock = AddText(TEXT("LobbyStatus"),
-		FLinearColor(0.6f, 0.6f, 0.6f, 1.0f));
-	GameTextBlock  = AddText(TEXT("GameStatus"),
-		FLinearColor(0.6f, 0.6f, 0.6f, 1.0f));
-	GameTextBlock->SetVisibility(ESlateVisibility::Collapsed);
+	UVerticalBox* HiddenCompatibility = WidgetTree->ConstructWidget<UVerticalBox>(
+		UVerticalBox::StaticClass(), TEXT("HiddenCompatibility"));
+	RootCanvas->AddChildToCanvas(HiddenCompatibility);
+	HiddenCompatibility->SetVisibility(ESlateVisibility::Collapsed);
+	SeatTextBlock = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("SeatStatus"));
+	HiddenCompatibility->AddChildToVerticalBox(SeatTextBlock);
+	GameTextBlock = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("GameStatus"));
+	HiddenCompatibility->AddChildToVerticalBox(GameTextBlock);
 
 	RefreshFromReplicatedState();
 	RebuildHandButtons();
 }
 
-// ---------------------------------------------------------------------------
 // Public interaction API
 // ---------------------------------------------------------------------------
 
@@ -1071,6 +1161,13 @@ const FString& UDominoPrototypeHUDWidget::GetTimerSummaryText() const
 const FString& UDominoPrototypeHUDWidget::GetFeedbackText() const
 {
 	return FeedbackText;
+}
+
+FString UDominoPrototypeHUDWidget::GetDisplayedSeatPanelText(int32 SeatIndex) const
+{
+	return SeatPanelTextBlocks.IsValidIndex(SeatIndex) && SeatPanelTextBlocks[SeatIndex]
+		? SeatPanelTextBlocks[SeatIndex]->GetText().ToString()
+		: FString();
 }
 
 const FString& UDominoPrototypeHUDWidget::GetTurnIndicatorText() const

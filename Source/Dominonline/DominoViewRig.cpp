@@ -11,9 +11,9 @@ ADominoViewRig::ADominoViewRig()
 
 	ClassicCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("ClassicCamera"));
 	ClassicCamera->SetupAttachment(PresentationRoot);
-	ClassicCamera->SetRelativeLocation(FVector(-100.f, -150.f, 900.f));
-	ClassicCamera->SetRelativeRotation(FRotator(-75.f, 0.f, 0.f));
-	ClassicCamera->SetFieldOfView(90.f);
+	ClassicCamera->SetRelativeLocation(FVector(-720.f, 0.f, 1080.f));
+	ClassicCamera->SetRelativeRotation(FRotator(-56.f, 0.f, 0.f));
+	ClassicCamera->SetFieldOfView(66.f);
 
 	ImmersiveLookPivot = CreateDefaultSubobject<USceneComponent>(TEXT("ImmersiveLookPivot"));
 	ImmersiveLookPivot->SetupAttachment(PresentationRoot);
@@ -32,8 +32,8 @@ ADominoViewRig::ADominoViewRig()
 		return Anchor;
 	};
 	BoardFocusAnchor = MakeAnchor(TEXT("BoardFocusAnchor"), FVector::ZeroVector);
-	ClassicHandAnchor = MakeAnchor(TEXT("ClassicHandAnchor"), FVector(-250.f, 0.f, 350.f));
-	ClassicHandAnchor->SetRelativeRotation(FRotator(45.f, 0.f, 0.f));
+	ClassicHandAnchor = MakeAnchor(TEXT("ClassicHandAnchor"), FVector(-340.f, 0.f, 14.f));
+	ClassicHandAnchor->SetRelativeRotation(FRotator::ZeroRotator);
 	ImmersiveHandAnchor = MakeAnchor(TEXT("ImmersiveHandAnchor"), FVector(-390.f, 0.f, 2.5f));
 	LocalSeatAnchor = MakeAnchor(TEXT("LocalSeatAnchor"), FVector(-680.f, 0.f, 0.f));
 	LeftOpponentAnchor = MakeAnchor(TEXT("LeftOpponentAnchor"), FVector(0.f, -680.f, 0.f));
@@ -68,8 +68,10 @@ FTransform ADominoViewRig::GetHandTileTransform(
 		return FTransform::Identity;
 	}
 
-	const float Middle = TileCount / 2.0f;
+	const float Middle = (TileCount - 1) * 0.5f;
+	const float TileSpacing = Mode == EDominoViewMode::ClassicTable ? 78.f : 45.f;
+	const float SelectedLift = Mode == EDominoViewMode::ClassicTable ? 18.f : 10.f;
 	const FVector Location = HandAnchor->GetComponentLocation()
-		+ FVector(0.f, (TileIndex - Middle) * 45.f, bSelected ? 10.f : 0.f);
+		+ FVector(0.f, (TileIndex - Middle) * TileSpacing, bSelected ? SelectedLift : 0.f);
 	return FTransform(HandAnchor->GetComponentRotation(), Location);
 }

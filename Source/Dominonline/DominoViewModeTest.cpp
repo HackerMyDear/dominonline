@@ -2,12 +2,18 @@
 #include "DominoPlayerController.h"
 #include "DominoPlayerState.h"
 #include "DominoGameState.h"
+#include "DominoPrototypeHUDWidget.h"
 #include "Domino3DPrototype.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/Paths.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/AutomationCommon.h"
+#include "UnrealClient.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoViewModeTest, "Dominonline.DominoViewMode",
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -103,10 +109,175 @@ bool FDominoViewModeTest::RunTest(const FString& Parameters)
 	if (HandVisual)
 	{
 		TestTrue(TEXT("Classic hand presentation is restored without respawning"),
-			FMath::IsNearlyEqual(HandVisual->GetActorLocation().X, -250.f) &&
-			FMath::IsNearlyEqual(HandVisual->GetActorLocation().Z, 350.f));
+			FMath::IsNearlyEqual(HandVisual->GetActorLocation().X, -340.f) &&
+			FMath::IsNearlyEqual(HandVisual->GetActorLocation().Z, 14.f));
 	}
 
 	World->CleanupWorld(); GEngine->DestroyWorldContext(World); World->ReleasePhysicsScene();
+	return true;
+}
+
+namespace
+{
+	struct FDominoRenderedValidationState
+	{
+		TArray<FDominoPublicBoardTile> Board;
+		TArray<FDominoTile> Hand;
+		int32 CurrentPlayer = INDEX_NONE;
+		float TimerEnd = 0.f;
+		int32 TeamAScore = 0;
+		int32 TeamBScore = 0;
+	};
+
+	ADominoPlayerController* GetRenderedValidationController()
+	{
+		UWorld* World = AutomationCommon::GetAnyGameWorld();
+		return World ? Cast<ADominoPlayerController>(UGameplayStatics::GetPlayerController(World, 0)) : nullptr;
+	}
+
+	void RequestRenderedValidationScreenshot(const TCHAR* Filename)
+	{
+		FScreenshotRequest::RequestScreenshot(
+			FPaths::Combine(FPaths::ProjectSavedDir(), Filename), true, false);
+	}
+}
+
+DEFINE_LATENT_AUTOMATION_COMMAND_TWO_PARAMETER(
+	FPrepareDominoRenderedValidation,
+	FAutomationTestBase*, Test,
+	TSharedPtr<FDominoRenderedValidationState>, State);
+
+bool FPrepareDominoRenderedValidation::Update()
+{
+	ADominoPlayerController* Controller = GetRenderedValidationController();
+	if (!Controller || !Controller->GetPrototypeHUDWidget()) return false;
+	ADominoGameState* GameState = Controller->GetWorld()->GetGameState<ADominoGameState>();
+	ADominoPlayerState* PlayerState = Controller->GetPlayerState<ADominoPlayerState>();
+	if (!GameState || !PlayerState) return false;
+
+	if (GameState->GameplayPhase == EDominoGameplayPhase::WaitingForPlayers)
+	{
+		Controller->RequestStartVsComputerFromHUD(3);
+	}
+	if (GameState->GameplayPhase == EDominoGameplayPhase::WaitingForPlayers) return false;
+
+	GameState->PublicPlayedTiles.Reset();
+	GameState->PublicPlayedTiles.Add({6, 6, 6, 6, 0, INDEX_NONE});
+	for (int32 Sequence = 1; Sequence < 18; ++Sequence)
+	{
+		const bool bDouble = Sequence == 4 || Sequence == 11;
+		const int32 Side = Sequence % 2;
+		GameState->PublicPlayedTiles.Add({6, bDouble ? 6 : 5, 6, bDouble ? 6 : 5,
+			Sequence, Side});
+	}
+	GameState->PlayedTileCount = GameState->PublicPlayedTiles.Num();
+	GameState->GameplayPhase = EDominoGameplayPhase::TurnInProgress;
+	GameState->CurrentPlayerIndex = 0;
+	GameState->LeftOpenPip = 6;
+	GameState->RightOpenPip = 6;
+	GameState->CurrentTimerMode = EDominoPublicTimerMode::NormalMove;
+	GameState->CurrentTimerDurationSeconds = 20;
+	GameState->ServerTimerEndTime = GameState->GetServerWorldTimeSeconds() + 20.f;
+	Controller->GetPrototypeHUDWidget()->RefreshFromReplicatedState();
+	int32 SelectedIndex = 0;
+	for (int32 Index = 0; Index < PlayerState->PrivateHand.Num(); ++Index)
+	{
+		if (PlayerState->PrivateHand[Index].Contains(6))
+		{
+			SelectedIndex = Index;
+			break;
+		}
+	}
+	if (!PlayerState->PrivateHand.IsEmpty())
+	{
+		Controller->GetPrototypeHUDWidget()->TrySelectHandIndex(SelectedIndex);
+	}
+
+	State->Board = GameState->PublicPlayedTiles;
+	State->Hand = PlayerState->PrivateHand;
+	State->CurrentPlayer = GameState->CurrentPlayerIndex;
+	State->TimerEnd = GameState->ServerTimerEndTime;
+	State->TeamAScore = GameState->TeamASetScore;
+	State->TeamBScore = GameState->TeamBSetScore;
+	Test->TestEqual(TEXT("Rendered runtime uses an 18-tile board"), GameState->PlayedTileCount, 18);
+	Test->TestEqual(TEXT("Rendered runtime starts with one human and three bots"),
+		GameState->PublicSeatBotControlled.FilterByPredicate([](bool bBot) { return bBot; }).Num(), 3);
+	TArray<AActor*> Visualizers;
+	UGameplayStatics::GetAllActorsOfClass(
+		Controller->GetWorld(), ADominoBoardVisualizer::StaticClass(), Visualizers);
+	for (AActor* Visualizer : Visualizers)
+	{
+		if (ADominoBoardVisualizer* Board = Cast<ADominoBoardVisualizer>(Visualizer))
+		{
+			Board->Tick(0.f);
+		}
+	}
+	UGameplayStatics::SetGamePaused(Controller->GetWorld(), true);
+	return true;
+}
+
+DEFINE_LATENT_AUTOMATION_COMMAND_ONE_PARAMETER(
+	FCaptureDominoRenderedValidation,
+	const TCHAR*, Filename);
+
+bool FCaptureDominoRenderedValidation::Update()
+{
+	RequestRenderedValidationScreenshot(Filename);
+	return true;
+}
+
+DEFINE_LATENT_AUTOMATION_COMMAND_THREE_PARAMETER(
+	FSwitchDominoRenderedValidationView,
+	FAutomationTestBase*, Test,
+	TSharedPtr<FDominoRenderedValidationState>, State,
+	EDominoViewMode, ExpectedMode);
+
+bool FSwitchDominoRenderedValidationView::Update()
+{
+	ADominoPlayerController* Controller = GetRenderedValidationController();
+	if (!Controller) return false;
+	ADominoGameState* GameState = Controller->GetWorld()->GetGameState<ADominoGameState>();
+	ADominoPlayerState* PlayerState = Controller->GetPlayerState<ADominoPlayerState>();
+	if (!GameState || !PlayerState) return false;
+
+	const TArray<FDominoPublicBoardTile> BoardBefore = GameState->PublicPlayedTiles;
+	const TArray<FDominoTile> HandBefore = PlayerState->PrivateHand;
+	const int32 CurrentPlayerBefore = GameState->CurrentPlayerIndex;
+	const float TimerEndBefore = GameState->ServerTimerEndTime;
+	const int32 TeamAScoreBefore = GameState->TeamASetScore;
+	const int32 TeamBScoreBefore = GameState->TeamBSetScore;
+	Controller->ToggleViewMode();
+	Test->TestEqual(TEXT("Rendered view switch reaches expected camera"), Controller->GetViewMode(), ExpectedMode);
+	Test->TestTrue(TEXT("Rendered view switch preserves board"), GameState->PublicPlayedTiles == BoardBefore);
+	Test->TestTrue(TEXT("Rendered view switch preserves local hand"), PlayerState->PrivateHand == HandBefore);
+	Test->TestEqual(TEXT("Rendered view switch preserves turn"), GameState->CurrentPlayerIndex, CurrentPlayerBefore);
+	Test->TestEqual(TEXT("Rendered view switch preserves timer deadline"), GameState->ServerTimerEndTime, TimerEndBefore);
+	Test->TestEqual(TEXT("Rendered view switch preserves Team A score"), GameState->TeamASetScore, TeamAScoreBefore);
+	Test->TestEqual(TEXT("Rendered view switch preserves Team B score"), GameState->TeamBSetScore, TeamBScoreBefore);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDominoClassicRenderedRuntimeTest,
+	"Dominonline.ClassicRenderedRuntime",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FDominoClassicRenderedRuntimeTest::RunTest(const FString& Parameters)
+{
+	const TSharedPtr<FDominoRenderedValidationState> State = MakeShared<FDominoRenderedValidationState>();
+	ADD_LATENT_AUTOMATION_COMMAND(FPrepareDominoRenderedValidation(this, State));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ClassicRenderedValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FSwitchDominoRenderedValidationView(
+		this, State, EDominoViewMode::ImmersiveSeated));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ImmersiveRegressionValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FSwitchDominoRenderedValidationView(
+		this, State, EDominoViewMode::ClassicTable));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ClassicReturnValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
 	return true;
 }

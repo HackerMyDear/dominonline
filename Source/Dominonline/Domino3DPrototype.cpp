@@ -9,6 +9,19 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Components/SceneComponent.h"
+
+namespace DominoClassicVisuals
+{
+	const FName ColorParameter(TEXT("Color"));
+	const FVector DominoIvory(0.92f, 0.84f, 0.66f);
+	const FVector DominoSelected(1.0f, 0.58f, 0.08f);
+	const FVector PipColor(0.012f, 0.018f, 0.015f);
+	const FVector FeltColor(0.018f, 0.19f, 0.105f);
+	const FVector WoodColor(0.20f, 0.055f, 0.018f);
+	const FVector DarkWoodColor(0.075f, 0.018f, 0.008f);
+	const FVector GoldColor(0.72f, 0.40f, 0.07f);
+}
 
 ADominoTileActor::ADominoTileActor()
 {
@@ -18,6 +31,7 @@ ADominoTileActor::ADominoTileActor()
 	RootComponent = TileMesh;
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere"));
 	if (CubeMesh.Succeeded())
 	{
 		TileMesh->SetStaticMesh(CubeMesh.Object);
@@ -28,6 +42,7 @@ ADominoTileActor::ADominoTileActor()
 
 	// A domino is roughly 2x1. Scale cube (100x100x100) to 40x20x5.
 	TileMesh->SetWorldScale3D(FVector(0.4f, 0.2f, 0.05f));
+	TileMesh->SetCastShadow(true);
 
 	LeftText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("LeftText"));
 	LeftText->SetupAttachment(TileMesh);
@@ -37,6 +52,7 @@ ADominoTileActor::ADominoTileActor()
 	LeftText->SetHorizontalAlignment(EHTA_Center);
 	LeftText->SetVerticalAlignment(EVRTA_TextCenter);
 	LeftText->SetWorldSize(30.0f);
+	LeftText->SetVisibility(false);
 
 	RightText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("RightText"));
 	RightText->SetupAttachment(TileMesh);
@@ -46,14 +62,110 @@ ADominoTileActor::ADominoTileActor()
 	RightText->SetHorizontalAlignment(EHTA_Center);
 	RightText->SetVerticalAlignment(EVRTA_TextCenter);
 	RightText->SetWorldSize(30.0f);
+	RightText->SetVisibility(false);
+
+	CenterDivider = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CenterDivider"));
+	CenterDivider->SetupAttachment(TileMesh);
+	if (CubeMesh.Succeeded()) CenterDivider->SetStaticMesh(CubeMesh.Object);
+	if (TileMaterial.Succeeded()) CenterDivider->SetMaterial(0, TileMaterial.Object);
+	CenterDivider->SetRelativeLocation(FVector(0.f, 0.f, 52.f));
+	CenterDivider->SetAbsolute(false, false, true);
+	CenterDivider->SetRelativeScale3D(FVector(0.012f, 0.16f, 0.012f));
+	CenterDivider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CenterDivider->SetCastShadow(false);
+
+	for (int32 PipIndex = 0; PipIndex < 12; ++PipIndex)
+	{
+		UStaticMeshComponent* Pip = CreateDefaultSubobject<UStaticMeshComponent>(
+			*FString::Printf(TEXT("Pip_%02d"), PipIndex));
+		Pip->SetupAttachment(TileMesh);
+		if (SphereMesh.Succeeded()) Pip->SetStaticMesh(SphereMesh.Object);
+		if (TileMaterial.Succeeded()) Pip->SetMaterial(0, TileMaterial.Object);
+		Pip->SetAbsolute(false, false, true);
+		Pip->SetRelativeScale3D(FVector(0.045f, 0.045f, 0.018f));
+		Pip->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Pip->SetCastShadow(false);
+		Pip->SetVisibility(false);
+		PipMeshes.Add(Pip);
+	}
 
 	TileMesh->OnClicked.AddDynamic(this, &ADominoTileActor::OnTileClicked);
+}
+
+void ADominoTileActor::BeginPlay()
+{
+	Super::BeginPlay();
+	CenterDivider->SetVectorParameterValueOnMaterials(
+		DominoClassicVisuals::ColorParameter, DominoClassicVisuals::PipColor);
+	for (UStaticMeshComponent* Pip : PipMeshes)
+	{
+		if (Pip)
+		{
+			Pip->SetVectorParameterValueOnMaterials(
+				DominoClassicVisuals::ColorParameter, DominoClassicVisuals::PipColor);
+		}
+	}
+	UpdateVisualStyle();
 }
 
 void ADominoTileActor::SetPips(int32 Left, int32 Right)
 {
 	LeftText->SetText(FText::AsNumber(Left));
 	RightText->SetText(FText::AsNumber(Right));
+	ConfigurePipHalf(0, Left);
+	ConfigurePipHalf(1, Right);
+}
+
+void ADominoTileActor::ConfigurePipHalf(int32 HalfIndex, int32 PipValue)
+{
+	static const FVector2D PipPositions[5][5] =
+	{
+		{ FVector2D(0.f, 0.f) },
+		{ FVector2D(-11.f, -22.f), FVector2D(11.f, 22.f) },
+		{ FVector2D(-11.f, -22.f), FVector2D(0.f, 0.f), FVector2D(11.f, 22.f) },
+		{ FVector2D(-11.f, -22.f), FVector2D(-11.f, 22.f), FVector2D(11.f, -22.f), FVector2D(11.f, 22.f) },
+		{ FVector2D(-11.f, -22.f), FVector2D(-11.f, 22.f), FVector2D(0.f, 0.f), FVector2D(11.f, -22.f), FVector2D(11.f, 22.f) },
+	};
+
+	const int32 SafePip = FMath::Clamp(PipValue, 0, 6);
+	const int32 StartIndex = HalfIndex * 6;
+	for (int32 Slot = 0; Slot < 6; ++Slot)
+	{
+		UStaticMeshComponent* Pip = PipMeshes.IsValidIndex(StartIndex + Slot)
+			? PipMeshes[StartIndex + Slot]
+			: nullptr;
+		if (!Pip) continue;
+
+		const bool bVisible = Slot < SafePip;
+		Pip->SetVisibility(bVisible);
+		if (bVisible)
+		{
+			FVector2D Position;
+			if (SafePip == 6)
+			{
+				const int32 Row = Slot / 2;
+				Position = FVector2D((Row - 1) * 12.f, (Slot % 2 == 0) ? -22.f : 22.f);
+			}
+			else
+			{
+				Position = PipPositions[SafePip - 1][Slot];
+			}
+			const float HalfCenter = HalfIndex == 0 ? -25.f : 25.f;
+			Pip->SetRelativeLocation(FVector(HalfCenter + Position.X, Position.Y, 52.f));
+		}
+	}
+}
+
+void ADominoTileActor::SetAsHandTile()
+{
+	TileMesh->SetRelativeScale3D(FVector(0.70f, 0.35f, 0.08f));
+}
+
+void ADominoTileActor::UpdateVisualStyle()
+{
+	TileMesh->SetVectorParameterValueOnMaterials(
+		DominoClassicVisuals::ColorParameter,
+		bIsSelected ? DominoClassicVisuals::DominoSelected : DominoClassicVisuals::DominoIvory);
 }
 
 void ADominoTileActor::SetSelected(bool bInSelected)
@@ -73,6 +185,7 @@ void ADominoTileActor::SetSelected(bool bInSelected)
 			Loc.Z -= 10.0f;
 		}
 		SetActorLocation(Loc);
+		UpdateVisualStyle();
 	}
 }
 
@@ -94,31 +207,87 @@ ADominoBoardVisualizer::ADominoBoardVisualizer()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
+	PresentationRoot = CreateDefaultSubobject<USceneComponent>(TEXT("PresentationRoot"));
+	RootComponent = PresentationRoot;
+
 	TableMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TableMesh"));
-	RootComponent = TableMesh;
+	TableMesh->SetupAttachment(PresentationRoot);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TableMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial"));
 	if (CubeMesh.Succeeded())
 	{
 		TableMesh->SetStaticMesh(CubeMesh.Object);
 	}
-	TableMesh->SetWorldScale3D(FVector(10.0f, 10.0f, 0.2f));
-	TableMesh->SetRelativeLocation(FVector(0, 0, -10.0f));
+	if (TableMaterial.Succeeded()) TableMesh->SetMaterial(0, TableMaterial.Object);
+	TableMesh->SetRelativeScale3D(FVector(10.4f, 10.4f, 0.10f));
+	TableMesh->SetRelativeLocation(FVector(0.f, 0.f, -5.f));
+
+	TableBase = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TableBase"));
+	TableBase->SetupAttachment(PresentationRoot);
+	if (CubeMesh.Succeeded()) TableBase->SetStaticMesh(CubeMesh.Object);
+	if (TableMaterial.Succeeded()) TableBase->SetMaterial(0, TableMaterial.Object);
+	TableBase->SetRelativeScale3D(FVector(11.6f, 11.6f, 0.36f));
+	TableBase->SetRelativeLocation(FVector(0.f, 0.f, -23.f));
+
+	auto CreateRail = [&](const TCHAR* Name, const FVector& Scale, const FVector& Location)
+	{
+		UStaticMeshComponent* Rail = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		Rail->SetupAttachment(PresentationRoot);
+		if (CubeMesh.Succeeded()) Rail->SetStaticMesh(CubeMesh.Object);
+		if (TableMaterial.Succeeded()) Rail->SetMaterial(0, TableMaterial.Object);
+		Rail->SetRelativeScale3D(Scale);
+		Rail->SetRelativeLocation(Location);
+		TableRails.Add(Rail);
+		return Rail;
+	};
+	CreateRail(TEXT("FrontRail"), FVector(0.35f, 11.6f, 0.22f), FVector(-562.f, 0.f, 7.f));
+	CreateRail(TEXT("BackRail"), FVector(0.35f, 11.6f, 0.22f), FVector(562.f, 0.f, 7.f));
+	CreateRail(TEXT("LeftRail"), FVector(10.9f, 0.35f, 0.22f), FVector(0.f, -562.f, 7.f));
+	CreateRail(TEXT("RightRail"), FVector(10.9f, 0.35f, 0.22f), FVector(0.f, 562.f, 7.f));
 
 	auto CreateSeat = [&](const TCHAR* Name, FVector Offset) -> UStaticMeshComponent*
 	{
 		UStaticMeshComponent* Seat = CreateDefaultSubobject<UStaticMeshComponent>(Name);
-		Seat->SetupAttachment(TableMesh);
+		Seat->SetupAttachment(PresentationRoot);
 		if (CubeMesh.Succeeded()) Seat->SetStaticMesh(CubeMesh.Object);
-		Seat->SetWorldScale3D(FVector(0.5f, 0.5f, 0.5f));
+		if (TableMaterial.Succeeded()) Seat->SetMaterial(0, TableMaterial.Object);
+		Seat->SetRelativeScale3D(FVector(0.9f, 1.7f, 0.16f));
 		Seat->SetRelativeLocation(Offset);
 		return Seat;
 	};
 
-	Seat0 = CreateSeat(TEXT("Seat0"), FVector(-60.0f, 0.0f, 25.0f));
-	Seat1 = CreateSeat(TEXT("Seat1"), FVector(0.0f, -60.0f, 25.0f));
-	Seat2 = CreateSeat(TEXT("Seat2"), FVector(60.0f, 0.0f, 25.0f));
-	Seat3 = CreateSeat(TEXT("Seat3"), FVector(0.0f, 60.0f, 25.0f));
+	Seat0 = CreateSeat(TEXT("Seat0"), FVector(-555.f, 0.f, 22.f));
+	Seat1 = CreateSeat(TEXT("Seat1"), FVector(0.f, -555.f, 22.f));
+	Seat1->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+	Seat2 = CreateSeat(TEXT("Seat2"), FVector(555.f, 0.f, 22.f));
+	Seat3 = CreateSeat(TEXT("Seat3"), FVector(0.f, 555.f, 22.f));
+	Seat3->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+}
+
+void ADominoBoardVisualizer::BeginPlay()
+{
+	Super::BeginPlay();
+	TableMesh->SetVectorParameterValueOnMaterials(
+		DominoClassicVisuals::ColorParameter, DominoClassicVisuals::FeltColor);
+	TableBase->SetVectorParameterValueOnMaterials(
+		DominoClassicVisuals::ColorParameter, DominoClassicVisuals::DarkWoodColor);
+	for (UStaticMeshComponent* Rail : TableRails)
+	{
+		if (Rail)
+		{
+			Rail->SetVectorParameterValueOnMaterials(
+				DominoClassicVisuals::ColorParameter, DominoClassicVisuals::WoodColor);
+		}
+	}
+	for (UStaticMeshComponent* Seat : { Seat0.Get(), Seat1.Get(), Seat2.Get(), Seat3.Get() })
+	{
+		if (Seat)
+		{
+			Seat->SetVectorParameterValueOnMaterials(
+				DominoClassicVisuals::ColorParameter, DominoClassicVisuals::GoldColor);
+		}
+	}
 }
 
 void ADominoBoardVisualizer::Tick(float DeltaTime)

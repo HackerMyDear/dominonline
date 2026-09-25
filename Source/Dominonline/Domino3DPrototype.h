@@ -9,6 +9,7 @@
 
 class UStaticMeshComponent;
 class UTextRenderComponent;
+class USceneComponent;
 
 UCLASS()
 class DOMINONLINE_API ADominoTileActor : public AActor
@@ -16,6 +17,7 @@ class DOMINONLINE_API ADominoTileActor : public AActor
 	GENERATED_BODY()
 public:
 	ADominoTileActor();
+	virtual void BeginPlay() override;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> TileMesh;
@@ -26,14 +28,25 @@ public:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UTextRenderComponent> RightText;
 
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> CenterDivider;
+
+	UPROPERTY(VisibleAnywhere)
+	TArray<TObjectPtr<UStaticMeshComponent>> PipMeshes;
+
 	int32 HandIndex = INDEX_NONE;
 	bool bIsSelected = false;
 
 	void SetPips(int32 Left, int32 Right);
 	void SetSelected(bool bInSelected);
+	void SetAsHandTile();
 
 	UFUNCTION()
 	void OnTileClicked(UPrimitiveComponent* TouchedComponent, FKey ButtonPressed);
+
+private:
+	void ConfigurePipHalf(int32 HalfIndex, int32 PipValue);
+	void UpdateVisualStyle();
 };
 
 UCLASS()
@@ -42,11 +55,22 @@ class DOMINONLINE_API ADominoBoardVisualizer : public AActor
 	GENERATED_BODY()
 public:
 	ADominoBoardVisualizer();
+	virtual void BeginPlay() override;
 
 	virtual void Tick(float DeltaTime) override;
 
 	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<USceneComponent> PresentationRoot;
+
+	/** Green felt surface; retained as TableMesh for board-height compatibility. */
+	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> TableMesh;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> TableBase;
+
+	UPROPERTY(VisibleAnywhere)
+	TArray<TObjectPtr<UStaticMeshComponent>> TableRails;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> Seat0;

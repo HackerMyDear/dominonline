@@ -127,7 +127,7 @@ Validation:
 - 44 PASSED / 0 FAILED
 
 Current Safe Baseline:
-`5e611ac - feat: add dual gameplay view architecture`
+`8ce7735 - docs: update roadmap after dual view checkpoint`
 
 ---
 
@@ -253,7 +253,32 @@ Do NOT start Visual Quality until Board Layout is committed.
 ## 7. FUTURE ROADMAP
 
 ### [~] STAGE 3 — FINAL CLASSIC TABLE VIEW VISUAL SYSTEM
-Active development stage after the Dual Gameplay View architecture checkpoint.
+Status: `READY FOR CHECKPOINT`
+
+Current safe committed baseline remains:
+`8ce7735 - docs: update roadmap after dual view checkpoint`
+
+Implemented in the working tree:
+- elevated angled Classic camera composition with a useful full-table framing
+- green felt surface, dark wooden base, warm wooden rails, and seat markers
+- larger individual domino bodies with two readable halves
+- procedural pip meshes, center dividers, recognizable doubles, and readable 90-degree turns
+- enlarged local 3D hand with selected-tile lift and highlight
+- premium separated HUD panels for score, turn/timer, opponents, hand, actions, and view switching
+- opponent BOT status and public tile counts without private tile identities
+- runtime-render automation coverage for an 18-tile Classic board and
+  `ClassicTable -> ImmersiveSeated -> ClassicTable` state preservation
+
+Validation:
+- Build: SUCCEEDED (`DominonlineEditor Win64 Development`, reduced parallelism)
+- Unreal Automation: 45 PASSED / 0 FAILED total
+  - 44 core/product tests PASSED
+  - `Dominonline.ClassicRenderedRuntime` PASSED in the rendered game client
+- rendered VS COMPUTER ClassicTable validation PASSED on `/Game/Maps/GAME`
+- Classic Table visual reference used for camera, table, domino, hand, seat, and HUD direction
+- rendered 18-tile chain remained distinct, including doubles and 90-degree turns
+- Classic -> Immersive -> Classic preserved board, hand, turn, timer, and scores
+
 Goal:
 - proper domino mesh
 - real pip layout
@@ -265,6 +290,9 @@ Goal:
 
 Recommended:
 - Antigravity — GPT-6 Luna — High
+
+Next planned stage:
+`3D seated character system`
 
 ---
 

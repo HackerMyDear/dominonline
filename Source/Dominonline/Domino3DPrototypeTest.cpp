@@ -52,6 +52,15 @@ bool FDomino3DPrototypeTest::RunTest(const FString& Parameters)
 	ADominoTileActor* TileActor = World->SpawnActor<ADominoTileActor>();
 	TileActor->SetPips(5, 3);
 	TestTrue(TEXT("Tile Actor spawns correctly"), TileActor != nullptr);
+	int32 VisiblePips = 0;
+	for (UStaticMeshComponent* Pip : TileActor->PipMeshes)
+	{
+		VisiblePips += Pip && Pip->IsVisible() ? 1 : 0;
+	}
+	TestEqual(TEXT("Procedural pip faces represent both halves"), VisiblePips, 8);
+	TestNotNull(TEXT("Domino center divider initializes"), TileActor->CenterDivider.Get());
+	TestNotNull(TEXT("Classic table wooden base initializes"), BoardVis->TableBase.Get());
+	TestEqual(TEXT("Classic table initializes four boundary rails"), BoardVis->TableRails.Num(), 4);
 
 	// Test local hand updates
 	PS->PrivateHand.Add(FDominoTile(6, 6));
@@ -99,8 +108,8 @@ bool FDomino3DPrototypeTest::RunTest(const FString& Parameters)
 	if (TestNotNull(TEXT("Own hand actor remains independently identifiable"), HandTile))
 	{
 		const FVector HandSize = HandTile->TileMesh->GetComponentScale() * 100.f;
-		TestTrue(TEXT("Private hand body remains 40 x 20 x 5"),
-			HandSize.Equals(FVector(40.f, 20.f, 5.f), .01f));
+		TestTrue(TEXT("Private hand body is enlarged for Classic readability"),
+			HandSize.Equals(FVector(70.f, 35.f, 8.f), .01f));
 		HandTile->SetSelected(true);
 		const FTransform Before = HandTile->GetActorTransform();
 		// Same-count replacement catches resets that the old count-only cache missed.

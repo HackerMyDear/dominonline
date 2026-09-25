@@ -11,6 +11,7 @@
 
 class ADominoPlayerController;
 class ADominoPlayerState;
+class UBorder;
 class UHorizontalBox;
 class UTextBlock;
 class UVerticalBox;
@@ -95,6 +96,7 @@ public:
 	const FString& GetPrivateHandSummaryText() const;
 	const FString& GetTimerSummaryText() const;
 	const FString& GetFeedbackText() const;
+	FString GetDisplayedSeatPanelText(int32 SeatIndex) const;
 
 	// --- UX state accessors (used by automation tests) ---
 
@@ -157,6 +159,12 @@ private:
 	TObjectPtr<UTextBlock> SeatTextBlock;
 
 	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> SeatPanelTextBlocks;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> SeatPanelBorders;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HandTextBlock;
 
 	UPROPERTY(Transient)
@@ -182,6 +190,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UHorizontalBox> VotePanel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> VoteContainerBorder;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> VotePromptTextBlock;
@@ -232,6 +243,7 @@ private:
 	// --- Internal helpers ---
 
 	void BuildWidgetTree();
+	void BuildClassicWidgetTree();
 	void RebuildHandButtons();
 	void UpdateLegalMoveLegality();
 	bool CanRouteGameplayAction();

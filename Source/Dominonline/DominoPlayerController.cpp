@@ -53,9 +53,11 @@ void ADominoPlayerController::BeginPlay()
 		if (UPointLightComponent* LightComponent =
 			Cast<UPointLightComponent>(PrototypeLight->GetLightComponent()))
 		{
-			LightComponent->SetIntensity(150000.0f);
+			LightComponent->SetIntensity(60000.0f);
 			LightComponent->SetAttenuationRadius(1800.0f);
 			LightComponent->SetCastShadows(false);
+			LightComponent->SetUseTemperature(true);
+			LightComponent->SetTemperature(3400.f);
 		}
 	}
 
@@ -121,6 +123,7 @@ void ADominoPlayerController::RefreshLocalHandVisuals()
 		{
 			ADominoTileActor* NewTile = GetWorld()->SpawnActor<ADominoTileActor>();
 			NewTile->SetPips(PS->PrivateHand[i].Left, PS->PrivateHand[i].Right);
+			NewTile->SetAsHandTile();
 			NewTile->HandIndex = i;
 			LocalHandVisuals.Add(NewTile);
 		}
@@ -140,6 +143,9 @@ void ADominoPlayerController::RefreshLocalHandVisuals()
 			LocalHandVisuals[i]->SetSelected(i == SelectedIndex);
 		}
 	}
+	// Reapply the active view's absolute anchor transforms after any selection
+	// transition so the raised hand tile cannot accumulate positional drift.
+	UpdateLocalHandPresentation();
 }
 
 void ADominoPlayerController::UpdateLocalHandPresentation()

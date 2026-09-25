@@ -375,6 +375,11 @@ bool FDominoPrototypeHUDUXTest::RunTest(const FString& Parameters)
 	State->PlayedTileCount = 2;
 	State->CurrentTimerMode = EDominoPublicTimerMode::NormalMove;
 	State->ServerTimerEndTime = State->GetServerWorldTimeSeconds() + 12.0f;
+	State->PublicSeatOccupied = { true, true, true, true };
+	State->PublicSeatConnected = { true, false, true, false };
+	State->PublicSeatBotControlled = { false, true, false, true };
+	State->PublicSeatHandCounts = { 3, 7, 6, 5 };
+	State->PublicSeatTeamIndices = { 0, 1, 0, 1 };
 	Widget->Initialize();
 	Widget->InitializeWithState(nullptr, State, Player);
 	Widget->TakeWidget();
@@ -394,6 +399,11 @@ bool FDominoPrototypeHUDUXTest::RunTest(const FString& Parameters)
 	}
 	TestFalse(TEXT("No selection disables Left"), Left->GetIsEnabled());
 	TestFalse(TEXT("No selection disables Right"), Right->GetIsEnabled());
+	TestTrue(TEXT("Classic opponent panel binds public BOT identity and tile count"),
+		Widget->GetDisplayedSeatPanelText(1).Contains(TEXT("BOT"))
+		&& Widget->GetDisplayedSeatPanelText(1).Contains(TEXT("Tiles 7")));
+	TestFalse(TEXT("Classic opponent panel does not expose tile identities"),
+		Widget->GetDisplayedSeatPanelText(1).Contains(TEXT("| 6 |")));
 	Widget->TrySelectHandIndex(0);
 	TestTrue(TEXT("Left-only tile enables Left immediately"), Left->GetIsEnabled());
 	TestFalse(TEXT("Left-only tile disables Right"), Right->GetIsEnabled());
