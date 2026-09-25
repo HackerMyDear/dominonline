@@ -137,8 +137,21 @@ Validation:
 - 18-tile board visual validation PASSED
 - Classic -> Immersive -> Classic state preservation PASSED
 
+### [x] 3D seated character system
+Safe commit:
+`d3ad950 - feat: add seated opponent character presentation`
+
+Validation:
+- Build SUCCEEDED
+- 47 PASSED / 0 FAILED
+- rendered Immersive validation PASS
+- Left / Across / Right PASS
+- ActiveTurn PASS
+- duplicate actor test PASS
+- Classic regression PASS
+
 Current Safe Baseline:
-`9ef3b61 - feat: polish classic table gameplay view`
+`d3ad950 - feat: add seated opponent character presentation`
 
 ---
 
@@ -381,8 +394,9 @@ Recommended:
 
 ---
 
-### [~] STAGE 5 — 3D SEATED CHARACTER SYSTEM
-Status: READY FOR CHECKPOINT
+### [x] STAGE 5 — 3D SEATED CHARACTER SYSTEM
+Status: [x] COMPLETED
+Implementation commit: `d3ad950 - feat: add seated opponent character presentation`
 
 Implemented in the working tree:
 - 3D seated character system architecture added
@@ -394,11 +408,12 @@ Implemented in the working tree:
 
 Validation:
 - Build: SUCCEEDED
-- Unreal Automation: 47 PASSED / 0 FAILED
-- rendered Immersive VS COMPUTER validation: PASSED
-- repeated Immersive -> Classic -> Immersive switching: PASSED
-- no duplicate opponent presentation actors
-- Classic regression: PASSED
+- 47 PASSED / 0 FAILED
+- rendered Immersive validation PASS
+- Left / Across / Right PASS
+- ActiveTurn PASS
+- duplicate actor test PASS
+- Classic regression PASS
 
 Need:
 - optimized skeletal characters
@@ -411,12 +426,9 @@ Need:
 
 Avoid overly heavy character solution if Android is a target.
 
-Recommended:
-- GPT-6.0 Astra — High
-
 ---
 
-### [ ] STAGE 6 — IMMERSIVE CAMERA
+### [~] IMMERSIVE SEATED CAMERA + LEFT/RIGHT LOOK
 Need:
 - seated viewpoint
 - limited left/right look
@@ -593,7 +605,7 @@ If a future task seriously breaks the project:
 2. Inspect whether there is valuable uncommitted work.
 
 3. Last known safe committed baseline currently:
-   `9ef3b61 - feat: polish classic table gameplay view`
+   `d3ad950 - feat: add seated opponent character presentation`
 
 4. If intentional board-layout work is no longer needed and a full rollback is explicitly approved:
    `git reset --hard 4d37afa`
