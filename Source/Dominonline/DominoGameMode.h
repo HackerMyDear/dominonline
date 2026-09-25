@@ -42,6 +42,7 @@ enum class EDominoGameFlowFailure : uint8
 	AutoMoveFailed,
 	InvalidBoardSide,
 	LobbyNotFull,
+	InvalidVsComputerLobby,
 	MatchAlreadyStarted,
 	MalformedAuthoritativeState,
 };
@@ -75,6 +76,10 @@ public:
 		int32 InitialMatchTarget,
 		const FRandomStream& RandomStream);
 	FDominoGameFlowResult TryStartMatchFromLobby(
+		int32 InitialMatchTarget,
+		const FRandomStream& RandomStream);
+	FDominoGameFlowResult TryStartVsComputerFromLobby(
+		APlayerController* RequestingController,
 		int32 InitialMatchTarget,
 		const FRandomStream& RandomStream);
 	FDominoGameFlowResult TryPlayTile(
@@ -126,6 +131,7 @@ public:
 	int32 GetLobbyPlayerCount() const;
 	bool IsLobbySeatOccupied(int32 SeatIndex) const;
 	bool CanStartMatchFromLobby() const;
+	bool CanStartVsComputerFromLobby() const;
 	/** Server-only hook for a trusted prototype reconnect association; not a client RPC. */
 	bool TryRestoreDisconnectedSeat(
 		APlayerController* Controller,
@@ -150,6 +156,7 @@ private:
 	FRandomStream DealRandomStream;
 	int32 CompletedPhysicalSetCount = 0;
 	TMap<TWeakObjectPtr<APlayerController>, int32> ControllerSeats;
+	bool bIntentionalBotSeats[FDominoConnectionRules::PlayerCount] = {};
 
 	FTimerHandle TurnTimerHandle;
 	FTimerHandle BotActionTimerHandle;
@@ -190,6 +197,7 @@ private:
 	class ADominoPlayerState* ResolveDominoPlayerState(
 		const APlayerController* Controller) const;
 	bool IsSeatOwnedByConnectedController(int32 PlayerIndex) const;
+	bool IsSeatBotControlled(int32 PlayerIndex) const;
 	ADominoGameState* ResolvePublicGameState() const;
 	FDominoGameFlowResult MakeFailure(
 		EDominoGameFlowFailure Failure,
@@ -202,6 +210,7 @@ private:
 	friend struct FDominoPrototypeRuntimeTestAccessor;
 	friend struct FDominoReplicationTestAccessor;
 	friend struct FDominoLobbyTestAccessor;
+	friend struct FDominoVsComputerTestAccessor;
 	TObjectPtr<ADominoGameState> TestGameStateOverride;
 #endif
 };

@@ -25,6 +25,7 @@ enum class EDominoPrototypeHUDAction : uint8
 	VoteYes,
 	VoteNo,
 	StartMatch,
+	VsComputer,
 };
 
 class UDominoPrototypeHUDWidget;
@@ -76,6 +77,7 @@ public:
 	bool RequestVoteYes();
 	bool RequestVoteNo();
 	bool RequestStartMatch();
+	bool RequestVsComputer();
 
 	void SetFeedbackText(const FString& Message, bool bSuccess = false);
 
@@ -195,6 +197,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> StartMatchButton;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> VsComputerButton;
+
 	// --- Cached state ---
 
 	TArray<FDominoTile> DisplayedPrivateHand;
@@ -246,4 +251,7 @@ private:
 
 	UFUNCTION()
 	void HandleStartMatchClicked();
+
+	UFUNCTION()
+	void HandleVsComputerClicked();
 };

@@ -141,6 +141,9 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Lobby")
 	bool bCanStartMatch = false;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Lobby")
+	bool bCanStartVsComputer = false;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Timer")
 	EDominoPublicTimerMode CurrentTimerMode = EDominoPublicTimerMode::None;
 

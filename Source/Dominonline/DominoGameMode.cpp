@@ -54,6 +54,41 @@ FDominoGameFlowResult ADominoGameMode::TryStartMatchFromLobby(
 	return StartDominoMatch(InitialMatchTarget, RandomStream);
 }
 
+FDominoGameFlowResult ADominoGameMode::TryStartVsComputerFromLobby(
+	APlayerController* RequestingController,
+	int32 InitialMatchTarget,
+	const FRandomStream& RandomStream)
+{
+	if (!HasAuthority())
+	{
+		return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	}
+	if (GameplayPhase != EDominoGameplayPhase::WaitingForPlayers)
+	{
+		return MakeFailure(EDominoGameFlowFailure::MatchAlreadyStarted);
+	}
+	if (!CanStartVsComputerFromLobby()
+		|| ResolveSeatForController(RequestingController) == INDEX_NONE)
+	{
+		return MakeFailure(EDominoGameFlowFailure::InvalidVsComputerLobby);
+	}
+
+	for (int32 SeatIndex = 0; SeatIndex < FDominoConnectionRules::PlayerCount; ++SeatIndex)
+	{
+		bIntentionalBotSeats[SeatIndex] = !IsSeatOwnedByConnectedController(SeatIndex);
+	}
+
+	const FDominoGameFlowResult Result = TryStartMatchFromLobby(
+		InitialMatchTarget,
+		RandomStream);
+	if (!Result.IsSuccess())
+	{
+		FMemory::Memzero(bIntentionalBotSeats, sizeof(bIntentionalBotSeats));
+		RefreshPublicGameState();
+	}
+	return Result;
+}
+
 FDominoGameFlowResult ADominoGameMode::StartDominoMatch(
 	int32 InitialMatchTarget,
 	const FRandomStream& RandomStream)
@@ -390,7 +425,8 @@ FDominoConnectionResult ADominoGameMode::HandlePlayerReconnected(int32 PlayerInd
 bool ADominoGameMode::ShouldBotActForCurrentTurn(int32 PlayerIndex) const
 {
 	return IsGameplayInputPhase()
-		&& ConnectionRules.ShouldBotAct(PlayerIndex, TurnState.GetCurrentPlayerIndex());
+		&& PlayerIndex == TurnState.GetCurrentPlayerIndex()
+		&& IsSeatBotControlled(PlayerIndex);
 }
 
 FDominoTurnTimerResult ADominoGameMode::GetCurrentTurnTimerDecision() const
@@ -602,21 +638,39 @@ bool ADominoGameMode::IsLobbySeatOccupied(int32 SeatIndex) const
 	}
 
 	return IsSeatOwnedByConnectedController(SeatIndex)
+		|| bIntentionalBotSeats[SeatIndex]
 		|| (GameplayPhase != EDominoGameplayPhase::WaitingForPlayers
 			&& ConnectionRules.IsDisconnected(SeatIndex));
 }
 
 bool ADominoGameMode::CanStartMatchFromLobby() const
 {
-	if (GameplayPhase != EDominoGameplayPhase::WaitingForPlayers
-		|| GetLobbyPlayerCount() != FDominoConnectionRules::PlayerCount)
+	if (GameplayPhase != EDominoGameplayPhase::WaitingForPlayers)
 	{
 		return false;
 	}
 
 	for (int32 SeatIndex = 0; SeatIndex < FDominoConnectionRules::PlayerCount; ++SeatIndex)
 	{
-		if (!IsSeatOwnedByConnectedController(SeatIndex))
+		if (!IsSeatOwnedByConnectedController(SeatIndex) && !bIntentionalBotSeats[SeatIndex])
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool ADominoGameMode::CanStartVsComputerFromLobby() const
+{
+	if (GameplayPhase != EDominoGameplayPhase::WaitingForPlayers
+		|| GetLobbyPlayerCount() != 1)
+	{
+		return false;
+	}
+
+	for (bool bIsBotSeat : bIntentionalBotSeats)
+	{
+		if (bIsBotSeat)
 		{
 			return false;
 		}
@@ -922,8 +976,8 @@ void ADominoGameMode::RefreshPublicGameState()
 	PublicState->ProposedMatchTarget = ExtensionVoteRules.IsActive()
 		? ExtensionVoteRules.GetProposedTarget()
 		: 0;
-	PublicState->bCurrentPlayerBotControlled = ConnectionRules.ShouldBotAct(
-		TurnState.GetCurrentPlayerIndex(), TurnState.GetCurrentPlayerIndex());
+	PublicState->bCurrentPlayerBotControlled = IsSeatBotControlled(
+		TurnState.GetCurrentPlayerIndex());
 	PublicState->PublicSeatHandCounts.SetNum(FDominoConnectionRules::PlayerCount);
 	PublicState->PublicSeatConnected.SetNum(FDominoConnectionRules::PlayerCount);
 	PublicState->PublicSeatBotControlled.SetNum(FDominoConnectionRules::PlayerCount);
@@ -931,6 +985,7 @@ void ADominoGameMode::RefreshPublicGameState()
 	PublicState->PublicSeatOccupied.SetNum(FDominoConnectionRules::PlayerCount);
 	PublicState->PublicSeatTeamIndices.SetNum(FDominoConnectionRules::PlayerCount);
 	PublicState->bCanStartMatch = CanStartMatchFromLobby();
+	PublicState->bCanStartVsComputer = CanStartVsComputerFromLobby();
 	for (int32 PlayerIndex = 0; PlayerIndex < FDominoConnectionRules::PlayerCount; ++PlayerIndex)
 	{
 		PublicState->PublicSeatHandCounts[PlayerIndex] = ServerHands.IsValidIndex(PlayerIndex)
@@ -940,7 +995,7 @@ void ADominoGameMode::RefreshPublicGameState()
 			IsSeatOwnedByConnectedController(PlayerIndex)
 			&& !ConnectionRules.IsDisconnected(PlayerIndex);
 		PublicState->PublicSeatBotControlled[PlayerIndex] =
-			ConnectionRules.IsBotControlled(PlayerIndex);
+			IsSeatBotControlled(PlayerIndex);
 		PublicState->PublicSeatOccupied[PlayerIndex] = IsLobbySeatOccupied(PlayerIndex);
 		PublicState->PublicSeatTeamIndices[PlayerIndex] = GetTeamIndexForPlayer(PlayerIndex);
 	}
@@ -1116,7 +1171,8 @@ int32 ADominoGameMode::AssignSeatToController(APlayerController* Controller)
 		CandidateSeat < FDominoConnectionRules::PlayerCount;
 		++CandidateSeat)
 	{
-		if (!IsSeatOwnedByConnectedController(CandidateSeat))
+		if (!IsSeatOwnedByConnectedController(CandidateSeat)
+			&& !bIntentionalBotSeats[CandidateSeat])
 		{
 			ControllerSeats.Add(Controller, CandidateSeat);
 			if (DominoPlayerState)
@@ -1227,6 +1283,13 @@ void ADominoGameMode::OrchestrateTimers()
 	{
 		ClearAllTimers();
 	}
+}
+
+bool ADominoGameMode::IsSeatBotControlled(int32 PlayerIndex) const
+{
+	return FDominoConnectionRules::IsValidPlayerIndex(PlayerIndex)
+		&& (bIntentionalBotSeats[PlayerIndex]
+			|| ConnectionRules.IsBotControlled(PlayerIndex));
 }
 
 void ADominoGameMode::StartTurnTimer()

@@ -314,22 +314,40 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 				: 0;
 			const bool bIsLocalSeat = (SeatIdx == LocalSeat);
 
-			SeatSummaryText += FString::Printf(
-				TEXT("Seat %d | Team %s | %s | %s | %s | Tiles %d%s%s"),
-				SeatIdx,
-				TeamIndex == 0 ? TEXT("A") : TEXT("B"),
-				bOccupied ? TEXT("Occupied") : TEXT("Free"),
-				bConnected ? TEXT("Connected") : TEXT("Disconnected"),
-				bBot ? TEXT("Bot") : TEXT("Human"),
-				PublicCount,
-				bIsLocalSeat ? TEXT(" [You]") : TEXT(""),
-				SeatIdx < 3 ? TEXT("\n") : TEXT(""));
+			if (bBot)
+			{
+				SeatSummaryText += FString::Printf(
+					TEXT("Seat %d | Team %s | BOT | Tiles %d%s%s"),
+					SeatIdx,
+					TeamIndex == 0 ? TEXT("A") : TEXT("B"),
+					PublicCount,
+					bOccupied ? TEXT("") : TEXT(" (disconnected seat)"),
+					SeatIdx < 3 ? TEXT("\n") : TEXT(""));
+			}
+			else
+			{
+				SeatSummaryText += FString::Printf(
+					TEXT("Seat %d | Team %s | %s | %s | Human | Tiles %d%s%s"),
+					SeatIdx,
+					TeamIndex == 0 ? TEXT("A") : TEXT("B"),
+					bOccupied ? TEXT("Occupied") : TEXT("Free"),
+					bConnected ? TEXT("Connected") : TEXT("Disconnected"),
+					PublicCount,
+					bIsLocalSeat ? TEXT(" [You]") : TEXT(""),
+					SeatIdx < 3 ? TEXT("\n") : TEXT(""));
+			}
 		}
 
 		// --- Lobby summary ---
+		int32 OccupiedLobbySeats = 0;
+		for (bool bOccupied : DominoGameState->PublicSeatOccupied)
+		{
+			OccupiedLobbySeats += bOccupied ? 1 : 0;
+		}
 		LobbySummaryText = FString::Printf(
-			TEXT("Lobby players: %d / 4    Can start: %s"),
+			TEXT("Lobby humans: %d    Seats ready: %d / 4    Can start: %s"),
 			DominoGameState->LobbyPlayerCount,
+			OccupiedLobbySeats,
 			DominoGameState->bCanStartMatch ? TEXT("Yes") : TEXT("No"));
 
 		// --- Legacy monolithic game summary (kept for test compatibility) ---
@@ -509,6 +527,20 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 					: ESlateVisibility::Collapsed);
 			StartMatchButton->SetIsEnabled(bHostCanStart);
 		}
+		if (VsComputerButton)
+		{
+			const bool bHostCanStartVsComputer = OwningDominoController
+				&& OwningDominoController->IsLocalController()
+				&& OwningDominoController->HasAuthority()
+				&& DominoGameState->bCanStartVsComputer;
+			VsComputerButton->SetVisibility(
+				OwningDominoController
+					&& OwningDominoController->HasAuthority()
+					&& DominoGameState->GameplayPhase == EDominoGameplayPhase::WaitingForPlayers
+					? ESlateVisibility::Visible
+					: ESlateVisibility::Collapsed);
+			VsComputerButton->SetIsEnabled(bHostCanStartVsComputer);
+		}
 	}
 	else
 	{
@@ -528,11 +560,12 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		bPlayRightLegal = false;
 		bPassRequired = false;
 		for (UButton* Button : { PlayLeftButton.Get(), PlayRightButton.Get(),
-			PassButton.Get(), StartMatchButton.Get() })
+			PassButton.Get(), StartMatchButton.Get(), VsComputerButton.Get() })
 		{
 			if (Button) Button->SetIsEnabled(false);
 		}
 		if (StartMatchButton) StartMatchButton->SetVisibility(ESlateVisibility::Collapsed);
+		if (VsComputerButton) VsComputerButton->SetVisibility(ESlateVisibility::Collapsed);
 		if (PassButton) PassButton->SetVisibility(ESlateVisibility::Collapsed);
 		for (UTextBlock* Text : { PhaseTextBlock.Get(), ScorePanelTextBlock.Get(),
 			BoardTextBlock.Get(), TimerTextBlock.Get(), SeatTextBlock.Get(),
@@ -752,6 +785,7 @@ void UDominoPrototypeHUDWidget::BuildWidgetTree()
 	PlayRightButton = AddButton(ActionRow, TEXT("PlayRight"),  TEXT("Play Right"));
 	PassButton      = AddButton(ActionRow, TEXT("Pass"),       TEXT("Pass"));
 	StartMatchButton = AddButton(ActionRow, TEXT("StartMatch"), TEXT("Start Match"));
+	VsComputerButton = AddButton(ActionRow, TEXT("VsComputer"), TEXT("VS COMPUTER"));
 
 	PlayLeftButton->OnClicked.AddDynamic(
 		this, &UDominoPrototypeHUDWidget::HandlePlayLeftClicked);
@@ -761,6 +795,8 @@ void UDominoPrototypeHUDWidget::BuildWidgetTree()
 		this, &UDominoPrototypeHUDWidget::HandlePassClicked);
 	StartMatchButton->OnClicked.AddDynamic(
 		this, &UDominoPrototypeHUDWidget::HandleStartMatchClicked);
+	VsComputerButton->OnClicked.AddDynamic(
+		this, &UDominoPrototypeHUDWidget::HandleVsComputerClicked);
 
 	AddHRule();
 
@@ -883,6 +919,22 @@ bool UDominoPrototypeHUDWidget::RequestStartMatch()
 	}
 	LastRoutedAction = EDominoPrototypeHUDAction::StartMatch;
 	OwningDominoController->RequestStartMatchFromHUD(3);
+	return true;
+}
+
+bool UDominoPrototypeHUDWidget::RequestVsComputer()
+{
+	if (!OwningDominoController
+		|| !OwningDominoController->IsLocalController()
+		|| !OwningDominoController->HasAuthority()
+		|| !DominoGameState
+		|| !DominoGameState->bCanStartVsComputer)
+	{
+		SetFeedbackText(TEXT("VS COMPUTER requires exactly one human in the lobby"));
+		return false;
+	}
+	LastRoutedAction = EDominoPrototypeHUDAction::VsComputer;
+	OwningDominoController->RequestStartVsComputerFromHUD(3);
 	return true;
 }
 
@@ -1110,4 +1162,9 @@ void UDominoPrototypeHUDWidget::HandleVoteNoClicked()
 void UDominoPrototypeHUDWidget::HandleStartMatchClicked()
 {
 	RequestStartMatch();
+}
+
+void UDominoPrototypeHUDWidget::HandleVsComputerClicked()
+{
+	RequestVsComputer();
 }

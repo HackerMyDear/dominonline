@@ -31,6 +31,9 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerRequestStartMatch(int32 InitialMatchTarget);
 
+	UFUNCTION(Server, Reliable)
+	void ServerRequestStartVsComputer(int32 InitialMatchTarget);
+
 	UFUNCTION(Client, Reliable)
 	void ClientReceiveDominoActionFeedback(const FString& Message, bool bSuccess);
 
@@ -39,6 +42,7 @@ public:
 	void RequestPassFromHUD();
 	void RequestExtensionVoteFromHUD(int32 Vote);
 	void RequestStartMatchFromHUD(int32 InitialMatchTarget);
+	void RequestStartVsComputerFromHUD(int32 InitialMatchTarget);
 
 	UDominoPrototypeHUDWidget* GetPrototypeHUDWidget() const;
 	const FString& GetLatestActionFeedback() const;

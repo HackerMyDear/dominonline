@@ -50,6 +50,7 @@ void ADominoGameState::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(ADominoGameState, PublicSeatOccupied);
 	DOREPLIFETIME(ADominoGameState, PublicSeatTeamIndices);
 	DOREPLIFETIME(ADominoGameState, bCanStartMatch);
+	DOREPLIFETIME(ADominoGameState, bCanStartVsComputer);
 	DOREPLIFETIME(ADominoGameState, CurrentTimerMode);
 	DOREPLIFETIME(ADominoGameState, CurrentTimerDurationSeconds);
 	DOREPLIFETIME(ADominoGameState, ServerTimerEndTime);

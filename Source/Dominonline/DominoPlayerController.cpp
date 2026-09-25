@@ -7,6 +7,8 @@
 #include "Blueprint/UserWidget.h"
 #include "Domino3DPrototype.h"
 #include "Camera/CameraActor.h"
+#include "Engine/PointLight.h"
+#include "Components/PointLightComponent.h"
 #include "DominoPlayerState.h"
 
 ADominoPlayerController::ADominoPlayerController()
@@ -34,6 +36,17 @@ void ADominoPlayerController::BeginPlay()
 	}
 
 	BoardVisualizer = GetWorld()->SpawnActor<ADominoBoardVisualizer>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (APointLight* PrototypeLight = GetWorld()->SpawnActor<APointLight>(
+		FVector(0.0f, 0.0f, 650.0f), FRotator::ZeroRotator))
+	{
+		if (UPointLightComponent* LightComponent =
+			Cast<UPointLightComponent>(PrototypeLight->GetLightComponent()))
+		{
+			LightComponent->SetIntensity(150000.0f);
+			LightComponent->SetAttenuationRadius(1800.0f);
+			LightComponent->SetCastShadows(false);
+		}
+	}
 
 	if (PrototypeHUDWidgetClass)
 	{
@@ -170,6 +183,24 @@ void ADominoPlayerController::ServerRequestStartMatch_Implementation(
 	ClientReceiveDominoActionFeedback(TEXT("Game server is unavailable"), false);
 }
 
+void ADominoPlayerController::ServerRequestStartVsComputer_Implementation(
+	int32 InitialMatchTarget)
+{
+	if (ADominoGameMode* DominoMode = GetWorld()
+		? GetWorld()->GetAuthGameMode<ADominoGameMode>()
+		: nullptr)
+	{
+		SendGameFlowFeedback(
+			DominoMode->TryStartVsComputerFromLobby(
+				this,
+				InitialMatchTarget,
+				FRandomStream(FMath::Rand())),
+			TEXT("Starting match against computers"));
+		return;
+	}
+	ClientReceiveDominoActionFeedback(TEXT("Game server is unavailable"), false);
+}
+
 void ADominoPlayerController::ClientReceiveDominoActionFeedback_Implementation(
 	const FString& Message,
 	bool bSuccess)
@@ -212,6 +243,12 @@ void ADominoPlayerController::RequestStartMatchFromHUD(int32 InitialMatchTarget)
 {
 	++HUDRequestRevision;
 	ServerRequestStartMatch(InitialMatchTarget);
+}
+
+void ADominoPlayerController::RequestStartVsComputerFromHUD(int32 InitialMatchTarget)
+{
+	++HUDRequestRevision;
+	ServerRequestStartVsComputer(InitialMatchTarget);
 }
 
 UDominoPrototypeHUDWidget* ADominoPlayerController::GetPrototypeHUDWidget() const
@@ -288,6 +325,9 @@ void ADominoPlayerController::SendGameFlowFeedback(
 		break;
 	case EDominoGameFlowFailure::LobbyNotFull:
 		Message = TEXT("Four seated players are required");
+		break;
+	case EDominoGameFlowFailure::InvalidVsComputerLobby:
+		Message = TEXT("VS COMPUTER requires exactly one human in the lobby");
 		break;
 	case EDominoGameFlowFailure::MatchAlreadyStarted:
 		Message = TEXT("Match already started");
