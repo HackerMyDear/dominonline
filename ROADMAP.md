@@ -126,8 +126,19 @@ Validation:
 - Build SUCCEEDED
 - 44 PASSED / 0 FAILED
 
+### [x] Final Classic Table View visual system
+Safe commit:
+`9ef3b61 - feat: polish classic table gameplay view`
+
+Validation:
+- Build SUCCEEDED
+- 45 PASSED / 0 FAILED
+- rendered VS COMPUTER ClassicTable validation PASSED
+- 18-tile board visual validation PASSED
+- Classic -> Immersive -> Classic state preservation PASSED
+
 Current Safe Baseline:
-`8ce7735 - docs: update roadmap after dual view checkpoint`
+`9ef3b61 - feat: polish classic table gameplay view`
 
 ---
 
@@ -252,11 +263,11 @@ Do NOT start Visual Quality until Board Layout is committed.
 
 ## 7. FUTURE ROADMAP
 
-### [~] STAGE 3 — FINAL CLASSIC TABLE VIEW VISUAL SYSTEM
-Status: `READY FOR CHECKPOINT`
+### [x] STAGE 3 — FINAL CLASSIC TABLE VIEW VISUAL SYSTEM
+Status: `[x] COMPLETED`
 
-Current safe committed baseline remains:
-`8ce7735 - docs: update roadmap after dual view checkpoint`
+Safe committed baseline:
+`9ef3b61 - feat: polish classic table gameplay view`
 
 Implemented in the working tree:
 - elevated angled Classic camera composition with a useful full-table framing
@@ -370,7 +381,7 @@ Recommended:
 
 ---
 
-### [ ] STAGE 5 — 3D CHARACTER SYSTEM
+### [~] STAGE 5 — 3D SEATED CHARACTER SYSTEM
 Need:
 - optimized skeletal characters
 - seated placement per seat
@@ -564,7 +575,7 @@ If a future task seriously breaks the project:
 2. Inspect whether there is valuable uncommitted work.
 
 3. Last known safe committed baseline currently:
-   `5e611ac - feat: add dual gameplay view architecture`
+   `9ef3b61 - feat: polish classic table gameplay view`
 
 4. If intentional board-layout work is no longer needed and a full rollback is explicitly approved:
    `git reset --hard 4d37afa`
