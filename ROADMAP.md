@@ -428,13 +428,34 @@ Avoid overly heavy character solution if Android is a target.
 
 ---
 
-### [~] IMMERSIVE SEATED CAMERA + LEFT/RIGHT LOOK
-Need:
-- seated viewpoint
-- limited left/right look
-- stable forward view
+### [~] STAGE 6 — IMMERSIVE SEATED CAMERA + LEFT/RIGHT LOOK
+Status: `[~] READY FOR CHECKPOINT`
+
+Implemented in the working tree:
+- seated viewpoint adjusted to realistic human eye-level and pitch
+- limited left/right look API added to PlayerController
+- mouse drag and A/D keys for local look yaw, clamped to limits
+- quick recenter via R key and Middle Mouse Button
+- lighter HUD hiding non-local seat panels in immersive mode
 - no camera clipping through characters/table
-- optional quick switch back to Table View
+- zero-replication local input system
+- ImmersiveLook input clamp and recenter logic tested in ClassicRenderedRuntime suite
+
+Validation so far:
+- Build: SUCCEEDED
+- Unreal Automation: 47 PASSED / 0 FAILED
+- rendered VS COMPUTER ClassicTable validation PASSED
+- rendered ImmersiveSeated regression PASSED
+- left/right limit clamp PASSED
+- Classic -> Immersive -> Classic validation PASSED
+- real PIE A/Left input PASS
+- real PIE D/Right input PASS
+- real PIE R recenter PASS
+- real PIE Middle Mouse recenter PASS
+- real PIE left/right clamp observed PASS (exact +/-65 limit covered by automation)
+- real PIE Classic A/D/Left/Right isolation PASS
+- real PIE Classic -> Immersive return and gameplay continuity PASS
+- forward immersive framing PASS
 
 Recommended:
 - GPT-6 Luna — High

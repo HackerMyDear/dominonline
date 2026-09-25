@@ -26,6 +26,11 @@ static EDominoCharacterRole GetRelativeCharacterRole(int32 LocalSeat, int32 Oppo
 	return EDominoCharacterRole::Invalid;
 }
 
+namespace DominoPresentation
+{
+	constexpr float LookKeyStepDegrees = 12.f;
+}
+
 ADominoPlayerController::ADominoPlayerController()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -41,6 +46,16 @@ void ADominoPlayerController::SetupInputComponent()
 	if (InputComponent)
 	{
 		InputComponent->BindKey(EKeys::V, IE_Pressed, this, &ADominoPlayerController::ToggleViewMode);
+		InputComponent->BindKey(EKeys::R, IE_Pressed, this, &ADominoPlayerController::ResetImmersiveLook);
+		InputComponent->BindKey(EKeys::MiddleMouseButton, IE_Pressed, this, &ADominoPlayerController::ResetImmersiveLook);
+		InputComponent->BindKey(EKeys::A, IE_Pressed, this, &ADominoPlayerController::LookLeft);
+		InputComponent->BindKey(EKeys::A, IE_Repeat, this, &ADominoPlayerController::LookLeft);
+		InputComponent->BindKey(EKeys::Left, IE_Pressed, this, &ADominoPlayerController::LookLeft);
+		InputComponent->BindKey(EKeys::Left, IE_Repeat, this, &ADominoPlayerController::LookLeft);
+		InputComponent->BindKey(EKeys::D, IE_Pressed, this, &ADominoPlayerController::LookRight);
+		InputComponent->BindKey(EKeys::D, IE_Repeat, this, &ADominoPlayerController::LookRight);
+		InputComponent->BindKey(EKeys::Right, IE_Pressed, this, &ADominoPlayerController::LookRight);
+		InputComponent->BindKey(EKeys::Right, IE_Repeat, this, &ADominoPlayerController::LookRight);
 	}
 }
 
@@ -113,11 +128,70 @@ void ADominoPlayerController::ToggleViewMode()
 		? EDominoViewMode::ImmersiveSeated : EDominoViewMode::ClassicTable);
 }
 
+void ADominoPlayerController::AddImmersiveLookInput(float YawDelta)
+{
+	if (ViewMode != EDominoViewMode::ImmersiveSeated) return;
+	bIsRecenteringLook = false;
+	SetImmersiveLookYaw(CurrentImmersiveYaw + YawDelta);
+}
+
+void ADominoPlayerController::LookLeft()
+{
+	AddImmersiveLookInput(-DominoPresentation::LookKeyStepDegrees);
+}
+
+void ADominoPlayerController::LookRight()
+{
+	AddImmersiveLookInput(DominoPresentation::LookKeyStepDegrees);
+}
+
+void ADominoPlayerController::ResetImmersiveLook()
+{
+	if (ViewMode != EDominoViewMode::ImmersiveSeated) return;
+	bIsRecenteringLook = true;
+}
+
+void ADominoPlayerController::SetImmersiveLookYaw(float Yaw)
+{
+	CurrentImmersiveYaw = FMath::Clamp(Yaw, -65.f, 65.f);
+	if (ViewRig && ViewRig->ImmersiveLookPivot)
+	{
+		FRotator Rot = ViewRig->ImmersiveLookPivot->GetRelativeRotation();
+		Rot.Yaw = CurrentImmersiveYaw;
+		ViewRig->ImmersiveLookPivot->SetRelativeRotation(Rot);
+	}
+}
+
 void ADominoPlayerController::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	if (IsLocalController())
 	{
+		if (ViewMode == EDominoViewMode::ImmersiveSeated)
+		{
+			float LookYawInput = 0.f;
+			if (IsInputKeyDown(EKeys::RightMouseButton))
+			{
+				float MouseX = 0.f, MouseY = 0.f;
+				GetInputMouseDelta(MouseX, MouseY);
+				LookYawInput += MouseX * 0.5f;
+			}
+			if (LookYawInput != 0.f)
+			{
+				AddImmersiveLookInput(LookYawInput);
+			}
+			else if (bIsRecenteringLook)
+			{
+				float NewYaw = FMath::FInterpTo(CurrentImmersiveYaw, 0.f, DeltaTime, 6.f);
+				if (FMath::IsNearlyZero(NewYaw, 0.1f))
+				{
+					NewYaw = 0.f;
+					bIsRecenteringLook = false;
+				}
+				SetImmersiveLookYaw(NewYaw);
+			}
+		}
+
 		RefreshLocalHandVisuals();
 		UpdateCharacterPresentation();
 	}
@@ -202,6 +276,10 @@ void ADominoPlayerController::UpdateCharacterPresentation()
 
 	const int32 LocalSeat = PS->SeatIndex;
 	const bool bHiddenMode = (ViewMode == EDominoViewMode::ClassicTable);
+
+	// Rotate the entire ViewRig so that the local presentation is physically
+	// aligned with the correct side of the world-space domino board.
+	ViewRig->SetActorRotation(FRotator(0.f, LocalSeat * -90.f, 0.f));
 
 	for (int32 i = 0; i < 4; ++i)
 	{

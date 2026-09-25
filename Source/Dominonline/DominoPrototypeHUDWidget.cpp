@@ -1,4 +1,4 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+﻿// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoPrototypeHUDWidget.h"
 
@@ -367,6 +367,13 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 						: (TeamIndex == 0
 							? FLinearColor(0.10f, 0.48f, 0.78f, 1.f)
 							: FLinearColor(0.72f, 0.16f, 0.12f, 1.f)));
+
+				bool bImmersive = OwningDominoController &&
+					OwningDominoController->GetViewMode() == EDominoViewMode::ImmersiveSeated;
+				SeatPanelBorders[SeatIdx]->SetVisibility(
+					(bImmersive && !bIsLocalSeat)
+						? ESlateVisibility::Collapsed
+						: ESlateVisibility::Visible);
 			}
 		}
 

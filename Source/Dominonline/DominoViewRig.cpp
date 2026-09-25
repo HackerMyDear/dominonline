@@ -17,12 +17,12 @@ ADominoViewRig::ADominoViewRig()
 
 	ImmersiveLookPivot = CreateDefaultSubobject<USceneComponent>(TEXT("ImmersiveLookPivot"));
 	ImmersiveLookPivot->SetupAttachment(PresentationRoot);
-	ImmersiveLookPivot->SetRelativeLocation(FVector(-680.f, 0.f, 360.f));
+	ImmersiveLookPivot->SetRelativeLocation(FVector(-600.f, 0.f, 400.f));
 	ImmersiveLookPivot->SetRelativeRotation(FRotator(-28.f, 0.f, 0.f));
 
 	ImmersiveCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("ImmersiveCamera"));
 	ImmersiveCamera->SetupAttachment(ImmersiveLookPivot);
-	ImmersiveCamera->SetFieldOfView(90.f);
+	ImmersiveCamera->SetFieldOfView(100.f);
 
 	auto MakeAnchor = [this](const TCHAR* Name, const FVector& Position)
 	{
@@ -34,12 +34,13 @@ ADominoViewRig::ADominoViewRig()
 	BoardFocusAnchor = MakeAnchor(TEXT("BoardFocusAnchor"), FVector::ZeroVector);
 	ClassicHandAnchor = MakeAnchor(TEXT("ClassicHandAnchor"), FVector(-340.f, 0.f, 14.f));
 	ClassicHandAnchor->SetRelativeRotation(FRotator::ZeroRotator);
+
 	ImmersiveHandAnchor = MakeAnchor(TEXT("ImmersiveHandAnchor"), FVector(-390.f, 0.f, 2.5f));
+
+	// Keep the far player just left of the centered score panel while preserving across seating.
 	LocalSeatAnchor = MakeAnchor(TEXT("LocalSeatAnchor"), FVector(-680.f, 0.f, 0.f));
 	LeftOpponentAnchor = MakeAnchor(TEXT("LeftOpponentAnchor"), FVector(0.f, -680.f, 0.f));
-	// The far player sits along the opposite rail's left half. This avoids the
-	// central score panel while keeping the actor visually opposite the local seat.
-	AcrossOpponentAnchor = MakeAnchor(TEXT("AcrossOpponentAnchor"), FVector(440.f, -260.f, 0.f));
+	AcrossOpponentAnchor = MakeAnchor(TEXT("AcrossOpponentAnchor"), FVector(460.f, -360.f, 0.f));
 	RightOpponentAnchor = MakeAnchor(TEXT("RightOpponentAnchor"), FVector(0.f, 680.f, 0.f));
 	ApplyViewMode(EDominoViewMode::ClassicTable);
 }

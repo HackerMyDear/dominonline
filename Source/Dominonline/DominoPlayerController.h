@@ -1,4 +1,4 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+﻿// Copyright Epic Games, Inc. All Rights Reserved.
 
 #pragma once
 
@@ -67,6 +67,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Domino|Presentation")
 	ADominoViewRig* GetViewRig() const { return ViewRig; }
 
+	UFUNCTION(BlueprintCallable, Category = "Domino|Presentation")
+	void AddImmersiveLookInput(float YawDelta);
+
+	UFUNCTION(BlueprintCallable, Category = "Domino|Presentation")
+	void ResetImmersiveLook();
+
+	UFUNCTION(BlueprintCallable, Category = "Domino|Presentation")
+	void SetImmersiveLookYaw(float Yaw);
+
 	virtual void Tick(float DeltaTime) override;
 
 protected:
@@ -94,10 +103,18 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<ADominoViewRig> ViewRig;
 
+	UPROPERTY(Transient)
+	float CurrentImmersiveYaw = 0.f;
+
+	UPROPERTY(Transient)
+	bool bIsRecenteringLook = false;
+
 	int32 LastRenderedHandCount = -1;
 	void RefreshLocalHandVisuals();
 	void UpdateLocalHandPresentation();
 	void UpdateCharacterPresentation();
+	void LookLeft();
+	void LookRight();
 
 	FString LatestActionFeedback;
 	int32 ActionFeedbackRevision = 0;

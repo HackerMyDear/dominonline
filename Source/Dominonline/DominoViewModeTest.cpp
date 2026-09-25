@@ -1,4 +1,4 @@
-#include "DominoViewRig.h"
+﻿#include "DominoViewRig.h"
 #include "DominoPlayerController.h"
 #include "DominoPlayerState.h"
 #include "DominoGameState.h"
@@ -304,6 +304,37 @@ bool FSwitchDominoRenderedValidationView::Update()
 	return true;
 }
 
+DEFINE_LATENT_AUTOMATION_COMMAND_ONE_PARAMETER(
+	FTestDominoImmersiveLookInput,
+	FAutomationTestBase*, Test);
+
+bool FTestDominoImmersiveLookInput::Update()
+{
+	ADominoPlayerController* Controller = GetRenderedValidationController();
+	if (!Controller) return false;
+	ADominoViewRig* Rig = Controller->GetViewRig();
+	if (!Rig || !Rig->ImmersiveLookPivot) return false;
+
+	Controller->SetImmersiveLookYaw(0.f);
+	Controller->AddImmersiveLookInput(40.f);
+	Test->TestEqual(TEXT("Immersive Look applies properly"), Rig->ImmersiveLookPivot->GetRelativeRotation().Yaw, 40.0);
+
+	Controller->AddImmersiveLookInput(100.f);
+	Test->TestEqual(TEXT("Immersive Look clamps positive"), Rig->ImmersiveLookPivot->GetRelativeRotation().Yaw, 65.0);
+
+	Controller->SetImmersiveLookYaw(-100.f);
+	Test->TestEqual(TEXT("Immersive Look clamps negative"), Rig->ImmersiveLookPivot->GetRelativeRotation().Yaw, -65.0);
+
+	Controller->SetImmersiveLookYaw(50.f);
+	Controller->ResetImmersiveLook();
+	Controller->Tick(1.f);
+	double Yaw = Rig->ImmersiveLookPivot->GetRelativeRotation().Yaw;
+	Test->TestTrue(TEXT("Immersive Look resets smoothly"), Yaw < 50.0 && Yaw >= 0.0);
+
+	Controller->SetImmersiveLookYaw(0.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FDominoClassicRenderedRuntimeTest,
 	"Dominonline.ClassicRenderedRuntime",
@@ -319,6 +350,7 @@ bool FDominoClassicRenderedRuntimeTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FSwitchDominoRenderedValidationView(
 		this, State, EDominoViewMode::ImmersiveSeated));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FTestDominoImmersiveLookInput(this));
 	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ImmersiveRegressionValidation.png")));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FSwitchDominoRenderedValidationView(
