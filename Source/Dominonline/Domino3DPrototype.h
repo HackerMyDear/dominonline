@@ -61,6 +61,6 @@ private:
 	UPROPERTY()
 	TArray<ADominoTileActor*> PlayedVisualTiles;
 
-	int32 LastPlayedCount = -1;
+	TArray<FDominoPublicBoardTile> LastPlayedHistory;
 	bool bWasMatchComplete = false;
 };

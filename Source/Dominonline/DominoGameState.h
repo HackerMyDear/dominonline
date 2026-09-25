@@ -44,6 +44,21 @@ struct FDominoPublicBoardTile
 
 	UPROPERTY(BlueprintReadOnly, Category = "Domino")
 	int32 OrientedRight = INDEX_NONE;
+
+	/** Chronological index within this hand; zero identifies the opening tile. */
+	UPROPERTY(BlueprintReadOnly, Category = "Domino")
+	int32 PlacementSequence = INDEX_NONE;
+
+	/** -1 opening, 0 left, 1 right. Written only by the authoritative board. */
+	UPROPERTY(BlueprintReadOnly, Category = "Domino")
+	int32 PlacementSide = INDEX_NONE;
+
+	bool operator==(const FDominoPublicBoardTile& Other) const
+	{
+		return LeftPip == Other.LeftPip && RightPip == Other.RightPip &&
+			OrientedLeft == Other.OrientedLeft && OrientedRight == Other.OrientedRight &&
+			PlacementSequence == Other.PlacementSequence && PlacementSide == Other.PlacementSide;
+	}
 };
 
 /** Replicated public projection of the server-authoritative domino flow. */

@@ -211,6 +211,9 @@ bool FDominoReplicationTest::RunTest(const FString& Parameters)
 		Mode->GetAuthoritativeBoard().GetPlayedTileCount(),
 		BoardCountBeforeWrongOwner);
 
+	TestTrue(TEXT("Visual metadata travels in replicated public tile array"),
+		IsNetProperty(ADominoGameState::StaticClass(), TEXT("PublicPlayedTiles")));
+
 	const TArray<FDominoTile> Seat0BeforeMove = PlayerStates[0]->PrivateHand;
 	const TArray<FDominoTile> Seat1BeforeMove = PlayerStates[1]->PrivateHand;
 	const TArray<FDominoTile> Seat2BeforeMove = PlayerStates[2]->PrivateHand;
@@ -222,6 +225,8 @@ bool FDominoReplicationTest::RunTest(const FString& Parameters)
 			static_cast<int32>(EDominoBoardSide::Left)).IsSuccess());
 	TestEqual(TEXT("23 Correct-owner legal move succeeds through GameMode"),
 		Mode->GetAuthoritativeBoard().GetPlayedTileCount(), 1);
+	TestEqual(TEXT("Opening visual sequence projected by server"), PublicState->PublicPlayedTiles[0].PlacementSequence, 0);
+	TestEqual(TEXT("Opening visual side projected by server"), PublicState->PublicPlayedTiles[0].PlacementSide, INDEX_NONE);
 	TestEqual(TEXT("13 Opening seat public count becomes 6"),
 		PublicState->PublicSeatHandCounts[OpeningPlayer], 6);
 	TestEqual(TEXT("14 Opening seat private hand becomes 6 tiles"),
@@ -244,6 +249,7 @@ bool FDominoReplicationTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("16 Redeal refreshes owner private hand correctly"),
 		FDominoReplicationTestAccessor::ForceRedeal(*Mode).IsSuccess());
+	TestTrue(TEXT("Redeal clears public visual history"), PublicState->PublicPlayedTiles.IsEmpty());
 	for (int32 SeatIndex = 0; SeatIndex < FDominoConnectionRules::PlayerCount; ++SeatIndex)
 	{
 		TestEqual(TEXT("16 Redeal gives each owner seven private tiles"),

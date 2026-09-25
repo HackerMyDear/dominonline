@@ -1,6 +1,8 @@
 ﻿// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Domino3DPrototype.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "DominoPlayerController.h"
 #include "DominoPlayerState.h"
 #include "DominoGameMode.h"
@@ -73,19 +75,67 @@ bool FDomino3DPrototypeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Hand update 7 -> 6 removes exactly one visual tile"), FoundTiles.Num(), 2);
 
 	// Board Visualizer tests
-	GameState->PublicPlayedTiles.Add({5, 5, 5, 5});
+	GameState->PublicPlayedTiles.Add({5, 5, 5, 5, 0, INDEX_NONE});
 	BoardVis->Tick(0.1f);
 
 	UGameplayStatics::GetAllActorsOfClass(World, ADominoTileActor::StaticClass(), FoundTiles);
 	// 1 manual + 1 hand + 1 board = 3
 	TestEqual(TEXT("Board visualizer creates played tile actors"), FoundTiles.Num(), 3);
 
-	GameState->PublicPlayedTiles.Add({5, 3, 5, 3});
+	GameState->PublicPlayedTiles.Add({5, 3, 5, 3, 1, 1});
 	BoardVis->Tick(0.1f);
 
 	UGameplayStatics::GetAllActorsOfClass(World, ADominoTileActor::StaticClass(), FoundTiles);
 	// 1 manual + 1 hand + 2 board = 4
 	TestEqual(TEXT("Board refresh does not duplicate actors"), FoundTiles.Num(), 4);
+
+	// Board rebuilds must never change hand identity, transform, or selection highlight.
+	ADominoTileActor* HandTile = nullptr;
+	for (AActor* Actor : FoundTiles)
+	{
+		auto* Tile = Cast<ADominoTileActor>(Actor);
+		if (Tile && Tile->HandIndex == 0) HandTile = Tile;
+	}
+	if (TestNotNull(TEXT("Own hand actor remains independently identifiable"), HandTile))
+	{
+		const FVector HandSize = HandTile->TileMesh->GetComponentScale() * 100.f;
+		TestTrue(TEXT("Private hand body remains 40 x 20 x 5"),
+			HandSize.Equals(FVector(40.f, 20.f, 5.f), .01f));
+		HandTile->SetSelected(true);
+		const FTransform Before = HandTile->GetActorTransform();
+		// Same-count replacement catches resets that the old count-only cache missed.
+		GameState->PublicPlayedTiles = {{2, 2, 2, 2, 0, INDEX_NONE}, {2, 4, 2, 4, 1, 1}};
+		BoardVis->Tick(.1f);
+		TestTrue(TEXT("Public layout preserves private hand actor and highlight"),
+			IsValid(HandTile) && HandTile->bIsSelected && HandTile->GetActorTransform().Equals(Before));
+		TestEqual(TEXT("Private tile index preserved"), HandTile->HandIndex, 0);
+		TArray<AActor*> RefreshedTiles;
+		UGameplayStatics::GetAllActorsOfClass(World, ADominoTileActor::StaticClass(), RefreshedTiles);
+		int32 PublicActors = 0;
+		for (AActor* Actor : RefreshedTiles)
+		{
+			auto* Tile = Cast<ADominoTileActor>(Actor);
+			if (Tile == TileActor || Tile->HandIndex != INDEX_NONE) continue;
+			++PublicActors;
+			TestEqual(TEXT("Same-count replacement updates rendered pips"), Tile->LeftText->Text.ToString(), FString(TEXT("2")));
+			const FVector PublicSize = Tile->TileMesh->GetComponentScale() * 100.f;
+			TestTrue(TEXT("Public body matches layout footprint 80 x 40 x 10"),
+				PublicSize.Equals(FVector(80.f, 40.f, 10.f), .01f));
+			TestTrue(TEXT("Public text retains undistorted world scale"),
+				Tile->LeftText->GetComponentScale().Equals(FVector::OneVector, .01f) &&
+				Tile->RightText->GetComponentScale().Equals(FVector::OneVector, .01f));
+			TestTrue(TEXT("Played mesh bottom rests on actual table top"), FMath::IsNearlyEqual(
+				Tile->TileMesh->Bounds.Origin.Z - Tile->TileMesh->Bounds.BoxExtent.Z,
+				BoardVis->TableMesh->Bounds.Origin.Z + BoardVis->TableMesh->Bounds.BoxExtent.Z, .01));
+		}
+		TestEqual(TEXT("Same-count replacement has exactly two public actors"), PublicActors, 2);
+
+		GameState->PublicPlayedTiles.Empty();
+		BoardVis->Tick(.1f);
+		TestTrue(TEXT("Board reset preserves local hand"), IsValid(HandTile));
+		GameState->PublicPlayedTiles = {{2, 2, 2, 2, 0, INDEX_NONE}};
+		BoardVis->Tick(.1f);
+	}
 
 	GameState->GameplayPhase = EDominoGameplayPhase::MatchComplete;
 	BoardVis->Tick(0.1f);

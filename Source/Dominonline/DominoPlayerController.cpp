@@ -29,7 +29,7 @@ void ADominoPlayerController::BeginPlay()
 		return;
 	}
 
-	ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(FVector(-400.0f, 0.0f, 500.0f), FRotator(-45.0f, 0.0f, 0.0f));
+	ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(FVector(-100.0f, -150.0f, 900.0f), FRotator(-75.0f, 0.0f, 0.0f));
 	if (Cam)
 	{
 		SetViewTarget(Cam);

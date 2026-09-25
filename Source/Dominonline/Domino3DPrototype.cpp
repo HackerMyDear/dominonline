@@ -1,12 +1,14 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Domino3DPrototype.h"
+#include "DominoBoardLayout.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "DominoPlayerController.h"
 #include "DominoPrototypeHUDWidget.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 
 ADominoTileActor::ADominoTileActor()
 {
@@ -20,6 +22,9 @@ ADominoTileActor::ADominoTileActor()
 	{
 		TileMesh->SetStaticMesh(CubeMesh.Object);
 	}
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TileMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial"));
+	if (TileMaterial.Succeeded()) TileMesh->SetMaterial(0, TileMaterial.Object);
 
 	// A domino is roughly 2x1. Scale cube (100x100x100) to 40x20x5.
 	TileMesh->SetWorldScale3D(FVector(0.4f, 0.2f, 0.05f));
@@ -128,7 +133,7 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 			// Clear board on match end
 			for (ADominoTileActor* Tile : PlayedVisualTiles) { if (Tile) Tile->Destroy(); }
 			PlayedVisualTiles.Empty();
-			LastPlayedCount = 0;
+			LastPlayedHistory.Reset();
 			bWasMatchComplete = true;
 		}
 		else if (!bMatchComplete)
@@ -136,36 +141,40 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 			bWasMatchComplete = false;
 		}
 
-		if (!bMatchComplete && (GS->PublicPlayedTiles.Num() != LastPlayedCount || (GS->PublicPlayedTiles.Num() == 0 && LastPlayedCount != 0)))
+		if (!bMatchComplete && GS->PublicPlayedTiles != LastPlayedHistory)
 		{
-			LastPlayedCount = GS->PublicPlayedTiles.Num();
-
+			LastPlayedHistory = GS->PublicPlayedTiles;
 			for (ADominoTileActor* Tile : PlayedVisualTiles) { if (Tile) Tile->Destroy(); }
 			PlayedVisualTiles.Empty();
 
-			for (int32 i = 0; i < GS->PublicPlayedTiles.Num(); ++i)
+			TArray<FDominoBoardTileLayout> Layout;
+			const FDominoBoardLayoutSettings Settings;
+			if (!FDominoBoardLayout::Calculate(GS->PublicPlayedTiles, Layout, Settings))
 			{
-				const FDominoPublicBoardTile& PublicTile = GS->PublicPlayedTiles[i];
+				UE_LOG(LogTemp, Warning, TEXT("Public domino board cannot fit configured layout or has incomplete metadata"));
+				return;
+			}
+			for (const auto& Placement : Layout)
+			{
 				ADominoTileActor* NewTile = GetWorld()->SpawnActor<ADominoTileActor>();
-				NewTile->SetPips(PublicTile.LeftPip, PublicTile.RightPip);
+				if (!NewTile) continue;
+				NewTile->SetPips(Placement.NegativeAxisPip, Placement.PositiveAxisPip);
+				// The mesh is the actor root. Scale it directly to the layout footprint;
+				// actor scaling here would multiply its existing 40x20x5 hand scale.
+				NewTile->TileMesh->SetRelativeScale3D(
+					FVector(Settings.TileLength, Settings.TileWidth, Settings.TileHeight) / 100.f);
 
-				float YPos = (i - (GS->PublicPlayedTiles.Num() / 2.0f)) * 42.0f;
-				NewTile->SetActorLocation(FVector(0.0f, YPos, 2.0f));
+				// Fix non-uniform scale distortion that makes text extremely thin/unreadable
+				NewTile->LeftText->SetWorldScale3D(FVector(1.0f));
+				NewTile->RightText->SetWorldScale3D(FVector(1.0f));
 
-				// Ensure correct visual flow based on orientation.
-				if (PublicTile.LeftPip == PublicTile.OrientedLeft && PublicTile.LeftPip != PublicTile.RightPip)
-				{
-					NewTile->SetActorRotation(FRotator(0, 90, 0));
-				}
-				else if (PublicTile.RightPip == PublicTile.OrientedLeft && PublicTile.LeftPip != PublicTile.RightPip)
-				{
-					NewTile->SetActorRotation(FRotator(0, -90, 0));
-				}
-				else if (PublicTile.LeftPip == PublicTile.RightPip)
-				{
-					// Doubles are placed perpendicular
-					NewTile->SetActorRotation(FRotator(0, 0, 0));
-				}
+				// Anchor to the actual tabletop surface, never an assumed world Z.
+				const float TableTop = TableMesh->Bounds.Origin.Z + TableMesh->Bounds.BoxExtent.Z;
+
+				// Explicit transform composition
+				const FRotator BaseMeshFlatRotation = FRotator(0.0f, 0.0f, 0.0f);
+				const FRotator BoardHeadingYaw = Placement.Rotation;
+				NewTile->SetActorLocationAndRotation(Placement.Position + FVector(0, 0, TableTop), BaseMeshFlatRotation + BoardHeadingYaw);
 
 				PlayedVisualTiles.Add(NewTile);
 			}

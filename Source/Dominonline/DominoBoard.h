@@ -30,6 +30,10 @@ enum class EDominoBoardPlacementFailure : uint8
 struct DOMINONLINE_API FDominoBoardTile
 {
 	FDominoTile PhysicalTile;
+
+	/** Presentation metadata only; never used by legality or scoring. */
+	int32 PlacementSequence = INDEX_NONE;
+	int32 PlacementSide = INDEX_NONE;
 	int32 OrientedLeft = 0;
 	int32 OrientedRight = 0;
 };

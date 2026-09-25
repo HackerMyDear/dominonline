@@ -951,6 +951,8 @@ void ADominoGameMode::RefreshPublicGameState()
 		PublicTile.RightPip = Tile.PhysicalTile.Right;
 		PublicTile.OrientedLeft = Tile.OrientedLeft;
 		PublicTile.OrientedRight = Tile.OrientedRight;
+		PublicTile.PlacementSequence = Tile.PlacementSequence;
+		PublicTile.PlacementSide = Tile.PlacementSide;
 		PublicState->PublicPlayedTiles.Add(PublicTile);
 	}
 

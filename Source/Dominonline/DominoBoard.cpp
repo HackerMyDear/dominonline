@@ -90,6 +90,7 @@ FDominoBoardPlacementResult FDominoBoard::PlaceFirstTile(const FDominoTile& Tile
 
 	FDominoBoardTile BoardTile;
 	BoardTile.PhysicalTile = Tile;
+	BoardTile.PlacementSequence = PlayedTiles.Num();
 	BoardTile.OrientedLeft = Tile.Left;
 	BoardTile.OrientedRight = Tile.Right;
 	PlayedTiles.Add(BoardTile);
@@ -124,6 +125,8 @@ FDominoBoardPlacementResult FDominoBoard::PlaceTile(
 
 	FDominoBoardTile BoardTile;
 	BoardTile.PhysicalTile = Tile;
+	BoardTile.PlacementSequence = PlayedTiles.Num();
+	BoardTile.PlacementSide = static_cast<int32>(Side);
 
 	if (Side == EDominoBoardSide::Left)
 	{
