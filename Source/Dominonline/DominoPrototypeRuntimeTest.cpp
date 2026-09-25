@@ -202,6 +202,11 @@ bool FDominoPrototypeRuntimeTest::RunTest(const FString& Parameters)
 	Mode->BeginExtensionVote();
 	TestEqual(TEXT("Phase is ExtensionVote"), GameState->GameplayPhase, EDominoGameplayPhase::ExtensionVote);
 	TestTrue(TEXT("Vote timer active"), TM.IsTimerActive(FDominoPrototypeRuntimeTestAccessor::GetVoteTimer(Mode)));
+	TestTrue(TEXT("Public vote deadline matches the actual server timer"),
+		FMath::IsNearlyEqual(GameState->ServerTimerEndTime - GameState->GetServerWorldTimeSeconds(),
+			TM.GetTimerRemaining(FDominoPrototypeRuntimeTestAccessor::GetVoteTimer(Mode)), 0.01f));
+	TestTrue(TEXT("Public vote deadline is in the future"),
+		GameState->ServerTimerEndTime > GameState->GetServerWorldTimeSeconds());
 
 	FDominoGameFlowResult VoteRes = FDominoPrototypeRuntimeTestAccessor::ProcessVoteTimeout(Mode);
 	if (!VoteRes.IsSuccess())

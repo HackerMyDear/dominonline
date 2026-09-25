@@ -93,6 +93,32 @@ public:
 	const FString& GetTimerSummaryText() const;
 	const FString& GetFeedbackText() const;
 
+	// --- UX state accessors (used by automation tests) ---
+
+	/** True when the public gameplay turn belongs to the local seat, including auto-pass. */
+	bool IsLocalPlayerTurn() const;
+
+	/** Client guidance from the own tile and public state; the server validates the request. */
+	bool IsPlayLeftLegal() const;
+
+	/** Client guidance from the own tile and public state; the server validates the request. */
+	bool IsPlayRightLegal() const;
+
+	/**
+	 * True when the current player has no legal move and must wait
+	 * for the pass timer or pass is already auto-resolving.
+	 */
+	bool IsPassRequired() const;
+
+	/** Returns the current-turn indicator driven by replicated public state. */
+	const FString& GetTurnIndicatorText() const;
+
+	/** Returns the timer mode label string (Turn / Pass / Vote). */
+	const FString& GetTimerModeLabel() const;
+
+	/** Returns a condensed score line text for automated assertions. */
+	const FString& GetScorePanelText() const;
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
@@ -107,11 +133,22 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<ADominoPlayerState> DominoPlayerState;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> LobbyTextBlock;
+	// --- Primary layout blocks ---
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> GameTextBlock;
+	TObjectPtr<UTextBlock> TurnIndicatorTextBlock;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PhaseTextBlock;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ScorePanelTextBlock;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> BoardTextBlock;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> TimerTextBlock;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> SeatTextBlock;
@@ -120,10 +157,22 @@ private:
 	TObjectPtr<UTextBlock> HandTextBlock;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> TimerTextBlock;
+	TObjectPtr<UTextBlock> LegalMoveTextBlock;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PassStateTextBlock;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> FeedbackTextBlock;
+
+	// --- Legacy summary accessors (kept for existing test compatibility) ---
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> LobbyTextBlock;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> GameTextBlock;
+
+	// --- Hand and action controls ---
 
 	UPROPERTY(Transient)
 	TObjectPtr<UHorizontalBox> HandButtonBox;
@@ -146,22 +195,36 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> StartMatchButton;
 
+	// --- Cached state ---
+
 	TArray<FDominoTile> DisplayedPrivateHand;
 	TArray<int32> DisplayedPublicHandCounts;
 	int32 SelectedHandIndex = INDEX_NONE;
 	int32 ObservedFeedbackRevision = INDEX_NONE;
 	bool bGameplayInputEnabled = false;
 	bool bVotePanelVisible = false;
+	bool bLocalPlayerTurn = false;
+	bool bPlayLeftLegal = false;
+	bool bPlayRightLegal = false;
+	bool bPassRequired = false;
 	EDominoPrototypeHUDAction LastRoutedAction = EDominoPrototypeHUDAction::None;
+
+	// --- Cached text strings ---
 	FString LobbySummaryText;
 	FString GameSummaryText;
 	FString SeatSummaryText;
 	FString PrivateHandSummaryText;
 	FString TimerSummaryText;
 	FString FeedbackText;
+	FString TurnIndicatorText;
+	FString TimerModeLabel;
+	FString ScorePanelText;
+
+	// --- Internal helpers ---
 
 	void BuildWidgetTree();
 	void RebuildHandButtons();
+	void UpdateLegalMoveLegality();
 	bool CanRouteGameplayAction();
 	bool CanRouteVote();
 	bool RoutePlay(bool bLeftSide);

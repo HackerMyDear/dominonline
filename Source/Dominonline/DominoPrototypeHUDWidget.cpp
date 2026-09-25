@@ -8,6 +8,8 @@
 #include "DominoPlayerState.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Components/ScrollBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -18,26 +20,27 @@ namespace DominoPrototypeHUDPrivate
 	{
 		switch (Phase)
 		{
-		case EDominoGameplayPhase::WaitingForPlayers: return TEXT("Waiting For Players");
-		case EDominoGameplayPhase::PreparingSet: return TEXT("Preparing Set");
-		case EDominoGameplayPhase::Dealing: return TEXT("Dealing");
-		case EDominoGameplayPhase::WaitingForOpeningMove: return TEXT("Opening Move");
-		case EDominoGameplayPhase::TurnInProgress: return TEXT("Turn In Progress");
-		case EDominoGameplayPhase::ResolvingHand: return TEXT("Resolving Hand");
-		case EDominoGameplayPhase::SetComplete: return TEXT("Set Complete");
-		case EDominoGameplayPhase::ExtensionVote: return TEXT("Extension Vote");
-		case EDominoGameplayPhase::MatchComplete: return TEXT("Match Complete");
-		default: return TEXT("Unknown");
+		case EDominoGameplayPhase::WaitingForPlayers:    return TEXT("Waiting For Players");
+		case EDominoGameplayPhase::PreparingSet:         return TEXT("Preparing Set");
+		case EDominoGameplayPhase::Dealing:              return TEXT("Dealing");
+		case EDominoGameplayPhase::WaitingForOpeningMove:return TEXT("Opening Move");
+		case EDominoGameplayPhase::TurnInProgress:       return TEXT("Turn In Progress");
+		case EDominoGameplayPhase::ResolvingHand:        return TEXT("Resolving Hand");
+		case EDominoGameplayPhase::SetComplete:          return TEXT("Set Complete");
+		case EDominoGameplayPhase::ExtensionVote:        return TEXT("Extension Vote");
+		case EDominoGameplayPhase::MatchComplete:        return TEXT("Match Complete");
+		default:                                         return TEXT("Unknown");
 		}
 	}
 
-	FString TimerModeText(EDominoPublicTimerMode Mode)
+	/** Short label used for timer mode. */
+	FString TimerModeLabel(EDominoPublicTimerMode Mode)
 	{
 		switch (Mode)
 		{
-		case EDominoPublicTimerMode::NormalMove: return TEXT("Move");
-		case EDominoPublicTimerMode::Pass: return TEXT("Pass");
-		default: return TEXT("None");
+		case EDominoPublicTimerMode::NormalMove: return TEXT("Turn");
+		case EDominoPublicTimerMode::Pass:       return TEXT("Pass");
+		default:                                 return TEXT("None");
 		}
 	}
 
@@ -45,7 +48,34 @@ namespace DominoPrototypeHUDPrivate
 	{
 		return Pip == INDEX_NONE ? TEXT("-") : FString::FromInt(Pip);
 	}
+
+	/**
+	 * Derive whether the given tile can be placed on a board side using only
+	 * the public pips visible in GameState (LeftOpenPip / RightOpenPip).
+	 * The server still performs authoritative validation before accepting the move.
+	 */
+	bool CanPlaceOnSide(const FDominoTile& Tile, int32 OpenPip, bool bBoardEmpty)
+	{
+		if (!Tile.IsValid())
+		{
+			return false;
+		}
+		if (bBoardEmpty)
+		{
+			// Any valid tile may open the board.
+			return true;
+		}
+		if (OpenPip == INDEX_NONE)
+		{
+			return false;
+		}
+		return Tile.Contains(OpenPip);
+	}
 }
+
+// ---------------------------------------------------------------------------
+// UDominoPrototypeTileButton
+// ---------------------------------------------------------------------------
 
 void UDominoPrototypeTileButton::Configure(
 	UDominoPrototypeHUDWidget* InOwnerWidget,
@@ -57,12 +87,15 @@ void UDominoPrototypeTileButton::Configure(
 	HandIndex = InHandIndex;
 	OnClicked.Clear();
 	OnClicked.AddDynamic(this, &UDominoPrototypeTileButton::HandleClicked);
+
+	// Selected: warm amber highlight. Unselected: near-white.
 	SetBackgroundColor(bSelected
-		? FLinearColor(0.95f, 0.75f, 0.15f, 1.0f)
-		: FLinearColor::White);
+		? FLinearColor(0.95f, 0.72f, 0.10f, 1.0f)
+		: FLinearColor(0.92f, 0.92f, 0.92f, 1.0f));
 
 	UTextBlock* LabelWidget = NewObject<UTextBlock>(this);
 	LabelWidget->SetText(Label);
+	LabelWidget->SetColorAndOpacity(FSlateColor(FLinearColor(0.05f, 0.05f, 0.05f, 1.0f)));
 	SetContent(LabelWidget);
 }
 
@@ -73,6 +106,10 @@ void UDominoPrototypeTileButton::HandleClicked()
 		OwnerWidget->TrySelectHandIndex(HandIndex);
 	}
 }
+
+// ---------------------------------------------------------------------------
+// UDominoPrototypeHUDWidget — public API
+// ---------------------------------------------------------------------------
 
 void UDominoPrototypeHUDWidget::InitializeForPlayer(
 	ADominoPlayerController* InController)
@@ -118,6 +155,7 @@ void UDominoPrototypeHUDWidget::NativeTick(
 
 void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 {
+	// ---- Resolve live pointers ----
 	if (OwningDominoController)
 	{
 		if (!DominoGameState && OwningDominoController->GetWorld())
@@ -142,6 +180,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		}
 	}
 
+	// ---- Own hand ----
 	const TArray<FDominoTile> NewPrivateHand = DominoPlayerState
 		? DominoPlayerState->PrivateHand
 		: TArray<FDominoTile>{};
@@ -152,27 +191,148 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		SelectedHandIndex = INDEX_NONE;
 	}
 
+	// Build private hand summary string (kept for legacy test compatibility).
 	PrivateHandSummaryText.Reset();
-	for (int32 HandIndex = 0; HandIndex < DisplayedPrivateHand.Num(); ++HandIndex)
+	for (int32 Idx = 0; Idx < DisplayedPrivateHand.Num(); ++Idx)
 	{
-		if (HandIndex > 0)
+		if (Idx > 0)
 		{
 			PrivateHandSummaryText += TEXT("   ");
 		}
-		const FDominoTile& Tile = DisplayedPrivateHand[HandIndex];
-		PrivateHandSummaryText += FString::Printf(
-			TEXT("%d | %d"),
-			Tile.Left,
-			Tile.Right);
+		const FDominoTile& Tile = DisplayedPrivateHand[Idx];
+		PrivateHandSummaryText += FString::Printf(TEXT("%d | %d"), Tile.Left, Tile.Right);
 	}
 
 	if (DominoGameState)
 	{
 		DisplayedPublicHandCounts = DominoGameState->PublicSeatHandCounts;
+
+		// --- Phase / turn ---
+		const int32 LocalSeat = DominoPlayerState ? DominoPlayerState->SeatIndex : INDEX_NONE;
+		const bool bInputPhase =
+			DominoGameState->GameplayPhase == EDominoGameplayPhase::WaitingForOpeningMove
+			|| DominoGameState->GameplayPhase == EDominoGameplayPhase::TurnInProgress;
+
+		bGameplayInputEnabled = bInputPhase
+			&& LocalSeat >= 0 && LocalSeat < 4
+			&& LocalSeat == DominoGameState->CurrentPlayerIndex;
+
+		bLocalPlayerTurn = bGameplayInputEnabled;
+
+		bVotePanelVisible =
+			DominoGameState->GameplayPhase == EDominoGameplayPhase::ExtensionVote
+			&& DominoGameState->bExtensionVoteActive;
+
+		// --- Turn indicator text ---
+		if (bLocalPlayerTurn)
+		{
+			TurnIndicatorText = TEXT("YOUR TURN");
+		}
+		else if (DominoGameState->CurrentPlayerIndex != INDEX_NONE && bInputPhase)
+		{
+			TurnIndicatorText = FString::Printf(
+				TEXT("Seat %d's turn"), DominoGameState->CurrentPlayerIndex);
+		}
+		else
+		{
+			TurnIndicatorText = DominoPrototypeHUDPrivate::GameplayPhaseText(
+				DominoGameState->GameplayPhase);
+		}
+
+		// --- Score panel (dedicated, concise block) ---
+		ScorePanelText = FString::Printf(
+			TEXT("Team A  %d pts  |  %d set wins\n")
+			TEXT("Team B  %d pts  |  %d set wins\n")
+			TEXT("Target: %d set wins"),
+			DominoGameState->TeamASetScore,
+			DominoGameState->TeamAMatchWins,
+			DominoGameState->TeamBSetScore,
+			DominoGameState->TeamBMatchWins,
+			DominoGameState->MatchTarget);
+
+		// --- Board open pips ---
+		const bool bBoardEmpty = DominoGameState->LeftOpenPip == INDEX_NONE
+			&& DominoGameState->RightOpenPip == INDEX_NONE;
+		FString BoardLine;
+		if (bBoardEmpty)
+		{
+			BoardLine = FDominoTile::IsValidPip(DominoGameState->RequiredStartingDoublePip)
+				? FString::Printf(TEXT("Opening tile: [%d|%d]"),
+					DominoGameState->RequiredStartingDoublePip, DominoGameState->RequiredStartingDoublePip)
+				: TEXT("Board: empty");
+		}
+		else
+		{
+			BoardLine = FString::Printf(
+				TEXT("Board: [%s] ... [%s]   Tiles played: %d"),
+				*DominoPrototypeHUDPrivate::PipText(DominoGameState->LeftOpenPip),
+				*DominoPrototypeHUDPrivate::PipText(DominoGameState->RightOpenPip),
+				DominoGameState->PlayedTileCount);
+		}
+
+		// --- Legal move legality for selected tile ---
+		UpdateLegalMoveLegality();
+
+		// --- Pass required state ---
+		bPassRequired =
+			bInputPhase
+			&& DominoGameState->CurrentTimerMode == EDominoPublicTimerMode::Pass;
+
+		// --- Timer text ---
+		TimerModeLabel = bVotePanelVisible ? TEXT("Vote")
+			: DominoPrototypeHUDPrivate::TimerModeLabel(DominoGameState->CurrentTimerMode);
+
+		if (bVotePanelVisible || (bInputPhase
+			&& DominoGameState->CurrentTimerMode != EDominoPublicTimerMode::None))
+		{
+			const float Remaining = FMath::Max(0.0f,
+				DominoGameState->ServerTimerEndTime
+				- DominoGameState->GetServerWorldTimeSeconds());
+			TimerSummaryText = FString::Printf(
+				TEXT("[%s] %.1f s"), *TimerModeLabel, Remaining);
+		}
+		else
+		{
+			TimerSummaryText.Reset();
+		}
+
+		// --- Seat summary ---
+		SeatSummaryText.Reset();
+		for (int32 SeatIdx = 0; SeatIdx < 4; ++SeatIdx)
+		{
+			const bool bOccupied = DominoGameState->PublicSeatOccupied.IsValidIndex(SeatIdx)
+				&& DominoGameState->PublicSeatOccupied[SeatIdx];
+			const bool bConnected = DominoGameState->PublicSeatConnected.IsValidIndex(SeatIdx)
+				&& DominoGameState->PublicSeatConnected[SeatIdx];
+			const bool bBot = DominoGameState->PublicSeatBotControlled.IsValidIndex(SeatIdx)
+				&& DominoGameState->PublicSeatBotControlled[SeatIdx];
+			const int32 TeamIndex = DominoGameState->PublicSeatTeamIndices.IsValidIndex(SeatIdx)
+				? DominoGameState->PublicSeatTeamIndices[SeatIdx]
+				: SeatIdx % 2;
+			const int32 PublicCount = DisplayedPublicHandCounts.IsValidIndex(SeatIdx)
+				? DisplayedPublicHandCounts[SeatIdx]
+				: 0;
+			const bool bIsLocalSeat = (SeatIdx == LocalSeat);
+
+			SeatSummaryText += FString::Printf(
+				TEXT("Seat %d | Team %s | %s | %s | %s | Tiles %d%s%s"),
+				SeatIdx,
+				TeamIndex == 0 ? TEXT("A") : TEXT("B"),
+				bOccupied ? TEXT("Occupied") : TEXT("Free"),
+				bConnected ? TEXT("Connected") : TEXT("Disconnected"),
+				bBot ? TEXT("Bot") : TEXT("Human"),
+				PublicCount,
+				bIsLocalSeat ? TEXT(" [You]") : TEXT(""),
+				SeatIdx < 3 ? TEXT("\n") : TEXT(""));
+		}
+
+		// --- Lobby summary ---
 		LobbySummaryText = FString::Printf(
 			TEXT("Lobby players: %d / 4    Can start: %s"),
 			DominoGameState->LobbyPlayerCount,
 			DominoGameState->bCanStartMatch ? TEXT("Yes") : TEXT("No"));
+
+		// --- Legacy monolithic game summary (kept for test compatibility) ---
 		GameSummaryText = FString::Printf(
 			TEXT("Phase: %s    Current Player: Seat %d\n")
 			TEXT("Team A 101 score: %d    Team B 101 score: %d\n")
@@ -188,100 +348,211 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 			*DominoPrototypeHUDPrivate::PipText(DominoGameState->LeftOpenPip),
 			*DominoPrototypeHUDPrivate::PipText(DominoGameState->RightOpenPip),
 			DominoGameState->PlayedTileCount,
-			*DominoPrototypeHUDPrivate::TimerModeText(
-				DominoGameState->CurrentTimerMode),
+			*DominoPrototypeHUDPrivate::TimerModeLabel(DominoGameState->CurrentTimerMode),
 			DominoGameState->CurrentTimerDurationSeconds);
 
-		SeatSummaryText.Reset();
-		for (int32 SeatIndex = 0; SeatIndex < 4; ++SeatIndex)
+		// --- Update widget text ---
+		if (TurnIndicatorTextBlock)
 		{
-			const bool bOccupied = DominoGameState->PublicSeatOccupied.IsValidIndex(SeatIndex)
-				&& DominoGameState->PublicSeatOccupied[SeatIndex];
-			const bool bConnected = DominoGameState->PublicSeatConnected.IsValidIndex(SeatIndex)
-				&& DominoGameState->PublicSeatConnected[SeatIndex];
-			const bool bBot = DominoGameState->PublicSeatBotControlled.IsValidIndex(SeatIndex)
-				&& DominoGameState->PublicSeatBotControlled[SeatIndex];
-			const int32 TeamIndex = DominoGameState->PublicSeatTeamIndices.IsValidIndex(SeatIndex)
-				? DominoGameState->PublicSeatTeamIndices[SeatIndex]
-				: SeatIndex % 2;
-			const int32 PublicCount = DisplayedPublicHandCounts.IsValidIndex(SeatIndex)
-				? DisplayedPublicHandCounts[SeatIndex]
-				: 0;
-			SeatSummaryText += FString::Printf(
-				TEXT("Seat %d | Team %s | %s | %s | %s | Tiles %d%s"),
-				SeatIndex,
-				TeamIndex == 0 ? TEXT("A") : TEXT("B"),
-				bOccupied ? TEXT("Occupied") : TEXT("Free"),
-				bConnected ? TEXT("Connected") : TEXT("Disconnected"),
-				bBot ? TEXT("Bot") : TEXT("Human"),
-				PublicCount,
-				SeatIndex < 3 ? TEXT("\n") : TEXT(""));
+			TurnIndicatorTextBlock->SetText(FText::FromString(TurnIndicatorText));
+			TurnIndicatorTextBlock->SetColorAndOpacity(bLocalPlayerTurn
+				? FSlateColor(FLinearColor(0.15f, 0.95f, 0.25f, 1.0f))  // bright green
+				: FSlateColor(FLinearColor(0.85f, 0.85f, 0.85f, 1.0f))); // light grey
+		}
+		if (PhaseTextBlock)
+		{
+			PhaseTextBlock->SetText(FText::FromString(
+				DominoPrototypeHUDPrivate::GameplayPhaseText(DominoGameState->GameplayPhase)));
+		}
+		if (ScorePanelTextBlock)
+		{
+			ScorePanelTextBlock->SetText(FText::FromString(ScorePanelText));
+		}
+		if (BoardTextBlock)
+		{
+			BoardTextBlock->SetText(FText::FromString(BoardLine));
+		}
+		if (TimerTextBlock)
+		{
+			TimerTextBlock->SetText(FText::FromString(TimerSummaryText));
+
+			// Color: pass = red, turn = orange, vote = blue.
+			FLinearColor TimerColor = FLinearColor(0.7f, 0.7f, 0.7f, 1.0f);
+			if (DominoGameState->CurrentTimerMode == EDominoPublicTimerMode::Pass)
+			{
+				TimerColor = FLinearColor(1.0f, 0.25f, 0.15f, 1.0f);
+			}
+			else if (DominoGameState->CurrentTimerMode == EDominoPublicTimerMode::NormalMove)
+			{
+				TimerColor = FLinearColor(1.0f, 0.65f, 0.05f, 1.0f);
+			}
+			else if (bVotePanelVisible)
+			{
+				TimerColor = FLinearColor(0.2f, 0.6f, 1.0f, 1.0f);
+			}
+			TimerTextBlock->SetColorAndOpacity(FSlateColor(TimerColor));
+		}
+		if (SeatTextBlock)
+		{
+			SeatTextBlock->SetText(FText::FromString(SeatSummaryText));
+		}
+		if (HandTextBlock)
+		{
+			HandTextBlock->SetText(FText::FromString(
+				FString::Printf(TEXT("Your hand (%d tiles)"), DisplayedPrivateHand.Num())));
 		}
 
-		const int32 LocalSeat = DominoPlayerState
-			? DominoPlayerState->SeatIndex
-			: INDEX_NONE;
-		const bool bInputPhase =
-			DominoGameState->GameplayPhase == EDominoGameplayPhase::WaitingForOpeningMove
-			|| DominoGameState->GameplayPhase == EDominoGameplayPhase::TurnInProgress;
-		bGameplayInputEnabled = bInputPhase
-			&& LocalSeat != INDEX_NONE
-			&& LocalSeat == DominoGameState->CurrentPlayerIndex;
-		bVotePanelVisible =
-			DominoGameState->GameplayPhase == EDominoGameplayPhase::ExtensionVote
-			&& DominoGameState->bExtensionVoteActive;
-
-		if (DominoGameState->CurrentTimerMode != EDominoPublicTimerMode::None)
+		// Legal move hints for selected tile.
+		if (LegalMoveTextBlock)
 		{
-			float Remaining = FMath::Max(0.0f, DominoGameState->ServerTimerEndTime - DominoGameState->GetServerWorldTimeSeconds());
-			TimerSummaryText = FString::Printf(TEXT("Timer: %.1f sec (%s)"), Remaining, DominoGameState->CurrentTimerMode == EDominoPublicTimerMode::Pass ? TEXT("Pass") : TEXT("Turn"));
+			FString LegalText;
+			if (bGameplayInputEnabled && DisplayedPrivateHand.IsValidIndex(SelectedHandIndex))
+			{
+				LegalText = FString::Printf(
+					TEXT("Play Left: %s   Play Right: %s"),
+					bPlayLeftLegal ? TEXT("OK") : TEXT("--"),
+					bPlayRightLegal ? TEXT("OK") : TEXT("--"));
+			}
+			else if (bGameplayInputEnabled)
+			{
+				LegalText = TEXT("Select a tile to see placement options");
+			}
+			else
+			{
+				LegalText.Reset();
+			}
+			LegalMoveTextBlock->SetText(FText::FromString(LegalText));
 		}
-		else
-		{
-			TimerSummaryText = TEXT("");
-		}
-	}
-	else
-	{
-		DisplayedPublicHandCounts.Reset();
-		LobbySummaryText = TEXT("Waiting for replicated lobby state");
-		GameSummaryText = TEXT("Waiting for replicated game state");
-		SeatSummaryText.Reset();
-		bGameplayInputEnabled = false;
-		bVotePanelVisible = false;
-		TimerSummaryText = TEXT("");
-	}
 
-	if (LobbyTextBlock)
-	{
-		LobbyTextBlock->SetText(FText::FromString(LobbySummaryText));
-		GameTextBlock->SetText(FText::FromString(GameSummaryText));
-				SeatTextBlock->SetText(FText::FromString(SeatSummaryText));
-		TimerTextBlock->SetText(FText::FromString(TimerSummaryText));
-		HandTextBlock->SetText(FText::FromString(
-			FString::Printf(TEXT("Your hand: %s"), *PrivateHandSummaryText)));
-		PlayLeftButton->SetIsEnabled(bGameplayInputEnabled && SelectedHandIndex != INDEX_NONE);
-		PlayRightButton->SetIsEnabled(bGameplayInputEnabled && SelectedHandIndex != INDEX_NONE);
-		PassButton->SetIsEnabled(bGameplayInputEnabled);
-		VotePanel->SetVisibility(bVotePanelVisible
-			? ESlateVisibility::Visible
-			: ESlateVisibility::Collapsed);
-		VotePromptTextBlock->SetText(FText::FromString(FString::Printf(
-			TEXT("Extend match to %d wins?"),
-			DominoGameState ? DominoGameState->ProposedMatchTarget : 0)));
+		// Pass state label.
+		if (PassStateTextBlock)
+		{
+			FString PassText;
+			if (bPassRequired && bLocalPlayerTurn)
+			{
+				PassText = TEXT("No legal move - waiting for auto-pass");
+			}
+			else if (bPassRequired && bInputPhase)
+			{
+				PassText = TEXT("Current player has no legal move");
+			}
+			PassStateTextBlock->SetText(FText::FromString(PassText));
+			PassStateTextBlock->SetColorAndOpacity(
+				FSlateColor(FLinearColor(1.0f, 0.45f, 0.1f, 1.0f)));
+		}
+
+		if (LobbyTextBlock)
+		{
+			LobbyTextBlock->SetText(FText::FromString(LobbySummaryText));
+		}
+		if (GameTextBlock)
+		{
+			GameTextBlock->SetText(FText::FromString(GameSummaryText));
+		}
+
+		// Action buttons.
+		if (PlayLeftButton)
+		{
+			const bool bLeftEnabled = bGameplayInputEnabled
+				&& SelectedHandIndex != INDEX_NONE
+				&& bPlayLeftLegal;
+			PlayLeftButton->SetIsEnabled(bLeftEnabled);
+
+			// Tint disabled direction grey so it's visually distinct.
+			PlayLeftButton->SetBackgroundColor(bLeftEnabled
+				? FLinearColor(0.2f, 0.7f, 1.0f, 1.0f)
+				: FLinearColor(0.35f, 0.35f, 0.35f, 1.0f));
+		}
+		if (PlayRightButton)
+		{
+			const bool bRightEnabled = bGameplayInputEnabled
+				&& SelectedHandIndex != INDEX_NONE
+				&& bPlayRightLegal;
+			PlayRightButton->SetIsEnabled(bRightEnabled);
+			PlayRightButton->SetBackgroundColor(bRightEnabled
+				? FLinearColor(0.2f, 0.7f, 1.0f, 1.0f)
+				: FLinearColor(0.35f, 0.35f, 0.35f, 1.0f));
+		}
+		if (PassButton)
+		{
+			// Passing is presented as an automatic timed action.
+			PassButton->SetIsEnabled(false);
+			PassButton->SetVisibility(ESlateVisibility::Collapsed);
+		}
+
+		if (VotePanel)
+		{
+			VotePanel->SetVisibility(bVotePanelVisible
+				? ESlateVisibility::Visible
+				: ESlateVisibility::Collapsed);
+		}
+		if (VotePromptTextBlock)
+		{
+			VotePromptTextBlock->SetText(FText::FromString(FString::Printf(
+				TEXT("Extend match to %d wins?  %s"),
+				DominoGameState->ProposedMatchTarget, *TimerSummaryText)));
+		}
+
 		const bool bHostCanStart = OwningDominoController
 			&& OwningDominoController->IsLocalController()
 			&& OwningDominoController->HasAuthority()
 			&& DominoGameState
 			&& DominoGameState->bCanStartMatch;
-		StartMatchButton->SetVisibility(
-			OwningDominoController
-				&& OwningDominoController->HasAuthority()
-				&& DominoGameState
-				&& DominoGameState->GameplayPhase == EDominoGameplayPhase::WaitingForPlayers
-				? ESlateVisibility::Visible
-				: ESlateVisibility::Collapsed);
-		StartMatchButton->SetIsEnabled(bHostCanStart);
+		if (StartMatchButton)
+		{
+			StartMatchButton->SetVisibility(
+				OwningDominoController
+					&& OwningDominoController->HasAuthority()
+					&& DominoGameState
+					&& DominoGameState->GameplayPhase == EDominoGameplayPhase::WaitingForPlayers
+					? ESlateVisibility::Visible
+					: ESlateVisibility::Collapsed);
+			StartMatchButton->SetIsEnabled(bHostCanStart);
+		}
+	}
+	else
+	{
+		// No GameState yet.
+		DisplayedPublicHandCounts.Reset();
+		LobbySummaryText = TEXT("Waiting for replicated lobby state");
+		GameSummaryText = TEXT("Waiting for replicated game state");
+		SeatSummaryText.Reset();
+		TurnIndicatorText = TEXT("Connecting...");
+		ScorePanelText.Reset();
+		TimerSummaryText.Reset();
+		TimerModeLabel.Reset();
+		bGameplayInputEnabled = false;
+		bVotePanelVisible = false;
+		bLocalPlayerTurn = false;
+		bPlayLeftLegal = false;
+		bPlayRightLegal = false;
+		bPassRequired = false;
+		for (UButton* Button : { PlayLeftButton.Get(), PlayRightButton.Get(),
+			PassButton.Get(), StartMatchButton.Get() })
+		{
+			if (Button) Button->SetIsEnabled(false);
+		}
+		if (StartMatchButton) StartMatchButton->SetVisibility(ESlateVisibility::Collapsed);
+		if (PassButton) PassButton->SetVisibility(ESlateVisibility::Collapsed);
+		for (UTextBlock* Text : { PhaseTextBlock.Get(), ScorePanelTextBlock.Get(),
+			BoardTextBlock.Get(), TimerTextBlock.Get(), SeatTextBlock.Get(),
+			HandTextBlock.Get(), LegalMoveTextBlock.Get(), PassStateTextBlock.Get(), GameTextBlock.Get() })
+		{
+			if (Text) Text->SetText(FText::GetEmpty());
+		}
+
+		if (LobbyTextBlock)
+		{
+			LobbyTextBlock->SetText(FText::FromString(LobbySummaryText));
+		}
+		if (TurnIndicatorTextBlock)
+		{
+			TurnIndicatorTextBlock->SetText(FText::FromString(TurnIndicatorText));
+		}
+		if (VotePanel)
+		{
+			VotePanel->SetVisibility(ESlateVisibility::Collapsed);
+		}
 	}
 
 	if (bHandChanged && HandButtonBox)
@@ -290,11 +561,251 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 	}
 }
 
+// ---------------------------------------------------------------------------
+// Legality helper
+// ---------------------------------------------------------------------------
+
+void UDominoPrototypeHUDWidget::UpdateLegalMoveLegality()
+{
+	if (!DominoGameState || !bGameplayInputEnabled
+		|| DominoGameState->CurrentTimerMode == EDominoPublicTimerMode::Pass)
+	{
+		bPlayLeftLegal = false;
+		bPlayRightLegal = false;
+		return;
+	}
+
+	const bool bBoardEmpty = DominoGameState->LeftOpenPip == INDEX_NONE
+		&& DominoGameState->RightOpenPip == INDEX_NONE;
+
+	if (!DisplayedPrivateHand.IsValidIndex(SelectedHandIndex))
+	{
+		// No tile selected: neither direction is legal for UI purposes.
+		bPlayLeftLegal = false;
+		bPlayRightLegal = false;
+		return;
+	}
+
+	const FDominoTile& SelectedTile = DisplayedPrivateHand[SelectedHandIndex];
+
+	if (bBoardEmpty)
+	{
+		// The required opening double is public; no opponent hand is consulted.
+		const int32 RequiredPip = DominoGameState->RequiredStartingDoublePip;
+		bPlayLeftLegal = SelectedTile.IsValid()
+			&& (RequiredPip == INDEX_NONE
+				|| (SelectedTile.Left == RequiredPip && SelectedTile.Right == RequiredPip));
+		bPlayRightLegal = bPlayLeftLegal;
+	}
+	else
+	{
+		bPlayLeftLegal = DominoPrototypeHUDPrivate::CanPlaceOnSide(
+			SelectedTile, DominoGameState->LeftOpenPip, false);
+		bPlayRightLegal = DominoPrototypeHUDPrivate::CanPlaceOnSide(
+			SelectedTile, DominoGameState->RightOpenPip, false);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Hand buttons
+// ---------------------------------------------------------------------------
+
+void UDominoPrototypeHUDWidget::RebuildHandButtons()
+{
+	if (!HandButtonBox || !WidgetTree)
+	{
+		return;
+	}
+	HandButtonBox->ClearChildren();
+	for (int32 HandIndex = 0; HandIndex < DisplayedPrivateHand.Num(); ++HandIndex)
+	{
+		const FDominoTile& Tile = DisplayedPrivateHand[HandIndex];
+		UDominoPrototypeTileButton* TileButton =
+			WidgetTree->ConstructWidget<UDominoPrototypeTileButton>();
+		TileButton->Configure(
+			this,
+			HandIndex,
+			FText::FromString(FString::Printf(TEXT("[%d|%d]"), Tile.Left, Tile.Right)),
+			HandIndex == SelectedHandIndex);
+		TileButton->SetIsEnabled(
+			DominoGameState
+			&& DominoGameState->GameplayPhase != EDominoGameplayPhase::MatchComplete);
+
+		// Add a small visual slot padding between tiles.
+		UHorizontalBoxSlot* TileSlot =
+			HandButtonBox->AddChildToHorizontalBox(TileButton);
+		if (TileSlot)
+		{
+			TileSlot->SetPadding(FMargin(4.0f, 2.0f));
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Widget tree construction
+// ---------------------------------------------------------------------------
+
+void UDominoPrototypeHUDWidget::BuildWidgetTree()
+{
+	UScrollBox* RootScroll = WidgetTree->ConstructWidget<UScrollBox>(
+		UScrollBox::StaticClass(), TEXT("PrototypeHUDRoot"));
+	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>(
+		UVerticalBox::StaticClass(), TEXT("PrototypeHUDContent"));
+	RootScroll->AddChild(Content);
+	WidgetTree->RootWidget = RootScroll;
+
+	// Helper to add a labelled text block to the vertical layout.
+	auto AddText = [this, Content](const FName Name, FLinearColor Color = FLinearColor::White) -> UTextBlock*
+	{
+		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(
+			UTextBlock::StaticClass(), Name);
+		Text->SetColorAndOpacity(FSlateColor(Color));
+		Text->SetAutoWrapText(true);
+		Content->AddChildToVerticalBox(Text)->SetPadding(FMargin(8.0f, 3.0f));
+		return Text;
+	};
+
+	auto AddHRule = [this, Content]()
+	{
+		// A short spacer text block to visually separate sections.
+		UTextBlock* Spacer = WidgetTree->ConstructWidget<UTextBlock>();
+		Spacer->SetText(FText::FromString(TEXT("─────────────────────")));
+		Spacer->SetColorAndOpacity(FSlateColor(FLinearColor(0.3f, 0.3f, 0.3f, 1.0f)));
+		Content->AddChildToVerticalBox(Spacer);
+	};
+
+	auto AddButton = [this](UHorizontalBox* Row, const FName Name, const TCHAR* Label)
+		-> UButton*
+	{
+		UButton* Button = WidgetTree->ConstructWidget<UButton>(
+			UButton::StaticClass(), Name);
+		UTextBlock* ButtonLabel = WidgetTree->ConstructWidget<UTextBlock>();
+		ButtonLabel->SetText(FText::FromString(Label));
+		ButtonLabel->SetColorAndOpacity(FSlateColor(FLinearColor::Black));
+		Button->SetContent(ButtonLabel);
+		UHorizontalBoxSlot* ButtonSlot = Row->AddChildToHorizontalBox(Button);
+		if (ButtonSlot)
+		{
+			ButtonSlot->SetPadding(FMargin(4.0f, 2.0f));
+		}
+		return Button;
+	};
+
+	// Turn indicator (big, prominent).
+	TurnIndicatorTextBlock = AddText(TEXT("TurnIndicator"),
+		FLinearColor(0.85f, 0.85f, 0.85f, 1.0f));
+	FSlateFontInfo TurnFont = TurnIndicatorTextBlock->GetFont();
+	TurnFont.Size = 24;
+	TurnIndicatorTextBlock->SetFont(TurnFont);
+
+	AddHRule();
+
+	// Phase + timer on one line.
+	PhaseTextBlock = AddText(TEXT("PhaseStatus"),
+		FLinearColor(0.75f, 0.80f, 1.00f, 1.0f));
+	TimerTextBlock = AddText(TEXT("TimerStatus"),
+		FLinearColor(1.00f, 0.65f, 0.05f, 1.0f));
+
+	AddHRule();
+
+	// Score panel.
+	ScorePanelTextBlock = AddText(TEXT("ScorePanel"),
+		FLinearColor(0.90f, 0.90f, 0.90f, 1.0f));
+
+	AddHRule();
+
+	// Board state.
+	BoardTextBlock = AddText(TEXT("BoardState"),
+		FLinearColor(0.85f, 0.75f, 0.95f, 1.0f));
+
+	AddHRule();
+
+	// Seat overview.
+	SeatTextBlock = AddText(TEXT("SeatStatus"),
+		FLinearColor(0.80f, 0.80f, 0.80f, 1.0f));
+
+	AddHRule();
+
+	// Hand section.
+	HandTextBlock = AddText(TEXT("HandStatus"),
+		FLinearColor(0.95f, 0.90f, 0.75f, 1.0f));
+
+	HandButtonBox = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("HandButtons"));
+	Content->AddChildToVerticalBox(HandButtonBox);
+
+	// Legal placement hint line (under the hand).
+	LegalMoveTextBlock = AddText(TEXT("LegalMoveHint"),
+		FLinearColor(0.75f, 0.95f, 0.75f, 1.0f));
+
+	// Pass state label.
+	PassStateTextBlock = AddText(TEXT("PassState"),
+		FLinearColor(1.0f, 0.45f, 0.1f, 1.0f));
+
+	AddHRule();
+
+	// Action row: Play Left, Play Right, Pass.
+	UHorizontalBox* ActionRow = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("ActionButtons"));
+	Content->AddChildToVerticalBox(ActionRow);
+	PlayLeftButton  = AddButton(ActionRow, TEXT("PlayLeft"),   TEXT("Play Left"));
+	PlayRightButton = AddButton(ActionRow, TEXT("PlayRight"),  TEXT("Play Right"));
+	PassButton      = AddButton(ActionRow, TEXT("Pass"),       TEXT("Pass"));
+	StartMatchButton = AddButton(ActionRow, TEXT("StartMatch"), TEXT("Start Match"));
+
+	PlayLeftButton->OnClicked.AddDynamic(
+		this, &UDominoPrototypeHUDWidget::HandlePlayLeftClicked);
+	PlayRightButton->OnClicked.AddDynamic(
+		this, &UDominoPrototypeHUDWidget::HandlePlayRightClicked);
+	PassButton->OnClicked.AddDynamic(
+		this, &UDominoPrototypeHUDWidget::HandlePassClicked);
+	StartMatchButton->OnClicked.AddDynamic(
+		this, &UDominoPrototypeHUDWidget::HandleStartMatchClicked);
+
+	AddHRule();
+
+	// Vote panel (hidden by default).
+	VotePanel = WidgetTree->ConstructWidget<UHorizontalBox>(
+		UHorizontalBox::StaticClass(), TEXT("ExtensionVotePanel"));
+	Content->AddChildToVerticalBox(VotePanel);
+	VotePromptTextBlock = WidgetTree->ConstructWidget<UTextBlock>();
+	VotePromptTextBlock->SetText(FText::FromString(TEXT("Extend match?")));
+	VotePromptTextBlock->SetColorAndOpacity(
+		FSlateColor(FLinearColor(0.2f, 0.6f, 1.0f, 1.0f)));
+	VotePanel->AddChildToHorizontalBox(VotePromptTextBlock);
+	UButton* YesButton = AddButton(VotePanel, TEXT("VoteYes"), TEXT("YES"));
+	UButton* NoButton  = AddButton(VotePanel, TEXT("VoteNo"),  TEXT("NO"));
+	YesButton->OnClicked.AddDynamic(
+		this, &UDominoPrototypeHUDWidget::HandleVoteYesClicked);
+	NoButton->OnClicked.AddDynamic(
+		this, &UDominoPrototypeHUDWidget::HandleVoteNoClicked);
+
+	AddHRule();
+
+	// Feedback and legacy summary blocks (kept for existing test assertions).
+	FeedbackTextBlock = AddText(TEXT("Feedback"));
+
+	// Hidden legacy blocks for test compatibility — not shown prominently.
+	LobbyTextBlock = AddText(TEXT("LobbyStatus"),
+		FLinearColor(0.6f, 0.6f, 0.6f, 1.0f));
+	GameTextBlock  = AddText(TEXT("GameStatus"),
+		FLinearColor(0.6f, 0.6f, 0.6f, 1.0f));
+	GameTextBlock->SetVisibility(ESlateVisibility::Collapsed);
+
+	RefreshFromReplicatedState();
+	RebuildHandButtons();
+}
+
+// ---------------------------------------------------------------------------
+// Public interaction API
+// ---------------------------------------------------------------------------
+
 bool UDominoPrototypeHUDWidget::TrySelectHandIndex(int32 HandIndex)
 {
 	if (!DisplayedPrivateHand.IsValidIndex(HandIndex))
 	{
 		SelectedHandIndex = INDEX_NONE;
+		RefreshFromReplicatedState();
 		SetFeedbackText(TEXT("Select a valid tile"));
 		if (HandButtonBox)
 		{
@@ -304,6 +815,8 @@ bool UDominoPrototypeHUDWidget::TrySelectHandIndex(int32 HandIndex)
 	}
 
 	SelectedHandIndex = HandIndex;
+	// Recompute legal directions for the newly selected tile.
+	RefreshFromReplicatedState();
 	SetFeedbackText(FString::Printf(TEXT("Selected tile %d"), HandIndex));
 	if (HandButtonBox)
 	{
@@ -389,6 +902,10 @@ void UDominoPrototypeHUDWidget::SetFeedbackText(
 	}
 }
 
+// ---------------------------------------------------------------------------
+// Query accessors
+// ---------------------------------------------------------------------------
+
 bool UDominoPrototypeHUDWidget::IsInitializedForPlayer() const
 {
 	return OwningDominoController && DominoGameState && DominoPlayerState;
@@ -402,6 +919,26 @@ bool UDominoPrototypeHUDWidget::IsGameplayInputEnabled() const
 bool UDominoPrototypeHUDWidget::IsVotePanelVisible() const
 {
 	return bVotePanelVisible;
+}
+
+bool UDominoPrototypeHUDWidget::IsLocalPlayerTurn() const
+{
+	return bLocalPlayerTurn;
+}
+
+bool UDominoPrototypeHUDWidget::IsPlayLeftLegal() const
+{
+	return bPlayLeftLegal;
+}
+
+bool UDominoPrototypeHUDWidget::IsPlayRightLegal() const
+{
+	return bPlayRightLegal;
+}
+
+bool UDominoPrototypeHUDWidget::IsPassRequired() const
+{
+	return bPassRequired;
 }
 
 int32 UDominoPrototypeHUDWidget::GetSelectedHandIndex() const
@@ -446,99 +983,34 @@ const FString& UDominoPrototypeHUDWidget::GetPrivateHandSummaryText() const
 	return PrivateHandSummaryText;
 }
 
+const FString& UDominoPrototypeHUDWidget::GetTimerSummaryText() const
+{
+	return TimerSummaryText;
+}
+
 const FString& UDominoPrototypeHUDWidget::GetFeedbackText() const
 {
 	return FeedbackText;
 }
 
-void UDominoPrototypeHUDWidget::BuildWidgetTree()
+const FString& UDominoPrototypeHUDWidget::GetTurnIndicatorText() const
 {
-	UScrollBox* RootScroll = WidgetTree->ConstructWidget<UScrollBox>(
-		UScrollBox::StaticClass(), TEXT("PrototypeHUDRoot"));
-	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>(
-		UVerticalBox::StaticClass(), TEXT("PrototypeHUDContent"));
-	RootScroll->AddChild(Content);
-	WidgetTree->RootWidget = RootScroll;
-
-	auto AddText = [this, Content](const FName Name) -> UTextBlock*
-	{
-		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(
-			UTextBlock::StaticClass(), Name);
-		Content->AddChildToVerticalBox(Text);
-		return Text;
-	};
-	auto AddButton = [this](UHorizontalBox* Row, const FName Name, const TCHAR* Label)
-		-> UButton*
-	{
-		UButton* Button = WidgetTree->ConstructWidget<UButton>(
-			UButton::StaticClass(), Name);
-		UTextBlock* ButtonLabel = WidgetTree->ConstructWidget<UTextBlock>();
-		ButtonLabel->SetText(FText::FromString(Label));
-		Button->SetContent(ButtonLabel);
-		Row->AddChildToHorizontalBox(Button);
-		return Button;
-	};
-
-	LobbyTextBlock = AddText(TEXT("LobbyStatus"));
-	GameTextBlock = AddText(TEXT("GameStatus"));
-	SeatTextBlock = AddText(TEXT("SeatStatus"));
-	HandTextBlock = AddText(TEXT("HandStatus"));
-	TimerTextBlock = AddText(TEXT("TimerStatus"));
-	HandButtonBox = WidgetTree->ConstructWidget<UHorizontalBox>(
-		UHorizontalBox::StaticClass(), TEXT("HandButtons"));
-	Content->AddChildToVerticalBox(HandButtonBox);
-
-	UHorizontalBox* ActionRow = WidgetTree->ConstructWidget<UHorizontalBox>(
-		UHorizontalBox::StaticClass(), TEXT("ActionButtons"));
-	Content->AddChildToVerticalBox(ActionRow);
-	PlayLeftButton = AddButton(ActionRow, TEXT("PlayLeft"), TEXT("Play Left"));
-	PlayRightButton = AddButton(ActionRow, TEXT("PlayRight"), TEXT("Play Right"));
-	PassButton = AddButton(ActionRow, TEXT("Pass"), TEXT("Pass"));
-	StartMatchButton = AddButton(ActionRow, TEXT("StartMatch"), TEXT("Start Match"));
-	PlayLeftButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandlePlayLeftClicked);
-	PlayRightButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandlePlayRightClicked);
-	PassButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandlePassClicked);
-	StartMatchButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleStartMatchClicked);
-
-	VotePanel = WidgetTree->ConstructWidget<UHorizontalBox>(
-		UHorizontalBox::StaticClass(), TEXT("ExtensionVotePanel"));
-	Content->AddChildToVerticalBox(VotePanel);
-	VotePromptTextBlock = WidgetTree->ConstructWidget<UTextBlock>();
-	VotePromptTextBlock->SetText(FText::FromString(TEXT("Extend match?")));
-	VotePanel->AddChildToHorizontalBox(VotePromptTextBlock);
-	UButton* YesButton = AddButton(VotePanel, TEXT("VoteYes"), TEXT("YES"));
-	UButton* NoButton = AddButton(VotePanel, TEXT("VoteNo"), TEXT("NO"));
-	YesButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleVoteYesClicked);
-	NoButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleVoteNoClicked);
-
-	FeedbackTextBlock = AddText(TEXT("Feedback"));
-	RefreshFromReplicatedState();
-	RebuildHandButtons();
+	return TurnIndicatorText;
 }
 
-void UDominoPrototypeHUDWidget::RebuildHandButtons()
+const FString& UDominoPrototypeHUDWidget::GetTimerModeLabel() const
 {
-	if (!HandButtonBox || !WidgetTree)
-	{
-		return;
-	}
-	HandButtonBox->ClearChildren();
-	for (int32 HandIndex = 0; HandIndex < DisplayedPrivateHand.Num(); ++HandIndex)
-	{
-		const FDominoTile& Tile = DisplayedPrivateHand[HandIndex];
-		UDominoPrototypeTileButton* TileButton =
-			WidgetTree->ConstructWidget<UDominoPrototypeTileButton>();
-		TileButton->Configure(
-			this,
-			HandIndex,
-			FText::FromString(FString::Printf(TEXT("%d | %d"), Tile.Left, Tile.Right)),
-			HandIndex == SelectedHandIndex);
-		TileButton->SetIsEnabled(
-			DominoGameState
-			&& DominoGameState->GameplayPhase != EDominoGameplayPhase::MatchComplete);
-		HandButtonBox->AddChildToHorizontalBox(TileButton);
-	}
+	return TimerModeLabel;
 }
+
+const FString& UDominoPrototypeHUDWidget::GetScorePanelText() const
+{
+	return ScorePanelText;
+}
+
+// ---------------------------------------------------------------------------
+// Internal routing helpers
+// ---------------------------------------------------------------------------
 
 bool UDominoPrototypeHUDWidget::CanRouteGameplayAction()
 {
@@ -606,6 +1078,10 @@ bool UDominoPrototypeHUDWidget::RoutePlay(bool bLeftSide)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// Button handlers
+// ---------------------------------------------------------------------------
+
 void UDominoPrototypeHUDWidget::HandlePlayLeftClicked()
 {
 	RequestPlayLeft();
@@ -634,9 +1110,4 @@ void UDominoPrototypeHUDWidget::HandleVoteNoClicked()
 void UDominoPrototypeHUDWidget::HandleStartMatchClicked()
 {
 	RequestStartMatch();
-}
-
-const FString& UDominoPrototypeHUDWidget::GetTimerSummaryText() const
-{
-	return TimerSummaryText;
 }

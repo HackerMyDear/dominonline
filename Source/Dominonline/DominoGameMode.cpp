@@ -298,6 +298,13 @@ FDominoGameFlowResult ADominoGameMode::BeginExtensionVote()
 		&ADominoGameMode::HandleVoteTimeoutTimer,
 		15.0f,
 		false);
+	// Publish the existing server vote deadline for the HUD countdown.
+	if (ADominoGameState* PublicState = ResolvePublicGameState())
+	{
+		PublicState->ServerTimerEndTime = GetWorld()->GetTimeSeconds()
+			+ GetWorld()->GetTimerManager().GetTimerRemaining(ExtensionVoteTimerHandle);
+		PublicState->ForceNetUpdate();
+	}
 
 	return MakeSuccess();
 }
