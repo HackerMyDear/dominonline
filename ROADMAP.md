@@ -185,12 +185,12 @@ Validation:
 
 ---
 
-## 6. CURRENT WORK — BOARD LAYOUT
+## 6. COMPLETED — BOARD LAYOUT
 
-Status: `[~] READY FOR CHECKPOINT / UNCOMMITTED`
+Status: `[x] COMPLETED`
 
 Safe committed baseline remains:
-`4d37afa`
+`06694d7 - feat: add deterministic domino board layout`
 
 Current board-layout work has already introduced / modified:
 
@@ -222,29 +222,12 @@ What is already implemented in this worktree:
 - overlap checks
 - full-set stress tests
 
-Earlier validation before latest visual tuning:
+Latest validation:
 - Build SUCCEEDED
 - 43 PASSED / 0 FAILED
-- `git diff --check` clean
-
-Manual rendered validation found:
-- first version looked like vertical pillars / thin lines
-- later orientation fix made tiles lie flat
-- latest problem: chain is too small / camera too far / readability insufficient
-
-Final board-scale validation (2026-09-25, still uncommitted):
-- Root cause: actor scale multiplied the tile mesh's existing 40x20x5 hand scale; the public body rendered at about 32x8x0.5 although layout reserved 80x40x10.
-- Public mesh now directly matches the layout: 80x40x10 world units. Private hand remains 40x20x5.
-- Layout settings: normal gap 4, double gap 8, row spacing 120, safe X/Y extents 480, turn margin 40.
-- Stable prototype camera retained after rendered check: (-100,-150,900), pitch -75 degrees, default 90-degree FOV. Table remains 1000x1000x20.
-- Build SUCCEEDED; Unreal Automation 43 PASSED / 0 FAILED; rendered VS COMPUTER check passed at 10-18 played tiles with visible doubles, both branches, boundary turns, active bots, timer, score, and usable hand selection.
-- Prototype limitations: plain cube bodies/text and table remain; final pip art and materials belong to later visual work.
-
-### [~] NEXT IMMEDIATE TASK
-Review this uncommitted Board Layout work and create the Git checkpoint. Then begin the Visual Architecture / Dual Gameplay View foundation.
+- rendered VS COMPUTER board validation PASSED
 
 Do NOT start Visual Quality until Board Layout is committed.
-
 ---
 
 ## 7. FUTURE ROADMAP
@@ -265,7 +248,7 @@ Recommended:
 
 ---
 
-### [ ] STAGE 4 — DUAL GAMEPLAY VIEW ARCHITECTURE
+### [~] STAGE 4 — DUAL GAMEPLAY VIEW ARCHITECTURE
 
 Final game should have TWO gameplay presentation modes using ONE shared gameplay backend.
 
