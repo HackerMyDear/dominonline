@@ -9,6 +9,7 @@
 #include "DominoPlayerController.generated.h"
 
 class UDominoPrototypeHUDWidget;
+class UDominoMainMenuWidget;
 class ADominoCafeEnvironment;
 
 /** Client-owned command surface. The GameMode derives the authoritative seat. */
@@ -47,6 +48,7 @@ public:
 	void RequestExtensionVoteFromHUD(int32 Vote);
 	void RequestStartMatchFromHUD(int32 InitialMatchTarget);
 	void RequestStartVsComputerFromHUD(int32 InitialMatchTarget);
+	void StartVsComputerFromMainMenu();
 
 	UDominoPrototypeHUDWidget* GetPrototypeHUDWidget() const;
 	const FString& GetLatestActionFeedback() const;
@@ -86,6 +88,12 @@ protected:
 private:
 	UPROPERTY(Transient)
 	TObjectPtr<UDominoPrototypeHUDWidget> PrototypeHUDWidget;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDominoMainMenuWidget> MainMenuWidget;
+
+	UPROPERTY(Transient)
+	bool bInMainMenu = true;
 
 	UPROPERTY(Transient)
 	TArray<class ADominoTileActor*> LocalHandVisuals;

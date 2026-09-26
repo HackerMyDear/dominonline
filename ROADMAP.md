@@ -539,7 +539,28 @@ Recommended:
 
 ---
 
-### [~] STAGE 10 — MAIN MENU / NAVIGATION PRESENTATION
+### [x] STAGE 10 — MAIN MENU / NAVIGATION PRESENTATION
+Status: READY FOR CHECKPOINT
+
+Front-end architecture:
+- native `UDominoMainMenuWidget` layered over the existing safe GAME shell
+- menu state is local presentation-only and is removed before gameplay HUD input resumes
+- existing GameMode, rules, scoring, bot logic, camera rig, and café environment remain unchanged
+
+Record:
+- startup/main menu rendered PASS
+- DOMINONLINE branding and café visual language PASS
+- Play vs Computer transition PASS
+- How to Play panel and back navigation PASS
+- Settings panel and back navigation PASS
+- Host Game honest placeholder PASS
+- Join Game honest placeholder PASS
+- Exit behavior: PIE-safe explanatory panel; packaged desktop uses QuitGame
+- Classic/Immersive gameplay presentation remains available after transition
+- Build SUCCEEDED
+- 49 PASSED / 0 FAILED
+- references used: attached main-menu and gameplay presentation images
+
 Target final menu:
 - Play vs Computer
 - Online Match
@@ -552,6 +573,8 @@ Optional later:
 - profile
 - level
 - currency
+
+Next active stage: FINAL INTEGRATION + VISUAL POLISH
 - mailbox/friends
 
 Keep monetization out until actually needed.

@@ -14,6 +14,8 @@
 #include "DominoGameState.h"
 #include "DominoCharacterPresentation.h"
 #include "DominoCafeEnvironment.h"
+#include "DominoMainMenuWidget.h"
+#include "Kismet/GameplayStatics.h"
 
 static EDominoCharacterRole GetRelativeCharacterRole(int32 LocalSeat, int32 OpponentSeat)
 {
@@ -107,6 +109,22 @@ void ADominoPlayerController::BeginPlay()
 			InputMode.SetHideCursorDuringCapture(false);
 			SetInputMode(InputMode);
 		}
+	}
+
+	MainMenuWidget = CreateWidget<UDominoMainMenuWidget>(this, UDominoMainMenuWidget::StaticClass());
+	if (MainMenuWidget)
+	{
+		MainMenuWidget->InitializeForPlayer(this);
+		MainMenuWidget->AddToViewport(100);
+		if (PrototypeHUDWidget)
+		{
+			PrototypeHUDWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
+		bInMainMenu = true;
+		bShowMouseCursor = true;
+		FInputModeUIOnly MenuInputMode;
+		MenuInputMode.SetWidgetToFocus(MainMenuWidget->TakeWidget());
+		SetInputMode(MenuInputMode);
 	}
 }
 
@@ -468,6 +486,30 @@ void ADominoPlayerController::RequestStartVsComputerFromHUD(int32 InitialMatchTa
 {
 	++HUDRequestRevision;
 	ServerRequestStartVsComputer(InitialMatchTarget);
+}
+
+void ADominoPlayerController::StartVsComputerFromMainMenu()
+{
+	if (!bInMainMenu)
+	{
+		return;
+	}
+
+	bInMainMenu = false;
+	if (MainMenuWidget)
+	{
+		MainMenuWidget->RemoveFromParent();
+		MainMenuWidget = nullptr;
+	}
+	if (PrototypeHUDWidget)
+	{
+		PrototypeHUDWidget->SetVisibility(ESlateVisibility::Visible);
+	}
+	bShowMouseCursor = true;
+	FInputModeGameAndUI InputMode;
+	InputMode.SetHideCursorDuringCapture(false);
+	SetInputMode(InputMode);
+	RequestStartVsComputerFromHUD(3);
 }
 
 UDominoPrototypeHUDWidget* ADominoPlayerController::GetPrototypeHUDWidget() const
