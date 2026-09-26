@@ -217,7 +217,7 @@ Validation:
 - Visual Roadmap 8 / 8 COMPLETE
 
 Current Safe Baseline:
-`81c6212 - feat: finalize gameplay presentation polish`
+`3b80a7f - docs: complete v2 cafe foundation`
 
 ---
 
@@ -802,5 +802,33 @@ Validation:
 
 ---
 
-### [~] V2 STAGE 2 — BLENDER ASSET PIPELINE FOUNDATION
+### [x] V2 STAGE 2 — BLENDER ASSET PIPELINE FOUNDATION
+Status: `[x] COMPLETED`
+
+Implementation commit:
+`428faf7 - feat: add blender asset pipeline foundation`
+
+Blender: 5.2.1 LTS at C:\Program Files\Blender Foundation\Blender 5.2\blender.exe (headless workflow PASS).
+
+Validation:
+- scale validation PASS (1 m cube imported at 100 × 100 × 100 cm)
+- pivot validation PASS (center/floor pivots and FBX `-Y` forward, `Z` up export)
+- UV0 / material slot validation PASS
+- domino tile imported PASS (5 × 2.5 × 0.9 cm)
+- café chair imported PASS (44 × 43 × 80.5 cm)
+- hero table imported PASS (112 × 112 × 76 cm)
+- reproducibility PASS (reusable Blender generators, FBX exporter, Unreal importer, review scripts)
+- isolated Unreal rendered review: PASS
+- Build: SUCCEEDED (`DominonlineEditor Win64 Development`)
+- Unreal Automation: 49 PASSED / 0 FAILED
+
+Deferred items:
+- final PBR materials
+- LOD1
+- confirmed lightmap UV1
+- live CafeGameplay_V2 replacement
+
+---
+
+### [~] V2 STAGE 3 — HERO TABLE + DOMINO MATERIAL FOUNDATION
 Status: `[~] ACTIVE`
