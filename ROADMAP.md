@@ -830,5 +830,36 @@ Deferred items:
 
 ---
 
-### [~] V2 STAGE 3 — HERO TABLE + DOMINO MATERIAL FOUNDATION
+### [x] V2 STAGE 3 — HERO TABLE + DOMINO MATERIAL FOUNDATION
+Status: `[x] COMPLETED`
+
+Implementation commit:
+`9509e7d - feat: integrate v2 hero table and domino materials`
+
+Validation:
+- Blender Hero Table: PASS (live replacement in CafeGameplay_V2)
+- Four Blender chairs: PASS (main-table chairs reuse imported asset)
+- Blender Domino Tile: PASS (live V2 gameplay presentation)
+- Felt material: PASS (deep green, restrained weave, high roughness)
+- Wood material: PASS (warm dark walnut with subtle grain)
+- Ivory material: PASS (warm ivory)
+- Groove / pips readability: PASS (near-black, matte pips)
+- Selected tile presentation: PASS (lifted with distinct emissive/material highlight)
+- ClassicTable render: PASS
+- Immersive forward / left / right: PASS
+- Deterministic 18-tile board: PASS
+- V1 `/Game/Maps/GAME` regression: PASS
+- Build: SUCCEEDED (`DominonlineEditor Win64 Development`)
+- Unreal Automation: 49 PASSED / 0 FAILED
+
+Deferred:
+- visually confirmed lightmap UV1
+- LOD1
+- brass trim
+- final characters
+- live 15-turn VS COMPUTER long-round validation
+
+---
+
+### [~] V2 STAGE 4 — CAFÉ PROP PACK + ENVIRONMENT ASSET UPGRADE
 Status: `[~] ACTIVE`
