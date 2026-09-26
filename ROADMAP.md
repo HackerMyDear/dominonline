@@ -777,3 +777,30 @@ After every successful checkpoint:
 - commit this roadmap update together with the relevant checkpoint when appropriate
 
 This file should remain a human-readable recovery document, not generated build output.
+
+---
+
+## 11. VISUAL OVERHAUL V2
+
+### [x] V2 STAGE 1 — NEW CAFÉ GAMEPLAY LEVEL + ART DIRECTION FOUNDATION
+Status: `[x] COMPLETED`
+
+Implementation commit:
+`e20f89d - feat: add cafe gameplay v2 foundation`
+
+Validation:
+- Build: SUCCEEDED (`DominonlineEditor Win64 Development`)
+- Unreal Automation: 49 PASSED / 0 FAILED
+- ClassicTable PASS
+- Immersive forward PASS
+- Immersive left PASS
+- Immersive right PASS
+- background café ambience PASS
+- two background tables
+- four background seated proxy patrons
+- V1 GAME regression PASS
+
+---
+
+### [~] V2 STAGE 2 — BLENDER ASSET PIPELINE FOUNDATION
+Status: `[~] ACTIVE`
