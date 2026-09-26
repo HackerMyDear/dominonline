@@ -9,6 +9,7 @@
 #include "DominoPlayerController.generated.h"
 
 class UDominoPrototypeHUDWidget;
+class ADominoCafeEnvironment;
 
 /** Client-owned command surface. The GameMode derives the authoritative seat. */
 UCLASS()
@@ -91,6 +92,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<class ADominoBoardVisualizer> BoardVisualizer;
+
+	/** One local presentation environment shared by ClassicTable and ImmersiveSeated. */
+	UPROPERTY(Transient)
+	TObjectPtr<ADominoCafeEnvironment> CafeEnvironment;
 
 	/** Character presentation actors mapped by their opponent absolute seat index. */
 	UPROPERTY(Transient)

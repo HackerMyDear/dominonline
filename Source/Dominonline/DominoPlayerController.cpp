@@ -13,6 +13,7 @@
 #include "DominoPlayerState.h"
 #include "DominoGameState.h"
 #include "DominoCharacterPresentation.h"
+#include "DominoCafeEnvironment.h"
 
 static EDominoCharacterRole GetRelativeCharacterRole(int32 LocalSeat, int32 OpponentSeat)
 {
@@ -76,6 +77,7 @@ void ADominoPlayerController::BeginPlay()
 	}
 
 	BoardVisualizer = GetWorld()->SpawnActor<ADominoBoardVisualizer>(FVector::ZeroVector, FRotator::ZeroRotator);
+	CafeEnvironment = GetWorld()->SpawnActor<ADominoCafeEnvironment>(FVector::ZeroVector, FRotator::ZeroRotator);
 	if (APointLight* PrototypeLight = GetWorld()->SpawnActor<APointLight>(
 		FVector(0.0f, 0.0f, 650.0f), FRotator::ZeroRotator))
 	{

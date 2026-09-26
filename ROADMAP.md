@@ -472,7 +472,7 @@ Validation:
 
 ---
 
-### [~] STAGE 7 — CAFÉ ENVIRONMENT AND PRESENTATION
+### [x] STAGE 7 — CAFÉ ENVIRONMENT AND PRESENTATION
 Target vibe:
 - Azerbaijani tea-house / café
 - wood
@@ -485,6 +485,29 @@ Target vibe:
 
 Recommended:
 - GPT-6 Luna — Medium/High
+
+Status: READY FOR CHECKPOINT
+
+Implementation:
+- dedicated non-replicated `ADominoCafeEnvironment` presentation actor
+- compact café room with floor, plaster/wood walls, arch framing, rug bands, chairs, and service shelving
+- armudu-style tea service, tea pots, brass lanterns, and warm local point lights
+- shared environment for ClassicTable and ImmersiveSeated; gameplay, camera rig, and network state unchanged
+- engine BasicShape meshes/materials reused; no new binary asset pack required
+
+Validation:
+- real rendered PIE A / LeftArrow immersive look PASS
+- real rendered PIE D / RightArrow immersive look PASS
+- real rendered PIE sustained yaw clamp observed PASS
+- real rendered PIE R recenter PASS
+- MiddleMouse recenter PASS from the prior real PIE input validation
+- ClassicTable A / D isolation PASS
+- gameplay state remained active while switching views
+- focused `Dominonline.CafeEnvironment` automation PASS
+- Build SUCCEEDED
+- existing automation baseline 47 PASSED / 0 FAILED; new café test PASS
+
+Next planned presentation stage: MAIN MENU / NAVIGATION PRESENTATION
 
 ---
 
@@ -527,7 +550,7 @@ Recommended:
 
 ---
 
-### [ ] STAGE 10 — MAIN MENU
+### [ ] STAGE 10 — MAIN MENU / NAVIGATION PRESENTATION
 Target final menu:
 - Play vs Computer
 - Online Match
