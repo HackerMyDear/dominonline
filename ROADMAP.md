@@ -195,8 +195,29 @@ Validation:
 - Exit PASS
 - rendered validation PASS
 
+### [x] Final integration and visual polish
+Safe commit:
+`81c6212 - feat: finalize gameplay presentation polish`
+
+Validation:
+- Build SUCCEEDED
+- 49 PASSED / 0 FAILED
+- Main Menu PASS
+- ClassicTable PASS
+- ImmersiveSeated PASS
+- Characters PASS
+- Materials PASS
+- Lighting PASS
+- HUD PASS
+- menu -> gameplay PASS
+- Classic -> Immersive -> Classic PASS
+- lifecycle/duplicate validation PASS
+- 13-tile long-board validation PASS
+- performance sanity PASS
+- Visual Roadmap 8 / 8 COMPLETE
+
 Current Safe Baseline:
-`cc6b79b - feat: add main menu navigation presentation`
+`81c6212 - feat: finalize gameplay presentation polish`
 
 ---
 
@@ -440,7 +461,7 @@ Recommended:
 ---
 
 ### [x] STAGE 5 — 3D SEATED CHARACTER SYSTEM
-Status: [x] COMPLETED
+Status: `[x] COMPLETED`
 Implementation commit: `d3ad950 - feat: add seated opponent character presentation`
 
 Implemented in the working tree:
@@ -474,7 +495,7 @@ Avoid overly heavy character solution if Android is a target.
 ---
 
 ### [x] STAGE 6 — IMMERSIVE SEATED CAMERA + LEFT/RIGHT LOOK
-Status: [x] COMPLETED
+Status: `[x] COMPLETED`
 Implementation commit: `3e98140 - feat: add immersive seated camera look controls`
 
 Implemented in the working tree:
@@ -502,7 +523,7 @@ Validation:
 ---
 
 ### [x] STAGE 7 — CAFÉ ENVIRONMENT AND PRESENTATION
-Status: [x] COMPLETED
+Status: `[x] COMPLETED`
 Implementation commit: `fecba73 - feat: add cafe environment presentation`
 
 Record:
@@ -569,7 +590,7 @@ Recommended:
 ---
 
 ### [x] STAGE 10 — MAIN MENU / NAVIGATION PRESENTATION
-Status: [x] COMPLETED
+Status: `[x] COMPLETED`
 Implementation commit: `cc6b79b - feat: add main menu navigation presentation`
 
 Front-end architecture:
@@ -606,23 +627,36 @@ Optional later:
 ---
 
 ### [x] FINAL INTEGRATION + VISUAL POLISH
-Status: READY FOR CHECKPOINT
+Status: `[x] COMPLETED`
+Implementation commit: `81c6212 - feat: finalize gameplay presentation polish`
 
-Final integration record:
-- Main Menu final PASS; primary Play vs Computer hierarchy clarified with warm brass emphasis
-- ClassicTable final PASS; 13-tile rendered board remained readable with stable HUD and hand layout
-- ImmersiveSeated final PASS; forward composition, left/right look, recenter, and seated characters remained coherent
-- menu -> gameplay PASS
-- Classic -> Immersive -> Classic PASS
-- lifecycle/duplicate validation PASS; menu is removed before gameplay HUD/input resumes, café remains controller-owned presentation state
-- longer board visual validation PASS; 13 rendered tiles observed without board/UI overlap
-- performance sanity: 27 environment meshes, 19 curated prop meshes, 3 café point lights plus the existing prototype key light, no translucent materials, no environment tick, one menu widget and one gameplay HUD per controller
-- runtime warnings/errors: no new menu focus warning after removing root-widget focus assignment; remaining Python/toolset and editor data-storage warnings are unrelated engine/plugin startup warnings
+VISUAL ROADMAP:
+8 / 8 COMPLETE
+
+Record:
+- implementation commit: `81c6212`
 - Build SUCCEEDED
 - 49 PASSED / 0 FAILED
+- Main Menu PASS
+- ClassicTable PASS
+- ImmersiveSeated PASS
+- Characters PASS
+- Materials PASS
+- Lighting PASS
+- HUD PASS
+- menu -> gameplay PASS
+- Classic -> Immersive -> Classic PASS
+- lifecycle/duplicate validation PASS
+- 13-tile long-board validation PASS
+- performance sanity PASS (27 environment meshes, 19 curated prop meshes, 3 café point lights plus prototype key light, no translucent materials, no environment tick, one menu widget and one gameplay HUD per controller)
 
-Known remaining post-prototype systems:
-- real online Host/Join, EOS/Steam, login/auth, settings persistence, Android packaging, analytics, and monetization
+Remaining Post-Prototype Systems (separate from completed visual roadmap):
+- real online Host/Join
+- authentication
+- settings persistence
+- Android packaging
+- analytics
+- monetization
 
 Keep monetization out until actually needed.
 
@@ -718,7 +752,7 @@ If a future task seriously breaks the project:
 2. Inspect whether there is valuable uncommitted work.
 
 3. Last known safe committed baseline currently:
-   `cc6b79b - feat: add main menu navigation presentation`
+   `81c6212 - feat: finalize gameplay presentation polish`
 
 4. If intentional board-layout work is no longer needed and a full rollback is explicitly approved:
    `git reset --hard 4d37afa`
