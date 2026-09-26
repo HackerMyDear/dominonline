@@ -14,6 +14,7 @@
 #include "DominoGameState.h"
 #include "DominoCharacterPresentation.h"
 #include "DominoCafeEnvironment.h"
+#include "DominoCafeEnvironmentV2.h"
 #include "DominoMainMenuWidget.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -79,7 +80,16 @@ void ADominoPlayerController::BeginPlay()
 	}
 
 	BoardVisualizer = GetWorld()->SpawnActor<ADominoBoardVisualizer>(FVector::ZeroVector, FRotator::ZeroRotator);
-	CafeEnvironment = GetWorld()->SpawnActor<ADominoCafeEnvironment>(FVector::ZeroVector, FRotator::ZeroRotator);
+
+	if (GetWorld()->GetMapName().Contains(TEXT("V2")))
+	{
+		CafeEnvironmentV2 = GetWorld()->SpawnActor<ADominoCafeEnvironmentV2>(FVector::ZeroVector, FRotator::ZeroRotator);
+	}
+	else
+	{
+		CafeEnvironment = GetWorld()->SpawnActor<ADominoCafeEnvironment>(FVector::ZeroVector, FRotator::ZeroRotator);
+	}
+
 	if (APointLight* PrototypeLight = GetWorld()->SpawnActor<APointLight>(
 		FVector(0.0f, 0.0f, 650.0f), FRotator::ZeroRotator))
 	{

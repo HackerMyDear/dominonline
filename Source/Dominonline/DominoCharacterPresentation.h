@@ -22,6 +22,7 @@ class DOMINONLINE_API ADominoCharacterPresentation : public AActor
 	GENERATED_BODY()
 public:
 	ADominoCharacterPresentation();
+	virtual void BeginPlay() override;
 
 	void SetPresentationRole(EDominoCharacterRole InRole, int32 InSeatIndex);
 	void UpdateState(bool bIsBot, bool bIsActiveTurn);

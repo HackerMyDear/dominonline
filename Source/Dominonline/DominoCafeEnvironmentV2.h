@@ -1,0 +1,85 @@
+﻿// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "DominoCafeEnvironmentV2.generated.h"
+
+class UPointLightComponent;
+class UStaticMeshComponent;
+class USceneComponent;
+class URectLightComponent;
+class UPostProcessComponent;
+
+UCLASS()
+class DOMINONLINE_API ADominoCafeEnvironmentV2 : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ADominoCafeEnvironmentV2();
+	virtual void BeginPlay() override;
+
+	int32 GetEnvironmentMeshCount() const { return EnvironmentMeshes.Num(); }
+	int32 GetImportantDynamicLightCount() const { return CafeLights.Num(); }
+	int32 GetCuratedPropCount() const { return CuratedProps.Num(); }
+
+	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
+	TObjectPtr<USceneComponent> PresentationRoot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
+	TArray<TObjectPtr<UStaticMeshComponent>> EnvironmentMeshes;
+
+	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
+	TArray<TObjectPtr<UStaticMeshComponent>> CuratedProps;
+
+	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
+	TArray<TObjectPtr<UPointLightComponent>> CafeLights;
+
+	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
+	TArray<TObjectPtr<URectLightComponent>> RectLights;
+
+	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
+	TObjectPtr<UPostProcessComponent> CafeExposure;
+
+private:
+	UPROPERTY()
+	TArray<FLinearColor> EnvironmentColors;
+
+	UPROPERTY()
+	TArray<FLinearColor> PropColors;
+
+	TObjectPtr<UStaticMeshComponent> CreateBox(
+		const TCHAR* Name,
+		const FVector& Dimensions,
+		const FVector& Location,
+		const FVector& Color,
+		bool bIsProp = false,
+		const FRotator& Rotation = FRotator::ZeroRotator);
+
+	TObjectPtr<UStaticMeshComponent> CreateCylinder(
+		const TCHAR* Name,
+		float Radius,
+		float Height,
+		const FVector& Location,
+		const FVector& Color,
+		bool bIsProp = false,
+		const FRotator& Rotation = FRotator::ZeroRotator);
+
+	TObjectPtr<URectLightComponent> CreateRectLight(
+		const TCHAR* Name,
+		const FVector& Location,
+		const FRotator& Rotation,
+		float Width,
+		float Height,
+		float Intensity,
+		float Attenuation,
+		const FLinearColor& Color,
+		float Temperature);
+
+	void CreateTeaService(const TCHAR* Name, const FVector& Location);
+
+	void CreateBackgroundTable(const TCHAR* Name, const FVector& Location, const FRotator& Rotation, bool bIncludeCharacters);
+	void CreateBackgroundCharacter(const TCHAR* Name, const FVector& Location, const FRotator& Rotation, const FVector& ColorTint);
+};

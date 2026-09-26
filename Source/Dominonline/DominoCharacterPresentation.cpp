@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoCharacterPresentation.h"
+#include "DominoSeatedProxyV2.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -44,6 +45,33 @@ ADominoCharacterPresentation::ADominoCharacterPresentation()
 	HeadMesh->SetRelativeLocation(FVector(0.f, 0.f, 145.f));
 }
 
+void ADominoCharacterPresentation::BeginPlay()
+{
+	Super::BeginPlay();
+	if (GetWorld()->GetMapName().Contains(TEXT("V2")))
+	{
+        // Runtime components exist only in V2; the original V1 proxy is untouched.
+        UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+        UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+        TorsoMesh->SetVisibility(false);
+        HeadMesh->SetVisibility(false);
+        DominoSeatedProxyV2::Build([&](const TCHAR* Name, const FVector& Size, const FVector& Position, const FVector& Color)
+        {
+            UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this, Name == FString(TEXT("Torso")) ? FName(TEXT("SeatedTorso")) : FName(*FString::Printf(TEXT("Seated_%s"), Name)));
+            Part->SetupAttachment(Root);
+            Part->SetStaticMesh(Sphere);
+            Part->SetMaterial(0, Material);
+            Part->SetRelativeLocation(Position - FVector(0, 0, 45));
+            Part->SetRelativeScale3D(Size / 100.f);
+            Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Part->SetCastShadow(false);
+            AddInstanceComponent(Part);
+            Part->RegisterComponent();
+            Part->SetVectorParameterValueOnMaterials(TEXT("Color"), Color);
+        }, FVector(0.065f, 0.12f, 0.15f));
+	}
+}
+
 void ADominoCharacterPresentation::SetPresentationRole(EDominoCharacterRole InRole, int32 InSeatIndex)
 {
 	Role = InRole;
@@ -64,14 +92,17 @@ void ADominoCharacterPresentation::UpdateState(bool bIsBot, bool bIsActiveTurn)
 		HeadMaterial = HeadMesh->CreateAndSetMaterialInstanceDynamic(0);
 	}
 
-	FLinearColor BaseColor = bBotControlled ? FLinearColor(0.2f, 0.2f, 0.8f) : FLinearColor(0.8f, 0.4f, 0.1f);
+	const bool bV2 = GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2"));
+	FLinearColor BaseColor = bV2
+		? FLinearColor(0.02f, 0.028f, 0.028f)
+		: (bBotControlled ? FLinearColor(0.2f, 0.2f, 0.8f) : FLinearColor(0.8f, 0.4f, 0.1f));
 	if (bActiveTurn)
 	{
-		BaseColor *= 2.0f; // Highlight
+		BaseColor *= bV2 ? 1.25f : 2.0f;
 	}
 
 	if (TorsoMaterial) TorsoMaterial->SetVectorParameterValue(TEXT("Color"), BaseColor);
-	if (HeadMaterial) HeadMaterial->SetVectorParameterValue(TEXT("Color"), BaseColor);
+	if (HeadMaterial) HeadMaterial->SetVectorParameterValue(TEXT("Color"), bV2 ? FLinearColor(0.48f, 0.30f, 0.20f) : BaseColor);
 }
 
 void ADominoCharacterPresentation::SetPresentationHidden(bool bInHidden)

@@ -24,6 +24,8 @@ class DOMINONLINE_API ADominoViewRig : public AActor
 public:
 	ADominoViewRig();
 
+	virtual void BeginPlay() override;
+
 	void ApplyViewMode(EDominoViewMode Mode);
 	EDominoViewMode GetViewMode() const { return ViewMode; }
 	UCameraComponent* GetCameraForMode(EDominoViewMode Mode) const;

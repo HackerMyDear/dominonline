@@ -45,6 +45,29 @@ ADominoViewRig::ADominoViewRig()
 	ApplyViewMode(EDominoViewMode::ClassicTable);
 }
 
+void ADominoViewRig::BeginPlay()
+{
+	Super::BeginPlay();
+	if (GetWorld()->GetMapName().Contains(TEXT("V2")))
+	{
+		ClassicCamera->SetRelativeLocation(FVector(-190.f, 0.f, 265.f));
+		ClassicCamera->SetRelativeRotation(FRotator(-42.f, 0.f, 0.f));
+		ClassicCamera->SetFieldOfView(76.f);
+
+		ImmersiveLookPivot->SetRelativeLocation(FVector(-105.f, 0.f, 125.f));
+		ImmersiveLookPivot->SetRelativeRotation(FRotator(-17.f, 0.f, 0.f));
+		ImmersiveCamera->SetFieldOfView(90.f);
+
+		ClassicHandAnchor->SetRelativeLocation(FVector(-48.f, 0.f, 76.f));
+		ImmersiveHandAnchor->SetRelativeLocation(FVector(-45.f, 0.f, 75.5f));
+
+		LocalSeatAnchor->SetRelativeLocation(FVector(-88.f, 0.f, 45.f));
+		LeftOpponentAnchor->SetRelativeLocation(FVector(0.f, -88.f, 45.f));
+		AcrossOpponentAnchor->SetRelativeLocation(FVector(88.f, 0.f, 45.f));
+		RightOpponentAnchor->SetRelativeLocation(FVector(0.f, 88.f, 45.f));
+	}
+}
+
 void ADominoViewRig::ApplyViewMode(EDominoViewMode Mode)
 {
 	ViewMode = Mode;
@@ -72,9 +95,20 @@ FTransform ADominoViewRig::GetHandTileTransform(
 	}
 
 	const float Middle = (TileCount - 1) * 0.5f;
-	const float TileSpacing = Mode == EDominoViewMode::ClassicTable ? 78.f : 45.f;
-	const float SelectedLift = Mode == EDominoViewMode::ClassicTable ? 18.f : 10.f;
+	float TileSpacing = Mode == EDominoViewMode::ClassicTable ? 78.f : 45.f;
+	float SelectedLift = Mode == EDominoViewMode::ClassicTable ? 18.f : 10.f;
+	FVector Scale3D = FVector::OneVector;
+
+	if (GetWorld()->GetMapName().Contains(TEXT("V2")))
+	{
+		TileSpacing = 3.2f;
+		SelectedLift = 1.5f;
+		Scale3D = FVector(0.05f, 0.025f, 0.008f) / FVector(0.70f, 0.35f, 0.08f);
+	}
+
 	const FVector Location = HandAnchor->GetComponentLocation()
 		+ FVector(0.f, (TileIndex - Middle) * TileSpacing, bSelected ? SelectedLift : 0.f);
-	return FTransform(HandAnchor->GetComponentRotation(), Location);
+	FTransform Result = FTransform(HandAnchor->GetComponentRotation(), Location);
+	Result.SetScale3D(Scale3D);
+	return Result;
 }

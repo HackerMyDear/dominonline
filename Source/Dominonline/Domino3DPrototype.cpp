@@ -105,6 +105,15 @@ void ADominoTileActor::BeginPlay()
 				DominoClassicVisuals::ColorParameter, DominoClassicVisuals::PipColor);
 		}
 	}
+    if (GetWorld()->GetMapName().Contains(TEXT("V2")))
+    {
+        // These components use absolute scale, so the cafe-sized root cannot shrink them.
+        CenterDivider->SetRelativeScale3D(FVector(0.0015f, 0.020f, 0.001f));
+        for (UStaticMeshComponent* Pip : PipMeshes)
+        {
+            Pip->SetRelativeScale3D(FVector(0.0055f, 0.0055f, 0.0012f));
+        }
+    }
 	UpdateVisualStyle();
 }
 
@@ -268,6 +277,16 @@ ADominoBoardVisualizer::ADominoBoardVisualizer()
 void ADominoBoardVisualizer::BeginPlay()
 {
 	Super::BeginPlay();
+	if (GetWorld()->GetMapName().Contains(TEXT("V2")))
+	{
+		TableMesh->SetVisibility(false);
+		TableBase->SetVisibility(false);
+		for (auto Rail : TableRails) if (Rail) Rail->SetVisibility(false);
+		if (Seat0) Seat0->SetVisibility(false);
+		if (Seat1) Seat1->SetVisibility(false);
+		if (Seat2) Seat2->SetVisibility(false);
+		if (Seat3) Seat3->SetVisibility(false);
+	}
 	TableMesh->SetVectorParameterValueOnMaterials(
 		DominoClassicVisuals::ColorParameter, DominoClassicVisuals::FeltColor);
 	TableBase->SetVectorParameterValueOnMaterials(
@@ -317,7 +336,19 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 			PlayedVisualTiles.Empty();
 
 			TArray<FDominoBoardTileLayout> Layout;
-			const FDominoBoardLayoutSettings Settings;
+			FDominoBoardLayoutSettings Settings;
+			if (GetWorld()->GetMapName().Contains(TEXT("V2")))
+			{
+				Settings.TileLength = 5.f;
+				Settings.TileWidth = 2.5f;
+				Settings.TileHeight = 0.8f;
+				Settings.NormalGap = 0.2f;
+				Settings.DoubleGap = 0.4f;
+				Settings.TurnMargin = 2.f;
+				Settings.RowSpacing = 7.f;
+				Settings.SafeXExtent = 48.f;
+				Settings.SafeYExtent = 48.f;
+			}
 			if (!FDominoBoardLayout::Calculate(GS->PublicPlayedTiles, Layout, Settings))
 			{
 				UE_LOG(LogTemp, Warning, TEXT("Public domino board cannot fit configured layout or has incomplete metadata"));
@@ -338,7 +369,9 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 				NewTile->RightText->SetWorldScale3D(FVector(1.0f));
 
 				// Anchor to the actual tabletop surface, never an assumed world Z.
-				const float TableTop = TableMesh->Bounds.Origin.Z + TableMesh->Bounds.BoxExtent.Z;
+				const float TableTop = GetWorld()->GetMapName().Contains(TEXT("V2"))
+					? 77.6f // V2 Felt Top
+					: (TableMesh->Bounds.Origin.Z + TableMesh->Bounds.BoxExtent.Z);
 
 				// Explicit transform composition
 				const FRotator BaseMeshFlatRotation = FRotator(0.0f, 0.0f, 0.0f);

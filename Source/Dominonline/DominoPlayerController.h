@@ -1,4 +1,4 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+// Copyright Epic Games, Inc. All Rights Reserved.
 
 #pragma once
 
@@ -104,6 +104,9 @@ private:
 	/** One local presentation environment shared by ClassicTable and ImmersiveSeated. */
 	UPROPERTY(Transient)
 	TObjectPtr<ADominoCafeEnvironment> CafeEnvironment;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class ADominoCafeEnvironmentV2> CafeEnvironmentV2;
 
 	/** Character presentation actors mapped by their opponent absolute seat index. */
 	UPROPERTY(Transient)
