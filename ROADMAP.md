@@ -167,7 +167,7 @@ Validation:
 - duplicate actor validation PASS
 
 Current Safe Baseline:
-`3e98140 - feat: add immersive seated camera look controls`
+`fecba73 - feat: add cafe environment presentation`
 
 ---
 
@@ -473,6 +473,18 @@ Validation:
 ---
 
 ### [x] STAGE 7 — CAFÉ ENVIRONMENT AND PRESENTATION
+Status: [x] COMPLETED
+Implementation commit: `fecba73 - feat: add cafe environment presentation`
+
+Record:
+- Build SUCCEEDED
+- 48 PASSED / 0 FAILED
+- CafeEnvironment PASS
+- real PIE camera/input validation PASS
+- Classic isolation PASS
+- gameplay state preservation PASS
+- café environment uses one shared non-replicated presentation instance
+
 Target vibe:
 - Azerbaijani tea-house / café
 - wood
@@ -485,29 +497,6 @@ Target vibe:
 
 Recommended:
 - GPT-6 Luna — Medium/High
-
-Status: READY FOR CHECKPOINT
-
-Implementation:
-- dedicated non-replicated `ADominoCafeEnvironment` presentation actor
-- compact café room with floor, plaster/wood walls, arch framing, rug bands, chairs, and service shelving
-- armudu-style tea service, tea pots, brass lanterns, and warm local point lights
-- shared environment for ClassicTable and ImmersiveSeated; gameplay, camera rig, and network state unchanged
-- engine BasicShape meshes/materials reused; no new binary asset pack required
-
-Validation:
-- real rendered PIE A / LeftArrow immersive look PASS
-- real rendered PIE D / RightArrow immersive look PASS
-- real rendered PIE sustained yaw clamp observed PASS
-- real rendered PIE R recenter PASS
-- MiddleMouse recenter PASS from the prior real PIE input validation
-- ClassicTable A / D isolation PASS
-- gameplay state remained active while switching views
-- focused `Dominonline.CafeEnvironment` automation PASS
-- Build SUCCEEDED
-- existing automation baseline 47 PASSED / 0 FAILED; new café test PASS
-
-Next planned presentation stage: MAIN MENU / NAVIGATION PRESENTATION
 
 ---
 
@@ -550,7 +539,7 @@ Recommended:
 
 ---
 
-### [ ] STAGE 10 — MAIN MENU / NAVIGATION PRESENTATION
+### [~] STAGE 10 — MAIN MENU / NAVIGATION PRESENTATION
 Target final menu:
 - Play vs Computer
 - Online Match
@@ -659,7 +648,7 @@ If a future task seriously breaks the project:
 2. Inspect whether there is valuable uncommitted work.
 
 3. Last known safe committed baseline currently:
-   `3e98140 - feat: add immersive seated camera look controls`
+   `fecba73 - feat: add cafe environment presentation`
 
 4. If intentional board-layout work is no longer needed and a full rollback is explicitly approved:
    `git reset --hard 4d37afa`
