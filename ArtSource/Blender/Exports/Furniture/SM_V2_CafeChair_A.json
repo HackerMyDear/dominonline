@@ -1,0 +1,17 @@
+{
+  "name": "SM_V2_CafeChair_A",
+  "dimensions_m": [
+    0.44,
+    0.43,
+    0.805
+  ],
+  "pivot": "floor_center",
+  "material_slots": [
+    "M_V2_ChairWood",
+    "M_V2_ChairCushion"
+  ],
+  "uv_channels": [
+    "UV0"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

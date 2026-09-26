@@ -1,0 +1,17 @@
+{
+  "name": "SM_V2_DominoTable_Hero",
+  "dimensions_m": [
+    1.12,
+    1.12,
+    0.76
+  ],
+  "pivot": "floor_center",
+  "material_slots": [
+    "M_V2_TableWood",
+    "M_V2_TableFelt"
+  ],
+  "uv_channels": [
+    "UV0"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

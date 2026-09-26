@@ -1,0 +1,17 @@
+{
+  "name": "SM_V2_DominoTile",
+  "dimensions_m": [
+    0.05,
+    0.025,
+    0.009
+  ],
+  "pivot": "center",
+  "material_slots": [
+    "M_V2_DominoGroove",
+    "M_V2_DominoIvory"
+  ],
+  "uv_channels": [
+    "UV0"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

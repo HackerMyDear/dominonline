@@ -1,0 +1,16 @@
+{
+  "name": "SM_V2_ScaleCube_1m",
+  "dimensions_m": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "pivot": "floor_center",
+  "material_slots": [
+    "M_V2_Calibration"
+  ],
+  "uv_channels": [
+    "UV0"
+  ],
+  "blender_version": "5.2.1 LTS"
+}
