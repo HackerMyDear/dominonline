@@ -1,6 +1,7 @@
 #include "DominoViewRig.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
+#include "Engine/StaticMesh.h"
 
 ADominoViewRig::ADominoViewRig()
 {
@@ -50,6 +51,7 @@ void ADominoViewRig::BeginPlay()
 	Super::BeginPlay();
 	if (GetWorld()->GetMapName().Contains(TEXT("V2")))
 	{
+		bUsingV2TileAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/V2/Domino/SM_V2_DominoTile.SM_V2_DominoTile")) != nullptr;
 		ClassicCamera->SetRelativeLocation(FVector(-190.f, 0.f, 265.f));
 		ClassicCamera->SetRelativeRotation(FRotator(-42.f, 0.f, 0.f));
 		ClassicCamera->SetFieldOfView(76.f);
@@ -103,7 +105,9 @@ FTransform ADominoViewRig::GetHandTileTransform(
 	{
 		TileSpacing = 3.2f;
 		SelectedLift = 1.5f;
-		Scale3D = FVector(0.05f, 0.025f, 0.008f) / FVector(0.70f, 0.35f, 0.08f);
+		Scale3D = bUsingV2TileAsset
+			? FVector::OneVector
+			: FVector(0.05f, 0.025f, 0.008f) / FVector(0.70f, 0.35f, 0.08f);
 	}
 
 	const FVector Location = HandAnchor->GetComponentLocation()

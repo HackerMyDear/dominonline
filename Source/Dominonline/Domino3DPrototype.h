@@ -8,6 +8,8 @@
 #include "Domino3DPrototype.generated.h"
 
 class UStaticMeshComponent;
+class UStaticMesh;
+class UMaterialInterface;
 class UTextRenderComponent;
 class USceneComponent;
 
@@ -36,6 +38,7 @@ public:
 
 	int32 HandIndex = INDEX_NONE;
 	bool bIsSelected = false;
+	bool IsUsingV2TileAsset() const { return bUsingV2TileAsset; }
 
 	void SetPips(int32 Left, int32 Right);
 	void SetSelected(bool bInSelected);
@@ -45,6 +48,19 @@ public:
 	void OnTileClicked(UPrimitiveComponent* TouchedComponent, FKey ButtonPressed);
 
 private:
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> V2TileMeshAsset;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> V2IvoryMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> V2SelectedMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> V2GrooveMaterial;
+
+	bool bUsingV2TileAsset = false;
 	void ConfigurePipHalf(int32 HalfIndex, int32 PipValue);
 	void UpdateVisualStyle();
 };

@@ -8,6 +8,8 @@
 
 class UPointLightComponent;
 class UStaticMeshComponent;
+class UStaticMesh;
+class UMaterialInterface;
 class USceneComponent;
 class URectLightComponent;
 class UPostProcessComponent;
@@ -24,6 +26,8 @@ public:
 	int32 GetEnvironmentMeshCount() const { return EnvironmentMeshes.Num(); }
 	int32 GetImportantDynamicLightCount() const { return CafeLights.Num(); }
 	int32 GetCuratedPropCount() const { return CuratedProps.Num(); }
+	bool IsUsingBlenderHeroTable() const;
+	int32 GetBlenderHeroChairCount() const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
 	TObjectPtr<USceneComponent> PresentationRoot;
@@ -44,6 +48,33 @@ public:
 	TObjectPtr<UPostProcessComponent> CafeExposure;
 
 private:
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> ProceduralHeroFallback;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> BlenderHeroTable;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> V2HeroTableAsset;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> V2CafeChairAsset;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> V2TableWoodMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> V2TableFeltMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> V2ChairWoodMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> V2ChairCushionMaterial;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> BlenderHeroChairs;
+
 	UPROPERTY()
 	TArray<FLinearColor> EnvironmentColors;
 

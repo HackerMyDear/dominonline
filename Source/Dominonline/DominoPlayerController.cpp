@@ -304,7 +304,8 @@ void ADominoPlayerController::UpdateCharacterPresentation()
 	}
 
 	const int32 LocalSeat = PS->SeatIndex;
-	const bool bHiddenMode = (ViewMode == EDominoViewMode::ClassicTable);
+	const bool bV2Presentation = GetWorld()->GetMapName().Contains(TEXT("V2"));
+	const bool bHiddenMode = !bV2Presentation && ViewMode == EDominoViewMode::ClassicTable;
 
 	// Rotate the entire ViewRig so that the local presentation is physically
 	// aligned with the correct side of the world-space domino board.

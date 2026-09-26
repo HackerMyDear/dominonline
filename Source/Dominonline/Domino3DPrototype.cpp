@@ -39,6 +39,14 @@ ADominoTileActor::ADominoTileActor()
 
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TileMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial"));
 	if (TileMaterial.Succeeded()) TileMesh->SetMaterial(0, TileMaterial.Object);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> V2TileAsset(TEXT("/Game/Art/V2/Domino/SM_V2_DominoTile.SM_V2_DominoTile"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> V2Ivory(TEXT("/Game/Art/V2/Materials/Instances/MI_V2_DominoIvory.MI_V2_DominoIvory"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> V2Selected(TEXT("/Game/Art/V2/Materials/Instances/MI_V2_DominoSelected.MI_V2_DominoSelected"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> V2Groove(TEXT("/Game/Art/V2/Materials/Instances/MI_V2_DominoGroove.MI_V2_DominoGroove"));
+	if (V2TileAsset.Succeeded()) V2TileMeshAsset = V2TileAsset.Object;
+	if (V2Ivory.Succeeded()) V2IvoryMaterial = V2Ivory.Object;
+	if (V2Selected.Succeeded()) V2SelectedMaterial = V2Selected.Object;
+	if (V2Groove.Succeeded()) V2GrooveMaterial = V2Groove.Object;
 
 	// A domino is roughly 2x1. Scale cube (100x100x100) to 40x20x5.
 	TileMesh->SetWorldScale3D(FVector(0.4f, 0.2f, 0.05f));
@@ -95,6 +103,26 @@ ADominoTileActor::ADominoTileActor()
 void ADominoTileActor::BeginPlay()
 {
 	Super::BeginPlay();
+	const bool bIsV2Map = GetWorld()->GetMapName().Contains(TEXT("V2"));
+	if (bIsV2Map)
+	{
+		bUsingV2TileAsset = V2TileMeshAsset != nullptr;
+		if (bUsingV2TileAsset)
+		{
+			TileMesh->SetStaticMesh(V2TileMeshAsset);
+			TileMesh->SetRelativeScale3D(FVector::OneVector);
+			TileMesh->SetMaterial(0, V2GrooveMaterial);
+			TileMesh->SetMaterial(1, V2IvoryMaterial);
+			LeftText->SetVisibility(false);
+			RightText->SetVisibility(false);
+			CenterDivider->SetVisibility(false);
+			for (UStaticMeshComponent* Pip : PipMeshes)
+			{
+				Pip->SetMaterial(0, V2GrooveMaterial);
+				Pip->SetRelativeScale3D(FVector(0.0046f, 0.0046f, 0.0008f));
+			}
+		}
+	}
 	CenterDivider->SetVectorParameterValueOnMaterials(
 		DominoClassicVisuals::ColorParameter, DominoClassicVisuals::PipColor);
 	for (UStaticMeshComponent* Pip : PipMeshes)
@@ -105,7 +133,7 @@ void ADominoTileActor::BeginPlay()
 				DominoClassicVisuals::ColorParameter, DominoClassicVisuals::PipColor);
 		}
 	}
-    if (GetWorld()->GetMapName().Contains(TEXT("V2")))
+    if (bIsV2Map && !bUsingV2TileAsset)
     {
         // These components use absolute scale, so the cafe-sized root cannot shrink them.
         CenterDivider->SetRelativeScale3D(FVector(0.0015f, 0.020f, 0.001f));
@@ -159,19 +187,35 @@ void ADominoTileActor::ConfigurePipHalf(int32 HalfIndex, int32 PipValue)
 			{
 				Position = PipPositions[SafePip - 1][Slot];
 			}
-			const float HalfCenter = HalfIndex == 0 ? -25.f : 25.f;
-			Pip->SetRelativeLocation(FVector(HalfCenter + Position.X, Position.Y, 52.f));
+			if (bUsingV2TileAsset)
+			{
+				const float HalfCenter = HalfIndex == 0 ? -1.25f : 1.25f;
+				Pip->SetRelativeLocation(FVector(HalfCenter + Position.X * 0.05f, Position.Y * 0.025f, 0.455f));
+			}
+			else
+			{
+				const float HalfCenter = HalfIndex == 0 ? -25.f : 25.f;
+				Pip->SetRelativeLocation(FVector(HalfCenter + Position.X, Position.Y, 52.f));
+			}
 		}
 	}
 }
 
 void ADominoTileActor::SetAsHandTile()
 {
-	TileMesh->SetRelativeScale3D(FVector(0.70f, 0.35f, 0.08f));
+	if (!bUsingV2TileAsset)
+	{
+		TileMesh->SetRelativeScale3D(FVector(0.70f, 0.35f, 0.08f));
+	}
 }
 
 void ADominoTileActor::UpdateVisualStyle()
 {
+	if (bUsingV2TileAsset)
+	{
+		TileMesh->SetMaterial(1, bIsSelected && V2SelectedMaterial ? V2SelectedMaterial : V2IvoryMaterial);
+		return;
+	}
 	TileMesh->SetVectorParameterValueOnMaterials(
 		DominoClassicVisuals::ColorParameter,
 		bIsSelected ? DominoClassicVisuals::DominoSelected : DominoClassicVisuals::DominoIvory);
@@ -183,15 +227,16 @@ void ADominoTileActor::SetSelected(bool bInSelected)
 	{
 		bIsSelected = bInSelected;
 
-		// Visual highlight: slightly lift the tile if selected
+		// Preserve the large V1 lift; imported V2 tiles use a restrained real-scale lift.
+		const float SelectedLift = bUsingV2TileAsset ? 1.5f : 10.f;
 		FVector Loc = GetActorLocation();
 		if (bIsSelected)
 		{
-			Loc.Z += 10.0f;
+			Loc.Z += SelectedLift;
 		}
 		else
 		{
-			Loc.Z -= 10.0f;
+			Loc.Z -= SelectedLift;
 		}
 		SetActorLocation(Loc);
 		UpdateVisualStyle();
@@ -339,9 +384,10 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 			FDominoBoardLayoutSettings Settings;
 			if (GetWorld()->GetMapName().Contains(TEXT("V2")))
 			{
+				static UStaticMesh* V2TileAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/V2/Domino/SM_V2_DominoTile.SM_V2_DominoTile"));
 				Settings.TileLength = 5.f;
 				Settings.TileWidth = 2.5f;
-				Settings.TileHeight = 0.8f;
+				Settings.TileHeight = V2TileAsset ? 0.9f : 0.8f;
 				Settings.NormalGap = 0.2f;
 				Settings.DoubleGap = 0.4f;
 				Settings.TurnMargin = 2.f;
@@ -361,8 +407,9 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 				NewTile->SetPips(Placement.NegativeAxisPip, Placement.PositiveAxisPip);
 				// The mesh is the actor root. Scale it directly to the layout footprint;
 				// actor scaling here would multiply its existing 40x20x5 hand scale.
-				NewTile->TileMesh->SetRelativeScale3D(
-					FVector(Settings.TileLength, Settings.TileWidth, Settings.TileHeight) / 100.f);
+				NewTile->TileMesh->SetRelativeScale3D(NewTile->IsUsingV2TileAsset()
+					? FVector::OneVector
+					: FVector(Settings.TileLength, Settings.TileWidth, Settings.TileHeight) / 100.f);
 
 				// Fix non-uniform scale distortion that makes text extremely thin/unreadable
 				NewTile->LeftText->SetWorldScale3D(FVector(1.0f));
@@ -370,7 +417,7 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 
 				// Anchor to the actual tabletop surface, never an assumed world Z.
 				const float TableTop = GetWorld()->GetMapName().Contains(TEXT("V2"))
-					? 77.6f // V2 Felt Top
+					? (NewTile->IsUsingV2TileAsset() ? 74.9f : 77.6f) // Imported V2 felt top / fallback top
 					: (TableMesh->Bounds.Origin.Z + TableMesh->Bounds.BoxExtent.Z);
 
 				// Explicit transform composition

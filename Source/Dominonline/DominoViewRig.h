@@ -73,4 +73,7 @@ public:
 private:
 	UPROPERTY(Transient)
 	EDominoViewMode ViewMode = EDominoViewMode::ClassicTable;
+
+	UPROPERTY(Transient)
+	bool bUsingV2TileAsset = false;
 };

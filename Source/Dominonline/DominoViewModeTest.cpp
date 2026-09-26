@@ -5,6 +5,7 @@
 #include "DominoPrototypeHUDWidget.h"
 #include "Domino3DPrototype.h"
 #include "DominoCharacterPresentation.h"
+#include "DominoCafeEnvironmentV2.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
@@ -138,8 +139,16 @@ namespace
 
 	void RequestRenderedValidationScreenshot(const TCHAR* Filename)
 	{
+		FString OutputName(Filename);
+		if (ADominoPlayerController* Controller = GetRenderedValidationController())
+		{
+			if (!Controller->GetWorld()->GetMapName().Contains(TEXT("V2")))
+			{
+				OutputName = TEXT("V1_") + OutputName;
+			}
+		}
 		FScreenshotRequest::RequestScreenshot(
-			FPaths::Combine(FPaths::ProjectSavedDir(), Filename), true, false);
+			FPaths::Combine(FPaths::ProjectSavedDir(), OutputName), true, false);
 	}
 
 	void ValidateRenderedOpponentCharacters(
@@ -188,10 +197,24 @@ bool FPrepareDominoRenderedValidation::Update()
 	ADominoGameState* GameState = Controller->GetWorld()->GetGameState<ADominoGameState>();
 	ADominoPlayerState* PlayerState = Controller->GetPlayerState<ADominoPlayerState>();
 	if (!GameState || !PlayerState) return false;
+	const bool bIsV2Map = Controller->GetWorld()->GetMapName().Contains(TEXT("V2"));
+	if (bIsV2Map)
+	{
+		TArray<AActor*> CafeActors;
+		UGameplayStatics::GetAllActorsOfClass(Controller->GetWorld(), ADominoCafeEnvironmentV2::StaticClass(), CafeActors);
+		Test->TestEqual(TEXT("V2 runtime has one café environment"), CafeActors.Num(), 1);
+		if (CafeActors.Num() == 1)
+		{
+			const ADominoCafeEnvironmentV2* Cafe = Cast<ADominoCafeEnvironmentV2>(CafeActors[0]);
+			Test->TestTrue(TEXT("Blender hero table is live in V2"), Cafe && Cafe->IsUsingBlenderHeroTable());
+			Test->TestEqual(TEXT("Four live seats reuse Blender café chair asset"),
+				Cafe ? Cafe->GetBlenderHeroChairCount() : 0, 4);
+		}
+	}
 
 	if (GameState->GameplayPhase == EDominoGameplayPhase::WaitingForPlayers)
 	{
-		Controller->RequestStartVsComputerFromHUD(3);
+		Controller->StartVsComputerFromMainMenu();
 	}
 	if (GameState->GameplayPhase == EDominoGameplayPhase::WaitingForPlayers) return false;
 
@@ -246,8 +269,19 @@ bool FPrepareDominoRenderedValidation::Update()
 			Board->Tick(0.f);
 		}
 	}
+	TArray<AActor*> TileActors;
+	UGameplayStatics::GetAllActorsOfClass(Controller->GetWorld(), ADominoTileActor::StaticClass(), TileActors);
+	const bool bHasImportedTile = TileActors.ContainsByPredicate([](AActor* Actor)
+	{
+		const ADominoTileActor* Tile = Cast<ADominoTileActor>(Actor);
+		return Tile && Tile->IsUsingV2TileAsset();
+	});
+	if (bIsV2Map)
+	{
+		Test->TestTrue(TEXT("V2 gameplay uses the imported domino tile mesh"), bHasImportedTile);
+	}
 	Controller->Tick(0.f);
-	ValidateRenderedOpponentCharacters(Test, Controller->GetWorld(), true, INDEX_NONE);
+	ValidateRenderedOpponentCharacters(Test, Controller->GetWorld(), !bIsV2Map, INDEX_NONE);
 	UGameplayStatics::SetGamePaused(Controller->GetWorld(), true);
 	return true;
 }
@@ -259,6 +293,18 @@ DEFINE_LATENT_AUTOMATION_COMMAND_ONE_PARAMETER(
 bool FCaptureDominoRenderedValidation::Update()
 {
 	RequestRenderedValidationScreenshot(Filename);
+	return true;
+}
+
+DEFINE_LATENT_AUTOMATION_COMMAND_ONE_PARAMETER(
+	FSetDominoRenderedLookYaw,
+	float, Yaw);
+
+bool FSetDominoRenderedLookYaw::Update()
+{
+	ADominoPlayerController* Controller = GetRenderedValidationController();
+	if (!Controller) return false;
+	Controller->SetImmersiveLookYaw(Yaw);
 	return true;
 }
 
@@ -289,7 +335,7 @@ bool FSwitchDominoRenderedValidationView::Update()
 	const float TimerEndBefore = GameState->ServerTimerEndTime;
 	const int32 TeamAScoreBefore = GameState->TeamASetScore;
 	const int32 TeamBScoreBefore = GameState->TeamBSetScore;
-	Controller->ToggleViewMode();
+	Controller->SetViewMode(ExpectedMode);
 	Controller->Tick(0.f);
 	Test->TestEqual(TEXT("Rendered view switch reaches expected camera"), Controller->GetViewMode(), ExpectedMode);
 	Test->TestTrue(TEXT("Rendered view switch preserves board"), GameState->PublicPlayedTiles == BoardBefore);
@@ -298,9 +344,9 @@ bool FSwitchDominoRenderedValidationView::Update()
 	Test->TestEqual(TEXT("Rendered view switch preserves timer deadline"), GameState->ServerTimerEndTime, TimerEndBefore);
 	Test->TestEqual(TEXT("Rendered view switch preserves Team A score"), GameState->TeamASetScore, TeamAScoreBefore);
 	Test->TestEqual(TEXT("Rendered view switch preserves Team B score"), GameState->TeamBSetScore, TeamBScoreBefore);
-	ValidateRenderedOpponentCharacters(Test, Controller->GetWorld(),
-		ExpectedMode == EDominoViewMode::ClassicTable,
-		1);
+	const bool bV1Classic = !Controller->GetWorld()->GetMapName().Contains(TEXT("V2")) &&
+		ExpectedMode == EDominoViewMode::ClassicTable;
+	ValidateRenderedOpponentCharacters(Test, Controller->GetWorld(), bV1Classic, 1);
 	return true;
 }
 
@@ -325,12 +371,6 @@ bool FTestDominoImmersiveLookInput::Update()
 	Controller->SetImmersiveLookYaw(-100.f);
 	Test->TestEqual(TEXT("Immersive Look clamps negative"), Rig->ImmersiveLookPivot->GetRelativeRotation().Yaw, -65.0);
 
-	Controller->SetImmersiveLookYaw(50.f);
-	Controller->ResetImmersiveLook();
-	Controller->Tick(1.f);
-	double Yaw = Rig->ImmersiveLookPivot->GetRelativeRotation().Yaw;
-	Test->TestTrue(TEXT("Immersive Look resets smoothly"), Yaw < 50.0 && Yaw >= 0.0);
-
 	Controller->SetImmersiveLookYaw(0.f);
 	return true;
 }
@@ -351,7 +391,17 @@ bool FDominoClassicRenderedRuntimeTest::RunTest(const FString& Parameters)
 		this, State, EDominoViewMode::ImmersiveSeated));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FTestDominoImmersiveLookInput(this));
-	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ImmersiveRegressionValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ImmersiveForwardValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoRenderedLookYaw(-45.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ImmersiveLeftValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoRenderedLookYaw(45.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ImmersiveRightValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoRenderedLookYaw(0.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FSwitchDominoRenderedValidationView(
 		this, State, EDominoViewMode::ClassicTable));

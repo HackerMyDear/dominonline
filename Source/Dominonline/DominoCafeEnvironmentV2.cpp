@@ -8,6 +8,7 @@
 #include "Components/RectLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace CafeV2Visuals
 {
@@ -82,10 +83,45 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
     CreateBox(TEXT("HeroRugField"), FVector(279, 269, 0.7f), FVector(0, 0, 0.8f), FVector(0.15f, 0.034f, 0.025f));
 
 	// 5. HERO TABLE (Approx 110x110, Height 75cm, properly scaled)
-	CreateBox(TEXT("TableTop"), FVector(110.f, 110.f, 5.f), FVector(0.f, 0.f, 75.f), CafeV2Visuals::DarkWood);
-	CreateBox(TEXT("TableFelt"), FVector(95.f, 95.f, 1.f), FVector(0.f, 0.f, 77.6f), CafeV2Visuals::GreenFelt);
-	CreateBox(TEXT("TableLegCentral"), FVector(20.f, 20.f, 75.f), FVector(0.f, 0.f, 37.5f), CafeV2Visuals::DarkWood);
-	CreateBox(TEXT("TableBase"), FVector(60.f, 60.f, 5.f), FVector(0.f, 0.f, 2.5f), CafeV2Visuals::DarkWood);
+	ProceduralHeroFallback.Add(CreateBox(TEXT("TableTop"), FVector(110.f, 110.f, 5.f), FVector(0.f, 0.f, 75.f), CafeV2Visuals::DarkWood));
+	ProceduralHeroFallback.Add(CreateBox(TEXT("TableFelt"), FVector(95.f, 95.f, 1.f), FVector(0.f, 0.f, 77.6f), CafeV2Visuals::GreenFelt));
+	ProceduralHeroFallback.Add(CreateBox(TEXT("TableLegCentral"), FVector(20.f, 20.f, 75.f), FVector(0.f, 0.f, 37.5f), CafeV2Visuals::DarkWood));
+	ProceduralHeroFallback.Add(CreateBox(TEXT("TableBase"), FVector(60.f, 60.f, 5.f), FVector(0.f, 0.f, 2.5f), CafeV2Visuals::DarkWood));
+	BlenderHeroTable = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BlenderHeroTable"));
+	BlenderHeroTable->SetupAttachment(PresentationRoot);
+	BlenderHeroTable->SetRelativeLocation(FVector::ZeroVector); // Blender origin is floor-centered.
+	BlenderHeroTable->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BlenderHeroTable->SetCastShadow(true);
+	BlenderHeroTable->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeroTableAssetFinder(TEXT("/Game/Art/V2/Furniture/SM_V2_DominoTable_Hero.SM_V2_DominoTable_Hero"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CafeChairAssetFinder(TEXT("/Game/Art/V2/Furniture/SM_V2_CafeChair_A.SM_V2_CafeChair_A"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TableWoodFinder(TEXT("/Game/Art/V2/Materials/Instances/MI_V2_TableWood.MI_V2_TableWood"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TableFeltFinder(TEXT("/Game/Art/V2/Materials/Instances/MI_V2_TableFelt.MI_V2_TableFelt"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ChairWoodFinder(TEXT("/Game/Art/V2/Materials/Instances/MI_V2_ChairWood.MI_V2_ChairWood"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ChairCushionFinder(TEXT("/Game/Art/V2/Materials/Instances/MI_V2_ChairCushion.MI_V2_ChairCushion"));
+	if (HeroTableAssetFinder.Succeeded()) V2HeroTableAsset = HeroTableAssetFinder.Object;
+	if (CafeChairAssetFinder.Succeeded()) V2CafeChairAsset = CafeChairAssetFinder.Object;
+	if (TableWoodFinder.Succeeded()) V2TableWoodMaterial = TableWoodFinder.Object;
+	if (TableFeltFinder.Succeeded()) V2TableFeltMaterial = TableFeltFinder.Object;
+	if (ChairWoodFinder.Succeeded()) V2ChairWoodMaterial = ChairWoodFinder.Object;
+	if (ChairCushionFinder.Succeeded()) V2ChairCushionMaterial = ChairCushionFinder.Object;
+
+	auto MakeBlenderChair = [this](const TCHAR* Name, const FVector& Location, float Yaw)
+	{
+		UStaticMeshComponent* Chair = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		Chair->SetupAttachment(PresentationRoot);
+		Chair->SetRelativeLocation(Location);
+		Chair->SetRelativeRotation(FRotator(0.f, Yaw, 0.f));
+		Chair->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Chair->SetCastShadow(true);
+		Chair->SetVisibility(false);
+		BlenderHeroChairs.Add(Chair);
+		return Chair;
+	};
+	MakeBlenderChair(TEXT("BlenderChairLocal"), FVector(-88.f, 0.f, 0.f), 90.f);
+	MakeBlenderChair(TEXT("BlenderChairAcross"), FVector(88.f, 0.f, 0.f), -90.f);
+	MakeBlenderChair(TEXT("BlenderChairLeft"), FVector(0.f, -88.f, 0.f), 180.f);
+	MakeBlenderChair(TEXT("BlenderChairRight"), FVector(0.f, 88.f, 0.f), 0.f);
 
 	// 6. SEATING (Seat Height ~45cm)
 	const FVector SeatDim(45.f, 45.f, 5.f);
@@ -98,15 +134,17 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 	UStaticMeshComponent* LocalBack = CreateBox(TEXT("LocalBack"), BackDim, FVector(PlayerDist - 20.f, 0.f, SeatZ + 22.5f), CafeV2Visuals::DarkWood);
 	LocalSeat->SetVisibility(false);
 	LocalBack->SetVisibility(false);
+	ProceduralHeroFallback.Add(LocalSeat);
+	ProceduralHeroFallback.Add(LocalBack);
 	// Across Chair
-	CreateBox(TEXT("AcrossSeat"), SeatDim, FVector(-PlayerDist, 0.f, SeatZ), CafeV2Visuals::DarkSeating);
-	CreateBox(TEXT("AcrossBack"), BackDim, FVector(-PlayerDist + 23.f, 0.f, SeatZ + 22.5f), CafeV2Visuals::DarkWood);
+	ProceduralHeroFallback.Add(CreateBox(TEXT("AcrossSeat"), SeatDim, FVector(-PlayerDist, 0.f, SeatZ), CafeV2Visuals::DarkSeating));
+	ProceduralHeroFallback.Add(CreateBox(TEXT("AcrossBack"), BackDim, FVector(-PlayerDist + 23.f, 0.f, SeatZ + 22.5f), CafeV2Visuals::DarkWood));
 	// Left Chair
-	CreateBox(TEXT("LeftSeat"), FVector(45.f, 45.f, 5.f), FVector(0.f, PlayerDist, SeatZ), CafeV2Visuals::DarkSeating);
-	CreateBox(TEXT("LeftBack"), FVector(45.f, 5.f, 45.f), FVector(0.f, PlayerDist - 23.f, SeatZ + 22.5f), CafeV2Visuals::DarkWood);
+	ProceduralHeroFallback.Add(CreateBox(TEXT("LeftSeat"), FVector(45.f, 45.f, 5.f), FVector(0.f, PlayerDist, SeatZ), CafeV2Visuals::DarkSeating));
+	ProceduralHeroFallback.Add(CreateBox(TEXT("LeftBack"), FVector(45.f, 5.f, 45.f), FVector(0.f, PlayerDist - 23.f, SeatZ + 22.5f), CafeV2Visuals::DarkWood));
 	// Right Chair
-	CreateBox(TEXT("RightSeat"), FVector(45.f, 45.f, 5.f), FVector(0.f, -PlayerDist, SeatZ), CafeV2Visuals::DarkSeating);
-	CreateBox(TEXT("RightBack"), FVector(45.f, 5.f, 45.f), FVector(0.f, -PlayerDist + 23.f, SeatZ + 22.5f), CafeV2Visuals::DarkWood);
+	ProceduralHeroFallback.Add(CreateBox(TEXT("RightSeat"), FVector(45.f, 45.f, 5.f), FVector(0.f, -PlayerDist, SeatZ), CafeV2Visuals::DarkSeating));
+	ProceduralHeroFallback.Add(CreateBox(TEXT("RightBack"), FVector(45.f, 5.f, 45.f), FVector(0.f, -PlayerDist + 23.f, SeatZ + 22.5f), CafeV2Visuals::DarkWood));
 
 	// 7. PROPS
 	CreateTeaService(TEXT("HeroTea"), FVector(35.f, -35.f, 77.5f));
@@ -168,6 +206,34 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 void ADominoCafeEnvironmentV2::BeginPlay()
 {
 	Super::BeginPlay();
+	const bool bHasHeroTable = V2HeroTableAsset != nullptr;
+	const bool bHasCafeChair = V2CafeChairAsset != nullptr;
+	if (bHasHeroTable)
+	{
+		BlenderHeroTable->SetStaticMesh(V2HeroTableAsset);
+		BlenderHeroTable->SetMaterial(0, V2TableWoodMaterial);
+		BlenderHeroTable->SetMaterial(1, V2TableFeltMaterial);
+		BlenderHeroTable->SetVisibility(true);
+	}
+	if (bHasCafeChair)
+	{
+		for (UStaticMeshComponent* Chair : BlenderHeroChairs)
+		{
+			Chair->SetStaticMesh(V2CafeChairAsset);
+			Chair->SetMaterial(0, V2ChairWoodMaterial);
+			Chair->SetMaterial(1, V2ChairCushionMaterial);
+			Chair->SetVisibility(true);
+		}
+	}
+	const int32 TableFallbackCount = FMath::Min(4, ProceduralHeroFallback.Num());
+	for (int32 Index = 0; Index < ProceduralHeroFallback.Num(); ++Index)
+	{
+		const bool bHideFallback = Index < TableFallbackCount ? bHasHeroTable : bHasCafeChair;
+		if (ProceduralHeroFallback[Index])
+		{
+			ProceduralHeroFallback[Index]->SetVisibility(!bHideFallback);
+		}
+	}
 	auto ApplyColors = [](const TArray<TObjectPtr<UStaticMeshComponent>>& Meshes, const TArray<FLinearColor>& Colors)
 	{
 		for (int32 Index = 0; Index < Meshes.Num() && Index < Colors.Num(); ++Index)
@@ -180,6 +246,21 @@ void ADominoCafeEnvironmentV2::BeginPlay()
 	};
 	ApplyColors(EnvironmentMeshes, EnvironmentColors);
 	ApplyColors(CuratedProps, PropColors);
+}
+
+bool ADominoCafeEnvironmentV2::IsUsingBlenderHeroTable() const
+{
+	return BlenderHeroTable && BlenderHeroTable->GetStaticMesh() != nullptr;
+}
+
+int32 ADominoCafeEnvironmentV2::GetBlenderHeroChairCount() const
+{
+	int32 Count = 0;
+	for (const UStaticMeshComponent* Chair : BlenderHeroChairs)
+	{
+		if (Chair && Chair->GetStaticMesh()) ++Count;
+	}
+	return Count;
 }
 
 TObjectPtr<UStaticMeshComponent> ADominoCafeEnvironmentV2::CreateBox(
