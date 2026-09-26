@@ -123,7 +123,6 @@ void ADominoPlayerController::BeginPlay()
 		bInMainMenu = true;
 		bShowMouseCursor = true;
 		FInputModeUIOnly MenuInputMode;
-		MenuInputMode.SetWidgetToFocus(MainMenuWidget->TakeWidget());
 		SetInputMode(MenuInputMode);
 	}
 }

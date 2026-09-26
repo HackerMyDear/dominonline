@@ -605,7 +605,24 @@ Optional later:
 
 ---
 
-### [~] FINAL INTEGRATION + VISUAL POLISH
+### [x] FINAL INTEGRATION + VISUAL POLISH
+Status: READY FOR CHECKPOINT
+
+Final integration record:
+- Main Menu final PASS; primary Play vs Computer hierarchy clarified with warm brass emphasis
+- ClassicTable final PASS; 13-tile rendered board remained readable with stable HUD and hand layout
+- ImmersiveSeated final PASS; forward composition, left/right look, recenter, and seated characters remained coherent
+- menu -> gameplay PASS
+- Classic -> Immersive -> Classic PASS
+- lifecycle/duplicate validation PASS; menu is removed before gameplay HUD/input resumes, café remains controller-owned presentation state
+- longer board visual validation PASS; 13 rendered tiles observed without board/UI overlap
+- performance sanity: 27 environment meshes, 19 curated prop meshes, 3 café point lights plus the existing prototype key light, no translucent materials, no environment tick, one menu widget and one gameplay HUD per controller
+- runtime warnings/errors: no new menu focus warning after removing root-widget focus assignment; remaining Python/toolset and editor data-storage warnings are unrelated engine/plugin startup warnings
+- Build SUCCEEDED
+- 49 PASSED / 0 FAILED
+
+Known remaining post-prototype systems:
+- real online Host/Join, EOS/Steam, login/auth, settings persistence, Android packaging, analytics, and monetization
 
 Keep monetization out until actually needed.
 

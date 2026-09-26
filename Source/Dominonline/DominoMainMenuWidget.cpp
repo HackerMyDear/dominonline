@@ -114,6 +114,8 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	UButton* HowToPlayButton = AddButton(TEXT("HowToPlay"), TEXT("HOW TO PLAY"));
 	UButton* SettingsButton = AddButton(TEXT("Settings"), TEXT("SETTINGS"));
 	UButton* ExitButton = AddButton(TEXT("Exit"), TEXT("EXIT"));
+	// Make the only immediately playable route the visual primary action.
+	PlayButton->SetBackgroundColor(FLinearColor(0.25f, 0.20f, 0.055f, 1.f));
 	PlayButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePlayVsComputerClicked);
 	HostButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleHostClicked);
 	JoinButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleJoinClicked);
