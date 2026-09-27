@@ -217,7 +217,7 @@ Validation:
 - Visual Roadmap 8 / 8 COMPLETE
 
 Current Safe Baseline:
-`3b80a7f - docs: complete v2 cafe foundation`
+`2bc5c79 - docs: complete v2 hero table material foundation`
 
 ---
 
@@ -861,5 +861,47 @@ Deferred:
 
 ---
 
-### [~] V2 STAGE 4 — CAFÉ PROP PACK + ENVIRONMENT ASSET UPGRADE
+### [x] V2 STAGE 4 — CAFÉ PROP PACK + ENVIRONMENT ASSET UPGRADE
+Status: `[x] COMPLETED`
+
+Implementation commit:
+`d69895f - feat: upgrade v2 cafe ambience with background assets`
+
+Validation:
+- Fab library audit PASS (scanned: 115 files)
+- RoundTableAndChairs integration PASS
+- 2 background sets
+- background material/texture reconstruction PASS
+- texture cap: 1024
+- optimized SittingPeople patrons PASS
+- 4 background patron instances
+- tea-house prop pass PASS
+- Classic PASS
+- Immersive forward/left/right PASS
+- background composition PASS
+- Android budget review PASS
+- V1 regression PASS
+- Build SUCCEEDED (`DominonlineEditor Win64 Development`)
+- Automation 49 PASSED / 0 FAILED (`Automation RunTests Dominonline`)
+- `git diff --check`: PASS
+
+Performance notes:
+- RoundTableAndChairs source set: 4,948 triangles
+- 2 instances: 9,896 triangles
+- optimized patrons: ~11,999 + ~10,199 triangles
+- 4 patron instances total: 44,396 triangles
+- 10 imported textures capped at 1024
+- no Nanite dependency
+- Fab content approximately 36.1 MB before cooking/platform compression
+
+Deferred:
+- CartoonGameMan -> Stage 5 evaluation
+- Street pack
+- final animated main opponents
+- additional dedicated tea-house prop pack
+- LOD improvements where needed
+
+---
+
+### [~] V2 STAGE 5 — 3D SEATED CHARACTERS
 Status: `[~] ACTIVE`
