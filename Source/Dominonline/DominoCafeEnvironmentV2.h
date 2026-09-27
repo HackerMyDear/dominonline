@@ -28,6 +28,8 @@ public:
 	int32 GetCuratedPropCount() const { return CuratedProps.Num(); }
 	bool IsUsingBlenderHeroTable() const;
 	int32 GetBlenderHeroChairCount() const;
+	int32 GetFabBackgroundTableCount() const;
+	int32 GetFabBackgroundPatronCount() const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
 	TObjectPtr<USceneComponent> PresentationRoot;
@@ -74,6 +76,24 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> BlenderHeroChairs;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> FabBackgroundTableAsset;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> FabBackgroundTables;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> ProceduralBackgroundFurniture;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> FabPatronAssets;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> FabBackgroundPatrons;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> ProceduralBackgroundPatrons;
 
 	UPROPERTY()
 	TArray<FLinearColor> EnvironmentColors;

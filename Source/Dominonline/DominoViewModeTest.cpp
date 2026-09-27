@@ -7,6 +7,8 @@
 #include "DominoCharacterPresentation.h"
 #include "DominoCafeEnvironmentV2.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/CameraActor.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -209,6 +211,10 @@ bool FPrepareDominoRenderedValidation::Update()
 			Test->TestTrue(TEXT("Blender hero table is live in V2"), Cafe && Cafe->IsUsingBlenderHeroTable());
 			Test->TestEqual(TEXT("Four live seats reuse Blender café chair asset"),
 				Cafe ? Cafe->GetBlenderHeroChairCount() : 0, 4);
+			Test->TestEqual(TEXT("Two Fab café table sets are live in V2"),
+				Cafe ? Cafe->GetFabBackgroundTableCount() : 0, 2);
+			Test->TestEqual(TEXT("Four Fab background patrons are live in V2"),
+				Cafe ? Cafe->GetFabBackgroundPatronCount() : 0, 4);
 		}
 	}
 
@@ -305,6 +311,34 @@ bool FSetDominoRenderedLookYaw::Update()
 	ADominoPlayerController* Controller = GetRenderedValidationController();
 	if (!Controller) return false;
 	Controller->SetImmersiveLookYaw(Yaw);
+	if (Controller->PlayerCameraManager) Controller->PlayerCameraManager->UpdateCamera(0.f);
+	return true;
+}
+
+DEFINE_LATENT_AUTOMATION_COMMAND(FSetDominoEnvironmentReviewCamera);
+
+bool FSetDominoEnvironmentReviewCamera::Update()
+{
+	ADominoPlayerController* Controller = GetRenderedValidationController();
+	if (!Controller) return false;
+	const FVector Location(60.f, -400.f, 170.f);
+	const FRotator Rotation = (FVector(340.f, -170.f, 85.f) - Location).Rotation();
+	ACameraActor* ReviewCamera = Controller->GetWorld()->SpawnActor<ACameraActor>(Location, Rotation);
+	if (!ReviewCamera) return false;
+	ReviewCamera->GetCameraComponent()->SetFieldOfView(95.f);
+	Controller->SetViewTarget(ReviewCamera);
+	if (Controller->PlayerCameraManager) Controller->PlayerCameraManager->UpdateCamera(0.f);
+	return true;
+}
+
+DEFINE_LATENT_AUTOMATION_COMMAND(FRestoreDominoRenderedCamera);
+
+bool FRestoreDominoRenderedCamera::Update()
+{
+	ADominoPlayerController* Controller = GetRenderedValidationController();
+	if (!Controller || !Controller->GetViewRig()) return false;
+	Controller->SetViewTarget(Controller->GetViewRig());
+	if (Controller->PlayerCameraManager) Controller->PlayerCameraManager->UpdateCamera(0.f);
 	return true;
 }
 
@@ -336,6 +370,7 @@ bool FSwitchDominoRenderedValidationView::Update()
 	const int32 TeamAScoreBefore = GameState->TeamASetScore;
 	const int32 TeamBScoreBefore = GameState->TeamBSetScore;
 	Controller->SetViewMode(ExpectedMode);
+	if (Controller->PlayerCameraManager) Controller->PlayerCameraManager->UpdateCamera(0.f);
 	Controller->Tick(0.f);
 	Test->TestEqual(TEXT("Rendered view switch reaches expected camera"), Controller->GetViewMode(), ExpectedMode);
 	Test->TestTrue(TEXT("Rendered view switch preserves board"), GameState->PublicPlayedTiles == BoardBefore);
@@ -401,6 +436,13 @@ bool FDominoClassicRenderedRuntimeTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
 	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ImmersiveRightValidation.png")));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoRenderedLookYaw(65.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoEnvironmentReviewCamera());
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("BackgroundTableValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FRestoreDominoRenderedCamera());
 	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoRenderedLookYaw(0.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FSwitchDominoRenderedValidationView(

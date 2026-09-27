@@ -33,6 +33,8 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 	CafeExposure->bUnbound = true;
 	CafeExposure->Settings.bOverride_AutoExposureBias = true;
 	CafeExposure->Settings.AutoExposureBias = -1.5f;
+	CafeExposure->Settings.bOverride_MotionBlurAmount = true;
+	CafeExposure->Settings.MotionBlurAmount = 0.f;
 
     // A compact 11m x 10m tea-house, with activity within the seated sightlines.
     CreateBox(TEXT("Floor"), FVector(1100, 1000, 10), FVector(150, 0, -5), CafeV2Visuals::FloorStone);
@@ -79,6 +81,18 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
             CreateTeaService(*FString::Printf(TEXT("ShelfTea%d_%d"), I, J), FVector(662, 325 + J * 33, Z + 3));
     }
     CreateBox(TEXT("ServiceCabinet"), FVector(55, 150, 85), FVector(655, 380, 42.5f), CafeV2Visuals::DarkWood);
+    // A compact service vignette keeps detail behind the gameplay sightline.
+    CreateCylinder(TEXT("ServiceTray"), 28.f, 1.2f, FVector(640, 375, 86), CafeV2Visuals::Brass, true);
+    CreateCylinder(TEXT("TeaPotBody"), 8.f, 13.f, FVector(640, 367, 93), FVector(0.17f, 0.11f, 0.065f), true);
+    CreateCylinder(TEXT("TeaPotLid"), 7.f, 2.f, FVector(640, 367, 101), CafeV2Visuals::Brass, true);
+    CreateCylinder(TEXT("TeaPotKnob"), 2.f, 3.f, FVector(640, 367, 103), CafeV2Visuals::DarkWood, true);
+    CreateCylinder(TEXT("TeaPotSpout"), 2.f, 10.f, FVector(640, 354, 97), CafeV2Visuals::Brass, true, FRotator(90, 0, 0));
+    CreateCylinder(TEXT("SugarBowl"), 5.f, 5.f, FVector(640, 389, 89), FVector(0.70f, 0.63f, 0.46f), true);
+    CreateCylinder(TEXT("SugarBowlLid"), 5.5f, 1.f, FVector(640, 389, 92), CafeV2Visuals::Brass, true);
+    CreateCylinder(TEXT("ClockFace"), 22.f, 3.f, FVector(676, -386, 225), FVector(0.66f, 0.56f, 0.39f), true, FRotator(0, 0, 90));
+    CreateCylinder(TEXT("ClockHub"), 2.f, 4.f, FVector(673, -386, 225), CafeV2Visuals::DarkWood, true, FRotator(0, 0, 90));
+    CreateBox(TEXT("ClockHourHand"), FVector(2, 2, 11), FVector(672, -386, 230), CafeV2Visuals::DarkWood, true);
+    CreateBox(TEXT("ClockMinuteHand"), FVector(2, 14, 2), FVector(672, -393, 225), CafeV2Visuals::DarkWood, true);
     CreateBox(TEXT("HeroRugBorder"), FVector(295, 285, 0.6f), FVector(0, 0, 0.4f), CafeV2Visuals::Brass);
     CreateBox(TEXT("HeroRugField"), FVector(279, 269, 0.7f), FVector(0, 0, 0.8f), FVector(0.15f, 0.034f, 0.025f));
 
@@ -105,6 +119,12 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 	if (TableFeltFinder.Succeeded()) V2TableFeltMaterial = TableFeltFinder.Object;
 	if (ChairWoodFinder.Succeeded()) V2ChairWoodMaterial = ChairWoodFinder.Object;
 	if (ChairCushionFinder.Succeeded()) V2ChairCushionMaterial = ChairCushionFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> FabRoundTableFinder(TEXT("/Game/Art/V2/Fab/RoundTableAndChairs/Meshes/SM_Fab_RoundTableAndChairs.SM_Fab_RoundTableAndChairs"));
+	if (FabRoundTableFinder.Succeeded()) FabBackgroundTableAsset = FabRoundTableFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> FabPatron001Finder(TEXT("/Game/Art/V2/Fab/Characters/SittingPeople/Meshes/SM_Fab_Patron_001.SM_Fab_Patron_001"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> FabPatron003Finder(TEXT("/Game/Art/V2/Fab/Characters/SittingPeople/Meshes/SM_Fab_Patron_003.SM_Fab_Patron_003"));
+	if (FabPatron001Finder.Succeeded()) FabPatronAssets.Add(FabPatron001Finder.Object);
+	if (FabPatron003Finder.Succeeded()) FabPatronAssets.Add(FabPatron003Finder.Object);
 
 	auto MakeBlenderChair = [this](const TCHAR* Name, const FVector& Location, float Yaw)
 	{
@@ -234,6 +254,30 @@ void ADominoCafeEnvironmentV2::BeginPlay()
 			ProceduralHeroFallback[Index]->SetVisibility(!bHideFallback);
 		}
 	}
+	for (UStaticMeshComponent* Table : FabBackgroundTables)
+	{
+		if (FabBackgroundTableAsset)
+		{
+			Table->SetStaticMesh(FabBackgroundTableAsset);
+			Table->SetVisibility(true);
+		}
+	}
+	for (UStaticMeshComponent* Furniture : ProceduralBackgroundFurniture)
+	{
+		Furniture->SetVisibility(!FabBackgroundTableAsset);
+	}
+	for (int32 Index = 0; Index < FabBackgroundPatrons.Num(); ++Index)
+	{
+		if (!FabPatronAssets.IsEmpty())
+		{
+			FabBackgroundPatrons[Index]->SetStaticMesh(FabPatronAssets[Index % FabPatronAssets.Num()]);
+			FabBackgroundPatrons[Index]->SetVisibility(true);
+		}
+	}
+	for (UStaticMeshComponent* Proxy : ProceduralBackgroundPatrons)
+	{
+		Proxy->SetVisibility(FabPatronAssets.IsEmpty());
+	}
 	auto ApplyColors = [](const TArray<TObjectPtr<UStaticMeshComponent>>& Meshes, const TArray<FLinearColor>& Colors)
 	{
 		for (int32 Index = 0; Index < Meshes.Num() && Index < Colors.Num(); ++Index)
@@ -262,6 +306,27 @@ int32 ADominoCafeEnvironmentV2::GetBlenderHeroChairCount() const
 	}
 	return Count;
 }
+
+int32 ADominoCafeEnvironmentV2::GetFabBackgroundTableCount() const
+{
+	int32 Count = 0;
+	for (const UStaticMeshComponent* Table : FabBackgroundTables)
+	{
+		if (Table && Table->GetStaticMesh()) ++Count;
+	}
+	return Count;
+}
+
+int32 ADominoCafeEnvironmentV2::GetFabBackgroundPatronCount() const
+{
+	int32 Count = 0;
+	for (const UStaticMeshComponent* Patron : FabBackgroundPatrons)
+	{
+		if (Patron && Patron->GetStaticMesh()) ++Count;
+	}
+	return Count;
+}
+
 
 TObjectPtr<UStaticMeshComponent> ADominoCafeEnvironmentV2::CreateBox(
 	const TCHAR* Name, const FVector& Dimensions, const FVector& Location,
@@ -336,14 +401,22 @@ void ADominoCafeEnvironmentV2::CreateTeaService(const TCHAR* Name, const FVector
 void ADominoCafeEnvironmentV2::CreateBackgroundTable(const TCHAR* Name, const FVector& Location, const FRotator& Rotation, bool bIncludeCharacters)
 {
 	const FString Prefix(Name);
+	UStaticMeshComponent* FabSet = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("%s_FabSet"), *Prefix));
+	FabSet->SetupAttachment(PresentationRoot);
+	FabSet->SetRelativeLocation(Location);
+	FabSet->SetRelativeRotation(Rotation);
+	FabSet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	FabSet->SetCastShadow(false);
+	FabSet->SetVisibility(false);
+	FabBackgroundTables.Add(FabSet);
 	// Dimmer colors for background
 	FVector BgWood = CafeV2Visuals::DarkWood * 0.7f;
 	FVector BgFelt = CafeV2Visuals::GreenFelt * 0.7f;
 
 	// Table
-	CreateBox(*FString::Printf(TEXT("%s_Top"), *Prefix), FVector(100.f, 100.f, 5.f), Location + FVector(0.f, 0.f, 75.f), BgWood, false, Rotation);
-	CreateBox(*FString::Printf(TEXT("%s_Felt"), *Prefix), FVector(85.f, 85.f, 1.f), Location + FVector(0.f, 0.f, 77.6f), BgFelt, false, Rotation);
-	CreateBox(*FString::Printf(TEXT("%s_Leg"), *Prefix), FVector(16.f, 16.f, 75.f), Location + FVector(0.f, 0.f, 37.5f), BgWood, false, Rotation);
+	ProceduralBackgroundFurniture.Add(CreateBox(*FString::Printf(TEXT("%s_Top"), *Prefix), FVector(100.f, 100.f, 5.f), Location + FVector(0.f, 0.f, 75.f), BgWood, false, Rotation));
+	ProceduralBackgroundFurniture.Add(CreateBox(*FString::Printf(TEXT("%s_Felt"), *Prefix), FVector(85.f, 85.f, 1.f), Location + FVector(0.f, 0.f, 77.6f), BgFelt, false, Rotation));
+	ProceduralBackgroundFurniture.Add(CreateBox(*FString::Printf(TEXT("%s_Leg"), *Prefix), FVector(16.f, 16.f, 75.f), Location + FVector(0.f, 0.f, 37.5f), BgWood, false, Rotation));
 
 	// Seating
 	const float SeatZ = 45.f;
@@ -355,8 +428,8 @@ void ADominoCafeEnvironmentV2::CreateBackgroundTable(const TCHAR* Name, const FV
 	{
 		FVector LocalOffset = Rotation.RotateVector(SeatOffsets[i]);
 		FRotator LocalRot = Rotation + SeatRots[i];
-		CreateBox(*FString::Printf(TEXT("%s_Seat%d"), *Prefix, i), FVector(45.f, 45.f, 5.f), Location + LocalOffset + FVector(0.f, 0.f, SeatZ), CafeV2Visuals::DarkSeating, false, LocalRot);
-		CreateBox(*FString::Printf(TEXT("%s_Back%d"), *Prefix, i), FVector(5.f, 45.f, 45.f), Location + LocalOffset + Rotation.RotateVector(SeatRots[i].RotateVector(FVector(-20.f, 0.f, 0.f))) + FVector(0.f, 0.f, SeatZ + 22.5f), BgWood, false, LocalRot);
+		ProceduralBackgroundFurniture.Add(CreateBox(*FString::Printf(TEXT("%s_Seat%d"), *Prefix, i), FVector(45.f, 45.f, 5.f), Location + LocalOffset + FVector(0.f, 0.f, SeatZ), CafeV2Visuals::DarkSeating, false, LocalRot));
+		ProceduralBackgroundFurniture.Add(CreateBox(*FString::Printf(TEXT("%s_Back%d"), *Prefix, i), FVector(5.f, 45.f, 45.f), Location + LocalOffset + Rotation.RotateVector(SeatRots[i].RotateVector(FVector(-20.f, 0.f, 0.f))) + FVector(0.f, 0.f, SeatZ + 22.5f), BgWood, false, LocalRot));
 	}
 
 	// Fake Dominoes
@@ -386,6 +459,14 @@ void ADominoCafeEnvironmentV2::CreateBackgroundTable(const TCHAR* Name, const FV
 void ADominoCafeEnvironmentV2::CreateBackgroundCharacter(const TCHAR* Name, const FVector& Location, const FRotator& Rotation, const FVector& ColorTint)
 {
 	const FString Prefix(Name);
+	UStaticMeshComponent* FabPatron = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("%s_FabPatron"), *Prefix));
+	FabPatron->SetupAttachment(PresentationRoot);
+	FabPatron->SetRelativeLocation(Location);
+	FabPatron->SetRelativeRotation(Rotation);
+	FabPatron->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	FabPatron->SetCastShadow(false);
+	FabPatron->SetVisibility(false);
+	FabBackgroundPatrons.Add(FabPatron);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere"));
     DominoSeatedProxyV2::Build([&](const TCHAR* PartName, const FVector& Size, const FVector& Position, const FVector& Color)
     {
@@ -393,5 +474,6 @@ void ADominoCafeEnvironmentV2::CreateBackgroundCharacter(const TCHAR* Name, cons
             Location + Rotation.RotateVector(Position), Color, true, Rotation);
         Part->SetStaticMesh(Sphere.Object);
         Part->SetCastShadow(false);
+		ProceduralBackgroundPatrons.Add(Part);
     }, ColorTint);
 }

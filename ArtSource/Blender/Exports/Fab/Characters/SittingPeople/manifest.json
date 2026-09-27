@@ -1,0 +1,26 @@
+[
+  {
+    "source_mesh": "Sitting people x 5 11-001",
+    "source_triangles": 99993,
+    "export_triangles": 11999,
+    "dimensions_m": [
+      0.5140007138252258,
+      1.3288133144378662,
+      1.189762830734253
+    ],
+    "mesh": "ArtSource\\Blender\\Exports\\Fab\\Characters\\SittingPeople\\SM_Fab_Patron_001.fbx",
+    "base_color": "ArtSource\\Blender\\Exports\\Fab\\Characters\\SittingPeople\\T_Fab_Patron_001_BaseColor.png"
+  },
+  {
+    "source_mesh": "Sitting people x 5 11-003",
+    "source_triangles": 59996,
+    "export_triangles": 10199,
+    "dimensions_m": [
+      0.37382131814956665,
+      0.7827103137969971,
+      1.3427163362503052
+    ],
+    "mesh": "ArtSource\\Blender\\Exports\\Fab\\Characters\\SittingPeople\\SM_Fab_Patron_003.fbx",
+    "base_color": "ArtSource\\Blender\\Exports\\Fab\\Characters\\SittingPeople\\T_Fab_Patron_003_BaseColor.png"
+  }
+]
