@@ -26,6 +26,15 @@ namespace CafeV2Visuals
 ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 {
 	PrimaryActorTick.bCanEverTick = false;
+	LocalChairTransform.Location = FVector(-88.f, 0.f, 0.f);
+	LocalChairTransform.Rotation = FRotator(0.f, 0.f, 0.f);
+	LeftChairTransform.Location = FVector(0.f, -88.f, 0.f);
+	LeftChairTransform.Rotation = FRotator(0.f, 90.f, 0.f);
+	AcrossChairTransform.Location = FVector(88.f, 0.f, 0.f);
+	AcrossChairTransform.Rotation = FRotator(0.f, 180.f, 0.f);
+	RightChairTransform.Location = FVector(0.f, 88.f, 0.f);
+	RightChairTransform.Rotation = FRotator(0.f, -90.f, 0.f);
+
 	PresentationRoot = CreateDefaultSubobject<USceneComponent>(TEXT("PresentationRoot"));
 	RootComponent = PresentationRoot;
 	CafeExposure = CreateDefaultSubobject<UPostProcessComponent>(TEXT("CafeExposure"));
@@ -226,12 +235,39 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
     }
 }
 
-void ADominoCafeEnvironmentV2::BeginPlay()
+void ADominoCafeEnvironmentV2::OnConstruction(const FTransform& Transform)
 {
-	Super::BeginPlay();
+	Super::OnConstruction(Transform);
+	ApplyChairTransforms();
+	ApplyPresentationAssets();
+}
+
+void ADominoCafeEnvironmentV2::ApplyChairTransforms()
+{
+	if (BlenderHeroChairs.Num() != 4) return;
+	const FDominoChairTransformV2* ChairTransforms[] =
+	{
+		&LocalChairTransform,
+		&AcrossChairTransform,
+		&LeftChairTransform,
+		&RightChairTransform
+	};
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(ChairTransforms); ++Index)
+	{
+		if (UStaticMeshComponent* Chair = BlenderHeroChairs[Index])
+		{
+			Chair->SetRelativeLocationAndRotation(
+				ChairTransforms[Index]->Location,
+				ChairTransforms[Index]->Rotation);
+		}
+	}
+}
+
+void ADominoCafeEnvironmentV2::ApplyPresentationAssets()
+{
 	const bool bHasHeroTable = V2HeroTableAsset != nullptr;
 	const bool bHasCafeChair = V2CafeChairAsset != nullptr;
-	if (bHasHeroTable)
+	if (BlenderHeroTable && bHasHeroTable)
 	{
 		BlenderHeroTable->SetStaticMesh(V2HeroTableAsset);
 		BlenderHeroTable->SetMaterial(0, V2TableWoodMaterial);
@@ -242,6 +278,7 @@ void ADominoCafeEnvironmentV2::BeginPlay()
 	{
 		for (UStaticMeshComponent* Chair : BlenderHeroChairs)
 		{
+			if (!Chair) continue;
 			Chair->SetStaticMesh(V2CafeChairAsset);
 			Chair->SetMaterial(0, V2ChairWoodMaterial);
 			Chair->SetMaterial(1, V2ChairCushionMaterial);
@@ -252,13 +289,11 @@ void ADominoCafeEnvironmentV2::BeginPlay()
 	for (int32 Index = 0; Index < ProceduralHeroFallback.Num(); ++Index)
 	{
 		const bool bHideFallback = Index < TableFallbackCount ? bHasHeroTable : bHasCafeChair;
-		if (ProceduralHeroFallback[Index])
-		{
-			ProceduralHeroFallback[Index]->SetVisibility(!bHideFallback);
-		}
+		if (ProceduralHeroFallback[Index]) ProceduralHeroFallback[Index]->SetVisibility(!bHideFallback);
 	}
 	for (UStaticMeshComponent* Table : FabBackgroundTables)
 	{
+		if (!Table) continue;
 		if (FabBackgroundTableAsset)
 		{
 			Table->SetStaticMesh(FabBackgroundTableAsset);
@@ -267,11 +302,11 @@ void ADominoCafeEnvironmentV2::BeginPlay()
 	}
 	for (UStaticMeshComponent* Furniture : ProceduralBackgroundFurniture)
 	{
-		Furniture->SetVisibility(!FabBackgroundTableAsset);
+		if (Furniture) Furniture->SetVisibility(!FabBackgroundTableAsset);
 	}
 	for (int32 Index = 0; Index < FabBackgroundPatrons.Num(); ++Index)
 	{
-		if (!FabPatronAssets.IsEmpty())
+		if (FabBackgroundPatrons[Index] && !FabPatronAssets.IsEmpty())
 		{
 			FabBackgroundPatrons[Index]->SetStaticMesh(FabPatronAssets[Index % FabPatronAssets.Num()]);
 			FabBackgroundPatrons[Index]->SetVisibility(true);
@@ -279,8 +314,15 @@ void ADominoCafeEnvironmentV2::BeginPlay()
 	}
 	for (UStaticMeshComponent* Proxy : ProceduralBackgroundPatrons)
 	{
-		Proxy->SetVisibility(FabPatronAssets.IsEmpty());
+		if (Proxy) Proxy->SetVisibility(FabPatronAssets.IsEmpty());
 	}
+}
+
+void ADominoCafeEnvironmentV2::BeginPlay()
+{
+	Super::BeginPlay();
+	ApplyChairTransforms();
+	ApplyPresentationAssets();
 	auto ApplyColors = [](const TArray<TObjectPtr<UStaticMeshComponent>>& Meshes, const TArray<FLinearColor>& Colors)
 	{
 		for (int32 Index = 0; Index < Meshes.Num() && Index < Colors.Num(); ++Index)

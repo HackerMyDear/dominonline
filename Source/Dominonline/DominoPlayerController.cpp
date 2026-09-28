@@ -83,7 +83,11 @@ void ADominoPlayerController::BeginPlay()
 
 	if (GetWorld()->GetMapName().Contains(TEXT("V2")))
 	{
-		CafeEnvironmentV2 = GetWorld()->SpawnActor<ADominoCafeEnvironmentV2>(FVector::ZeroVector, FRotator::ZeroRotator);
+		TArray<AActor*> ExistingV2Environments;
+		UGameplayStatics::GetAllActorsOfClass(GetWorld(), ADominoCafeEnvironmentV2::StaticClass(), ExistingV2Environments);
+		CafeEnvironmentV2 = ExistingV2Environments.Num() > 0
+			? Cast<ADominoCafeEnvironmentV2>(ExistingV2Environments[0])
+			: GetWorld()->SpawnActor<ADominoCafeEnvironmentV2>(FVector::ZeroVector, FRotator::ZeroRotator);
 	}
 	else
 	{

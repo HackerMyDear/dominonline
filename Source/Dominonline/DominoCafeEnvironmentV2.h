@@ -14,6 +14,18 @@ class USceneComponent;
 class URectLightComponent;
 class UPostProcessComponent;
 
+USTRUCT(BlueprintType)
+struct FDominoChairTransformV2
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Chair Transform")
+	FVector Location = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, Category = "Chair Transform")
+	FRotator Rotation = FRotator::ZeroRotator;
+};
+
 UCLASS()
 class DOMINONLINE_API ADominoCafeEnvironmentV2 : public AActor
 {
@@ -21,6 +33,7 @@ class DOMINONLINE_API ADominoCafeEnvironmentV2 : public AActor
 
 public:
 	ADominoCafeEnvironmentV2();
+	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 
 	int32 GetEnvironmentMeshCount() const { return EnvironmentMeshes.Num(); }
@@ -49,7 +62,22 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
 	TObjectPtr<UPostProcessComponent> CafeExposure;
 
+	UPROPERTY(EditAnywhere, Category = "V2 Seating")
+	FDominoChairTransformV2 LocalChairTransform;
+
+	UPROPERTY(EditAnywhere, Category = "V2 Seating")
+	FDominoChairTransformV2 LeftChairTransform;
+
+	UPROPERTY(EditAnywhere, Category = "V2 Seating")
+	FDominoChairTransformV2 AcrossChairTransform;
+
+	UPROPERTY(EditAnywhere, Category = "V2 Seating")
+	FDominoChairTransformV2 RightChairTransform;
+
 private:
+	void ApplyPresentationAssets();
+	void ApplyChairTransforms();
+
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> ProceduralHeroFallback;
 
