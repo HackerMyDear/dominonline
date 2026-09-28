@@ -64,6 +64,9 @@ void ADominoViewRig::BeginPlay()
 		ImmersiveHandAnchor->SetRelativeLocation(FVector(-45.f, 0.f, 75.5f));
 
 		LocalSeatAnchor->SetRelativeLocation(FVector(-88.f, 0.f, 45.f));
+		// These are the centres of the V2 chair cushions. Keeping the actor root
+		// on the cushion fixes the pelvis/back contact and keeps both side seats
+		// readable in the limited immersive look range.
 		LeftOpponentAnchor->SetRelativeLocation(FVector(0.f, -88.f, 45.f));
 		AcrossOpponentAnchor->SetRelativeLocation(FVector(88.f, 0.f, 45.f));
 		RightOpponentAnchor->SetRelativeLocation(FVector(0.f, 88.f, 45.f));

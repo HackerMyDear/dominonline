@@ -140,6 +140,8 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 	};
 	MakeBlenderChair(TEXT("BlenderChairLocal"), FVector(-88.f, 0.f, 0.f), 90.f);
 	MakeBlenderChair(TEXT("BlenderChairAcross"), FVector(88.f, 0.f, 0.f), -90.f);
+	// The chair asset's back is local +Y.  Keep every back on the outside of
+	// the table and use the same 88 cm seat centers as the presentation rig.
 	MakeBlenderChair(TEXT("BlenderChairLeft"), FVector(0.f, -88.f, 0.f), 180.f);
 	MakeBlenderChair(TEXT("BlenderChairRight"), FVector(0.f, 88.f, 0.f), 0.f);
 

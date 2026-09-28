@@ -6,6 +6,7 @@
 #include "DominoPlayerState.h"
 #include "DominoGameState.h"
 #include "DominoViewRig.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "Tests/AutomationCommon.h"
 
@@ -67,6 +68,37 @@ bool FDominoCharacterSeatMappingTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Local 3 -> Opponent 2 is Left"), FDominoCharacterPresentationTestAccessor::GetRelativeCharacterRole(3, 2), EDominoCharacterRole::Left);
 	TestEqual(TEXT("Local 3 -> Opponent 3 is Invalid"), FDominoCharacterPresentationTestAccessor::GetRelativeCharacterRole(3, 3), EDominoCharacterRole::Invalid);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDominoCharacterSeatedMeshAxisTest,
+	"Dominonline.CharacterSeatedMeshAxis",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoCharacterSeatedMeshAxisTest::RunTest(const FString& Parameters)
+{
+	ADominoCharacterPresentation* Character = NewObject<ADominoCharacterPresentation>();
+	TestNotNull(TEXT("Seated character presentation constructs"), Character);
+	if (!Character)
+	{
+		return false;
+	}
+
+	USkeletalMeshComponent* Mesh = Character->FindComponentByClass<USkeletalMeshComponent>();
+	TestNotNull(TEXT("Seated skeletal mesh component exists"), Mesh);
+	if (!Mesh)
+	{
+		return false;
+	}
+
+	for (const EDominoCharacterRole Role : { EDominoCharacterRole::Left, EDominoCharacterRole::Across, EDominoCharacterRole::Right })
+	{
+		Character->SetPresentationRole(Role, 1);
+		TestEqual(TEXT("Each role uses the same +Y-to-+X mesh correction"), Mesh->GetRelativeRotation().Yaw, -90.0);
+	}
+
+	const FVector VisualForward = FRotationMatrix(FRotator(0.f, -90.f, 0.f)).GetUnitAxis(EAxis::Y);
+	TestTrue(TEXT("Imported mesh visual +Y maps to actor/table-facing +X"), VisualForward.Equals(FVector::ForwardVector));
 	return true;
 }
 

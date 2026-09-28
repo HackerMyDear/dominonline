@@ -47,6 +47,15 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Domino|Presentation")
 	TObjectPtr<class USkeletalMeshComponent> CharacterMesh;
 
+	// The imported Stage 5 eye mesh has no usable iris material.  These two
+	// tiny spheres are attached to the eye bones as a presentation-only pupil
+	// fallback, so they keep tracking the seated skeletal pose.
+	UPROPERTY(VisibleAnywhere, Category = "Domino|Presentation")
+	TObjectPtr<class UStaticMeshComponent> LeftPupilFallback;
+
+	UPROPERTY(VisibleAnywhere, Category = "Domino|Presentation")
+	TObjectPtr<class UStaticMeshComponent> RightPupilFallback;
+
 private:
 	EDominoCharacterRole Role = EDominoCharacterRole::Invalid;
 	int32 AssignedSeatIndex = INDEX_NONE;

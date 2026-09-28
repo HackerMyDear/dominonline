@@ -34,7 +34,23 @@ ADominoCharacterPresentation::ADominoCharacterPresentation()
 	// pose raises the feet and bends the limbs. Offset the 98 cm hip origin so
 	// the pelvis lands on the 45 cm café-chair cushion and the feet meet Z=0.
 	CharacterMesh->SetRelativeLocation(FVector(0.f, 0.f, -98.f));
-	CharacterMesh->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+	// The imported seated mesh faces local +Y, while presentation actors face
+	// local +X toward the table. Keep this axis conversion here exactly once.
+	CharacterMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+
+	LeftPupilFallback = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeftPupilFallback"));
+	LeftPupilFallback->SetupAttachment(CharacterMesh, TEXT("CC_Base_L_Eye"));
+	LeftPupilFallback->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LeftPupilFallback->SetCastShadow(false);
+	LeftPupilFallback->SetRelativeScale3D(FVector(0.018f));
+	LeftPupilFallback->SetVisibility(false);
+
+	RightPupilFallback = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RightPupilFallback"));
+	RightPupilFallback->SetupAttachment(CharacterMesh, TEXT("CC_Base_R_Eye"));
+	RightPupilFallback->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RightPupilFallback->SetCastShadow(false);
+	RightPupilFallback->SetRelativeScale3D(FVector(0.018f));
+	RightPupilFallback->SetVisibility(false);
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> CharacterAsset(
 		TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_V2_CartoonGameMan_Seated.SK_V2_CartoonGameMan_Seated"));
 	if (CharacterAsset.Succeeded())
@@ -52,6 +68,8 @@ ADominoCharacterPresentation::ADominoCharacterPresentation()
 	if (SphereMesh.Succeeded())
 	{
 		HeadMesh->SetStaticMesh(SphereMesh.Object);
+		LeftPupilFallback->SetStaticMesh(SphereMesh.Object);
+		RightPupilFallback->SetStaticMesh(SphereMesh.Object);
 	}
 
 	// A seated opponent is represented by a clearly visible upper body above the
@@ -76,6 +94,8 @@ void ADominoCharacterPresentation::BeginPlay()
 		if (CharacterMesh->GetSkeletalMeshAsset())
 		{
 			CharacterMesh->SetVisibility(true);
+			LeftPupilFallback->SetVisibility(true);
+			RightPupilFallback->SetVisibility(true);
 			CharacterMaterials.Reset();
 			for (int32 Index = 0; Index < CharacterMesh->GetNumMaterials(); ++Index)
 			{
@@ -158,7 +178,6 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 	FLinearColor Lower(0.035f, 0.045f, 0.055f);
 	FLinearColor Upper(0.055f, 0.12f, 0.15f);
 	float Scale = 1.f;
-	float MeshYaw = 90.f;
 	switch (Role)
 	{
 	case EDominoCharacterRole::Left:
@@ -166,7 +185,6 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 		Upper = FLinearColor(0.035f, 0.18f, 0.16f);
 		Lower = FLinearColor(0.035f, 0.055f, 0.07f);
 		Scale = 0.97f;
-		MeshYaw = 88.f;
 		break;
 	case EDominoCharacterRole::Across:
 		Skin = FLinearColor(0.40f, 0.21f, 0.13f);
@@ -179,14 +197,26 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 		Upper = FLinearColor(0.19f, 0.12f, 0.035f);
 		Lower = FLinearColor(0.045f, 0.04f, 0.035f);
 		Scale = 1.03f;
-		MeshYaw = 92.f;
 		break;
 	default:
 		break;
 	}
 	if (bActiveTurn) Upper *= 1.18f;
 	CharacterMesh->SetRelativeScale3D(FVector(Scale));
-	CharacterMesh->SetRelativeRotation(FRotator(0.f, MeshYaw, 0.f));
+	// Actor yaw is calculated from the seat to BoardFocusAnchor. The imported
+	// mesh needs only this one +Y-to-+X axis correction; per-role yaw tweaks
+	// would rotate it away from the table.
+	CharacterMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	for (UStaticMeshComponent* Pupil : { LeftPupilFallback, RightPupilFallback })
+	{
+		if (Pupil)
+		{
+			if (UMaterialInstanceDynamic* PupilMaterial = Pupil->CreateAndSetMaterialInstanceDynamic(0))
+			{
+				PupilMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.012f, 0.007f, 0.004f));
+			}
+		}
+	}
 	if (CharacterMaterials.IsValidIndex(0) && CharacterMaterials[0]) CharacterMaterials[0]->SetVectorParameterValue(TEXT("Color"), Skin);
 	if (CharacterMaterials.IsValidIndex(1) && CharacterMaterials[1]) CharacterMaterials[1]->SetVectorParameterValue(TEXT("Color"), Hair);
 	if (CharacterMaterials.IsValidIndex(2) && CharacterMaterials[2]) CharacterMaterials[2]->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.72f, 0.72f, 0.66f));
