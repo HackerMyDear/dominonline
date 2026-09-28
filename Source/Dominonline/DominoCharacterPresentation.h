@@ -32,6 +32,7 @@ public:
 	int32 GetAssignedSeatIndex() const { return AssignedSeatIndex; }
 	bool IsBot() const { return bBotControlled; }
 	bool IsActiveTurn() const { return bActiveTurn; }
+	bool IsUsingSkeletalCharacter() const;
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "Domino|Presentation")
@@ -42,6 +43,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Domino|Presentation")
 	TObjectPtr<class UStaticMeshComponent> HeadMesh;
+
+	UPROPERTY(VisibleAnywhere, Category = "Domino|Presentation")
+	TObjectPtr<class USkeletalMeshComponent> CharacterMesh;
 
 private:
 	EDominoCharacterRole Role = EDominoCharacterRole::Invalid;
@@ -54,4 +58,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInstanceDynamic> HeadMaterial;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UMaterialInstanceDynamic>> CharacterMaterials;
+
+	void ApplyRoleStyle();
 };

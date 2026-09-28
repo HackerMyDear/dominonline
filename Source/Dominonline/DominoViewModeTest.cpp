@@ -170,6 +170,11 @@ namespace
 			Roles.Add(Character->GetRole());
 			Test->TestEqual(TEXT("Character visibility follows the active view"),
 				Character->IsHidden(), bExpectedHidden);
+			if (World->GetMapName().Contains(TEXT("V2")))
+			{
+				Test->TestTrue(TEXT("V2 opponent uses the seated skeletal character"),
+					Character->IsUsingSkeletalCharacter());
+			}
 			if (Character->IsActiveTurn())
 			{
 				++ActiveCharacters;

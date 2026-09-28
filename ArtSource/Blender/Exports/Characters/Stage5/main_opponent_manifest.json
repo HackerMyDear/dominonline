@@ -1,0 +1,96 @@
+{
+  "source": "ArtSource\\Fab\\Characters\\CartoonGameMan\\free_cartoon_game_man_character_rigged\\source\\Jake.fbx",
+  "output": "ArtSource\\Blender\\Exports\\Characters\\Stage5\\SK_V2_CartoonGameMan_Seated.fbx",
+  "source_triangles": 105357,
+  "lod0_triangles": 50799,
+  "mesh_count": 6,
+  "material_slots": [
+    "M_Stage5_Eyes",
+    "M_Stage5_Hair",
+    "M_Stage5_Lower",
+    "M_Stage5_Skin",
+    "M_Stage5_Upper"
+  ],
+  "bone_count": 101,
+  "bounds_m": [
+    0.5437,
+    0.8554,
+    1.2417
+  ],
+  "animations": 0,
+  "pose": "Blender IK seated rest pose",
+  "solved_debug": {
+    "CC_Base_L_Thigh": {
+      "head": [
+        8.411,
+        96.288,
+        -2.459
+      ],
+      "tail": [
+        8.253,
+        95.791,
+        19.698
+      ]
+    },
+    "CC_Base_L_Calf": {
+      "head": [
+        8.094,
+        95.295,
+        41.855
+      ],
+      "tail": [
+        8.065,
+        81.733,
+        43.78
+      ]
+    },
+    "CC_Base_L_Foot": {
+      "head": [
+        8.003,
+        54.61,
+        47.631
+      ],
+      "tail": [
+        8.001,
+        51.439,
+        60.953
+      ]
+    },
+    "CC_Base_L_Upperarm": {
+      "head": [
+        15.199,
+        140.138,
+        -8.01
+      ],
+      "tail": [
+        19.272,
+        132.843,
+        4.419
+      ]
+    },
+    "CC_Base_L_Forearm": {
+      "head": [
+        23.349,
+        125.549,
+        16.847
+      ],
+      "tail": [
+        20.742,
+        120.876,
+        21.42
+      ]
+    },
+    "CC_Base_L_Hand": {
+      "head": [
+        15.528,
+        111.53,
+        30.565
+      ],
+      "tail": [
+        13.405,
+        105.657,
+        35.518
+      ]
+    }
+  }
+}

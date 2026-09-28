@@ -1,0 +1,638 @@
+[
+  {
+    "label": "CartoonGameMan_FBX",
+    "meshes": [
+      {
+        "name": "TrendyLongSleevesShirt_v01_7902_Shape",
+        "triangles": 15187,
+        "vertices": 7902,
+        "materials": [
+          "lambert3SG"
+        ],
+        "dimensions_m": [
+          1.2286,
+          0.5193,
+          0.2561
+        ],
+        "shape_keys": 0,
+        "armature": "Armature"
+      },
+      {
+        "name": "hnsshoes_6176_Shape",
+        "triangles": 11926,
+        "vertices": 6176,
+        "materials": [
+          "Laces",
+          "BackShoe",
+          "FrontShoe",
+          "Sole"
+        ],
+        "dimensions_m": [
+          0.2121,
+          0.1028,
+          0.2518
+        ],
+        "shape_keys": 0,
+        "armature": "Armature"
+      },
+      {
+        "name": "CC_Base_Tongue",
+        "triangles": 592,
+        "vertices": 309,
+        "materials": [
+          "Std_Tongue"
+        ],
+        "dimensions_m": [
+          0.0438,
+          0.024,
+          0.0767
+        ],
+        "shape_keys": 8,
+        "armature": "Armature"
+      },
+      {
+        "name": "CC_Base_Teeth",
+        "triangles": 4842,
+        "vertices": 2642,
+        "materials": [
+          "Std_Upper_Teeth",
+          "Std_Lower_Teeth"
+        ],
+        "dimensions_m": [
+          0.0696,
+          0.0433,
+          0.0747
+        ],
+        "shape_keys": 0,
+        "armature": "Armature"
+      },
+      {
+        "name": "Pants_14249_Shape",
+        "triangles": 28334,
+        "vertices": 14249,
+        "materials": [
+          "lambert4",
+          "lambert5"
+        ],
+        "dimensions_m": [
+          0.2898,
+          0.9385,
+          0.2108
+        ],
+        "shape_keys": 0,
+        "armature": "Armature"
+      },
+      {
+        "name": "CC_Base_Body",
+        "triangles": 28092,
+        "vertices": 14164,
+        "materials": [
+          "Std_Skin_Head",
+          "Std_Skin_Body",
+          "Std_Skin_Arm",
+          "Std_Skin_Leg",
+          "Std_Nails",
+          "Std_Eyelash"
+        ],
+        "dimensions_m": [
+          1.5369,
+          1.64,
+          0.3005
+        ],
+        "shape_keys": 69,
+        "armature": "Armature"
+      },
+      {
+        "name": "RL_HairMesh",
+        "triangles": 15104,
+        "vertices": 13024,
+        "materials": [
+          "Classic_Taper_Scalp",
+          "Classic_Taper"
+        ],
+        "dimensions_m": [
+          0.1885,
+          0.2057,
+          0.2042
+        ],
+        "shape_keys": 0,
+        "armature": "Armature"
+      },
+      {
+        "name": "CC_Base_Eye",
+        "triangles": 1280,
+        "vertices": 648,
+        "materials": [
+          "Std_Eye_R",
+          "Std_Cornea_R",
+          "Std_Eye_L",
+          "Std_Cornea_L"
+        ],
+        "dimensions_m": [
+          0.1032,
+          0.0414,
+          0.0406
+        ],
+        "shape_keys": 0,
+        "armature": "Armature"
+      }
+    ],
+    "mesh_count": 8,
+    "triangles": 105357,
+    "material_slot_count": 22,
+    "unique_materials": [
+      "BackShoe",
+      "Classic_Taper",
+      "Classic_Taper_Scalp",
+      "FrontShoe",
+      "Laces",
+      "Sole",
+      "Std_Cornea_L",
+      "Std_Cornea_R",
+      "Std_Eye_L",
+      "Std_Eye_R",
+      "Std_Eyelash",
+      "Std_Lower_Teeth",
+      "Std_Nails",
+      "Std_Skin_Arm",
+      "Std_Skin_Body",
+      "Std_Skin_Head",
+      "Std_Skin_Leg",
+      "Std_Tongue",
+      "Std_Upper_Teeth",
+      "lambert3SG",
+      "lambert4",
+      "lambert5"
+    ],
+    "armatures": [
+      {
+        "name": "Armature",
+        "bones": 101,
+        "bone_names": [
+          "CC_Base_BoneRoot",
+          "CC_Base_Hip",
+          "CC_Base_Pelvis",
+          "CC_Base_L_Thigh",
+          "CC_Base_L_Calf",
+          "CC_Base_L_Foot",
+          "CC_Base_L_ToeBaseShareBone",
+          "CC_Base_L_ToeBase",
+          "CC_Base_L_PinkyToe1",
+          "CC_Base_L_RingToe1",
+          "CC_Base_L_MidToe1",
+          "CC_Base_L_IndexToe1",
+          "CC_Base_L_BigToe1",
+          "CC_Base_L_CalfTwist01",
+          "CC_Base_L_CalfTwist02",
+          "CC_Base_L_KneeShareBone",
+          "CC_Base_L_ThighTwist01",
+          "CC_Base_L_ThighTwist02",
+          "CC_Base_R_Thigh",
+          "CC_Base_R_Calf",
+          "CC_Base_R_KneeShareBone",
+          "CC_Base_R_Foot",
+          "CC_Base_R_ToeBase",
+          "CC_Base_R_BigToe1",
+          "CC_Base_R_PinkyToe1",
+          "CC_Base_R_RingToe1",
+          "CC_Base_R_IndexToe1",
+          "CC_Base_R_MidToe1",
+          "CC_Base_R_ToeBaseShareBone",
+          "CC_Base_R_CalfTwist01",
+          "CC_Base_R_CalfTwist02",
+          "CC_Base_R_ThighTwist01",
+          "CC_Base_R_ThighTwist02",
+          "CC_Base_Waist",
+          "CC_Base_Spine01",
+          "CC_Base_Spine02",
+          "CC_Base_NeckTwist01",
+          "CC_Base_NeckTwist02",
+          "CC_Base_Head",
+          "CC_Base_FacialBone",
+          "CC_Base_JawRoot",
+          "CC_Base_Tongue01",
+          "CC_Base_Tongue02",
+          "CC_Base_Tongue03",
+          "CC_Base_Teeth02",
+          "CC_Base_R_Eye",
+          "CC_Base_L_Eye",
+          "CC_Base_UpperJaw",
+          "CC_Base_Teeth01",
+          "CC_Base_L_Clavicle",
+          "CC_Base_L_Upperarm",
+          "CC_Base_L_Forearm",
+          "CC_Base_L_ForearmTwist01",
+          "CC_Base_L_ForearmTwist02",
+          "CC_Base_L_ElbowShareBone",
+          "CC_Base_L_Hand",
+          "CC_Base_L_Pinky1",
+          "CC_Base_L_Pinky2",
+          "CC_Base_L_Pinky3",
+          "CC_Base_L_Ring1",
+          "CC_Base_L_Ring2",
+          "CC_Base_L_Ring3",
+          "CC_Base_L_Mid1",
+          "CC_Base_L_Mid2",
+          "CC_Base_L_Mid3",
+          "CC_Base_L_Index1",
+          "CC_Base_L_Index2",
+          "CC_Base_L_Index3",
+          "CC_Base_L_Thumb1",
+          "CC_Base_L_Thumb2",
+          "CC_Base_L_Thumb3",
+          "CC_Base_L_UpperarmTwist01",
+          "CC_Base_L_UpperarmTwist02",
+          "CC_Base_L_RibsTwist",
+          "CC_Base_L_Breast",
+          "CC_Base_R_RibsTwist",
+          "CC_Base_R_Breast",
+          "CC_Base_R_Clavicle",
+          "CC_Base_R_Upperarm",
+          "CC_Base_R_Forearm",
+          "CC_Base_R_ElbowShareBone",
+          "CC_Base_R_ForearmTwist01",
+          "CC_Base_R_ForearmTwist02",
+          "CC_Base_R_Hand",
+          "CC_Base_R_Ring1",
+          "CC_Base_R_Ring2",
+          "CC_Base_R_Ring3",
+          "CC_Base_R_Mid1",
+          "CC_Base_R_Mid2",
+          "CC_Base_R_Mid3",
+          "CC_Base_R_Thumb1",
+          "CC_Base_R_Thumb2",
+          "CC_Base_R_Thumb3",
+          "CC_Base_R_Index1",
+          "CC_Base_R_Index2",
+          "CC_Base_R_Index3",
+          "CC_Base_R_Pinky1",
+          "CC_Base_R_Pinky2",
+          "CC_Base_R_Pinky3",
+          "CC_Base_R_UpperarmTwist01",
+          "CC_Base_R_UpperarmTwist02"
+        ],
+        "dimensions_m": [
+          1.5395,
+          1.6001,
+          1.2098
+        ],
+        "actions": [
+          "Armature|Take 001|BaseLayer"
+        ],
+        "object_matrix": [
+          [
+            0.01,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -0.01,
+            0.0
+          ],
+          [
+            0.0,
+            0.01,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "key_bones": {
+          "CC_Base_BoneRoot": {
+            "head": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "tail": [
+              0.0,
+              0.0,
+              -98.1628
+            ],
+            "parent": null
+          },
+          "CC_Base_Hip": {
+            "head": [
+              -0.0001,
+              98.1145,
+              -3.0763
+            ],
+            "tail": [
+              -0.0001,
+              100.255,
+              -3.0763
+            ],
+            "parent": "CC_Base_BoneRoot"
+          },
+          "CC_Base_Pelvis": {
+            "head": [
+              -0.0001,
+              98.1146,
+              -3.0763
+            ],
+            "tail": [
+              -0.0009,
+              106.1419,
+              0.0852
+            ],
+            "parent": "CC_Base_Hip"
+          },
+          "CC_Base_L_Thigh": {
+            "head": [
+              8.4111,
+              96.2881,
+              -2.4594
+            ],
+            "tail": [
+              7.5994,
+              74.1461,
+              -2.996
+            ],
+            "parent": "CC_Base_Pelvis"
+          },
+          "CC_Base_L_Calf": {
+            "head": [
+              6.7878,
+              52.004,
+              -3.532
+            ],
+            "tail": [
+              6.5857,
+              38.3096,
+              -3.7641
+            ],
+            "parent": "CC_Base_L_Thigh"
+          },
+          "CC_Base_L_Foot": {
+            "head": [
+              6.179,
+              10.9207,
+              -4.2272
+            ],
+            "tail": [
+              7.2737,
+              8.1789,
+              9.145
+            ],
+            "parent": "CC_Base_L_Calf"
+          },
+          "CC_Base_R_Thigh": {
+            "head": [
+              -8.409,
+              96.2882,
+              -2.4786
+            ],
+            "tail": [
+              -7.5976,
+              74.1518,
+              -3.0053
+            ],
+            "parent": "CC_Base_Pelvis"
+          },
+          "CC_Base_R_Calf": {
+            "head": [
+              -6.7859,
+              52.0154,
+              -3.5314
+            ],
+            "tail": [
+              -6.5848,
+              38.3164,
+              -3.7627
+            ],
+            "parent": "CC_Base_R_Thigh"
+          },
+          "CC_Base_R_Foot": {
+            "head": [
+              -6.1806,
+              10.9185,
+              -4.226
+            ],
+            "tail": [
+              -7.2664,
+              8.1684,
+              9.1483
+            ],
+            "parent": "CC_Base_R_Calf"
+          },
+          "CC_Base_Spine01": {
+            "head": [
+              -0.0002,
+              105.4241,
+              -0.3085
+            ],
+            "tail": [
+              -0.0205,
+              119.9847,
+              -2.0487
+            ],
+            "parent": "CC_Base_Waist"
+          },
+          "CC_Base_Spine02": {
+            "head": [
+              -0.0205,
+              119.9847,
+              -2.0491
+            ],
+            "tail": [
+              -0.0162,
+              139.6459,
+              -5.2924
+            ],
+            "parent": "CC_Base_Spine01"
+          },
+          "CC_Base_Head": {
+            "head": [
+              0.0015,
+              152.7806,
+              -6.3677
+            ],
+            "tail": [
+              0.0015,
+              152.7906,
+              -6.3677
+            ],
+            "parent": "CC_Base_NeckTwist02"
+          },
+          "CC_Base_L_Upperarm": {
+            "head": [
+              15.1993,
+              140.1385,
+              -8.0097
+            ],
+            "tail": [
+              28.1535,
+              132.6255,
+              -8.1858
+            ],
+            "parent": "CC_Base_L_Clavicle"
+          },
+          "CC_Base_L_Forearm": {
+            "head": [
+              41.1094,
+              125.1157,
+              -8.3632
+            ],
+            "tail": [
+              47.2539,
+              121.6831,
+              -8.3894
+            ],
+            "parent": "CC_Base_L_Upperarm"
+          },
+          "CC_Base_L_Hand": {
+            "head": [
+              59.5428,
+              114.8179,
+              -8.4427
+            ],
+            "tail": [
+              66.563,
+              111.187,
+              -9.4755
+            ],
+            "parent": "CC_Base_L_Forearm"
+          },
+          "CC_Base_R_Upperarm": {
+            "head": [
+              -15.1978,
+              140.1218,
+              -8.0446
+            ],
+            "tail": [
+              -28.1271,
+              132.6165,
+              -8.219
+            ],
+            "parent": "CC_Base_R_Clavicle"
+          },
+          "CC_Base_R_Forearm": {
+            "head": [
+              -41.058,
+              125.1142,
+              -8.3947
+            ],
+            "tail": [
+              -47.2044,
+              121.6807,
+              -8.4234
+            ],
+            "parent": "CC_Base_R_Upperarm"
+          },
+          "CC_Base_R_Hand": {
+            "head": [
+              -59.4969,
+              114.813,
+              -8.4811
+            ],
+            "tail": [
+              -66.5169,
+              111.1819,
+              -9.5155
+            ],
+            "parent": "CC_Base_R_Forearm"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "label": "SittingPeople5_FBX",
+    "meshes": [
+      {
+        "name": "Sitting people x 5 11-001",
+        "triangles": 99993,
+        "vertices": 51710,
+        "materials": [
+          "Sitting people x 5 11-001"
+        ],
+        "dimensions_m": [
+          0.5146,
+          1.328,
+          1.19
+        ],
+        "shape_keys": 0,
+        "armature": null
+      },
+      {
+        "name": "Sitting people x 5 11-002",
+        "triangles": 100544,
+        "vertices": 52850,
+        "materials": [
+          "Sitting people x 5 11-002"
+        ],
+        "dimensions_m": [
+          0.6907,
+          0.7333,
+          1.3106
+        ],
+        "shape_keys": 0,
+        "armature": null
+      },
+      {
+        "name": "Sitting people x 5 11-003",
+        "triangles": 59996,
+        "vertices": 33667,
+        "materials": [
+          "Sitting people x 5 11-003"
+        ],
+        "dimensions_m": [
+          0.3743,
+          0.7814,
+          1.3414
+        ],
+        "shape_keys": 0,
+        "armature": null
+      },
+      {
+        "name": "Sitting people x 5 11-004",
+        "triangles": 99992,
+        "vertices": 51901,
+        "materials": [
+          "Sitting people x 5 11-004"
+        ],
+        "dimensions_m": [
+          0.5669,
+          1.301,
+          0.7127
+        ],
+        "shape_keys": 0,
+        "armature": null
+      },
+      {
+        "name": "Sitting people x 5 11-005",
+        "triangles": 100004,
+        "vertices": 52493,
+        "materials": [
+          "Sitting people x 5 11-005"
+        ],
+        "dimensions_m": [
+          0.5679,
+          1.3037,
+          0.6082
+        ],
+        "shape_keys": 0,
+        "armature": null
+      }
+    ],
+    "mesh_count": 5,
+    "triangles": 460529,
+    "material_slot_count": 5,
+    "unique_materials": [
+      "Sitting people x 5 11-001",
+      "Sitting people x 5 11-002",
+      "Sitting people x 5 11-003",
+      "Sitting people x 5 11-004",
+      "Sitting people x 5 11-005"
+    ],
+    "armatures": []
+  }
+]
