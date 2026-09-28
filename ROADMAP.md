@@ -903,5 +903,38 @@ Deferred:
 
 ---
 
-### [~] V2 STAGE 5 — 3D SEATED CHARACTERS
+### [x] V2 STAGE 5 — 3D SEATED CHARACTERS
+Status: `[x] COMPLETED` (Commit: `f80c4f9`)
+
+Validation:
+- character asset audit PASS: CartoonGameMan selected as BEST FIT (101-bone CC-style source rig intact); SittingPeople static meshes confirmed background-only
+- optimized seated derivative: 50,799 triangles (down from 105,357 source triangles)
+- 5 opaque material slots, no runtime character textures
+- skeletal import PASS: root and skinning intact, normals PASS, materials PASS
+- seated Blender rest-pose PASS: pelvis on chair cushion, feet at floor level, hands near lap/table
+- left opponent PASS
+- across opponent PASS
+- right opponent PASS
+- seat-specific colors/scale: PASS
+- ClassicTable PASS
+- Immersive forward / left / right PASS
+- V1 regression PASS
+- Build: SUCCEEDED (`DominonlineEditor Win64 Development`)
+- Unreal Automation: 50 PASSED / 0 FAILED (`Automation RunTests Dominonline`)
+- `git diff --check`: PASS
+
+Performance note:
+- 3 main opponents: ~50.8K triangles each (~152.4K visible character triangles total at LOD0)
+
+Deferred:
+- LOD1
+- richer character materials/textures
+- per-character unique models if later desired
+- animation / reactions
+- turn gestures
+- win/loss reactions
+
+---
+
+### [~] V2 STAGE 6 — CHARACTER ANIMATION + PRESENCE
 Status: `[~] ACTIVE`
