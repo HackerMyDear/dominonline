@@ -10,6 +10,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -347,6 +348,34 @@ bool FRestoreDominoRenderedCamera::Update()
 	return true;
 }
 
+DEFINE_LATENT_AUTOMATION_COMMAND(FSetDominoEyeCloseupCamera);
+
+bool FSetDominoEyeCloseupCamera::Update()
+{
+	ADominoPlayerController* Controller = GetRenderedValidationController();
+	if (!Controller) return false;
+	TArray<AActor*> Characters;
+	UGameplayStatics::GetAllActorsOfClass(Controller->GetWorld(), ADominoCharacterPresentation::StaticClass(), Characters);
+	for (AActor* Actor : Characters)
+	{
+		ADominoCharacterPresentation* Presentation = Cast<ADominoCharacterPresentation>(Actor);
+		if (!Presentation || Presentation->GetRole() != EDominoCharacterRole::Across) continue;
+		USkeletalMeshComponent* Mesh = Presentation->FindComponentByClass<USkeletalMeshComponent>();
+		if (!Mesh) return false;
+		const FVector LeftEye = Mesh->GetBoneLocation(TEXT("CC_Base_L_Eye"));
+		const FVector RightEye = Mesh->GetBoneLocation(TEXT("CC_Base_R_Eye"));
+		const FVector EyeCenter = (LeftEye + RightEye) * 0.5f;
+		const FVector Location = EyeCenter + Mesh->GetRightVector() * 42.f + FVector(0.f, 0.f, 3.f);
+		ACameraActor* Camera = Controller->GetWorld()->SpawnActor<ACameraActor>(Location, (EyeCenter - Location).Rotation());
+		if (!Camera) return false;
+		Camera->GetCameraComponent()->SetFieldOfView(28.f);
+		Controller->SetViewTarget(Camera);
+		if (Controller->PlayerCameraManager) Controller->PlayerCameraManager->UpdateCamera(0.f);
+		return true;
+	}
+	return false;
+}
+
 DEFINE_LATENT_AUTOMATION_COMMAND_THREE_PARAMETER(
 	FSwitchDominoRenderedValidationView,
 	FAutomationTestBase*, Test,
@@ -425,22 +454,27 @@ bool FDominoClassicRenderedRuntimeTest::RunTest(const FString& Parameters)
 	const TSharedPtr<FDominoRenderedValidationState> State = MakeShared<FDominoRenderedValidationState>();
 	ADD_LATENT_AUTOMATION_COMMAND(FPrepareDominoRenderedValidation(this, State));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
-	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ClassicRenderedValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("A_ClassicTable.png")));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FSwitchDominoRenderedValidationView(
 		this, State, EDominoViewMode::ImmersiveSeated));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FTestDominoImmersiveLookInput(this));
-	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ImmersiveForwardValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("B_ImmersiveForward.png")));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
 	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoRenderedLookYaw(-45.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
-	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ImmersiveLeftValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("C_ImmersiveLeft.png")));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
 	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoRenderedLookYaw(45.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
-	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("ImmersiveRightValidation.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("D_ImmersiveRight.png")));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoEyeCloseupCamera());
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("E_EyeCloseup.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FRestoreDominoRenderedCamera());
 	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoRenderedLookYaw(65.f));
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(0.5f));
 	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoEnvironmentReviewCamera());

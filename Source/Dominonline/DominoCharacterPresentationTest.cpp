@@ -177,4 +177,22 @@ bool FDominoCharacterLifecycleTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FDominoCharacterSeatVariationTest,
+	"Dominonline.CharacterPresentation.SeatVariation",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoCharacterSeatVariationTest::RunTest(const FString& Parameters)
+{
+	ADominoCharacterPresentation* Character = NewObject<ADominoCharacterPresentation>();
+	TestNotNull(TEXT("Character presentation constructs"), Character);
+	if (!Character) return false;
+
+	Character->SetPresentationRole(EDominoCharacterRole::Left, 3);
+	const float LeftPhase = Character->GetIdlePhase();
+	Character->SetPresentationRole(EDominoCharacterRole::Right, 1);
+	TestTrue(TEXT("Seat phase is deterministic and distinct"),
+		FMath::IsNearlyEqual(LeftPhase, 5.19f) && !FMath::IsNearlyEqual(LeftPhase, Character->GetIdlePhase()));
+	return true;
+}
+
 #endif

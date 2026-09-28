@@ -358,6 +358,58 @@ void ADominoPlayerController::UpdateCharacterPresentation()
 			}
 		}
 	}
+
+	DispatchCharacterPresentationEvents(*GS);
+}
+
+void ADominoPlayerController::DispatchCharacterPresentationEvents(const ADominoGameState& GameState)
+{
+	const int32 CurrentSeat = GameState.CurrentPlayerIndex;
+	const int32 PlayedCount = GameState.PlayedTileCount;
+	if (bHasCharacterEventSnapshot)
+	{
+		if (PlayedCount > LastCharacterPlayedTileCount)
+		{
+			if (ADominoCharacterPresentation* Presentation = OpponentCharacters.FindRef(LastCharacterActiveSeat))
+			{
+				Presentation->TriggerPlayReaction();
+			}
+		}
+		else if (CurrentSeat != LastCharacterActiveSeat && LastCharacterActiveSeat != INDEX_NONE)
+		{
+			if (ADominoCharacterPresentation* Presentation = OpponentCharacters.FindRef(LastCharacterActiveSeat))
+			{
+				Presentation->TriggerPassReaction();
+			}
+		}
+		if (CurrentSeat != LastCharacterActiveSeat)
+		{
+			if (ADominoCharacterPresentation* Presentation = OpponentCharacters.FindRef(CurrentSeat))
+			{
+				Presentation->TriggerTurnAwareness();
+			}
+		}
+	}
+	else if (ADominoCharacterPresentation* Presentation = OpponentCharacters.FindRef(CurrentSeat))
+	{
+		Presentation->TriggerTurnAwareness();
+	}
+
+	if (GameState.WinningTeamIndex != INDEX_NONE && !bCharacterResultHandled)
+	{
+		for (const TPair<int32, TObjectPtr<ADominoCharacterPresentation>>& Pair : OpponentCharacters)
+		{
+			const int32 Team = GameState.PublicSeatTeamIndices.IsValidIndex(Pair.Key)
+				? GameState.PublicSeatTeamIndices[Pair.Key] : Pair.Key % 2;
+			if (Pair.Value) Pair.Value->TriggerResultReaction(Team == GameState.WinningTeamIndex);
+		}
+		bCharacterResultHandled = true;
+	}
+	if (GameState.WinningTeamIndex == INDEX_NONE) bCharacterResultHandled = false;
+
+	bHasCharacterEventSnapshot = true;
+	LastCharacterActiveSeat = CurrentSeat;
+	LastCharacterPlayedTileCount = PlayedCount;
 }
 
 void ADominoPlayerController::ServerRequestPlayTile_Implementation(

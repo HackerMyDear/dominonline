@@ -11,7 +11,8 @@
 
 ADominoCharacterPresentation::ADominoCharacterPresentation()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = false;
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -39,17 +40,19 @@ ADominoCharacterPresentation::ADominoCharacterPresentation()
 	CharacterMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 
 	LeftPupilFallback = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeftPupilFallback"));
-	LeftPupilFallback->SetupAttachment(CharacterMesh, TEXT("CC_Base_L_Eye"));
+	LeftPupilFallback->SetupAttachment(CharacterMesh);
 	LeftPupilFallback->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	LeftPupilFallback->SetCastShadow(false);
-	LeftPupilFallback->SetRelativeScale3D(FVector(0.018f));
+	// A flattened 2.3 cm disc reads clearly at table distance without covering
+	// the sclera. Its world transform is positioned just beyond the eye surface.
+	LeftPupilFallback->SetRelativeScale3D(FVector(0.004f, 0.009f, 0.009f));
 	LeftPupilFallback->SetVisibility(false);
 
 	RightPupilFallback = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RightPupilFallback"));
-	RightPupilFallback->SetupAttachment(CharacterMesh, TEXT("CC_Base_R_Eye"));
+	RightPupilFallback->SetupAttachment(CharacterMesh);
 	RightPupilFallback->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	RightPupilFallback->SetCastShadow(false);
-	RightPupilFallback->SetRelativeScale3D(FVector(0.018f));
+	RightPupilFallback->SetRelativeScale3D(FVector(0.004f, 0.009f, 0.009f));
 	RightPupilFallback->SetVisibility(false);
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> CharacterAsset(
 		TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_V2_CartoonGameMan_Seated.SK_V2_CartoonGameMan_Seated"));
@@ -87,6 +90,13 @@ void ADominoCharacterPresentation::BeginPlay()
 	Super::BeginPlay();
 	if (GetWorld()->GetMapName().Contains(TEXT("V2")))
 	{
+		// Seat-derived values deliberately avoid random streams: all clients see
+		// distinct, stable rhythms without adding networked presentation state.
+		IdlePhase = static_cast<float>(FMath::Max(AssignedSeatIndex, 0)) * 1.73f;
+		BreathSpeed = 0.91f + static_cast<float>(FMath::Max(AssignedSeatIndex, 0)) * 0.045f;
+		PrimaryActorTick.bCanEverTick = true;
+		PrimaryActorTick.TickInterval = 1.f / 30.f;
+		SetActorTickEnabled(true);
 		// The skeletal character is V2-only. The original V1 proxy remains intact,
 		// and the previous primitive body is retained as a load-failure fallback.
 		TorsoMesh->SetVisibility(false);
@@ -125,15 +135,25 @@ void ADominoCharacterPresentation::BeginPlay()
 	}
 }
 
+void ADominoCharacterPresentation::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	UpdateV2Motion(DeltaTime);
+}
+
 void ADominoCharacterPresentation::SetPresentationRole(EDominoCharacterRole InRole, int32 InSeatIndex)
 {
+	const bool bChanged = Role != InRole || AssignedSeatIndex != InSeatIndex;
 	Role = InRole;
 	AssignedSeatIndex = InSeatIndex;
-	ApplyRoleStyle();
+	IdlePhase = static_cast<float>(FMath::Max(AssignedSeatIndex, 0)) * 1.73f;
+	BreathSpeed = 0.91f + static_cast<float>(FMath::Max(AssignedSeatIndex, 0)) * 0.045f;
+	if (bChanged) ApplyRoleStyle();
 }
 
 void ADominoCharacterPresentation::UpdateState(bool bIsBot, bool bIsActiveTurn)
 {
+	const bool bChanged = bBotControlled != bIsBot || bActiveTurn != bIsActiveTurn;
 	bBotControlled = bIsBot;
 	bActiveTurn = bIsActiveTurn;
 
@@ -149,7 +169,7 @@ void ADominoCharacterPresentation::UpdateState(bool bIsBot, bool bIsActiveTurn)
 	const bool bV2 = GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2"));
 	if (bV2 && CharacterMesh->GetSkeletalMeshAsset())
 	{
-		ApplyRoleStyle();
+		if (bChanged) ApplyRoleStyle();
 		return;
 	}
 	FLinearColor BaseColor = bV2
@@ -167,6 +187,93 @@ void ADominoCharacterPresentation::UpdateState(bool bIsBot, bool bIsActiveTurn)
 bool ADominoCharacterPresentation::IsUsingSkeletalCharacter() const
 {
 	return CharacterMesh && CharacterMesh->GetSkeletalMeshAsset() && CharacterMesh->IsVisible();
+}
+
+void ADominoCharacterPresentation::TriggerReaction(EDominoCharacterReaction Reaction, float Duration)
+{
+	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2"))) return;
+	CurrentReaction = Reaction;
+	ReactionElapsed = 0.f;
+	ReactionDuration = Duration;
+}
+
+void ADominoCharacterPresentation::TriggerTurnAwareness()
+{
+	TriggerReaction(EDominoCharacterReaction::TurnAwareness, 0.8f);
+}
+
+void ADominoCharacterPresentation::TriggerPlayReaction()
+{
+	TriggerReaction(EDominoCharacterReaction::Play, 0.65f);
+}
+
+void ADominoCharacterPresentation::TriggerPassReaction()
+{
+	TriggerReaction(EDominoCharacterReaction::Pass, 0.7f);
+}
+
+void ADominoCharacterPresentation::TriggerResultReaction(bool bWon)
+{
+	TriggerReaction(bWon ? EDominoCharacterReaction::Win : EDominoCharacterReaction::Loss, 1.25f);
+}
+
+void ADominoCharacterPresentation::UpdateV2Motion(float DeltaTime)
+{
+	if (!CharacterMesh || !CharacterMesh->IsVisible() || IsHidden()) return;
+
+	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	const float Breath = FMath::Sin(Time * BreathSpeed * 1.55f + IdlePhase);
+	// A slow gated sine gives a brief glance rather than a constant scan.
+	const float GlanceGate = FMath::Pow(FMath::Max(0.f, FMath::Sin(Time * (0.21f + 0.015f * AssignedSeatIndex) + IdlePhase)), 8.f);
+	float Pitch = Breath * 0.38f;
+	float Yaw = FMath::Sin(Time * 0.33f + IdlePhase) * GlanceGate * 2.1f;
+	float Forward = Breath * 0.32f;
+	float Up = Breath * 0.45f;
+
+	if (CurrentReaction != EDominoCharacterReaction::None)
+	{
+		ReactionElapsed += DeltaTime;
+		const float Alpha = ReactionDuration > 0.f
+			? FMath::Sin(FMath::Clamp(ReactionElapsed / ReactionDuration, 0.f, 1.f) * PI) : 0.f;
+		switch (CurrentReaction)
+		{
+		case EDominoCharacterReaction::TurnAwareness: Pitch -= 2.2f * Alpha; Forward += 1.4f * Alpha; break;
+		case EDominoCharacterReaction::Play: Pitch -= 3.0f * Alpha; Forward += 3.2f * Alpha; Yaw += 1.3f * Alpha; break;
+		case EDominoCharacterReaction::Pass: Pitch += 1.4f * Alpha; Yaw += FMath::Sin(ReactionElapsed * 18.f) * 2.3f * Alpha; Forward -= 1.5f * Alpha; break;
+		case EDominoCharacterReaction::Win: Pitch -= 2.5f * Alpha; Up += 1.4f * Alpha; break;
+		case EDominoCharacterReaction::Loss: Pitch += 3.5f * Alpha; Forward -= 2.0f * Alpha; break;
+		default: break;
+		}
+		if (ReactionElapsed >= ReactionDuration) CurrentReaction = EDominoCharacterReaction::None;
+	}
+
+	// Root-relative movement keeps the chair anchor and actor seating transform
+	// untouched. Eye fallbacks are children of this mesh, so they remain aligned.
+	CharacterMesh->SetRelativeLocation(FVector(Forward, 0.f, -98.f + Up));
+	CharacterMesh->SetRelativeRotation(FRotator(Pitch, -90.f + Yaw, 0.f));
+	UpdatePupilFallbacks();
+}
+
+void ADominoCharacterPresentation::UpdatePupilFallbacks()
+{
+	if (!CharacterMesh) return;
+	// The imported character's visible face is mesh local +Y. The mesh has a
+	// -90° yaw correction, so its world right vector (not forward vector) is
+	// the visual eye-facing direction.
+	const FVector EyeOutward = CharacterMesh->GetRightVector();
+	const FRotator EyeRotation = FRotationMatrix::MakeFromX(EyeOutward).Rotator();
+	// Eye-bone positions are in the center of the imported white eyeballs. The
+	// previous spheres therefore rendered inside the sclera. Put thin discs 1.3
+	// cm in front. The pivots sit slightly below the sclera centers, so keep the
+	// small discs 3.5 cm forward and only a fraction above the pivot.
+	for (const TPair<FName, UStaticMeshComponent*> Eye : {
+		TPair<FName, UStaticMeshComponent*>(TEXT("CC_Base_L_Eye"), LeftPupilFallback),
+		TPair<FName, UStaticMeshComponent*>(TEXT("CC_Base_R_Eye"), RightPupilFallback) })
+	{
+		if (!Eye.Value || CharacterMesh->GetBoneIndex(Eye.Key) == INDEX_NONE) continue;
+		Eye.Value->SetWorldLocation(CharacterMesh->GetBoneLocation(Eye.Key) + EyeOutward * 3.5f + CharacterMesh->GetUpVector() * 0.1f);
+		Eye.Value->SetWorldRotation(EyeRotation);
+	}
 }
 
 void ADominoCharacterPresentation::ApplyRoleStyle()

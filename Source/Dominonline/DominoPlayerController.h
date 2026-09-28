@@ -126,9 +126,14 @@ private:
 	bool bIsRecenteringLook = false;
 
 	int32 LastRenderedHandCount = -1;
+	bool bHasCharacterEventSnapshot = false;
+	int32 LastCharacterActiveSeat = INDEX_NONE;
+	int32 LastCharacterPlayedTileCount = INDEX_NONE;
+	bool bCharacterResultHandled = false;
 	void RefreshLocalHandVisuals();
 	void UpdateLocalHandPresentation();
 	void UpdateCharacterPresentation();
+	void DispatchCharacterPresentationEvents(const class ADominoGameState& GameState);
 	void LookLeft();
 	void LookRight();
 

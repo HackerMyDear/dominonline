@@ -15,6 +15,18 @@ enum class EDominoCharacterRole : uint8
 	Invalid
 };
 
+/** Short, presentation-only motions layered over the seated rest pose. */
+UENUM(BlueprintType)
+enum class EDominoCharacterReaction : uint8
+{
+	None,
+	TurnAwareness,
+	Play,
+	Pass,
+	Win,
+	Loss
+};
+
 /** Lightweight presentation-only seated character placeholder. */
 UCLASS()
 class DOMINONLINE_API ADominoCharacterPresentation : public AActor
@@ -23,16 +35,23 @@ class DOMINONLINE_API ADominoCharacterPresentation : public AActor
 public:
 	ADominoCharacterPresentation();
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
 
 	void SetPresentationRole(EDominoCharacterRole InRole, int32 InSeatIndex);
 	void UpdateState(bool bIsBot, bool bIsActiveTurn);
 	void SetPresentationHidden(bool bInHidden);
+	void TriggerTurnAwareness();
+	void TriggerPlayReaction();
+	void TriggerPassReaction();
+	void TriggerResultReaction(bool bWon);
 
 	EDominoCharacterRole GetRole() const { return Role; }
 	int32 GetAssignedSeatIndex() const { return AssignedSeatIndex; }
 	bool IsBot() const { return bBotControlled; }
 	bool IsActiveTurn() const { return bActiveTurn; }
 	bool IsUsingSkeletalCharacter() const;
+	EDominoCharacterReaction GetCurrentReaction() const { return CurrentReaction; }
+	float GetIdlePhase() const { return IdlePhase; }
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "Domino|Presentation")
@@ -61,6 +80,11 @@ private:
 	int32 AssignedSeatIndex = INDEX_NONE;
 	bool bBotControlled = false;
 	bool bActiveTurn = false;
+	EDominoCharacterReaction CurrentReaction = EDominoCharacterReaction::None;
+	float IdlePhase = 0.f;
+	float BreathSpeed = 1.f;
+	float ReactionElapsed = 0.f;
+	float ReactionDuration = 0.f;
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInstanceDynamic> TorsoMaterial;
@@ -72,4 +96,7 @@ private:
 	TArray<TObjectPtr<class UMaterialInstanceDynamic>> CharacterMaterials;
 
 	void ApplyRoleStyle();
+	void TriggerReaction(EDominoCharacterReaction Reaction, float Duration);
+	void UpdateV2Motion(float DeltaTime);
+	void UpdatePupilFallbacks();
 };

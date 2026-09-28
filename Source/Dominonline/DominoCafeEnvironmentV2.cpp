@@ -138,12 +138,13 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 		BlenderHeroChairs.Add(Chair);
 		return Chair;
 	};
-	MakeBlenderChair(TEXT("BlenderChairLocal"), FVector(-88.f, 0.f, 0.f), 90.f);
-	MakeBlenderChair(TEXT("BlenderChairAcross"), FVector(88.f, 0.f, 0.f), -90.f);
-	// The chair asset's back is local +Y.  Keep every back on the outside of
-	// the table and use the same 88 cm seat centers as the presentation rig.
-	MakeBlenderChair(TEXT("BlenderChairLeft"), FVector(0.f, -88.f, 0.f), 180.f);
-	MakeBlenderChair(TEXT("BlenderChairRight"), FVector(0.f, 88.f, 0.f), 0.f);
+	// The Blender source has its backrest on +Y, but the FBX export maps that
+	// authored axis to imported local -X.  Keep the backrest outside the table;
+	// this is deliberately independent from the character mesh's axis fix.
+	MakeBlenderChair(TEXT("BlenderChairLocal"), FVector(-88.f, 0.f, 0.f), 0.f);
+	MakeBlenderChair(TEXT("BlenderChairAcross"), FVector(88.f, 0.f, 0.f), 180.f);
+	MakeBlenderChair(TEXT("BlenderChairLeft"), FVector(0.f, -88.f, 0.f), 90.f);
+	MakeBlenderChair(TEXT("BlenderChairRight"), FVector(0.f, 88.f, 0.f), -90.f);
 
 	// 6. SEATING (Seat Height ~45cm)
 	const FVector SeatDim(45.f, 45.f, 5.f);
