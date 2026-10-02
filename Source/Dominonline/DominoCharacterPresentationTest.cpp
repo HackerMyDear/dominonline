@@ -7,7 +7,13 @@
 #include "DominoGameState.h"
 #include "DominoViewRig.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Animation/AnimSequence.h"
+#include "Domino3DPrototype.h"
+#include "DominoCafeEnvironmentV2.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "UObject/Package.h"
 #include "Tests/AutomationCommon.h"
 
 
@@ -16,6 +22,12 @@
 // Helper to access private properties
 struct FDominoCharacterPresentationTestAccessor
 {
+	static void ConfigureResultObserver(ADominoPlayerController* PC, ADominoCafeEnvironmentV2* Env, ADominoCharacterPresentation* Character)
+	{
+		PC->CafeEnvironmentV2 = Env;
+		PC->OpponentCharacters.Add(1, Character);
+	}
+	static void Dispatch(ADominoPlayerController* PC, const ADominoGameState& State) { PC->DispatchCharacterPresentationEvents(State); }
 	static TMap<int32, TObjectPtr<ADominoCharacterPresentation>>& GetOpponentCharacters(ADominoPlayerController* PC)
 	{
 		return PC->OpponentCharacters;
@@ -192,6 +204,55 @@ bool FDominoCharacterSeatVariationTest::RunTest(const FString& Parameters)
 	Character->SetPresentationRole(EDominoCharacterRole::Right, 1);
 	TestTrue(TEXT("Seat phase is deterministic and distinct"),
 		FMath::IsNearlyEqual(LeftPhase, 5.19f) && !FMath::IsNearlyEqual(LeftPhase, Character->GetIdlePhase()));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoV2ConfirmedTilePresentationTest, "Dominonline.CharacterPresentation.ConfirmedTile",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoV2ConfirmedTilePresentationTest::RunTest(const FString& Parameters)
+{
+	UPackage* Package = CreatePackage(TEXT("/Engine/Transient/CafeGameplay_V2_GestureTest"));
+	Package->SetFlags(RF_Transient);
+	UWorld* World = NewObject<UWorld>(Package, TEXT("CafeGameplay_V2_GestureTest"));
+	World->WorldType = EWorldType::Game;
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	World->InitializeNewWorld(UWorld::InitializationValues().AllowAudioPlayback(false).CreatePhysicsScene(false)
+		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
+	ADominoGameState* GS = World->SpawnActor<ADominoGameState>();
+	World->SetGameState(GS);
+	ADominoCharacterPresentation* Character = World->SpawnActor<ADominoCharacterPresentation>();
+	USkeletalMeshComponent* Mesh = Character->FindComponentByClass<USkeletalMeshComponent>();
+	GS->HandleBeginPlay();
+	UAnimSequence* Sequence = LoadObject<UAnimSequence>(nullptr,
+		TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_PlayDomino.A_V2_PlayDomino"));
+	TestNotNull(TEXT("Baked play sequence loads"), Sequence);
+	if (Sequence && Mesh->GetSkeletalMeshAsset())
+	{
+		TestEqual(TEXT("Animation uses existing seated skeleton"), Sequence->GetSkeleton(), Mesh->GetSkeletalMeshAsset()->GetSkeleton());
+		TestTrue(TEXT("Gesture remains under 1.2 seconds"), Sequence->GetPlayLength() > 0.5f && Sequence->GetPlayLength() < 1.2f);
+	}
+	TestTrue(TEXT("Confirmed presentation starts"), Character->TriggerConfirmedTilePlay(4, 6, FTransform(FVector(0, 0, 75))));
+	TestTrue(TEXT("One hand copy is active"), Character->IsPresentingTile());
+	Character->Tick(0.7f);
+	TestFalse(TEXT("Hand copy cleaned up at landing"), Character->IsPresentingTile());
+	TestEqual(TEXT("Gesture never writes played count"), GS->PlayedTileCount, 0);
+	TestEqual(TEXT("Gesture never writes authoritative/public history"), GS->PublicPlayedTiles.Num(), 0);
+	ADominoPlayerController* PC = NewObject<ADominoPlayerController>(World->PersistentLevel);
+	ADominoCafeEnvironmentV2* Env = World->SpawnActor<ADominoCafeEnvironmentV2>();
+	FDominoCharacterPresentationTestAccessor::ConfigureResultObserver(PC, Env, Character);
+	GS->CurrentPlayerIndex = 1;
+	GS->PlayedTileCount = 23;
+	FDominoCharacterPresentationTestAccessor::Dispatch(PC, *GS);
+	GS->PlayedTileCount = 0;
+	GS->TeamBSetScore = 18;
+	FDominoCharacterPresentationTestAccessor::Dispatch(PC, *GS);
+	TestEqual(TEXT("Scored hand result survives immediate redeal"), Character->GetCurrentReaction(), EDominoCharacterReaction::Win);
+	TestEqual(TEXT("Result observer leaves score untouched"), GS->TeamBSetScore, 18);
+	TestEqual(TEXT("Result observer leaves board untouched"), GS->PlayedTileCount, 0);
+	Character->TriggerConfirmedTilePlay(2, 3, FTransform(FVector(0, 0, 75)));
+	Character->Destroy();
+	World->DestroyWorld(false);
+	GEngine->DestroyWorldContext(World);
 	return true;
 }
 

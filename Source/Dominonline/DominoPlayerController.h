@@ -129,6 +129,8 @@ private:
 	bool bHasCharacterEventSnapshot = false;
 	int32 LastCharacterActiveSeat = INDEX_NONE;
 	int32 LastCharacterPlayedTileCount = INDEX_NONE;
+	int32 LastCharacterTeamAScore = 0;
+	int32 LastCharacterTeamBScore = 0;
 	bool bCharacterResultHandled = false;
 	void RefreshLocalHandVisuals();
 	void UpdateLocalHandPresentation();

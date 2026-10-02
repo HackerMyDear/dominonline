@@ -2,6 +2,8 @@
 
 #include "DominoCharacterPresentation.h"
 #include "DominoSeatedProxyV2.h"
+#include "Domino3DPrototype.h"
+#include "Animation/AnimSequence.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -60,6 +62,9 @@ ADominoCharacterPresentation::ADominoCharacterPresentation()
 	{
 		CharacterMesh->SetSkeletalMesh(CharacterAsset.Object);
 	}
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> PlayAsset(
+		TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_PlayDomino.A_V2_PlayDomino"));
+	if (PlayAsset.Succeeded()) PlayAnimation = PlayAsset.Object;
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
 	if (CubeMesh.Succeeded())
@@ -97,6 +102,8 @@ void ADominoCharacterPresentation::BeginPlay()
 		PrimaryActorTick.bCanEverTick = true;
 		PrimaryActorTick.TickInterval = 1.f / 30.f;
 		SetActorTickEnabled(true);
+		CharacterMesh->PrimaryComponentTick.TickInterval = 1.f / 30.f;
+		AddTickPrerequisiteComponent(CharacterMesh);
 		// The skeletal character is V2-only. The original V1 proxy remains intact,
 		// and the previous primitive body is retained as a load-failure fallback.
 		TorsoMesh->SetVisibility(false);
@@ -139,6 +146,59 @@ void ADominoCharacterPresentation::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	UpdateV2Motion(DeltaTime);
+	UpdateTileInteraction(DeltaTime);
+}
+
+void ADominoCharacterPresentation::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (HandTile) HandTile->Destroy();
+	HandTile = nullptr;
+	Super::EndPlay(EndPlayReason);
+}
+
+bool ADominoCharacterPresentation::TriggerConfirmedTilePlay(int32 LeftPip, int32 RightPip, const FTransform& Placement)
+{
+	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2")) || !PlayAnimation ||
+		!IsUsingSkeletalCharacter() || CharacterMesh->GetBoneIndex(TEXT("CC_Base_R_Hand")) == INDEX_NONE) return false;
+	if (HandTile) HandTile->Destroy();
+	HandTile = GetWorld()->SpawnActor<ADominoTileActor>();
+	if (!HandTile) return false;
+	HandTile->SetActorEnableCollision(false);
+	HandTile->SetPips(LeftPip, RightPip);
+	HandTile->AttachToComponent(CharacterMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("CC_Base_R_Hand"));
+	HandTile->SetActorRelativeLocation(FVector(4.f, 0.f, 0.f));
+	HandTile->SetActorRelativeRotation(FRotator(0.f, 0.f, 90.f));
+	TilePlacement = Placement;
+	TileInteractionElapsed = 0.f;
+	bTileReleased = false;
+	CharacterMesh->PlayAnimation(PlayAnimation, false);
+	TriggerReaction(EDominoCharacterReaction::Play, 0.9f);
+	return true;
+}
+
+void ADominoCharacterPresentation::UpdateTileInteraction(float DeltaTime)
+{
+	if (!HandTile) return;
+	TileInteractionElapsed += DeltaTime;
+	if (TileInteractionElapsed >= 0.42f && !bTileReleased)
+	{
+		TileRelease = HandTile->GetActorTransform();
+		HandTile->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+		bTileReleased = true;
+	}
+	if (bTileReleased)
+	{
+		const float Alpha = FMath::Clamp((TileInteractionElapsed - 0.42f) / 0.23f, 0.f, 1.f);
+		FTransform Placement;
+		Placement.Blend(TileRelease, TilePlacement, Alpha);
+		Placement.AddToTranslation(FVector(0, 0, FMath::Sin(Alpha * PI) * 3.f));
+		HandTile->SetActorTransform(Placement);
+		if (Alpha >= 1.f)
+		{
+			HandTile->Destroy();
+			HandTile = nullptr;
+		}
+	}
 }
 
 void ADominoCharacterPresentation::SetPresentationRole(EDominoCharacterRole InRole, int32 InSeatIndex)

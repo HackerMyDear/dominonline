@@ -74,6 +74,9 @@ public:
 	virtual void BeginPlay() override;
 
 	virtual void Tick(float DeltaTime) override;
+	bool GetLatestTilePresentation(const TArray<FDominoPublicBoardTile>& History,
+		FTransform& OutTransform, int32& OutLeft, int32& OutRight, int32& OutSequence) const;
+	void DeferTileReveal(int32 Sequence, float Seconds);
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USceneComponent> PresentationRoot;
@@ -102,5 +105,7 @@ private:
 	TArray<ADominoTileActor*> PlayedVisualTiles;
 
 	TArray<FDominoPublicBoardTile> LastPlayedHistory;
+	TMap<int32, TWeakObjectPtr<ADominoTileActor>> TilesBySequence;
+	TMap<int32, float> RevealTimes;
 	bool bWasMatchComplete = false;
 };

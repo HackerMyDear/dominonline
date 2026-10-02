@@ -1,0 +1,46 @@
+{
+  "source": "ArtSource\\Blender\\Exports\\Characters\\Stage5\\SK_V2_CartoonGameMan_Seated.fbx",
+  "duration_seconds": 0.9,
+  "fps": 30,
+  "frames": 28,
+  "bones": 101,
+  "approach": "baked right upperarm/forearm reach; all other bones retain seated rest",
+  "rest_right_arm": {
+    "CC_Base_R_Upperarm": {
+      "head": [
+        -15.197818756103516,
+        140.1217803955078,
+        -8.044594764709473
+      ],
+      "tail": [
+        -19.262359619140625,
+        132.84767150878906,
+        4.36878776550293
+      ]
+    },
+    "CC_Base_R_Forearm": {
+      "head": [
+        -23.330272674560547,
+        125.57515716552734,
+        16.781904220581055
+      ],
+      "tail": [
+        -20.732173919677734,
+        120.9034423828125,
+        21.36382484436035
+      ]
+    },
+    "CC_Base_R_Hand": {
+      "head": [
+        -15.53557014465332,
+        111.55976867675781,
+        30.527042388916016
+      ],
+      "tail": [
+        -13.421857833862305,
+        105.69013977050781,
+        35.488399505615234
+      ]
+    }
+  }
+}

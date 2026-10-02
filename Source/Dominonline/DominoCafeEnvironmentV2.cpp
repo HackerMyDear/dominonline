@@ -14,8 +14,8 @@ namespace CafeV2Visuals
 {
 	const FVector DarkWood = FVector(0.12f, 0.055f, 0.023f);
 	const FVector GreenFelt = FVector(0.006f, 0.095f, 0.035f);
-	const FVector WarmPlaster = FVector(0.42f, 0.31f, 0.20f);
-	const FVector FloorStone = FVector(0.15f, 0.10f, 0.065f);
+	const FVector WarmPlaster = FVector(0.42f, 0.38f, 0.32f);
+	const FVector FloorStone = FVector(0.25f, 0.22f, 0.18f);
 	const FVector DarkSeating = FVector(0.015f, 0.012f, 0.01f);
 	const FVector Brass = FVector(0.4f, 0.25f, 0.05f);
 	const FVector Glass = FVector(0.7f, 0.7f, 0.7f);
@@ -27,13 +27,13 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	LocalChairTransform.Location = FVector(-88.f, 0.f, 0.f);
-	LocalChairTransform.Rotation = FRotator(0.f, 0.f, 0.f);
+	LocalChairTransform.Rotation = FRotator(0.f, -90.f, 0.f);
 	LeftChairTransform.Location = FVector(0.f, -88.f, 0.f);
-	LeftChairTransform.Rotation = FRotator(0.f, 90.f, 0.f);
+	LeftChairTransform.Rotation = FRotator::ZeroRotator;
 	AcrossChairTransform.Location = FVector(88.f, 0.f, 0.f);
-	AcrossChairTransform.Rotation = FRotator(0.f, 180.f, 0.f);
+	AcrossChairTransform.Rotation = FRotator(0.f, 90.f, 0.f);
 	RightChairTransform.Location = FVector(0.f, 88.f, 0.f);
-	RightChairTransform.Rotation = FRotator(0.f, -90.f, 0.f);
+	RightChairTransform.Rotation = FRotator(0.f, 180.f, 0.f);
 
 	PresentationRoot = CreateDefaultSubobject<USceneComponent>(TEXT("PresentationRoot"));
 	RootComponent = PresentationRoot;
@@ -135,25 +135,24 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 	if (FabPatron001Finder.Succeeded()) FabPatronAssets.Add(FabPatron001Finder.Object);
 	if (FabPatron003Finder.Succeeded()) FabPatronAssets.Add(FabPatron003Finder.Object);
 
-	auto MakeBlenderChair = [this](const TCHAR* Name, const FVector& Location, float Yaw)
+	auto MakeBlenderChair = [this](const TCHAR* Name)
 	{
 		UStaticMeshComponent* Chair = CreateDefaultSubobject<UStaticMeshComponent>(Name);
 		Chair->SetupAttachment(PresentationRoot);
-		Chair->SetRelativeLocation(Location);
-		Chair->SetRelativeRotation(FRotator(0.f, Yaw, 0.f));
 		Chair->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Chair->SetCastShadow(true);
 		Chair->SetVisibility(false);
 		BlenderHeroChairs.Add(Chair);
 		return Chair;
 	};
-	// The Blender source has its backrest on +Y, but the FBX export maps that
-	// authored axis to imported local -X.  Keep the backrest outside the table;
+	// Measured imported vertices above Z=70 average (0,-18,79.6): back is -Y.
+	// Keep that backrest outside the table using ONLY the editable properties;
 	// this is deliberately independent from the character mesh's axis fix.
-	MakeBlenderChair(TEXT("BlenderChairLocal"), FVector(-88.f, 0.f, 0.f), 0.f);
-	MakeBlenderChair(TEXT("BlenderChairAcross"), FVector(88.f, 0.f, 0.f), 180.f);
-	MakeBlenderChair(TEXT("BlenderChairLeft"), FVector(0.f, -88.f, 0.f), 90.f);
-	MakeBlenderChair(TEXT("BlenderChairRight"), FVector(0.f, 88.f, 0.f), -90.f);
+	MakeBlenderChair(TEXT("BlenderChairLocal"));
+	MakeBlenderChair(TEXT("BlenderChairAcross"));
+	MakeBlenderChair(TEXT("BlenderChairLeft"));
+	MakeBlenderChair(TEXT("BlenderChairRight"));
+	ApplyChairTransforms();
 
 	// 6. SEATING (Seat Height ~45cm)
 	const FVector SeatDim(45.f, 45.f, 5.f);
@@ -242,6 +241,24 @@ void ADominoCafeEnvironmentV2::OnConstruction(const FTransform& Transform)
 	ApplyPresentationAssets();
 }
 
+void ADominoCafeEnvironmentV2::PostRegisterAllComponents()
+{
+	Super::PostRegisterAllComponents();
+	// Serialized component instance data must not compete with the saved seat
+	// properties when a placed actor is loaded or reconstructed in the editor.
+	ApplyChairTransforms();
+}
+
+#if WITH_EDITOR
+void ADominoCafeEnvironmentV2::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+	// Super can reconstruct and restore cached component transforms. Apply last,
+	// including nested Location/Rotation edits from the Details panel.
+	ApplyChairTransforms();
+}
+#endif
+
 void ADominoCafeEnvironmentV2::ApplyChairTransforms()
 {
 	if (BlenderHeroChairs.Num() != 4) return;
@@ -308,7 +325,9 @@ void ADominoCafeEnvironmentV2::ApplyPresentationAssets()
 	{
 		if (FabBackgroundPatrons[Index] && !FabPatronAssets.IsEmpty())
 		{
-			FabBackgroundPatrons[Index]->SetStaticMesh(FabPatronAssets[Index % FabPatronAssets.Num()]);
+			// Patron 001 has an extended-leg resting pose that intersects this compact
+			// furniture set. Reuse the upright seated 003 without modifying Fab source.
+			FabBackgroundPatrons[Index]->SetStaticMesh(FabPatronAssets.Last());
 			FabBackgroundPatrons[Index]->SetVisibility(true);
 		}
 	}
@@ -316,18 +335,15 @@ void ADominoCafeEnvironmentV2::ApplyPresentationAssets()
 	{
 		if (Proxy) Proxy->SetVisibility(FabPatronAssets.IsEmpty());
 	}
-}
-
-void ADominoCafeEnvironmentV2::BeginPlay()
-{
-	Super::BeginPlay();
-	ApplyChairTransforms();
-	ApplyPresentationAssets();
+	// The editor preview and runtime must share material tints, not recolor the
+	// whole cafe only at BeginPlay. Reuse existing MIDs rather than stacking them.
 	auto ApplyColors = [](const TArray<TObjectPtr<UStaticMeshComponent>>& Meshes, const TArray<FLinearColor>& Colors)
 	{
 		for (int32 Index = 0; Index < Meshes.Num() && Index < Colors.Num(); ++Index)
 		{
-			if (UMaterialInstanceDynamic* Material = Meshes[Index]->CreateAndSetMaterialInstanceDynamic(0))
+			UMaterialInstanceDynamic* Material = Cast<UMaterialInstanceDynamic>(Meshes[Index]->GetMaterial(0));
+			if (!Material) Material = Meshes[Index]->CreateAndSetMaterialInstanceDynamic(0);
+			if (Material)
 			{
 				Material->SetVectorParameterValue(TEXT("Color"), Colors[Index]);
 			}
@@ -335,6 +351,13 @@ void ADominoCafeEnvironmentV2::BeginPlay()
 	};
 	ApplyColors(EnvironmentMeshes, EnvironmentColors);
 	ApplyColors(CuratedProps, PropColors);
+}
+
+void ADominoCafeEnvironmentV2::BeginPlay()
+{
+	Super::BeginPlay();
+	ApplyChairTransforms();
+	ApplyPresentationAssets();
 }
 
 bool ADominoCafeEnvironmentV2::IsUsingBlenderHeroTable() const

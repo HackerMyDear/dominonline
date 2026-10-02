@@ -56,9 +56,18 @@ void ADominoViewRig::BeginPlay()
 		ClassicCamera->SetRelativeRotation(FRotator(-42.f, 0.f, 0.f));
 		ClassicCamera->SetFieldOfView(76.f);
 
-		ImmersiveLookPivot->SetRelativeLocation(FVector(-105.f, 0.f, 125.f));
-		ImmersiveLookPivot->SetRelativeRotation(FRotator(-17.f, 0.f, 0.f));
-		ImmersiveCamera->SetFieldOfView(90.f);
+		// Keep side heads inside the forward frame and the whole board readable
+		// during the restrained V2 left/right looks.
+		ImmersiveLookPivot->SetRelativeLocation(FVector(-150.f, 0.f, 140.f));
+		ImmersiveLookPivot->SetRelativeRotation(FRotator(-20.f, 0.f, 0.f));
+		ImmersiveCamera->SetFieldOfView(96.f);
+		for (UCameraComponent* Camera : { ClassicCamera.Get(), ImmersiveCamera.Get() })
+		{
+			Camera->PostProcessSettings.bOverride_MotionBlurAmount = true;
+			Camera->PostProcessSettings.MotionBlurAmount = 0.f;
+			Camera->PostProcessSettings.bOverride_DepthOfFieldFocalDistance = true;
+			Camera->PostProcessSettings.DepthOfFieldFocalDistance = 0.f;
+		}
 
 		ClassicHandAnchor->SetRelativeLocation(FVector(-48.f, 0.f, 76.f));
 		ImmersiveHandAnchor->SetRelativeLocation(FVector(-45.f, 0.f, 75.5f));

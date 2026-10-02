@@ -36,12 +36,15 @@ public:
 	ADominoCharacterPresentation();
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	void SetPresentationRole(EDominoCharacterRole InRole, int32 InSeatIndex);
 	void UpdateState(bool bIsBot, bool bIsActiveTurn);
 	void SetPresentationHidden(bool bInHidden);
 	void TriggerTurnAwareness();
 	void TriggerPlayReaction();
+	bool TriggerConfirmedTilePlay(int32 LeftPip, int32 RightPip, const FTransform& Placement);
+	bool IsPresentingTile() const { return HandTile != nullptr; }
 	void TriggerPassReaction();
 	void TriggerResultReaction(bool bWon);
 
@@ -94,6 +97,15 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<class UMaterialInstanceDynamic>> CharacterMaterials;
+	UPROPERTY()
+	TObjectPtr<class UAnimSequence> PlayAnimation;
+	UPROPERTY(Transient)
+	TObjectPtr<class ADominoTileActor> HandTile;
+	FTransform TilePlacement;
+	FTransform TileRelease;
+	float TileInteractionElapsed = 0.f;
+	bool bTileReleased = false;
+	void UpdateTileInteraction(float DeltaTime);
 
 	void ApplyRoleStyle();
 	void TriggerReaction(EDominoCharacterReaction Reaction, float Duration);

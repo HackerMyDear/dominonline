@@ -35,6 +35,10 @@ public:
 	ADominoCafeEnvironmentV2();
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
+	virtual void PostRegisterAllComponents() override;
+#if WITH_EDITOR
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
+#endif
 
 	int32 GetEnvironmentMeshCount() const { return EnvironmentMeshes.Num(); }
 	int32 GetImportantDynamicLightCount() const { return CafeLights.Num(); }
@@ -123,10 +127,10 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> ProceduralBackgroundPatrons;
 
-	UPROPERTY()
+	UPROPERTY(Transient)
 	TArray<FLinearColor> EnvironmentColors;
 
-	UPROPERTY()
+	UPROPERTY(Transient)
 	TArray<FLinearColor> PropColors;
 
 	TObjectPtr<UStaticMeshComponent> CreateBox(

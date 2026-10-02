@@ -18,15 +18,15 @@
 #include "DominoMainMenuWidget.h"
 #include "Kismet/GameplayStatics.h"
 
-static EDominoCharacterRole GetRelativeCharacterRole(int32 LocalSeat, int32 OpponentSeat)
+static EDominoCharacterRole GetRelativeCharacterRole(int32 LocalSeat, int32 OpponentSeat, bool bV2 = false)
 {
 	if (LocalSeat < 0 || LocalSeat > 3 || OpponentSeat < 0 || OpponentSeat > 3 || LocalSeat == OpponentSeat)
 	{
 		return EDominoCharacterRole::Invalid;
 	}
-	if (OpponentSeat == (LocalSeat + 1) % 4) return EDominoCharacterRole::Right;
+	if (OpponentSeat == (LocalSeat + 1) % 4) return bV2 ? EDominoCharacterRole::Left : EDominoCharacterRole::Right;
 	if (OpponentSeat == (LocalSeat + 2) % 4) return EDominoCharacterRole::Across;
-	if (OpponentSeat == (LocalSeat + 3) % 4) return EDominoCharacterRole::Left;
+	if (OpponentSeat == (LocalSeat + 3) % 4) return bV2 ? EDominoCharacterRole::Right : EDominoCharacterRole::Left;
 	return EDominoCharacterRole::Invalid;
 }
 
@@ -88,12 +88,21 @@ void ADominoPlayerController::BeginPlay()
 		CafeEnvironmentV2 = ExistingV2Environments.Num() > 0
 			? Cast<ADominoCafeEnvironmentV2>(ExistingV2Environments[0])
 			: GetWorld()->SpawnActor<ADominoCafeEnvironmentV2>(FVector::ZeroVector, FRotator::ZeroRotator);
+		// The saved environment is the V2 presentation coordinate space. Chair
+		// adjustments stay independent of character seat anchors within this space.
+		if (CafeEnvironmentV2)
+		{
+			if (ViewRig) ViewRig->SetActorTransform(CafeEnvironmentV2->GetActorTransform());
+			if (BoardVisualizer) BoardVisualizer->SetActorTransform(CafeEnvironmentV2->GetActorTransform());
+		}
 	}
 	else
 	{
 		CafeEnvironment = GetWorld()->SpawnActor<ADominoCafeEnvironment>(FVector::ZeroVector, FRotator::ZeroRotator);
 	}
 
+	// V2 uses the same placed lights in editor and runtime, not this V1 wash.
+	if (!CafeEnvironmentV2)
 	if (APointLight* PrototypeLight = GetWorld()->SpawnActor<APointLight>(
 		FVector(0.0f, 0.0f, 650.0f), FRotator::ZeroRotator))
 	{
@@ -186,7 +195,8 @@ void ADominoPlayerController::ResetImmersiveLook()
 
 void ADominoPlayerController::SetImmersiveLookYaw(float Yaw)
 {
-	CurrentImmersiveYaw = FMath::Clamp(Yaw, -65.f, 65.f);
+	const float LookLimit = CafeEnvironmentV2 ? 30.f : 65.f;
+	CurrentImmersiveYaw = FMath::Clamp(Yaw, -LookLimit, LookLimit);
 	if (ViewRig && ViewRig->ImmersiveLookPivot)
 	{
 		FRotator Rot = ViewRig->ImmersiveLookPivot->GetRelativeRotation();
@@ -313,13 +323,15 @@ void ADominoPlayerController::UpdateCharacterPresentation()
 
 	// Rotate the entire ViewRig so that the local presentation is physically
 	// aligned with the correct side of the world-space domino board.
-	ViewRig->SetActorRotation(FRotator(0.f, LocalSeat * -90.f, 0.f));
+	const FQuat SeatRotation = FRotator(0.f, LocalSeat * (bV2Presentation ? 90.f : -90.f), 0.f).Quaternion();
+	ViewRig->SetActorRotation(CafeEnvironmentV2
+		? CafeEnvironmentV2->GetActorQuat() * SeatRotation : SeatRotation);
 
 	for (int32 i = 0; i < 4; ++i)
 	{
 		if (i == LocalSeat) continue;
 
-		EDominoCharacterRole VisualRole = GetRelativeCharacterRole(LocalSeat, i);
+		EDominoCharacterRole VisualRole = GetRelativeCharacterRole(LocalSeat, i, bV2Presentation);
 		if (VisualRole == EDominoCharacterRole::Invalid) continue;
 
 		ADominoCharacterPresentation* CharAct = OpponentCharacters.FindRef(i);
@@ -376,10 +388,20 @@ void ADominoPlayerController::DispatchCharacterPresentationEvents(const ADominoG
 		{
 			if (ADominoCharacterPresentation* Presentation = OpponentCharacters.FindRef(LastCharacterActiveSeat))
 			{
-				Presentation->TriggerPlayReaction();
+				FTransform Placement;
+				int32 LeftPip, RightPip, Sequence;
+				// Animate only one observed confirmed move, not a replication catch-up
+				// batch where the identity of the last player is ambiguous.
+				if (PlayedCount == LastCharacterPlayedTileCount + 1 && BoardVisualizer &&
+					BoardVisualizer->GetLatestTilePresentation(GameState.PublicPlayedTiles, Placement, LeftPip, RightPip, Sequence) &&
+					Presentation->TriggerConfirmedTilePlay(LeftPip, RightPip, Placement))
+				{
+					BoardVisualizer->DeferTileReveal(Sequence, 0.65f);
+				}
+				else Presentation->TriggerPlayReaction();
 			}
 		}
-		else if (CurrentSeat != LastCharacterActiveSeat && LastCharacterActiveSeat != INDEX_NONE)
+		else if (PlayedCount == LastCharacterPlayedTileCount && CurrentSeat != LastCharacterActiveSeat && LastCharacterActiveSeat != INDEX_NONE)
 		{
 			if (ADominoCharacterPresentation* Presentation = OpponentCharacters.FindRef(LastCharacterActiveSeat))
 			{
@@ -399,13 +421,27 @@ void ADominoPlayerController::DispatchCharacterPresentationEvents(const ADominoG
 		Presentation->TriggerTurnAwareness();
 	}
 
-	if (GameState.WinningTeamIndex != INDEX_NONE && !bCharacterResultHandled)
+	// A hand can score and immediately redeal without retaining WinningTeamIndex.
+	// Observe only the replicated score delta; never inspect server/private hands.
+	int32 ResultTeam = GameState.WinningTeamIndex;
+	bool bScoredHand = false;
+	if (CafeEnvironmentV2 && bHasCharacterEventSnapshot && PlayedCount < LastCharacterPlayedTileCount)
+	{
+		const bool bAScored = GameState.TeamASetScore > LastCharacterTeamAScore;
+		const bool bBScored = GameState.TeamBSetScore > LastCharacterTeamBScore;
+		if (bAScored != bBScored)
+		{
+			ResultTeam = bAScored ? 0 : 1;
+			bScoredHand = true;
+		}
+	}
+	if (ResultTeam != INDEX_NONE && (bScoredHand || !bCharacterResultHandled))
 	{
 		for (const TPair<int32, TObjectPtr<ADominoCharacterPresentation>>& Pair : OpponentCharacters)
 		{
 			const int32 Team = GameState.PublicSeatTeamIndices.IsValidIndex(Pair.Key)
 				? GameState.PublicSeatTeamIndices[Pair.Key] : Pair.Key % 2;
-			if (Pair.Value) Pair.Value->TriggerResultReaction(Team == GameState.WinningTeamIndex);
+			if (Pair.Value) Pair.Value->TriggerResultReaction(Team == ResultTeam);
 		}
 		bCharacterResultHandled = true;
 	}
@@ -414,6 +450,8 @@ void ADominoPlayerController::DispatchCharacterPresentationEvents(const ADominoG
 	bHasCharacterEventSnapshot = true;
 	LastCharacterActiveSeat = CurrentSeat;
 	LastCharacterPlayedTileCount = PlayedCount;
+	LastCharacterTeamAScore = GameState.TeamASetScore;
+	LastCharacterTeamBScore = GameState.TeamBSetScore;
 }
 
 void ADominoPlayerController::ServerRequestPlayTile_Implementation(

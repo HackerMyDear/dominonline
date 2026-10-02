@@ -5,6 +5,7 @@
 #include "DominoPlayerController.h"
 #include "Engine/World.h"
 #include "Tests/AutomationCommon.h"
+#include "Components/StaticMeshComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -33,9 +34,48 @@ bool FDominoCafeEnvironmentV2Test::RunTest(const FString& Parameters)
 	{
 		TestTrue(TEXT("V2 environment has meshes"), Environment->GetEnvironmentMeshCount() > 0);
 		TestTrue(TEXT("V2 environment has lights"), Environment->GetImportantDynamicLightCount() > 0);
+		TestEqual(TEXT("Four imported main chairs"), Environment->GetBlenderHeroChairCount(), 4);
+		const FVector ImportedBack(0, -1, 0);
+		for (const FDominoChairTransformV2* Seat : { &Environment->LocalChairTransform,
+			&Environment->LeftChairTransform, &Environment->AcrossChairTransform, &Environment->RightChairTransform })
+		{
+			TestTrue(TEXT("Measured imported backrest points away from table"),
+				FVector::DotProduct(Seat->Rotation.RotateVector(ImportedBack), Seat->Location.GetSafeNormal()) > 0.99f);
+		}
 	}
 
 	World->CleanupWorld();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoV2ChairAuthorityTest, "Dominonline.CafeV2.ChairAuthority",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoV2ChairAuthorityTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = NewObject<UWorld>(GetTransientPackage(), TEXT("CafeGameplay_V2_ChairTest"));
+	World->InitializeNewWorld(UWorld::InitializationValues().AllowAudioPlayback(false).CreatePhysicsScene(false)
+		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
+	ADominoCafeEnvironmentV2* Env = World->SpawnActor<ADominoCafeEnvironmentV2>();
+	Env->SetActorLocationAndRotation(FVector(12, -25, 9), FRotator(0, 23, 0));
+	FDominoChairTransformV2* Properties[] = { &Env->LocalChairTransform, &Env->LeftChairTransform,
+		&Env->AcrossChairTransform, &Env->RightChairTransform };
+	const FName Names[] = { TEXT("BlenderChairLocal"), TEXT("BlenderChairLeft"), TEXT("BlenderChairAcross"), TEXT("BlenderChairRight") };
+	for (auto* Property : Properties) { Property->Location += FVector(7, 20, 1); Property->Rotation.Yaw += 17; }
+	Env->OnConstruction(Env->GetActorTransform());
+	Env->DispatchBeginPlay();
+	TArray<UStaticMeshComponent*> Components;
+	Env->GetComponents(Components);
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		UStaticMeshComponent* const* Found = Components.FindByPredicate([&](auto* C) { return C->GetFName() == Names[Index]; });
+		TestNotNull(TEXT("Named chair component"), Found ? *Found : nullptr);
+		if (!Found) continue;
+		TestTrue(TEXT("Runtime relative location preserves custom property"), (*Found)->GetRelativeLocation().Equals(Properties[Index]->Location));
+		TestTrue(TEXT("Runtime relative rotation preserves custom property"), (*Found)->GetRelativeRotation().Equals(Properties[Index]->Rotation));
+		TestTrue(TEXT("World chair composes environment transform once"), (*Found)->GetComponentLocation().Equals(
+			Env->GetActorTransform().TransformPosition(Properties[Index]->Location)));
+	}
+	World->DestroyWorld(false);
 	return true;
 }
 

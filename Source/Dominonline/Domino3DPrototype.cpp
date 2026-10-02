@@ -23,6 +23,43 @@ namespace DominoClassicVisuals
 	const FVector GoldColor(0.72f, 0.40f, 0.07f);
 }
 
+static FDominoBoardLayoutSettings V2BoardSettings()
+{
+	FDominoBoardLayoutSettings Settings;
+	Settings.TileLength = 5.f;
+	Settings.TileWidth = 2.5f;
+	Settings.TileHeight = 0.9f;
+	Settings.NormalGap = 0.2f;
+	Settings.DoubleGap = 0.4f;
+	Settings.TurnMargin = 2.f;
+	Settings.RowSpacing = 7.f;
+	Settings.SafeXExtent = Settings.SafeYExtent = 48.f;
+	return Settings;
+}
+
+bool ADominoBoardVisualizer::GetLatestTilePresentation(const TArray<FDominoPublicBoardTile>& History,
+	FTransform& OutTransform, int32& OutLeft, int32& OutRight, int32& OutSequence) const
+{
+	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2"))) return false;
+	TArray<FDominoBoardTileLayout> Layout;
+	if (!FDominoBoardLayout::Calculate(History, Layout, V2BoardSettings()) || Layout.IsEmpty()) return false;
+	const FDominoBoardTileLayout& Latest = Layout.Last();
+	OutTransform = FTransform(Latest.Rotation, Latest.Position + FVector(0, 0, 74.9f)) * GetActorTransform();
+	OutLeft = Latest.NegativeAxisPip;
+	OutRight = Latest.PositiveAxisPip;
+	OutSequence = History[Latest.PublicTileIndex].PlacementSequence;
+	return true;
+}
+
+void ADominoBoardVisualizer::DeferTileReveal(int32 Sequence, float Seconds)
+{
+	RevealTimes.Add(Sequence, GetWorld()->GetTimeSeconds() + Seconds);
+	if (const auto* Found = TilesBySequence.Find(Sequence))
+	{
+		if (ADominoTileActor* Tile = Found->Get()) Tile->SetActorHiddenInGame(true);
+	}
+}
+
 ADominoTileActor::ADominoTileActor()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -357,6 +394,17 @@ void ADominoBoardVisualizer::BeginPlay()
 void ADominoBoardVisualizer::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	for (auto It = RevealTimes.CreateIterator(); It; ++It)
+	{
+		if (GetWorld()->GetTimeSeconds() >= It.Value())
+		{
+			if (const auto* Found = TilesBySequence.Find(It.Key()))
+			{
+				if (ADominoTileActor* Tile = Found->Get()) Tile->SetActorHiddenInGame(false);
+			}
+			It.RemoveCurrent();
+		}
+	}
 
 	if (ADominoGameState* GS = GetWorld()->GetGameState<ADominoGameState>())
 	{
@@ -367,6 +415,8 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 			for (ADominoTileActor* Tile : PlayedVisualTiles) { if (Tile) Tile->Destroy(); }
 			PlayedVisualTiles.Empty();
 			LastPlayedHistory.Reset();
+			TilesBySequence.Reset();
+			RevealTimes.Reset();
 			bWasMatchComplete = true;
 		}
 		else if (!bMatchComplete)
@@ -377,6 +427,8 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 		if (!bMatchComplete && GS->PublicPlayedTiles != LastPlayedHistory)
 		{
 			LastPlayedHistory = GS->PublicPlayedTiles;
+			if (GS->PublicPlayedTiles.Num() < PlayedVisualTiles.Num()) RevealTimes.Reset();
+			TilesBySequence.Reset();
 			for (ADominoTileActor* Tile : PlayedVisualTiles) { if (Tile) Tile->Destroy(); }
 			PlayedVisualTiles.Empty();
 
@@ -384,16 +436,7 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 			FDominoBoardLayoutSettings Settings;
 			if (GetWorld()->GetMapName().Contains(TEXT("V2")))
 			{
-				static UStaticMesh* V2TileAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/V2/Domino/SM_V2_DominoTile.SM_V2_DominoTile"));
-				Settings.TileLength = 5.f;
-				Settings.TileWidth = 2.5f;
-				Settings.TileHeight = V2TileAsset ? 0.9f : 0.8f;
-				Settings.NormalGap = 0.2f;
-				Settings.DoubleGap = 0.4f;
-				Settings.TurnMargin = 2.f;
-				Settings.RowSpacing = 7.f;
-				Settings.SafeXExtent = 48.f;
-				Settings.SafeYExtent = 48.f;
+				Settings = V2BoardSettings();
 			}
 			if (!FDominoBoardLayout::Calculate(GS->PublicPlayedTiles, Layout, Settings))
 			{
@@ -424,8 +467,16 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 				const FRotator BaseMeshFlatRotation = FRotator(0.0f, 0.0f, 0.0f);
 				const FRotator BoardHeadingYaw = Placement.Rotation;
 				NewTile->SetActorLocationAndRotation(Placement.Position + FVector(0, 0, TableTop), BaseMeshFlatRotation + BoardHeadingYaw);
+				if (GetWorld()->GetMapName().Contains(TEXT("V2")))
+				{
+					NewTile->SetActorTransform(FTransform(BoardHeadingYaw,
+						Placement.Position + FVector(0, 0, TableTop)) * GetActorTransform());
+				}
 
 				PlayedVisualTiles.Add(NewTile);
+				const int32 Sequence = GS->PublicPlayedTiles[Placement.PublicTileIndex].PlacementSequence;
+				TilesBySequence.Add(Sequence, NewTile);
+				NewTile->SetActorHiddenInGame(RevealTimes.Contains(Sequence));
 			}
 		}
 	}

@@ -157,6 +157,14 @@ void UDominoPrototypeHUDWidget::NativeTick(
 
 void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 {
+	if (OwningDominoController && WidgetTree && GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2")))
+	{
+		if (UTextBlock* ViewLabel = Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("DominonlineSubBrand"))))
+		{
+			ViewLabel->SetText(FText::FromString(OwningDominoController->GetViewMode() == EDominoViewMode::ClassicTable
+				? TEXT("CLASSIC TABLE") : TEXT("SEATED VIEW")));
+		}
+	}
 	if (ViewModeButton && OwningDominoController)
 	{
 		if (UTextBlock* Label = Cast<UTextBlock>(ViewModeButton->GetContent()))
@@ -216,6 +224,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 
 	if (DominoGameState)
 	{
+		const bool bCafeV2 = GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2"));
 		DisplayedPublicHandCounts = DominoGameState->PublicSeatHandCounts;
 
 		// --- Phase / turn ---
@@ -353,7 +362,11 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 			if (SeatIdx < 3) SeatSummaryText += TEXT("\n");
 			if (SeatPanelTextBlocks.IsValidIndex(SeatIdx) && SeatPanelTextBlocks[SeatIdx])
 			{
-				SeatPanelTextBlocks[SeatIdx]->SetText(FText::FromString(SeatPanelLine));
+				const FString VisibleSeatLine = bCafeV2
+					? FString::Printf(TEXT("%s  |  %d"), SeatIdx == LocalSeat ? TEXT("You") :
+						(SeatIdx == (LocalSeat + 1) % 4 ? TEXT("Left") : SeatIdx == (LocalSeat + 2) % 4 ? TEXT("Across") : TEXT("Right")), PublicCount)
+					: SeatPanelLine;
+				SeatPanelTextBlocks[SeatIdx]->SetText(FText::FromString(VisibleSeatLine));
 				SeatPanelTextBlocks[SeatIdx]->SetColorAndOpacity(FSlateColor(
 					SeatIdx == DominoGameState->CurrentPlayerIndex
 						? FLinearColor(0.35f, 1.f, 0.45f, 1.f)
@@ -734,6 +747,7 @@ void UDominoPrototypeHUDWidget::BuildWidgetTree()
 
 void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 {
+	const bool bCafeV2 = GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2"));
 	const FLinearColor DeepGreen(0.008f, 0.055f, 0.035f, 0.94f);
 	const FLinearColor PanelGreen(0.012f, 0.095f, 0.060f, 0.94f);
 	const FLinearColor Gold(0.72f, 0.43f, 0.10f, 1.f);
@@ -744,7 +758,7 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 		UCanvasPanel::StaticClass(), TEXT("ClassicHUDRoot"));
 	WidgetTree->RootWidget = RootCanvas;
 
-	auto AddPanel = [this, RootCanvas, DeepGreen, Gold](
+	auto AddPanel = [this, RootCanvas, DeepGreen, Gold, bCafeV2](
 		const FName Name, const FAnchors& Anchors, const FVector2D& Alignment,
 		const FVector2D& Position, const FVector2D& Size, UBorder*& OutBorder,
 		const FLinearColor& FillColor) -> UVerticalBox*
@@ -757,6 +771,20 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 		CanvasSlot->SetAlignment(Alignment);
 		CanvasSlot->SetPosition(Position);
 		CanvasSlot->SetSize(Size);
+		if (bCafeV2)
+		{
+			if (Name == TEXT("BrandPanel")) CanvasSlot->SetSize(FVector2D(270, 78));
+			// Keep score/turn controls, but free the across player's face and reduce
+			// redundant seat-card density. V1 retains its existing prototype layout.
+			if (Name == TEXT("MatchScorePanel")) CanvasSlot->SetSize(FVector2D(350, 96));
+			if (Name == TEXT("TurnPanel")) CanvasSlot->SetSize(FVector2D(230, 118));
+			if (Name.ToString().StartsWith(TEXT("SeatPanel")))
+			{
+				CanvasSlot->SetSize(FVector2D(170, 42));
+				if (Name == TEXT("SeatPanel2")) CanvasSlot->SetPosition(FVector2D(0, 126));
+			}
+			if (Name == TEXT("ActionPanel")) CanvasSlot->SetSize(FVector2D(370, 90));
+		}
 
 		UBorder* Inner = WidgetTree->ConstructWidget<UBorder>(
 			UBorder::StaticClass(), *FString::Printf(TEXT("%s_Inner"), *Name.ToString()));
