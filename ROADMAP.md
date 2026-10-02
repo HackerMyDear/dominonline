@@ -936,5 +936,47 @@ Deferred:
 
 ---
 
-### [~] V2 STAGE 6 — CHARACTER ANIMATION + PRESENCE
+### [x] V2 PLAYABLE VERTICAL SLICE
+Status: `[x] COMPLETED` (Commit: `3cd5f5f`)
+
+Validation:
+- implementation commit: `3cd5f5f`
+- Editor/PIE transform parity PASS: Placed CafeGameplay_V2 environment visible and selectable with PIE stopped; four V2 Seating transforms editable in Details.
+- Live Details test: Left Y -88 -> -68 cm, saved, matched relative/world transforms in two PIE sessions, survived both stops, restored to -88 and saved.
+- no duplicate environment PASS: One environment, one hero table, four main chairs and two background table sets throughout editor/PIE validation.
+- Chair mesh backrest axis verified as local -Y; final relative chair yaws Local -90, Left 0, Across 90, Right 180 degrees. No hidden mesh-axis rotation.
+- ApplyChairTransforms is the only chair authority, including post-construction instance-cache restoration and editor property changes.
+- Saved environment transform shared by V2 board/camera presentation; character anchors remain separate from chair tuning. Seat 1 Left / 2 Across / 3 Right.
+- character/chair/eye presentation PASS: outward chair backs, inward characters, visible pupils, readable table and no unwanted DOF/motion blur.
+- Classic PASS
+- Immersive Forward/Left/Right PASS
+- Existing lightweight breathing, glance, turn/pass/result presence retained; skeletal mesh and presence updates limited to 30 Hz in V2.
+- Baked 0.9-second right-arm play sequence uses the existing 101-bone seated skeleton; confirmed public moves trigger non-authoritative hand-copy attachment, release at 0.42 seconds and landing/cleanup at 0.65 seconds.
+- scoring 0-0 -> 0-15 PASS: Ordinary scored-hand immediate redeal triggers V2 winner/loser presentation through public score deltas; gameplay rules/ownership untouched.
+- full VS COMPUTER hand PASS: initial 7/7/7/7 deal, accepted human plays/pass, bots play/pass.
+- 23-tile runtime hand validation: non-seeded board reached 23 tiles.
+- redeal PASS: clean transition after score 0-0 -> 0-15 to fresh 7/7/7/7 deal.
+- Fresh evidence: Saved/Validation/V2VerticalSlice/01_MainMenu.png through 09_OpponentPlayGesture.png; 10_RoundResult.png and 11_V1Regression.png recorded.
+- V1 regression PASS: V1 GAME runs VS COMPUTER with zero V2 environments/hand copies; map SHA256 unchanged.
+- Build SUCCEEDED (`DominonlineEditor Win64 Development`).
+- Automation 53 PASSED / 0 FAILED (`Automation RunTests Dominonline`, including useful chair-authority and confirmed-tile/result-observer tests).
+- git diff --check: PASS. User Fab/Polyphoria libraries and c1/c2 helper scripts preserved and unstaged.
+
+Scope/limitations:
+- Win64 Editor vertical slice, not Android shipping validation or multiplayer soak testing.
+- Existing pupil/iris fallback and single shared character model remain stylized; no final eye/material overhaul.
+- Four background Patron_003 instances total 40,796 triangles; three main characters total 152,397 triangles at LOD0.
+- Imported Fab textures stay capped at 1024. Existing dynamic shadow lights need mobile profiling.
+- UE startup GameFeatureData/engine-condition messages and an editor Lumen cached-exposure warning remain in logs without failing automation or gameplay.
+
+---
+
+### [~] V2 — ANDROID OPTIMIZATION + FINAL PRESENTATION POLISH
 Status: `[~] ACTIVE`
+
+Scope:
+- Android profiling on representative device
+- Character LOD1 generation and evaluation
+- Light and shadow GPU budget optimization
+- Final material and eye shader polish
+- Final HUD responsive and touch polish
