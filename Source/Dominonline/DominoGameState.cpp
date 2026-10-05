@@ -25,6 +25,7 @@ void ADominoGameState::GetLifetimeReplicatedProps(
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(ADominoGameState, PublicPlayedTiles);
+	DOREPLIFETIME(ADominoGameState, LastHandResult);
 	DOREPLIFETIME(ADominoGameState, GameplayPhase);
 	DOREPLIFETIME(ADominoGameState, CurrentPlayerIndex);
 	DOREPLIFETIME(ADominoGameState, LeftOpenPip);

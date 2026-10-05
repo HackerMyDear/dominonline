@@ -77,6 +77,11 @@ public:
 	bool GetLatestTilePresentation(const TArray<FDominoPublicBoardTile>& History,
 		FTransform& OutTransform, int32& OutLeft, int32& OutRight, int32& OutSequence) const;
 	void DeferTileReveal(int32 Sequence, float Seconds);
+	void SetPresentationHistory(const TArray<FDominoPublicBoardTile>* History, bool bInHideBoard);
+	static struct FDominoBoardLayoutSettings GetV2ReadabilitySettings();
+	bool GetPlacementPreview(const TArray<FDominoPublicBoardTile>& History,
+		const struct FDominoTile& Tile, int32 Side, FTransform& OutTransform,
+		int32& OutNegativePip, int32& OutPositivePip) const;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USceneComponent> PresentationRoot;
@@ -107,5 +112,9 @@ private:
 	TArray<FDominoPublicBoardTile> LastPlayedHistory;
 	TMap<int32, TWeakObjectPtr<ADominoTileActor>> TilesBySequence;
 	TMap<int32, float> RevealTimes;
+	TSet<int32> PendingPlacementSounds;
+	bool bHistoryObserved = false;
 	bool bWasMatchComplete = false;
+	bool bOverrideHistory = false, bHideBoard = false;
+	TArray<FDominoPublicBoardTile> OverrideHistory;
 };

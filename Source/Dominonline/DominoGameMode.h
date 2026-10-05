@@ -71,6 +71,7 @@ public:
 
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	FDominoGameFlowResult StartDominoMatch(
 		int32 InitialMatchTarget,
@@ -161,6 +162,11 @@ private:
 	FTimerHandle TurnTimerHandle;
 	FTimerHandle BotActionTimerHandle;
 	FTimerHandle ExtensionVoteTimerHandle;
+	FTimerHandle HandPresentationTimer;
+	enum class EHandContinuation : uint8 { NextHand, NextSet, ExtensionVote };
+	EHandContinuation PendingHandContinuation = EHandContinuation::NextHand;
+	FDominoGameFlowResult ContinueAfterHandPresentation(EHandContinuation Continuation);
+	void FinishHandPresentation();
 
 	void StartTurnTimer();
 	void ClearAllTimers();
@@ -207,6 +213,7 @@ private:
 
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDominoGameFlowTestAccessor;
+	friend struct FDominoIntegrationTestAccessor;
 	friend struct FDominoPrototypeRuntimeTestAccessor;
 	friend struct FDominoReplicationTestAccessor;
 	friend struct FDominoLobbyTestAccessor;

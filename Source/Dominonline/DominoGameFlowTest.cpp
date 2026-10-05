@@ -288,6 +288,7 @@ bool FDominoGameFlowTest::RunTest(const FString& Parameters)
 			{FDominoTile(0, 4)},
 			{FDominoTile(3, 4)}});
 		FDominoGameFlowTestAccessor::ConfigureTurn(*Mode, FDominoTile(6, 6), Hands, 0);
+		const int32 ResultSerialBefore = PublicState->LastHandResult.Serial;
 		TestTrue(TEXT("13 Normal final-tile play succeeds"),
 			Mode->TryPlayTile(0, 0, EDominoBoardSide::Left).IsSuccess());
 		TestTrue(TEXT("13 Normal hand completion updates Team A set score"),
@@ -296,6 +297,11 @@ bool FDominoGameFlowTest::RunTest(const FString& Parameters)
 			Mode->GetCurrentPlayerIndex(), 0);
 		TestFalse(TEXT("18 Mandatory double is not reapplied within same set"),
 			Mode->GetActiveHandStart().bMandatoryStartingDouble);
+		TestEqual(TEXT("Completed-hand projection increments once after a real resolved move"), PublicState->LastHandResult.Serial, ResultSerialBefore + 1);
+		TestEqual(TEXT("Completed-hand projection records authoritative winning team"), PublicState->LastHandResult.WinningTeam, 0);
+		TestEqual(TEXT("Completed-hand projection retains winning tile before redeal"), PublicState->LastHandResult.FinalBoard.Num(), 2);
+		TestEqual(TEXT("Completed-hand points match authoritative award"), PublicState->LastHandResult.Points, Mode->GetAuthoritativeSetScore().GetTeamAScore());
+		TestEqual(TEXT("Authoritative next hand still immediately clears live board"), PublicState->PlayedTileCount, 0);
 	}
 
 	// Locked win and locked tie both resolve through the existing outcome pipeline.

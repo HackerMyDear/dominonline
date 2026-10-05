@@ -1,6 +1,8 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoPlayerController.h"
+#include "DominoTablePresentation.h"
+#include "DominoPresentationTiming.h"
 
 #include "DominoGameMode.h"
 #include "DominoPrototypeHUDWidget.h"
@@ -9,6 +11,7 @@
 #include "Engine/PointLight.h"
 #include "Components/PointLightComponent.h"
 #include "Components/InputComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "InputCoreTypes.h"
 #include "DominoPlayerState.h"
 #include "DominoGameState.h"
@@ -16,6 +19,7 @@
 #include "DominoCafeEnvironment.h"
 #include "DominoCafeEnvironmentV2.h"
 #include "DominoMainMenuWidget.h"
+#include "DominoShufflePresentation.h"
 #include "Kismet/GameplayStatics.h"
 
 static EDominoCharacterRole GetRelativeCharacterRole(int32 LocalSeat, int32 OpponentSeat, bool bV2 = false)
@@ -80,6 +84,7 @@ void ADominoPlayerController::BeginPlay()
 	}
 
 	BoardVisualizer = GetWorld()->SpawnActor<ADominoBoardVisualizer>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (BoardVisualizer) BoardVisualizer->AddTickPrerequisiteActor(this);
 
 	if (GetWorld()->GetMapName().Contains(TEXT("V2")))
 	{
@@ -144,6 +149,8 @@ void ADominoPlayerController::BeginPlay()
 			PrototypeHUDWidget->SetVisibility(ESlateVisibility::Collapsed);
 		}
 		bInMainMenu = true;
+		if (ViewRig) ViewRig->SetFrontEndComposition(true);
+		if (CafeEnvironmentV2) CafeEnvironmentV2->SetFrontEndPresentation(true);
 		bShowMouseCursor = true;
 		FInputModeUIOnly MenuInputMode;
 		SetInputMode(MenuInputMode);
@@ -235,6 +242,20 @@ void ADominoPlayerController::Tick(float DeltaTime)
 			}
 		}
 
+		if (ShufflePresentation)
+		{
+			if (const auto* GS = GetWorld()->GetGameState<ADominoGameState>()) ShufflePresentation->Observe(*GS);
+			if (bPendingVsComputerAfterShuffle && !ShufflePresentation->IsPresenting())
+			{ bPendingVsComputerAfterShuffle = false; RequestStartVsComputerFromHUD(3); }
+			if (BoardVisualizer)
+			{
+				const bool bResult = ShufflePresentation->GetStage() == EDominoShuffleStage::ResultHold;
+				BoardVisualizer->SetPresentationHistory(bResult ? &ShufflePresentation->GetResult().FinalBoard : nullptr,
+					ShufflePresentation->GetStage() == EDominoShuffleStage::Mixing || ShufflePresentation->GetStage() == EDominoShuffleStage::AwaitingDeal);
+			}
+			if (LocalShuffleBody) LocalShuffleBody->SetPresentationHidden(ShufflePresentation->GetStage() != EDominoShuffleStage::Mixing
+				|| !GetPlayerState<ADominoPlayerState>() || ShufflePresentation->GetShuffleSeat() != GetPlayerState<ADominoPlayerState>()->SeatIndex);
+		}
 		RefreshLocalHandVisuals();
 		UpdateCharacterPresentation();
 	}
@@ -296,6 +317,7 @@ void ADominoPlayerController::UpdateLocalHandPresentation()
 			Index,
 			LocalHandVisuals.Num(),
 			Tile->bIsSelected));
+		Tile->SetActorHiddenInGame(IsGameplayPresentationBusy());
 	}
 }
 
@@ -326,6 +348,17 @@ void ADominoPlayerController::UpdateCharacterPresentation()
 	const FQuat SeatRotation = FRotator(0.f, LocalSeat * (bV2Presentation ? 90.f : -90.f), 0.f).Quaternion();
 	ViewRig->SetActorRotation(CafeEnvironmentV2
 		? CafeEnvironmentV2->GetActorQuat() * SeatRotation : SeatRotation);
+	if (bV2Presentation)
+	{
+		const bool bSideSeat = LocalSeat % 2 != 0;
+		const float Primary = bSideSeat ? DominoTablePresentation::SeatY : DominoTablePresentation::SeatX;
+		const float Secondary = bSideSeat ? DominoTablePresentation::SeatX : DominoTablePresentation::SeatY;
+		ViewRig->LocalSeatAnchor->SetRelativeLocation(FVector(-Primary, 0.f, 45.f));
+		ViewRig->AcrossOpponentAnchor->SetRelativeLocation(FVector(Primary, 0.f, 45.f));
+		ViewRig->LeftOpponentAnchor->SetRelativeLocation(FVector(0.f, -Secondary, 45.f));
+		ViewRig->RightOpponentAnchor->SetRelativeLocation(FVector(0.f, Secondary, 45.f));
+	}
+
 
 	for (int32 i = 0; i < 4; ++i)
 	{
@@ -348,8 +381,12 @@ void ADominoPlayerController::UpdateCharacterPresentation()
 			const bool bIsBot = GS->PublicSeatBotControlled.IsValidIndex(i) && GS->PublicSeatBotControlled[i];
 			const bool bActiveTurn = (GS->CurrentPlayerIndex == i);
 			CharAct->UpdateState(bIsBot, bActiveTurn);
+			if (GS->PublicSeatHandCounts.IsValidIndex(i)) CharAct->SetPublicHandCount(GS->PublicSeatHandCounts[i]);
 
-			CharAct->SetPresentationHidden(bHiddenMode);
+			CharAct->SetPresentationHidden(bHiddenMode || (bV2Presentation && bInMainMenu));
+			if (bV2Presentation) CharAct->SetTableViewPresentation(ViewMode == EDominoViewMode::ClassicTable
+				&& !(ShufflePresentation && ShufflePresentation->GetStage() == EDominoShuffleStage::Mixing && ShufflePresentation->GetShuffleSeat() == i));
+			if (IsGameplayPresentationBusy()) CharAct->SetPublicHandCount(0);
 
 			// Map to correct anchor
 			USceneComponent* Anchor = nullptr;
@@ -380,6 +417,7 @@ void ADominoPlayerController::UpdateCharacterPresentation()
 
 void ADominoPlayerController::DispatchCharacterPresentationEvents(const ADominoGameState& GameState)
 {
+	if (IsGameplayPresentationBusy()) { bHasCharacterEventSnapshot = false; return; }
 	const int32 CurrentSeat = GameState.CurrentPlayerIndex;
 	const int32 PlayedCount = GameState.PlayedTileCount;
 	if (bHasCharacterEventSnapshot)
@@ -396,7 +434,7 @@ void ADominoPlayerController::DispatchCharacterPresentationEvents(const ADominoG
 					BoardVisualizer->GetLatestTilePresentation(GameState.PublicPlayedTiles, Placement, LeftPip, RightPip, Sequence) &&
 					Presentation->TriggerConfirmedTilePlay(LeftPip, RightPip, Placement))
 				{
-					BoardVisualizer->DeferTileReveal(Sequence, 0.65f);
+					BoardVisualizer->DeferTileReveal(Sequence, DominoPresentationTiming::TileLanding);
 				}
 				else Presentation->TriggerPlayReaction();
 			}
@@ -600,6 +638,8 @@ void ADominoPlayerController::StartVsComputerFromMainMenu()
 	}
 
 	bInMainMenu = false;
+	if (ViewRig) ViewRig->SetFrontEndComposition(false);
+	if (CafeEnvironmentV2) CafeEnvironmentV2->SetFrontEndPresentation(false);
 	if (MainMenuWidget)
 	{
 		MainMenuWidget->RemoveFromParent();
@@ -613,12 +653,64 @@ void ADominoPlayerController::StartVsComputerFromMainMenu()
 	FInputModeGameAndUI InputMode;
 	InputMode.SetHideCursorDuringCapture(false);
 	SetInputMode(InputMode);
-	RequestStartVsComputerFromHUD(3);
+	if (CafeEnvironmentV2)
+	{
+		ShufflePresentation = GetWorld()->SpawnActor<ADominoShufflePresentation>();
+		ShufflePresentation->SetOwner(this);
+		AddTickPrerequisiteActor(ShufflePresentation);
+		ShufflePresentation->SetActorTransform(CafeEnvironmentV2->GetActorTransform());
+		if (BoardVisualizer) BoardVisualizer->AddTickPrerequisiteActor(this);
+		const auto* PS = GetPlayerState<ADominoPlayerState>();
+		bPendingVsComputerAfterShuffle = true;
+		ShufflePresentation->StartInitial(PS ? (PS->SeatIndex + 2) % 4 : 2);
+	}
+	else RequestStartVsComputerFromHUD(3);
+}
+
+bool ADominoPlayerController::IsGameplayPresentationBusy() const
+{ return ShufflePresentation && ShufflePresentation->IsPresenting(); }
+
+ADominoCharacterPresentation* ADominoPlayerController::GetCharacterForShuffle(int32 Seat)
+{
+	if (ADominoCharacterPresentation* Existing = OpponentCharacters.FindRef(Seat)) return Existing;
+	const auto* PS = GetPlayerState<ADominoPlayerState>();
+	if (!ViewRig || !PS || Seat != PS->SeatIndex) return nullptr;
+	if (!LocalShuffleBody)
+	{
+		LocalShuffleBody = GetWorld()->SpawnActor<ADominoCharacterPresentation>();
+		LocalShuffleBody->SetPresentationRole(EDominoCharacterRole::Left, Seat);
+		LocalShuffleBody->SetOwnerShuffleArmsOnly();
+		// The local camera sees the owner's arms, without a second head blocking
+		// the mixing pool. Opponent meshes retain all of their head bones.
+		if (auto* Mesh = LocalShuffleBody->FindComponentByClass<USkeletalMeshComponent>())
+		{
+			Mesh->HideBoneByName(TEXT("CC_Base_Head"), EPhysBodyOp::PBO_None);
+			// The raised board camera can start with the resting arms below frame.
+			// They must advance into view even before their first rendered frame.
+			Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		}
+	}
+	LocalShuffleBody->SetActorTransform(ViewRig->LocalSeatAnchor->GetComponentTransform());
+	LocalShuffleBody->SetActorRotation(ViewRig->GetActorRotation());
+	LocalShuffleBody->SetPresentationHidden(false);
+	LocalShuffleBody->SetTableViewPresentation(false);
+	LocalShuffleBody->SetPublicHandCount(0);
+	return LocalShuffleBody;
 }
 
 UDominoPrototypeHUDWidget* ADominoPlayerController::GetPrototypeHUDWidget() const
 {
 	return PrototypeHUDWidget;
+}
+
+void ADominoPlayerController::ReturnToMainMenu()
+{
+	// Reload the standalone shell so every match actor and widget is owned by a
+	// fresh world. Never use this local route to travel an authoritative server.
+	if (IsLocalController() && GetNetMode() == NM_Standalone)
+	{
+		UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this)));
+	}
 }
 
 const FString& ADominoPlayerController::GetLatestActionFeedback() const

@@ -33,6 +33,7 @@ class DOMINONLINE_API ADominoCafeEnvironmentV2 : public AActor
 
 public:
 	ADominoCafeEnvironmentV2();
+	void SetFrontEndPresentation(bool bFrontEnd);
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void PostRegisterAllComponents() override;
@@ -79,6 +80,18 @@ public:
 	FDominoChairTransformV2 RightChairTransform;
 
 private:
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> DressingMeshes;
+	TArray<FString> DressingAssetPaths;
+	TArray<FRotator> BackgroundPatronRotations;
+	void CreateDressing(const TCHAR* Name, const TCHAR* AssetPath, const FVector& Location, const FRotator& Rotation = FRotator::ZeroRotator);
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> MenuChain;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> TeaServices;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> TeaServiceFallbacks;
 	void ApplyPresentationAssets();
 	void ApplyChairTransforms();
 

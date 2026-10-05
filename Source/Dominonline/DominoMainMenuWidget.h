@@ -10,6 +10,8 @@ class ADominoPlayerController;
 class UBorder;
 class UTextBlock;
 class UVerticalBox;
+class UHorizontalBox;
+class UButton;
 
 /** Native front-end surface kept separate from the in-match HUD. */
 UCLASS()
@@ -26,6 +28,7 @@ public:
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 private:
 	UPROPERTY(Transient)
@@ -42,13 +45,28 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UVerticalBox> ActionList;
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> CafeLogoBorder;
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> CafeActionsBorder;
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> SoundControls;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SoundToggleLabel;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> MasterVolumeLabel;
+	bool bCafeLayout = false;
+	float EntranceTime = 0.f;
 
 	bool bShowingSubPanel = false;
 	FString LastPanelName;
 
 	void BuildWidgetTree();
+	void BuildCafeWidgetTree();
 	void ShowPanel(const FString& Title, const FString& Body);
 	void ReturnToMainPanel();
+	void RefreshAudioControls();
+	void PlayClick();
 
 	UFUNCTION()
 	void HandlePlayVsComputerClicked();
@@ -70,4 +88,10 @@ private:
 
 	UFUNCTION()
 	void HandleBackClicked();
+	UFUNCTION()
+	void HandleSoundToggleClicked();
+	UFUNCTION()
+	void HandleVolumeDownClicked();
+	UFUNCTION()
+	void HandleVolumeUpClicked();
 };

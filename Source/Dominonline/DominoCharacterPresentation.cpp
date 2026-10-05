@@ -1,11 +1,14 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoCharacterPresentation.h"
+#include "DominoPresentationTiming.h"
+#include "DominoTablePresentation.h"
 #include "DominoSeatedProxyV2.h"
 #include "Domino3DPrototype.h"
 #include "Animation/AnimSequence.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -19,6 +22,13 @@ ADominoCharacterPresentation::ADominoCharacterPresentation()
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
+	PublicTileBacks = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("PublicTileBacks"));
+	PublicTileBacks->SetupAttachment(Root);
+	PublicTileBacks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PublicTileBacks->SetCastShadow(false);
+	PublicTileBacks->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> RackTile(TEXT("/Game/Art/V2/Domino/SM_V2_DominoTile.SM_V2_DominoTile"));
+	if (RackTile.Succeeded()) PublicTileBacks->SetStaticMesh(RackTile.Object);
 
 	TorsoMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Torso"));
 	TorsoMesh->SetupAttachment(Root);
@@ -62,6 +72,9 @@ ADominoCharacterPresentation::ADominoCharacterPresentation()
 	{
 		CharacterMesh->SetSkeletalMesh(CharacterAsset.Object);
 	}
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> DetailedAsset(
+		TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Detailed.SK_V2_Seated_Detailed"));
+	if (DetailedAsset.Succeeded()) CharacterMesh->SetSkeletalMesh(DetailedAsset.Object);
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> PlayAsset(
 		TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_PlayDomino.A_V2_PlayDomino"));
 	if (PlayAsset.Succeeded()) PlayAnimation = PlayAsset.Object;
@@ -102,7 +115,18 @@ void ADominoCharacterPresentation::BeginPlay()
 		PrimaryActorTick.bCanEverTick = true;
 		PrimaryActorTick.TickInterval = 1.f / 30.f;
 		SetActorTickEnabled(true);
+		PublicTileBacks->SetVisibility(true);
+		if (UMaterialInterface* Back = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/V2/Materials/M_V2_Surface_Master.M_V2_Surface_Master")))
+		{
+			UMaterialInstanceDynamic* BackMaterial = UMaterialInstanceDynamic::Create(Back, this);
+			BackMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.015f, 0.065f, 0.038f));
+			BackMaterial->SetScalarParameterValue(TEXT("Roughness"), 0.75f);
+			BackMaterial->SetScalarParameterValue(TEXT("DetailStrength"), 0.12f);
+			PublicTileBacks->SetMaterial(0, BackMaterial);
+			PublicTileBacks->SetMaterial(1, BackMaterial);
+		}
 		CharacterMesh->PrimaryComponentTick.TickInterval = 1.f / 30.f;
+		CharacterMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 		AddTickPrerequisiteComponent(CharacterMesh);
 		// The skeletal character is V2-only. The original V1 proxy remains intact,
 		// and the previous primitive body is retained as a load-failure fallback.
@@ -111,8 +135,9 @@ void ADominoCharacterPresentation::BeginPlay()
 		if (CharacterMesh->GetSkeletalMeshAsset())
 		{
 			CharacterMesh->SetVisibility(true);
-			LeftPupilFallback->SetVisibility(true);
-			RightPupilFallback->SetVisibility(true);
+			const bool bDetailedEyes = CharacterMesh->GetSkeletalMeshAsset()->GetFName() == TEXT("SK_V2_Seated_Detailed") || HasAuthoredIdentity();
+			LeftPupilFallback->SetVisibility(!bDetailedEyes);
+			RightPupilFallback->SetVisibility(!bDetailedEyes);
 			CharacterMaterials.Reset();
 			for (int32 Index = 0; Index < CharacterMesh->GetNumMaterials(); ++Index)
 			{
@@ -149,6 +174,33 @@ void ADominoCharacterPresentation::Tick(float DeltaTime)
 	UpdateTileInteraction(DeltaTime);
 }
 
+void ADominoCharacterPresentation::SetPublicHandCount(int32 Count)
+{
+	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2")) || !PublicTileBacks) return;
+	Count = FMath::Clamp(Count, 0, 7);
+	if (Count == LastPublicHandCount) return;
+	LastPublicHandCount = Count;
+	PublicTileBacks->ClearInstances();
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		// Only a replicated count is used. Opponent tile identities never enter
+		// the rack; one instanced component avoids an actor and pips per back.
+		PublicTileBacks->AddInstance(FTransform(FRotator(75.f, 0.f, 0.f), FVector(37.f, (Index - (Count - 1) * 0.5f) * 3.f, 33.6f)));
+	}
+}
+
+void ADominoCharacterPresentation::SetTableViewPresentation(bool bTableView)
+{
+	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2"))) return;
+	// Table view gives the board the frame. Public racks stay visible; the
+	// seated bodies return in immersive view without spawning new opponents.
+	if (CharacterMesh && CharacterMesh->GetSkeletalMeshAsset()) CharacterMesh->SetVisibility(!bTableView);
+	const bool bFallbackEyes = CharacterMesh && CharacterMesh->GetSkeletalMeshAsset()
+		&& CharacterMesh->GetSkeletalMeshAsset()->GetFName() != TEXT("SK_V2_Seated_Detailed") && !HasAuthoredIdentity();
+	LeftPupilFallback->SetVisibility(!bTableView && bFallbackEyes);
+	RightPupilFallback->SetVisibility(!bTableView && bFallbackEyes);
+}
+
 void ADominoCharacterPresentation::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (HandTile) HandTile->Destroy();
@@ -167,11 +219,13 @@ bool ADominoCharacterPresentation::TriggerConfirmedTilePlay(int32 LeftPip, int32
 	HandTile->SetPips(LeftPip, RightPip);
 	HandTile->AttachToComponent(CharacterMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("CC_Base_R_Hand"));
 	HandTile->SetActorRelativeLocation(FVector(4.f, 0.f, 0.f));
+	HandTile->SetActorScale3D(FVector(DominoTablePresentation::SizeScale));
 	HandTile->SetActorRelativeRotation(FRotator(0.f, 0.f, 90.f));
 	TilePlacement = Placement;
 	TileInteractionElapsed = 0.f;
 	bTileReleased = false;
 	CharacterMesh->PlayAnimation(PlayAnimation, false);
+	IdleResumeTime = GetWorld()->GetTimeSeconds() + PlayAnimation->GetPlayLength();
 	TriggerReaction(EDominoCharacterReaction::Play, 0.9f);
 	return true;
 }
@@ -180,7 +234,7 @@ void ADominoCharacterPresentation::UpdateTileInteraction(float DeltaTime)
 {
 	if (!HandTile) return;
 	TileInteractionElapsed += DeltaTime;
-	if (TileInteractionElapsed >= 0.42f && !bTileReleased)
+	if (TileInteractionElapsed >= DominoPresentationTiming::TileRelease && !bTileReleased)
 	{
 		TileRelease = HandTile->GetActorTransform();
 		HandTile->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
@@ -188,7 +242,7 @@ void ADominoCharacterPresentation::UpdateTileInteraction(float DeltaTime)
 	}
 	if (bTileReleased)
 	{
-		const float Alpha = FMath::Clamp((TileInteractionElapsed - 0.42f) / 0.23f, 0.f, 1.f);
+		const float Alpha = FMath::Clamp((TileInteractionElapsed - DominoPresentationTiming::TileRelease) / (DominoPresentationTiming::TileLanding - DominoPresentationTiming::TileRelease), 0.f, 1.f);
 		FTransform Placement;
 		Placement.Blend(TileRelease, TilePlacement, Alpha);
 		Placement.AddToTranslation(FVector(0, 0, FMath::Sin(Alpha * PI) * 3.f));
@@ -272,6 +326,18 @@ void ADominoCharacterPresentation::TriggerPassReaction()
 	TriggerReaction(EDominoCharacterReaction::Pass, 0.7f);
 }
 
+void ADominoCharacterPresentation::TriggerShuffleReaction()
+{
+	if (!CharacterMesh || !GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2"))) return;
+	if (HandTile) { HandTile->Destroy(); HandTile = nullptr; }
+	if (auto* Animation = LoadObject<UAnimSequence>(nullptr,
+		TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_Shuffle.A_V2_Shuffle")))
+	{
+		CharacterMesh->PlayAnimation(Animation, false);
+		IdleResumeTime = GetWorld()->GetTimeSeconds() + Animation->GetPlayLength();
+	}
+}
+
 void ADominoCharacterPresentation::TriggerResultReaction(bool bWon)
 {
 	TriggerReaction(bWon ? EDominoCharacterReaction::Win : EDominoCharacterReaction::Loss, 1.25f);
@@ -282,6 +348,11 @@ void ADominoCharacterPresentation::UpdateV2Motion(float DeltaTime)
 	if (!CharacterMesh || !CharacterMesh->IsVisible() || IsHidden()) return;
 
 	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	if (IdleResumeTime >= 0.f && Time >= IdleResumeTime)
+	{
+		IdleResumeTime = -1.f;
+		StartIdentityIdle();
+	}
 	const float Breath = FMath::Sin(Time * BreathSpeed * 1.55f + IdlePhase);
 	// A slow gated sine gives a brief glance rather than a constant scan.
 	const float GlanceGate = FMath::Pow(FMath::Max(0.f, FMath::Sin(Time * (0.21f + 0.015f * AssignedSeatIndex) + IdlePhase)), 8.f);
@@ -289,6 +360,13 @@ void ADominoCharacterPresentation::UpdateV2Motion(float DeltaTime)
 	float Yaw = FMath::Sin(Time * 0.33f + IdlePhase) * GlanceGate * 2.1f;
 	float Forward = Breath * 0.32f;
 	float Up = Breath * 0.45f;
+	const bool bAuthoredIdle = HasAuthoredIdentity() && IdleAnimation;
+	if (bAuthoredIdle)
+	{
+		// Breathing and glances now come from small spine/head bone motions.
+		// Keep the pelvis anchored instead of lifting the entire person off a chair.
+		Pitch = Yaw = Forward = Up = 0.f;
+	}
 
 	if (CurrentReaction != EDominoCharacterReaction::None)
 	{
@@ -305,6 +383,19 @@ void ADominoCharacterPresentation::UpdateV2Motion(float DeltaTime)
 		default: break;
 		}
 		if (ReactionElapsed >= ReactionDuration) CurrentReaction = EDominoCharacterReaction::None;
+	}
+	if (bAuthoredIdle)
+	{
+		// Restrain presentation reactions. Rotate about the pelvis to retain its
+		// chair contact, with no whole-body forward/up translation.
+		Pitch *= 0.22f;
+		Yaw *= 0.28f;
+		const FRotator Rotation(Pitch, -90.f + Yaw, 0.f);
+		const FVector PelvisPivot(0.f, 0.f, 98.f);
+		const FVector PivotCompensation = FRotator(0.f, -90.f, 0.f).RotateVector(PelvisPivot) - Rotation.RotateVector(PelvisPivot);
+		CharacterMesh->SetRelativeLocation(FVector(0.f, 0.f, -98.f) + PivotCompensation);
+		CharacterMesh->SetRelativeRotation(Rotation);
+		return;
 	}
 
 	// Root-relative movement keeps the chair anchor and actor seating transform
@@ -336,9 +427,44 @@ void ADominoCharacterPresentation::UpdatePupilFallbacks()
 	}
 }
 
+void ADominoCharacterPresentation::SetOwnerShuffleArmsOnly()
+{
+	bOwnerShuffleArmsOnly = true;
+	ApplyRoleStyle();
+}
+
 void ADominoCharacterPresentation::ApplyRoleStyle()
 {
 	if (!CharacterMesh || !CharacterMesh->GetSkeletalMeshAsset()) return;
+	const bool bV2 = GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2"));
+	if (bV2 && Role != EDominoCharacterRole::Invalid)
+	{
+		// All three visible opponents have different geometry and facial detail.
+		// Selection is presentation-relative, retaining three distinct identities
+		// for every local seat without adding replicated/gameplay state.
+		const TCHAR* Identity = Role == EDominoCharacterRole::Right ? TEXT("Elder")
+			: Role == EDominoCharacterRole::Across ? TEXT("Mature") : TEXT("Young");
+		const FString MeshPath = bOwnerShuffleArmsOnly
+			? TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_Ref_ShuffleArms.SK_Ref_ShuffleArms")
+			: FString::Printf(TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_%s.SK_V2_Seated_%s"), Identity, Identity);
+		if (USkeletalMesh* Variant = LoadObject<USkeletalMesh>(nullptr, *MeshPath))
+		{
+			if (CharacterMesh->GetSkeletalMeshAsset() != Variant)
+			{
+				CharacterMesh->SetSkeletalMesh(Variant);
+				CharacterMesh->EmptyOverrideMaterials();
+				CharacterMaterials.Reset();
+				for (int32 Index = 0; Index < CharacterMesh->GetNumMaterials(); ++Index)
+					CharacterMaterials.Add(CharacterMesh->CreateAndSetMaterialInstanceDynamic(Index));
+				LeftPupilFallback->SetVisibility(false);
+				RightPupilFallback->SetVisibility(false);
+				const FString IdlePath = FString::Printf(TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_Idle_%s.A_V2_Idle_%s"), Identity, Identity);
+				IdleAnimation = LoadObject<UAnimSequence>(nullptr, *IdlePath);
+				IdleResumeTime = -1.f;
+				StartIdentityIdle();
+			}
+		}
+	}
 
 	FLinearColor Skin(0.46f, 0.24f, 0.14f);
 	FLinearColor Hair(0.018f, 0.012f, 0.009f);
@@ -368,7 +494,29 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 	default:
 		break;
 	}
-	if (bActiveTurn) Upper *= 1.18f;
+	// A turn is communicated by posture and HUD, without making clothes flash.
+	const bool bDetailed = CharacterMesh->GetSkeletalMeshAsset()->GetFName() == TEXT("SK_V2_Seated_Detailed");
+	if (bDetailed)
+	{
+		Skin = Role == EDominoCharacterRole::Across ? FLinearColor(0.92f, 0.88f, 0.83f)
+			: Role == EDominoCharacterRole::Right ? FLinearColor(1.f, 0.93f, 0.86f) : FLinearColor(1.f, 0.98f, 0.94f);
+		Hair = Role == EDominoCharacterRole::Right ? FLinearColor(0.7f, 0.48f, 0.3f) : FLinearColor(0.35f, 0.3f, 0.26f);
+	}
+	const bool bIdentity = HasAuthoredIdentity();
+	if (bIdentity)
+	{
+		Skin = Role == EDominoCharacterRole::Across ? FLinearColor(.93f, .90f, .86f)
+			: Role == EDominoCharacterRole::Right ? FLinearColor(.97f, .96f, .92f) : FLinearColor(.95f, .96f, .95f);
+		Hair = Role == EDominoCharacterRole::Right ? FLinearColor(.88f, .88f, .83f)
+			: Role == EDominoCharacterRole::Across ? FLinearColor(.055f, .047f, .038f) : FLinearColor(.035f, .024f, .016f);
+		Upper = Role == EDominoCharacterRole::Right ? FLinearColor(.47f, .53f, .46f)
+			: Role == EDominoCharacterRole::Across ? FLinearColor(.69f, .65f, .53f) : FLinearColor(.17f, .31f, .34f);
+		Lower = Role == EDominoCharacterRole::Right ? FLinearColor(.058f, .062f, .052f)
+			: Role == EDominoCharacterRole::Across ? FLinearColor(.045f, .045f, .043f) : FLinearColor(.035f, .055f, .07f);
+		// Mesh silhouettes carry identity. Keep all chair/foot anchors at the
+		// authored scale rather than enlarging the entire body per role.
+		Scale = 1.f;
+	}
 	CharacterMesh->SetRelativeScale3D(FVector(Scale));
 	// Actor yaw is calculated from the seat to BoardFocusAnchor. The imported
 	// mesh needs only this one +Y-to-+X axis correction; per-role yaw tweaks
@@ -384,14 +532,39 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 			}
 		}
 	}
-	if (CharacterMaterials.IsValidIndex(0) && CharacterMaterials[0]) CharacterMaterials[0]->SetVectorParameterValue(TEXT("Color"), Skin);
-	if (CharacterMaterials.IsValidIndex(1) && CharacterMaterials[1]) CharacterMaterials[1]->SetVectorParameterValue(TEXT("Color"), Hair);
-	if (CharacterMaterials.IsValidIndex(2) && CharacterMaterials[2]) CharacterMaterials[2]->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.72f, 0.72f, 0.66f));
-	if (CharacterMaterials.IsValidIndex(3) && CharacterMaterials[3]) CharacterMaterials[3]->SetVectorParameterValue(TEXT("Color"), Lower);
-	if (CharacterMaterials.IsValidIndex(4) && CharacterMaterials[4]) CharacterMaterials[4]->SetVectorParameterValue(TEXT("Color"), Upper);
+	// FBX reimports can reorder slots. Their authored names remain stable.
+	auto TintSlot = [&](const TCHAR* Name, const FLinearColor& Color)
+	{
+		const int32 Index = CharacterMesh->GetMaterialIndex(FName(Name));
+		if (CharacterMaterials.IsValidIndex(Index) && CharacterMaterials[Index])
+			CharacterMaterials[Index]->SetVectorParameterValue(TEXT("Color"), Color);
+	};
+	TintSlot(TEXT("M_Stage5_Skin"), Skin);
+	TintSlot(TEXT("M_Stage5_Hair"), Hair);
+	TintSlot(TEXT("M_Stage5_Eyes"), bDetailed || bIdentity ? FLinearColor(.88f, .88f, .82f) : FLinearColor(0.72f, 0.72f, 0.66f));
+	TintSlot(TEXT("M_Stage5_Lower"), Lower);
+	TintSlot(TEXT("M_Stage5_Upper"), Upper);
+}
+
+bool ADominoCharacterPresentation::HasAuthoredIdentity() const
+{
+	if (!CharacterMesh || !CharacterMesh->GetSkeletalMeshAsset()) return false;
+	const FName Name = CharacterMesh->GetSkeletalMeshAsset()->GetFName();
+	return Name == TEXT("SK_V2_Seated_Elder") || Name == TEXT("SK_V2_Seated_Mature") || Name == TEXT("SK_V2_Seated_Young")
+		|| Name == TEXT("SK_Ref_ShuffleArms");
+}
+
+void ADominoCharacterPresentation::StartIdentityIdle()
+{
+	if (!CharacterMesh || !IdleAnimation || !GetWorld()) return;
+	CharacterMesh->PlayAnimation(IdleAnimation, true);
+	// Each seat has a different clip length and a stable nonzero phase.
+	CharacterMesh->SetPosition(FMath::Fmod(IdlePhase, IdleAnimation->GetPlayLength()), false);
 }
 
 void ADominoCharacterPresentation::SetPresentationHidden(bool bInHidden)
 {
 	SetActorHiddenInGame(bInHidden);
+	// The owner-only mesh evaluates offscreen while mixing, then stops completely.
+	if (bOwnerShuffleArmsOnly && CharacterMesh) CharacterMesh->SetComponentTickEnabled(!bInHidden);
 }

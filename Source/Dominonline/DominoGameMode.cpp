@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoGameMode.h"
+#include "DominoPresentationTiming.h"
 
 #include "DominoDealer.h"
 #include "DominoFirstResponseRules.h"
@@ -125,6 +126,7 @@ FDominoGameFlowResult ADominoGameMode::StartDominoMatch(
 		return MakeFailure(EDominoGameFlowFailure::TurnInitializationFailed);
 	}
 
+	GetWorld()->GetTimerManager().ClearTimer(HandPresentationTimer);
 	MatchState = MoveTemp(NewMatchState);
 	SetScoreState.Reset();
 	TieCarryState.Reset();
@@ -836,6 +838,22 @@ FDominoGameFlowResult ADominoGameMode::CompleteResolvedHand(
 	const FDominoHandOutcome& Outcome,
 	int32 ActingPlayerIndex)
 {
+	// Publish the completed public hand before presentation yields to the next deal.
+	// Existing scoring, next-starter and deal rules still run on the server.
+	if (ADominoGameState* Public = ResolvePublicGameState())
+	{
+		auto& Result = Public->LastHandResult;
+		++Result.Serial;
+		Result.WinningTeam = Outcome.WinningTeam.IsSet() ? static_cast<int32>(Outcome.WinningTeam.GetValue()) : INDEX_NONE;
+		Result.Points = Outcome.FinalAwardedPoints;
+		Result.PresentationStartTime = GetWorld()->GetTimeSeconds();
+		Result.FinalBoard.Reset();
+		Result.RemainingCounts.Reset();
+		for (const auto& Hand : ServerHands) Result.RemainingCounts.Add(Hand.Num());
+		for (const FDominoBoardTile& Tile : Board.GetPlayedTiles())
+			Result.FinalBoard.Add({Tile.PhysicalTile.Left, Tile.PhysicalTile.Right,
+				Tile.OrientedLeft, Tile.OrientedRight, Tile.PlacementSequence, Tile.PlacementSide});
+	}
 	GameplayPhase = EDominoGameplayPhase::ResolvingHand;
 	if (SetScoreState.IsSetComplete())
 	{
@@ -849,7 +867,7 @@ FDominoGameFlowResult ADominoGameMode::CompleteResolvedHand(
 		return MakeFailure(EDominoGameFlowFailure::MalformedAuthoritativeState);
 	}
 	HandStartState.PrepareNextHand(NextStartingPlayer);
-	return StartHand();
+	return ContinueAfterHandPresentation(EHandContinuation::NextHand);
 }
 
 FDominoGameFlowResult ADominoGameMode::CompletePhysicalSet()
@@ -879,9 +897,9 @@ FDominoGameFlowResult ADominoGameMode::CompletePhysicalSet()
 	HandStartState.PrepareNewSet();
 	if (FDominoExtensionVoteRules::CanOfferExtension(MatchState))
 	{
-		return BeginExtensionVote();
+		return ContinueAfterHandPresentation(EHandContinuation::ExtensionVote);
 	}
-	return StartPreparedNextSet();
+	return ContinueAfterHandPresentation(EHandContinuation::NextSet);
 }
 
 FDominoGameFlowResult ADominoGameMode::FinalizeExtensionVoteIfResolved()
@@ -1379,4 +1397,40 @@ void ADominoGameMode::ExecuteBotAction()
 void ADominoGameMode::HandleVoteTimeoutTimer()
 {
 	ResolveExtensionVoteTimeout();
+}
+
+void ADominoGameMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+	GetWorld()->GetTimerManager().ClearTimer(HandPresentationTimer);
+	ClearAllTimers();
+	Super::EndPlay(Reason);
+}
+
+FDominoGameFlowResult ADominoGameMode::ContinueAfterHandPresentation(EHandContinuation Continuation)
+{
+	PendingHandContinuation = Continuation;
+	if (!GetWorld()->GetMapName().Contains(TEXT("CafeGameplay_V2")))
+	{
+		if (Continuation == EHandContinuation::NextSet) return StartPreparedNextSet();
+		if (Continuation == EHandContinuation::ExtensionVote) return BeginExtensionVote();
+		return StartHand();
+	}
+	ClearAllTimers();
+	RefreshPublicGameState();
+	const auto* Public = ResolvePublicGameState();
+	const float Started = Public ? Public->LastHandResult.PresentationStartTime : GetWorld()->GetTimeSeconds();
+	const float Remaining = FMath::Max(.01f, Started + DominoPresentationTiming::Transition + .08f - GetWorld()->GetTimeSeconds());
+	GetWorld()->GetTimerManager().SetTimer(HandPresentationTimer,this,&ADominoGameMode::FinishHandPresentation,Remaining,false);
+	UE_LOG(LogTemp,Display,TEXT("V2_HAND_HOLD Serial=%d FinalTiles=%d DealAfter=%.2f"),Public?Public->LastHandResult.Serial:0,Board.GetPlayedTileCount(),Remaining);
+	return MakeSuccess();
+}
+
+void ADominoGameMode::FinishHandPresentation()
+{
+	if (!HasAuthority() || (GameplayPhase != EDominoGameplayPhase::ResolvingHand && GameplayPhase != EDominoGameplayPhase::SetComplete)) return;
+	FDominoGameFlowResult Result;
+	if (PendingHandContinuation == EHandContinuation::NextSet) Result = StartPreparedNextSet();
+	else if (PendingHandContinuation == EHandContinuation::ExtensionVote) Result = BeginExtensionVote();
+	else Result = StartHand();
+	UE_LOG(LogTemp,Display,TEXT("V2_HAND_CONTINUE Success=%d Phase=%d Tiles=%d"),Result.IsSuccess(),static_cast<int32>(GameplayPhase),Board.GetPlayedTileCount());
 }

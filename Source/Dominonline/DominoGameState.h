@@ -61,6 +61,20 @@ struct FDominoPublicBoardTile
 	}
 };
 
+/** Completed-hand projection, retained across immediate authoritative redeals. No private tiles. */
+USTRUCT(BlueprintType)
+struct FDominoPublicHandResult
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly) int32 Serial = 0;
+	UPROPERTY(BlueprintReadOnly) int32 WinningTeam = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly) int32 Points = 0;
+	/** Shared server clock; clients catch up to the result/shuffle transition. */
+	UPROPERTY(BlueprintReadOnly) float PresentationStartTime = 0.f;
+	UPROPERTY(BlueprintReadOnly) TArray<FDominoPublicBoardTile> FinalBoard;
+	UPROPERTY(BlueprintReadOnly) TArray<int32> RemainingCounts;
+};
+
 /** Replicated public projection of the server-authoritative domino flow. */
 UCLASS()
 class DOMINONLINE_API ADominoGameState : public AGameStateBase
@@ -69,6 +83,8 @@ class DOMINONLINE_API ADominoGameState : public AGameStateBase
 
 public:
 	ADominoGameState();
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Domino|Presentation")
+	FDominoPublicHandResult LastHandResult;
 
 	virtual void GetLifetimeReplicatedProps(
 		TArray<FLifetimeProperty>& OutLifetimeProps) const override;

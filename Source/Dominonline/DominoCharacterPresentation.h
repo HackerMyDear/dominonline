@@ -27,12 +27,14 @@ enum class EDominoCharacterReaction : uint8
 	Loss
 };
 
-/** Lightweight presentation-only seated character placeholder. */
+/** Seated character presentation driven by public game state. */
 UCLASS()
 class DOMINONLINE_API ADominoCharacterPresentation : public AActor
 {
 	GENERATED_BODY()
 public:
+	void SetPublicHandCount(int32 Count);
+	void SetTableViewPresentation(bool bTableView);
 	ADominoCharacterPresentation();
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
@@ -46,9 +48,13 @@ public:
 	bool TriggerConfirmedTilePlay(int32 LeftPip, int32 RightPip, const FTransform& Placement);
 	bool IsPresentingTile() const { return HandTile != nullptr; }
 	void TriggerPassReaction();
+	void TriggerShuffleReaction();
+	void SetOwnerShuffleArmsOnly();
 	void TriggerResultReaction(bool bWon);
 
+	UFUNCTION(BlueprintPure, Category = "Domino|Presentation")
 	EDominoCharacterRole GetRole() const { return Role; }
+	UFUNCTION(BlueprintPure, Category = "Domino|Presentation")
 	int32 GetAssignedSeatIndex() const { return AssignedSeatIndex; }
 	bool IsBot() const { return bBotControlled; }
 	bool IsActiveTurn() const { return bActiveTurn; }
@@ -57,6 +63,7 @@ public:
 	float GetIdlePhase() const { return IdlePhase; }
 
 protected:
+	bool bOwnerShuffleArmsOnly = false;
 	UPROPERTY(VisibleAnywhere, Category = "Domino|Presentation")
 	TObjectPtr<class USceneComponent> Root;
 
@@ -79,6 +86,9 @@ protected:
 	TObjectPtr<class UStaticMeshComponent> RightPupilFallback;
 
 private:
+	UPROPERTY()
+	TObjectPtr<class UInstancedStaticMeshComponent> PublicTileBacks;
+	int32 LastPublicHandCount = INDEX_NONE;
 	EDominoCharacterRole Role = EDominoCharacterRole::Invalid;
 	int32 AssignedSeatIndex = INDEX_NONE;
 	bool bBotControlled = false;
@@ -99,6 +109,11 @@ private:
 	TArray<TObjectPtr<class UMaterialInstanceDynamic>> CharacterMaterials;
 	UPROPERTY()
 	TObjectPtr<class UAnimSequence> PlayAnimation;
+	UPROPERTY()
+	TObjectPtr<class UAnimSequence> IdleAnimation;
+	float IdleResumeTime = -1.f;
+	bool HasAuthoredIdentity() const;
+	void StartIdentityIdle();
 	UPROPERTY(Transient)
 	TObjectPtr<class ADominoTileActor> HandTile;
 	FTransform TilePlacement;

@@ -6,6 +6,9 @@
 #include "DominoExtensionVoteRules.h"
 #include "DominoPlayerController.h"
 #include "DominoPlayerState.h"
+#include "DominoPresentationStyle.h"
+#include "DominoTileFaceWidget.h"
+#include "DominoPresentationAudio.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
@@ -99,6 +102,26 @@ void UDominoPrototypeTileButton::Configure(
 	LabelWidget->SetText(Label);
 	LabelWidget->SetColorAndOpacity(FSlateColor(FLinearColor(0.05f, 0.05f, 0.05f, 1.0f)));
 	SetContent(LabelWidget);
+	if (InOwnerWidget && InOwnerWidget->GetWorld() && InOwnerWidget->GetWorld()->GetMapName().Contains(TEXT("V2")))
+	{
+		const TArray<FDominoTile>& Hand = InOwnerWidget->GetDisplayedPrivateHand();
+		if (Hand.IsValidIndex(InHandIndex))
+		{
+			DominoPresentationStyle::Button(this);
+			FButtonStyle TileStyle = GetStyle();
+			TileStyle.SetNormalPadding(FMargin(6.f, 2.f));
+			TileStyle.SetPressedPadding(FMargin(6.f, 3.f, 6.f, 1.f));
+			TileStyle.SetNormal(FSlateRoundedBoxBrush(FLinearColor::Transparent, 7.f));
+			TileStyle.SetHovered(FSlateRoundedBoxBrush(DominoPresentationStyle::Green.CopyWithNewOpacity(0.6f), 7.f,
+				DominoPresentationStyle::Brass.CopyWithNewOpacity(0.5f), 1.f));
+			TileStyle.SetPressed(FSlateRoundedBoxBrush(DominoPresentationStyle::Ink, 7.f));
+			SetStyle(TileStyle);
+			SetRenderTranslation(FVector2D(0.f, bSelected ? -7.f : 0.f));
+			UDominoTileFaceWidget* Face = NewObject<UDominoTileFaceWidget>(this);
+			Face->Configure(Hand[InHandIndex].Left, Hand[InHandIndex].Right, bSelected);
+			SetContent(Face);
+		}
+	}
 }
 
 void UDominoPrototypeTileButton::HandleClicked()
@@ -157,6 +180,8 @@ void UDominoPrototypeHUDWidget::NativeTick(
 
 void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 {
+	const int32 PreviousSelection = SelectedHandIndex;
+	const bool bPreviouslyEnabled = bGameplayInputEnabled;
 	if (OwningDominoController && WidgetTree && GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2")))
 	{
 		if (UTextBlock* ViewLabel = Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("DominonlineSubBrand"))))
@@ -171,7 +196,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		{
 			Label->SetText(FText::FromString(
 				OwningDominoController->GetViewMode() == EDominoViewMode::ClassicTable
-					? TEXT("Seated View") : TEXT("Table View")));
+					? (bCafeLayout ? TEXT("Seated") : TEXT("Seated View")) : (bCafeLayout ? TEXT("Table") : TEXT("Table View"))));
 		}
 	}
 	// ---- Resolve live pointers ----
@@ -193,6 +218,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		if (FeedbackRevision != ObservedFeedbackRevision)
 		{
 			ObservedFeedbackRevision = FeedbackRevision;
+			if (!OwningDominoController->WasLatestActionSuccessful()) bPlacementRequestPending = false;
 			SetFeedbackText(
 				OwningDominoController->GetLatestActionFeedback(),
 				OwningDominoController->WasLatestActionSuccessful());
@@ -207,6 +233,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 	if (bHandChanged)
 	{
 		DisplayedPrivateHand = NewPrivateHand;
+		bPlacementRequestPending = false;
 		SelectedHandIndex = INDEX_NONE;
 	}
 
@@ -234,8 +261,12 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 			|| DominoGameState->GameplayPhase == EDominoGameplayPhase::TurnInProgress;
 
 		bGameplayInputEnabled = bInputPhase
+			&& (!OwningDominoController || !OwningDominoController->IsGameplayPresentationBusy())
 			&& LocalSeat >= 0 && LocalSeat < 4
-			&& LocalSeat == DominoGameState->CurrentPlayerIndex;
+			&& LocalSeat == DominoGameState->CurrentPlayerIndex
+			&& !bPlacementRequestPending;
+		if (bCafeLayout && ((bPreviouslyEnabled && !bGameplayInputEnabled) || !bInputPhase
+			|| (OwningDominoController && OwningDominoController->IsGameplayPresentationBusy()))) SelectedHandIndex = INDEX_NONE;
 
 		bLocalPlayerTurn = bGameplayInputEnabled;
 
@@ -650,10 +681,11 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		}
 	}
 
-	if (bHandChanged && HandButtonBox)
+	if ((bHandChanged || PreviousSelection != SelectedHandIndex) && HandButtonBox)
 	{
 		RebuildHandButtons();
 	}
+	if (bCafeLayout) UpdateCafePresentation();
 }
 
 // ---------------------------------------------------------------------------
@@ -731,7 +763,7 @@ void UDominoPrototypeHUDWidget::RebuildHandButtons()
 			HandButtonBox->AddChildToHorizontalBox(TileButton);
 		if (TileSlot)
 		{
-			TileSlot->SetPadding(FMargin(4.0f, 2.0f));
+			TileSlot->SetPadding(bCafeLayout ? FMargin(4.f, 9.f, 4.f, 0.f) : FMargin(4.f, 2.f));
 		}
 	}
 }
@@ -742,7 +774,8 @@ void UDominoPrototypeHUDWidget::RebuildHandButtons()
 
 void UDominoPrototypeHUDWidget::BuildWidgetTree()
 {
-	BuildClassicWidgetTree();
+	if (GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2"))) BuildCafeWidgetTree();
+	else BuildClassicWidgetTree();
 }
 
 void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
@@ -980,6 +1013,7 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 
 bool UDominoPrototypeHUDWidget::TrySelectHandIndex(int32 HandIndex)
 {
+	if (bCafeLayout && bPlacementRequestPending) return false;
 	if (!DisplayedPrivateHand.IsValidIndex(HandIndex))
 	{
 		SelectedHandIndex = INDEX_NONE;
@@ -992,10 +1026,11 @@ bool UDominoPrototypeHUDWidget::TrySelectHandIndex(int32 HandIndex)
 		return false;
 	}
 
-	SelectedHandIndex = HandIndex;
+	SelectedHandIndex = bCafeLayout && SelectedHandIndex == HandIndex ? INDEX_NONE : HandIndex;
+	if (bCafeLayout) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::TileSelect);
 	// Recompute legal directions for the newly selected tile.
 	RefreshFromReplicatedState();
-	SetFeedbackText(FString::Printf(TEXT("Selected tile %d"), HandIndex));
+	SetFeedbackText(bCafeLayout ? FString() : FString::Printf(TEXT("Selected tile %d"), HandIndex), bCafeLayout);
 	if (HandButtonBox)
 	{
 		RebuildHandButtons();
@@ -1098,6 +1133,9 @@ void UDominoPrototypeHUDWidget::SetFeedbackText(
 	FeedbackText = bSuccess
 		? FString::Printf(TEXT("OK: %s"), *Message)
 		: Message;
+	bFeedbackWasSuccessful = bSuccess;
+	FeedbackUntil = GetWorld() ? GetWorld()->GetTimeSeconds() + 2.5f : 0.f;
+	if (bCafeLayout && !bSuccess) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::InvalidAction);
 	if (FeedbackTextBlock)
 	{
 		FeedbackTextBlock->SetText(FText::FromString(FeedbackText));
@@ -1282,8 +1320,15 @@ bool UDominoPrototypeHUDWidget::RoutePlay(bool bLeftSide)
 	LastRoutedAction = bLeftSide
 		? EDominoPrototypeHUDAction::PlayLeft
 		: EDominoPrototypeHUDAction::PlayRight;
+	const int32 RequestedIndex = SelectedHandIndex;
+	if (bCafeLayout)
+	{
+		bPlacementRequestPending = true;
+		SelectedHandIndex = INDEX_NONE;
+		RefreshFromReplicatedState();
+	}
 	OwningDominoController->RequestPlayTileFromHUD(
-		SelectedHandIndex,
+		RequestedIndex,
 		static_cast<int32>(bLeftSide
 			? EDominoBoardSide::Left
 			: EDominoBoardSide::Right));
@@ -1296,11 +1341,13 @@ bool UDominoPrototypeHUDWidget::RoutePlay(bool bLeftSide)
 
 void UDominoPrototypeHUDWidget::HandlePlayLeftClicked()
 {
+	if (bCafeLayout) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
 	RequestPlayLeft();
 }
 
 void UDominoPrototypeHUDWidget::HandlePlayRightClicked()
 {
+	if (bCafeLayout) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
 	RequestPlayRight();
 }
 
@@ -1311,25 +1358,30 @@ void UDominoPrototypeHUDWidget::HandlePassClicked()
 
 void UDominoPrototypeHUDWidget::HandleVoteYesClicked()
 {
+	if (bCafeLayout) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
 	RequestVoteYes();
 }
 
 void UDominoPrototypeHUDWidget::HandleVoteNoClicked()
 {
+	if (bCafeLayout) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
 	RequestVoteNo();
 }
 
 void UDominoPrototypeHUDWidget::HandleStartMatchClicked()
 {
+	if (bCafeLayout) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
 	RequestStartMatch();
 }
 
 void UDominoPrototypeHUDWidget::HandleVsComputerClicked()
 {
+	if (bCafeLayout) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
 	RequestVsComputer();
 }
 
 void UDominoPrototypeHUDWidget::HandleViewModeClicked()
 {
+	if (bCafeLayout) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
 	RequestToggleView();
 }

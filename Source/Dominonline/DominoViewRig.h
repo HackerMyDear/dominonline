@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Camera/CameraTypes.h"
 #include "DominoViewRig.generated.h"
 
 class UCameraComponent;
@@ -25,6 +26,8 @@ public:
 	ADominoViewRig();
 
 	virtual void BeginPlay() override;
+	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
+	void SetFrontEndComposition(bool bFrontEnd);
 
 	void ApplyViewMode(EDominoViewMode Mode);
 	EDominoViewMode GetViewMode() const { return ViewMode; }
@@ -71,6 +74,10 @@ public:
 	TObjectPtr<USceneComponent> RightOpponentAnchor;
 
 private:
+	FMinimalViewInfo LastCameraView;
+	FMinimalViewInfo BlendStartView;
+	bool bHasCameraView = false;
+	float CameraBlendStart = -1.f;
 	UPROPERTY(Transient)
 	EDominoViewMode ViewMode = EDominoViewMode::ClassicTable;
 

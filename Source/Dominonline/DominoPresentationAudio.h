@@ -1,0 +1,108 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Tickable.h"
+#include "DominoPresentationAudio.generated.h"
+
+class UAudioComponent;
+class USoundBase;
+class ADominoGameState;
+
+UENUM(BlueprintType)
+enum class EDominoPresentationCue : uint8
+{
+    UIClick,
+    TileSelect,
+    InvalidAction,
+    Pass,
+    DominoPlaced,
+    HandWin,
+    HandLoss,
+    ShuffleScrape,
+    ShuffleSettle
+};
+
+/** Local presentation preferences and short sound ownership. No gameplay or replicated state. */
+UCLASS(Config=GameUserSettings)
+class DOMINONLINE_API UDominoPresentationAudioState : public UGameInstanceSubsystem, public FTickableGameObject
+{
+    GENERATED_BODY()
+public:
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    virtual void Deinitialize() override;
+    virtual void Tick(float DeltaTime) override;
+    virtual bool IsTickable() const override { return bInitialized && !IsTemplate(); }
+    virtual TStatId GetStatId() const override;
+    virtual UWorld* GetTickableGameObjectWorld() const override { return GetWorld(); }
+
+private:
+    friend class UDominoPresentationAudio;
+    UPROPERTY(Config) bool bSoundEnabled = true;
+    UPROPERTY(Config) float MasterVolume = 0.8f;
+    UPROPERTY(Config) float UIVolume = 0.32f;
+    UPROPERTY(Config) float EffectsVolume = 0.7f;
+    UPROPERTY(Config) float AmbienceVolume = 0.12f;
+    UPROPERTY() TMap<FName, TObjectPtr<USoundBase>> LoadedSounds;
+    UPROPERTY() TObjectPtr<USoundBase> AmbienceAsset;
+    UPROPERTY() TObjectPtr<UAudioComponent> AmbienceComponent;
+    TArray<TWeakObjectPtr<UAudioComponent>> ActiveCues;
+    TMap<EDominoPresentationCue, double> LastCueTimes;
+    TWeakObjectPtr<UWorld> LastCueWorld;
+    int32 PlacementVariant = 0;
+    bool bInitialized = false;
+    float ObservationAccumulator = 0.f;
+    TWeakObjectPtr<ADominoGameState> LastObservedState;
+    int32 LastResultSerial = 0;
+    int32 LastPlayedCount = 0;
+    int32 LastScoreA = 0, LastScoreB = 0, LastWinsA = 0, LastWinsB = 0;
+    int32 LastPassSeat = INDEX_NONE;
+    float LastPassEndTime = 0.f;
+    bool bLastPassing = false;
+    bool bLastMatchComplete = false;
+    void SavePreferences();
+    void StopAll();
+    void UpdateActiveMix();
+};
+
+/** V2-only sound hooks. Play confirmed gameplay events, never speculative server requests. */
+UCLASS()
+class DOMINONLINE_API UDominoPresentationAudio : public UBlueprintFunctionLibrary
+{
+    GENERATED_BODY()
+public:
+    UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static void PlayCue(const UObject* WorldContextObject, EDominoPresentationCue Cue);
+
+    UFUNCTION(BlueprintPure, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static bool IsSoundEnabled(const UObject* WorldContextObject);
+    UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static void SetSoundEnabled(const UObject* WorldContextObject, bool bEnabled);
+
+    UFUNCTION(BlueprintPure, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static float GetMasterVolume(const UObject* WorldContextObject);
+    UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static void SetMasterVolume(const UObject* WorldContextObject, float Volume);
+    UFUNCTION(BlueprintPure, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static float GetUIVolume(const UObject* WorldContextObject);
+    UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static void SetUIVolume(const UObject* WorldContextObject, float Volume);
+    UFUNCTION(BlueprintPure, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static float GetEffectsVolume(const UObject* WorldContextObject);
+    UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static void SetEffectsVolume(const UObject* WorldContextObject, float Volume);
+    UFUNCTION(BlueprintPure, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static float GetAmbienceVolume(const UObject* WorldContextObject);
+    UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static void SetAmbienceVolume(const UObject* WorldContextObject, float Volume);
+
+    /** Optional authored/cleared ambience. No asset is fabricated or started by default. Null stops it. */
+    UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static void SetAmbience(const UObject* WorldContextObject, USoundBase* Sound);
+    UFUNCTION(BlueprintPure, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static bool HasAmbienceAsset(const UObject* WorldContextObject);
+
+private:
+    static UDominoPresentationAudioState* State(const UObject* WorldContextObject);
+};

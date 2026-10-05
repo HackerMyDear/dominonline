@@ -15,6 +15,7 @@ class UBorder;
 class UHorizontalBox;
 class UTextBlock;
 class UVerticalBox;
+class UDominoPlacementWidget;
 
 UENUM()
 enum class EDominoPrototypeHUDAction : uint8
@@ -204,6 +205,9 @@ private:
 	TObjectPtr<UButton> PlayRightButton;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UDominoPlacementWidget> PlacementTargets;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UButton> PassButton;
 
 	UPROPERTY(Transient)
@@ -214,6 +218,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> ViewModeButton;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SoundToggleText;
 
 	// --- Cached state ---
 
@@ -222,6 +228,7 @@ private:
 	int32 SelectedHandIndex = INDEX_NONE;
 	int32 ObservedFeedbackRevision = INDEX_NONE;
 	bool bGameplayInputEnabled = false;
+	bool bPlacementRequestPending = false;
 	bool bVotePanelVisible = false;
 	bool bLocalPlayerTurn = false;
 	bool bPlayLeftLegal = false;
@@ -244,6 +251,22 @@ private:
 
 	void BuildWidgetTree();
 	void BuildClassicWidgetTree();
+	void BuildCafeWidgetTree();
+	void UpdateCafePresentation();
+	void UpdateTablePlacementTargets();
+	bool bCafeLayout = false;
+	bool bHasScoreSnapshot = false;
+	int32 PreviousAScore = 0;
+	int32 PreviousBScore = 0;
+	float ResultUntil = 0.f;
+	float FeedbackUntil = 0.f;
+	bool bFeedbackWasSuccessful = false;
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> ResultBorder;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ResultText;
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> LookControls;
 	void RebuildHandButtons();
 	void UpdateLegalMoveLegality();
 	bool CanRouteGameplayAction();
@@ -273,4 +296,14 @@ private:
 
 	UFUNCTION()
 	void HandleViewModeClicked();
+	UFUNCTION()
+	void HandleLookLeftClicked();
+	UFUNCTION()
+	void HandleLookRightClicked();
+	UFUNCTION()
+	void HandleLookCenterClicked();
+	UFUNCTION()
+	void HandleMenuClicked();
+	UFUNCTION()
+	void HandleSoundToggleClicked();
 };

@@ -3,6 +3,8 @@
 #include "DominoMainMenuWidget.h"
 
 #include "DominoPlayerController.h"
+#include "DominoPresentationAudio.h"
+#include "DominoPresentationStyle.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -34,7 +36,11 @@ void UDominoMainMenuWidget::InitializeForPlayer(ADominoPlayerController* InContr
 
 TSharedRef<SWidget> UDominoMainMenuWidget::RebuildWidget()
 {
-	BuildWidgetTree();
+	if (WidgetTree && !WidgetTree->RootWidget)
+	{
+		if (GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2"))) BuildCafeWidgetTree();
+		else BuildWidgetTree();
+	}
 	return Super::RebuildWidget();
 }
 
@@ -163,6 +169,8 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 	if (PanelTitleText) PanelTitleText->SetText(FText::FromString(Title));
 	if (PanelBodyText) PanelBodyText->SetText(FText::FromString(Body));
 	if (PanelBorder) PanelBorder->SetVisibility(ESlateVisibility::Visible);
+	if (SoundControls) SoundControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	RefreshAudioControls();
 }
 
 void UDominoMainMenuWidget::ReturnToMainPanel()
@@ -175,31 +183,39 @@ void UDominoMainMenuWidget::ReturnToMainPanel()
 
 void UDominoMainMenuWidget::HandlePlayVsComputerClicked()
 {
+	PlayClick();
 	if (OwningDominoController) OwningDominoController->StartVsComputerFromMainMenu();
 }
 
 void UDominoMainMenuWidget::HandleHostClicked()
 {
-	ShowPanel(TEXT("HOST GAME"), TEXT("Online hosting is not connected yet.\n\nThis entry is reserved for the upcoming local/LAN session flow. No fake session is started."));
+	PlayClick();
+	ShowPanel(TEXT("PRIVATE ROOM"), TEXT("Private tables are coming soon.\n\nFor now, take a seat with three computer players."));
 }
 
 void UDominoMainMenuWidget::HandleJoinClicked()
 {
-	ShowPanel(TEXT("JOIN GAME"), TEXT("Session discovery is not connected yet.\n\nThe current playable path is PLAY VS COMPUTER. Online join will be added in the multiplayer stage."));
+	PlayClick();
+	ShowPanel(TEXT("ONLINE MATCH"), TEXT("Online tables are coming soon.\n\nPlay vs Computer is available now."));
 }
 
 void UDominoMainMenuWidget::HandleHowToPlayClicked()
 {
-	ShowPanel(TEXT("HOW TO PLAY"), TEXT("4 PLAYERS\nTeams are Seat 0 + 2 versus Seat 1 + 3.\n\nGOAL\nReach 101 points first.\n\nTURN RULES\nPlay a legal tile whenever one exists. Pass only when no legal move is available.\n\nSCORING\nCompleted hands score from the exposed pip total and the active hand outcome rules. Doubles and the opening rule are enforced by the game.\n\nPLAY VS COMPUTER\nStart a complete local match against three bots from the main menu."));
+	PlayClick();
+	ShowPanel(TEXT("HOW TO PLAY"), TEXT("YOUR TABLE\nFour players in two teams. The player across the table is your partner.\n\nYOUR TURN\nTap a tile in your hand, then tap a highlighted place on the table. Match an open pip. You must play when a legal move exists; otherwise your turn passes automatically. The required opening double is shown above the table.\n\nWINNING\nEmpty your hand, or win a blocked hand. Your team scores the opponents' remaining pips. Reach 101 points to win a set; win the target number of sets to win the match.\n\nVIEWS\nUse Table view for a clear board. Seated view lets you look around with the on-screen arrows."));
 }
 
 void UDominoMainMenuWidget::HandleSettingsClicked()
 {
-	ShowPanel(TEXT("SETTINGS"), TEXT("AUDIO\nMaster volume     100%\nMusic volume      100%\nSFX volume        100%\n\nVIEW PREFERENCE\nClassic Table is the safe default. Immersive Seated remains available in a match with the existing view toggle.\n\nSettings are presentation-only for this prototype and are not persisted yet."));
+	PlayClick();
+	ShowPanel(TEXT("SETTINGS"), bCafeLayout
+		? TEXT("SOUND\nSwitch sound on or off and adjust the overall volume below. Your choice stays with you when you return to the menu.\n\nVIEWS & CONTROLS\nTap a domino, then tap its highlighted place on the table. Table view keeps the board in focus; Seated view lets you look around. On desktop, V changes views, A / D look around and R returns to center.")
+		: TEXT("TABLE VIEW\nThe match opens in Classic Table view. Tap Seated view at the table for an eye-level view; use the arrows to look left, center and right.\n\nCONTROLS\nTap a domino, then tap Play left or Play right. On desktop, V switches views, A / D look around and R recenters.\n\nSOUND\nThe cafe soundscape and volume controls are coming soon."));
 }
 
 void UDominoMainMenuWidget::HandleExitClicked()
 {
+	PlayClick();
 	if (GIsEditor)
 	{
 		ShowPanel(TEXT("EXIT"), TEXT("Exit is disabled while running inside PIE.\n\nStop the PIE session from the editor toolbar. A packaged desktop build will close normally."));
@@ -210,5 +226,53 @@ void UDominoMainMenuWidget::HandleExitClicked()
 
 void UDominoMainMenuWidget::HandleBackClicked()
 {
+	PlayClick();
 	ReturnToMainPanel();
+}
+
+void UDominoMainMenuWidget::PlayClick()
+{
+	if (bCafeLayout) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
+}
+
+void UDominoMainMenuWidget::RefreshAudioControls()
+{
+	if (!bCafeLayout) return;
+	if (SoundToggleLabel) SoundToggleLabel->SetText(FText::FromString(UDominoPresentationAudio::IsSoundEnabled(this) ? TEXT("Sound on") : TEXT("Sound off")));
+	if (MasterVolumeLabel) MasterVolumeLabel->SetText(FText::FromString(FString::Printf(TEXT("Volume  %d%%"), FMath::RoundToInt(UDominoPresentationAudio::GetMasterVolume(this) * 100.f))));
+}
+
+void UDominoMainMenuWidget::HandleSoundToggleClicked()
+{
+	const bool bWasEnabled = UDominoPresentationAudio::IsSoundEnabled(this);
+	if (bWasEnabled) PlayClick();
+	UDominoPresentationAudio::SetSoundEnabled(this, !bWasEnabled);
+	if (!bWasEnabled) PlayClick();
+	RefreshAudioControls();
+}
+
+void UDominoMainMenuWidget::HandleVolumeDownClicked()
+{
+	UDominoPresentationAudio::SetMasterVolume(this, UDominoPresentationAudio::GetMasterVolume(this) - 0.1f);
+	PlayClick(); RefreshAudioControls();
+}
+
+void UDominoMainMenuWidget::HandleVolumeUpClicked()
+{
+	UDominoPresentationAudio::SetMasterVolume(this, UDominoPresentationAudio::GetMasterVolume(this) + 0.1f);
+	PlayClick(); RefreshAudioControls();
+}
+
+void UDominoMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (!bCafeLayout || EntranceTime >= 0.24f) return;
+	EntranceTime = FMath::Min(0.24f, EntranceTime + InDeltaTime);
+	const float Alpha = FMath::SmoothStep(0.f, 1.f, EntranceTime / 0.24f);
+	for (UBorder* Border : { CafeLogoBorder.Get(), CafeActionsBorder.Get() })
+	{
+		if (!Border) continue;
+		Border->SetRenderOpacity(Alpha);
+		Border->SetRenderTranslation(FVector2D(0.f, 6.f * (1.f - Alpha)));
+	}
 }

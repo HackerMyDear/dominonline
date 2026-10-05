@@ -1,4 +1,5 @@
 #include "DominoViewRig.h"
+#include "DominoTablePresentation.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
@@ -52,15 +53,17 @@ void ADominoViewRig::BeginPlay()
 	if (GetWorld()->GetMapName().Contains(TEXT("V2")))
 	{
 		bUsingV2TileAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/V2/Domino/SM_V2_DominoTile.SM_V2_DominoTile")) != nullptr;
-		ClassicCamera->SetRelativeLocation(FVector(-190.f, 0.f, 265.f));
-		ClassicCamera->SetRelativeRotation(FRotator(-42.f, 0.f, 0.f));
-		ClassicCamera->SetFieldOfView(76.f);
+		ClassicCamera->SetRelativeLocation(FVector(-118.f, 0.f, 240.f));
+		ClassicCamera->SetRelativeRotation(FRotator(-54.2f, 0.f, 0.f));
+		ClassicCamera->SetFieldOfView(68.f);
 
 		// Keep side heads inside the forward frame and the whole board readable
 		// during the restrained V2 left/right looks.
-		ImmersiveLookPivot->SetRelativeLocation(FVector(-150.f, 0.f, 140.f));
-		ImmersiveLookPivot->SetRelativeRotation(FRotator(-20.f, 0.f, 0.f));
-		ImmersiveCamera->SetFieldOfView(96.f);
+		// A slightly raised viewpoint separates the rows of distant pip marks.
+		// Keep the across-seat face below its HUD badge and all four felt edges visible.
+		ImmersiveLookPivot->SetRelativeLocation(FVector(-140.f, 0.f, 156.f));
+		ImmersiveLookPivot->SetRelativeRotation(FRotator(-23.f, 0.f, 0.f));
+		ImmersiveCamera->SetFieldOfView(86.f);
 		for (UCameraComponent* Camera : { ClassicCamera.Get(), ImmersiveCamera.Get() })
 		{
 			Camera->PostProcessSettings.bOverride_MotionBlurAmount = true;
@@ -69,24 +72,56 @@ void ADominoViewRig::BeginPlay()
 			Camera->PostProcessSettings.DepthOfFieldFocalDistance = 0.f;
 		}
 
-		ClassicHandAnchor->SetRelativeLocation(FVector(-48.f, 0.f, 76.f));
-		ImmersiveHandAnchor->SetRelativeLocation(FVector(-45.f, 0.f, 75.5f));
+		ClassicHandAnchor->SetRelativeLocation(FVector(-48.f, 0.f, 78.6f));
+		ImmersiveHandAnchor->SetRelativeLocation(FVector(-48.f, 0.f, 78.6f));
+		ClassicHandAnchor->SetRelativeRotation(FRotator(75.f, 0.f, 0.f));
+		ImmersiveHandAnchor->SetRelativeRotation(FRotator(75.f, 0.f, 0.f));
 
-		LocalSeatAnchor->SetRelativeLocation(FVector(-88.f, 0.f, 45.f));
+		LocalSeatAnchor->SetRelativeLocation(FVector(-DominoTablePresentation::SeatX, 0.f, 45.f));
 		// These are the centres of the V2 chair cushions. Keeping the actor root
 		// on the cushion fixes the pelvis/back contact and keeps both side seats
 		// readable in the limited immersive look range.
-		LeftOpponentAnchor->SetRelativeLocation(FVector(0.f, -88.f, 45.f));
-		AcrossOpponentAnchor->SetRelativeLocation(FVector(88.f, 0.f, 45.f));
-		RightOpponentAnchor->SetRelativeLocation(FVector(0.f, 88.f, 45.f));
+		LeftOpponentAnchor->SetRelativeLocation(FVector(0.f, -DominoTablePresentation::SeatY, 45.f));
+		AcrossOpponentAnchor->SetRelativeLocation(FVector(DominoTablePresentation::SeatX, 0.f, 45.f));
+		RightOpponentAnchor->SetRelativeLocation(FVector(0.f, DominoTablePresentation::SeatY, 45.f));
 	}
 }
 
 void ADominoViewRig::ApplyViewMode(EDominoViewMode Mode)
 {
+	if (ViewMode != Mode && bHasCameraView && GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2")))
+	{
+		BlendStartView = LastCameraView;
+		CameraBlendStart = GetWorld()->GetTimeSeconds();
+	}
 	ViewMode = Mode;
 	ClassicCamera->SetActive(Mode == EDominoViewMode::ClassicTable);
 	ImmersiveCamera->SetActive(Mode == EDominoViewMode::ImmersiveSeated);
+}
+
+void ADominoViewRig::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	if (CameraBlendStart >= 0.f)
+	{
+		const float Alpha = FMath::Clamp((GetWorld()->GetTimeSeconds() - CameraBlendStart) / 0.32f, 0.f, 1.f);
+		const float Smooth = Alpha * Alpha * (3.f - 2.f * Alpha);
+		OutResult.Location = FMath::Lerp(BlendStartView.Location, OutResult.Location, Smooth);
+		OutResult.Rotation = FQuat::Slerp(BlendStartView.Rotation.Quaternion(), OutResult.Rotation.Quaternion(), Smooth).Rotator();
+		OutResult.FOV = FMath::Lerp(BlendStartView.FOV, OutResult.FOV, Smooth);
+		if (Alpha >= 1.f) CameraBlendStart = -1.f;
+	}
+	LastCameraView = OutResult;
+	bHasCameraView = true;
+}
+
+void ADominoViewRig::SetFrontEndComposition(bool bFrontEnd)
+{
+	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2"))) return;
+	if (bHasCameraView) { BlendStartView = LastCameraView; CameraBlendStart = GetWorld()->GetTimeSeconds(); }
+	ClassicCamera->SetRelativeLocation(bFrontEnd ? FVector(-155.f, -88.f, 150.f) : FVector(-118.f, 0.f, 240.f));
+	ClassicCamera->SetRelativeRotation(bFrontEnd ? FRotator(-18.f, 25.f, 0.f) : FRotator(-54.2f, 0.f, 0.f));
+	ClassicCamera->SetFieldOfView(bFrontEnd ? 72.f : 68.f);
 }
 
 UCameraComponent* ADominoViewRig::GetCameraForMode(EDominoViewMode Mode) const
@@ -115,10 +150,10 @@ FTransform ADominoViewRig::GetHandTileTransform(
 
 	if (GetWorld()->GetMapName().Contains(TEXT("V2")))
 	{
-		TileSpacing = 3.2f;
+		TileSpacing = 3.2f * DominoTablePresentation::SizeScale;
 		SelectedLift = 1.5f;
 		Scale3D = bUsingV2TileAsset
-			? FVector::OneVector
+			? FVector(DominoTablePresentation::SizeScale)
 			: FVector(0.05f, 0.025f, 0.008f) / FVector(0.70f, 0.35f, 0.08f);
 	}
 

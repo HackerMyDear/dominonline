@@ -49,8 +49,16 @@ public:
 	void RequestStartMatchFromHUD(int32 InitialMatchTarget);
 	void RequestStartVsComputerFromHUD(int32 InitialMatchTarget);
 	void StartVsComputerFromMainMenu();
+	UFUNCTION(BlueprintPure, Category="Domino|Presentation")
+	bool IsGameplayPresentationBusy() const;
+	UFUNCTION(BlueprintPure, Category="Domino|Presentation")
+	class ADominoShufflePresentation* GetShufflePresentation() const { return ShufflePresentation; }
+	ADominoCharacterPresentation* GetCharacterForShuffle(int32 Seat);
+	UFUNCTION(BlueprintCallable, Category = "Domino|Presentation")
+	void ReturnToMainMenu();
 
 	UDominoPrototypeHUDWidget* GetPrototypeHUDWidget() const;
+	class ADominoBoardVisualizer* GetBoardVisualizer() const { return BoardVisualizer; }
 	const FString& GetLatestActionFeedback() const;
 	int32 GetActionFeedbackRevision() const;
 	bool WasLatestActionSuccessful() const;
@@ -100,6 +108,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<class ADominoBoardVisualizer> BoardVisualizer;
+	UPROPERTY(Transient) TObjectPtr<class ADominoShufflePresentation> ShufflePresentation;
+	UPROPERTY(Transient) TObjectPtr<ADominoCharacterPresentation> LocalShuffleBody;
+	bool bPendingVsComputerAfterShuffle = false;
 
 	/** One local presentation environment shared by ClassicTable and ImmersiveSeated. */
 	UPROPERTY(Transient)

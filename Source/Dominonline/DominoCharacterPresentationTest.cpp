@@ -2,12 +2,17 @@
 
 #include "Misc/AutomationTest.h"
 #include "DominoCharacterPresentation.h"
+#include "Materials/Material.h"
+#include "MaterialShared.h"
 #include "DominoPlayerController.h"
 #include "DominoPlayerState.h"
 #include "DominoGameState.h"
 #include "DominoViewRig.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Rendering/SkeletalMeshRenderData.h"
+#include "Rendering/SkeletalMeshLODRenderData.h"
+#include "Materials/MaterialInterface.h"
 #include "Animation/AnimSequence.h"
 #include "Domino3DPrototype.h"
 #include "DominoCafeEnvironmentV2.h"
@@ -207,6 +212,76 @@ bool FDominoCharacterSeatVariationTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoV2IdentityAssetTest, "Dominonline.CharacterPresentation.IdentityAssets",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoV2IdentityAssetTest::RunTest(const FString& Parameters)
+{
+	USkeletalMesh* Original = LoadObject<USkeletalMesh>(nullptr,
+		TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Detailed.SK_V2_Seated_Detailed"));
+	TestNotNull(TEXT("Unchanged detailed baseline loads"), Original);
+	if (!Original) return false;
+	TSet<USkeletalMesh*> DistinctMeshes;
+	TSet<UMaterialInterface*> DistinctSkins;
+	for (const TCHAR* Identity : { TEXT("Elder"), TEXT("Mature"), TEXT("Young") })
+	{
+		const FString MeshPath = FString::Printf(TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_%s.SK_V2_Seated_%s"), Identity, Identity);
+		USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, *MeshPath);
+		TestNotNull(FString::Printf(TEXT("%s derivative loads"), Identity), Mesh);
+		if (!Mesh) continue;
+		DistinctMeshes.Add(Mesh);
+		TestEqual(TEXT("Variant retains original animation skeleton"), Mesh->GetSkeleton(), Original->GetSkeleton());
+		TestEqual(TEXT("No new skeleton bones"), Mesh->GetRefSkeleton().GetNum(), 101);
+		TestEqual(TEXT("Five mobile material slots"), Mesh->GetMaterials().Num(), 5);
+		for (int32 Bone = 0; Bone < Mesh->GetRefSkeleton().GetNum(); ++Bone)
+		{
+			const FName Name = Mesh->GetRefSkeleton().GetBoneName(Bone);
+			const int32 OriginalIndex = Original->GetRefSkeleton().FindBoneIndex(Name);
+			TestTrue(TEXT("Every bone belongs to the baseline rig"), OriginalIndex != INDEX_NONE);
+			if (OriginalIndex != INDEX_NONE)
+				TestTrue(TEXT("Authored derivatives preserve rest transforms"), Mesh->GetRefSkeleton().GetRefBonePose()[Bone].Equals(
+					Original->GetRefSkeleton().GetRefBonePose()[OriginalIndex], .01f));
+		}
+		for (const FSkeletalMaterial& Slot : Mesh->GetMaterials())
+		{
+			TestNotNull(TEXT("Every authored material is assigned"), Slot.MaterialInterface.Get());
+			if (Slot.MaterialInterface)
+			{
+				TestEqual(TEXT("No translucent hair/eye/cardigan materials"), Slot.MaterialInterface->GetBlendMode(), BLEND_Opaque);
+				if (FMaterialResource* Resource = Slot.MaterialInterface->GetMaterial()->GetMaterialResource(GMaxRHIShaderPlatform))
+					TestEqual(TEXT("Identity shader compiles without falling back to the default material"), Resource->GetCompileErrors().Num(), 0);
+				if (Slot.MaterialSlotName == TEXT("M_Stage5_Skin")) DistinctSkins.Add(Slot.MaterialInterface.Get());
+			}
+		}
+		const FSkeletalMeshRenderData* Render = Mesh->GetResourceForRendering();
+		TestTrue(TEXT("Each identity has two rendered LODs"), Render && Render->LODRenderData.Num() >= 2);
+		if (Render && Render->LODRenderData.Num() >= 2)
+		{
+			auto TriangleCount = [](const FSkeletalMeshLODRenderData& LOD)
+			{
+				uint32 Count = 0;
+				for (const FSkelMeshRenderSection& Section : LOD.RenderSections) Count += Section.NumTriangles;
+				return Count;
+			};
+			const uint32 BaseTriangles = TriangleCount(Render->LODRenderData[0]);
+			const uint32 ReducedTriangles = TriangleCount(Render->LODRenderData[1]);
+			TestTrue(TEXT("Derivative retains detailed geometry in a smaller budget"), BaseTriangles >= 30000 && BaseTriangles <= 35000);
+			TestTrue(TEXT("Mobile LOD meaningfully reduces geometry"), ReducedTriangles >= 10000 && ReducedTriangles <= 17000);
+			AddInfo(FString::Printf(TEXT("%s rendered triangles: %u / %u"), Identity, BaseTriangles, ReducedTriangles));
+		}
+		const FString IdlePath = FString::Printf(TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_Idle_%s.A_V2_Idle_%s"), Identity, Identity);
+		UAnimSequence* Idle = LoadObject<UAnimSequence>(nullptr, *IdlePath);
+		TestNotNull(TEXT("Distinct skeletal idle clip loads"), Idle);
+		if (Idle)
+		{
+			TestEqual(TEXT("Idle uses compatible existing skeleton"), Idle->GetSkeleton(), Original->GetSkeleton());
+			TestTrue(TEXT("Restrained idle clip duration"), Idle->GetPlayLength() >= 6.f && Idle->GetPlayLength() <= 9.f);
+		}
+	}
+	TestEqual(TEXT("Three distinct mesh assets"), DistinctMeshes.Num(), 3);
+	TestEqual(TEXT("Three authored facial materials"), DistinctSkins.Num(), 3);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoV2ConfirmedTilePresentationTest, "Dominonline.CharacterPresentation.ConfirmedTile",
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FDominoV2ConfirmedTilePresentationTest::RunTest(const FString& Parameters)
@@ -251,6 +326,7 @@ bool FDominoV2ConfirmedTilePresentationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Result observer leaves board untouched"), GS->PlayedTileCount, 0);
 	Character->TriggerConfirmedTilePlay(2, 3, FTransform(FVector(0, 0, 75)));
 	Character->Destroy();
+	World->EndPlay(EEndPlayReason::Quit);
 	World->DestroyWorld(false);
 	GEngine->DestroyWorldContext(World);
 	return true;
