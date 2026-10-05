@@ -972,11 +972,72 @@ Scope/limitations:
 ---
 
 ### [~] V2 — ANDROID OPTIMIZATION + FINAL PRESENTATION POLISH
-Status: `[~] ACTIVE`
+Status: `[~] ACTIVE — NOT READY FOR FINAL PRESENTATION CHECKPOINT`
 
 Scope:
 - Android profiling on representative device
-- Character LOD1 generation and evaluation
+- Character LOD1 device evaluation (desktop generation complete)
 - Light and shadow GPU budget optimization
 - Final material and eye shader polish
 - Final HUD responsive and touch polish
+
+2026-10-02 product convergence pass:
+- Shared green/brass/ivory menu and HUD, licensed serif branding, graphical owner-hand tiles, public opponent hand-count racks, legal placement feedback, and persistent score/result presentation.
+- Hero felt border/weave, darker furniture, original armudu tea mesh, woven carpet texture, and a merged menu-only domino chain. The decorative chain hides when a real match starts.
+- Textured seated derivative retains the existing 101-bone rig and play animation. Opaque eyelash cards were removed from the derivative; named material-slot tinting survives FBX slot reordering.
+- Classic focuses on the table; Immersive retains three seated bodies, left/right look, breathing and confirmed play gestures. V2 camera changes blend over 0.32 seconds.
+- Locked V2 exposure, zero gameplay DOF/motion blur, six local lights with one shadow-casting table key. V1 lighting behavior stays separate.
+- LOD1s generated for main opponents, chairs, background patrons and background furniture. New textures capped at 256/512/1024; V2 painted pips use 512-triangle flat cylinders instead of 960-triangle spheres. No Android FPS claim.
+- Win64 build SUCCEEDED; Editor automation 56 PASSED / 0 FAILED (55 clean successes, one existing cleanup warning). Fresh V1 rendered validation is recorded in FINAL_PRODUCT_PASS.md.
+- Three fresh PIE lifecycle cycles preserve edited/saved chair transforms and clean up characters, widgets and camera rigs. Full-match and screenshot evidence is under Saved/Validation/FinalProductPass.
+- Default local game map now opens CafeGameplay_V2; GAME remains the V1 regression path. Cook configuration explicitly includes both maps, V2 art and V2 fonts.
+
+The user's reference quality has **not** been reached. Remaining presentation work includes distinct believable Azerbaijani opponents, stronger cafe architecture and furnishing, richer glass/wood materials, clothing/hand contact polish, final HUD ornament/icons/avatar treatment including three visible Classic opponent portraits, and UI/placement/ambient/result audio. Desktop checks do not establish Android frame rate, touch usability, memory or thermals. The final Editor log reports Failed to SetupSDK for Android; packaging readiness is not established. Do not use these captures as final store artwork.
+
+Still deferred: representative-device Android profiling, APK/AAB packaging, production online Host/Join, authentication, monetization, analytics and store release. Online and Private Room menu cards explicitly say Coming Soon.
+
+Detailed 31-point results and exact file/asset inventories: FINAL_PRODUCT_PASS.md and FINAL_PRODUCT_FILES.json. Nothing staged or committed.
+
+2026-10-05 visual quality gap closure pass:
+- Three distinct seated identity derivatives, compatible 101-bone skeleton, five opaque slots, unique skin/hair treatment and unsynchronized authored idles. V2 local seat 0 sees Young at Seat 1/Left, Mature at Seat 2/Across and Elder at Seat 3/Right. Runtime portraits now match those identities in both camera modes.
+- Tea cabinet, tea tray, sugar dish, plants and pendant shades; tighter rear room and two distinct male background patrons alongside two existing female patrons. Original Fab/Polyphoria libraries remain untouched.
+- Original walnut/plaster/floor surfaces, compact menu/HUD, vector menu icons, selection feedback, corrected completed-match status and retained confirmed V2 result board. V1 retains its previous board clearing behavior.
+- Nine original short audio cues, three mix categories, local preferences and confirmed public-event hooks. Cafe ambience remains an optional silent hook; no final ambience or subjective mix approval is claimed.
+- Final Win64 Editor build succeeds. Rendered Editor automation: 59 PASSED / 0 FAILED (58 clean successes, one existing cleanup warning). Separate rendered V1 runtime test: 1 PASSED / 0 FAILED. Three PIE lifecycle cycles preserve saved chair tuning and clean up presentation actors/widgets.
+- Fresh screenshots, ordinary legal-play session evidence and desktop geometry/texture budgets are in Saved/Validation/VisualGapClosure. The 37-point handoff and exact inventory are VISUAL_GAP_CLOSURE.md and VISUAL_GAP_FILES.json.
+
+Status remains **ACTIVE — NOT READY FOR FINAL PRESENTATION CHECKPOINT**. The opponents remain stylized with similar facial proportions, hair/collar detail needs further modeling, the cafe is still dim and repetitive compared with the supplied reference, and tea/glass materials need refinement. Small board pips also need a mobile readability pass. Passing desktop tests does not satisfy the requested commercial visual quality.
+
+### [x] V2 TECHNICAL PRODUCT INTEGRATION
+Status: `[x] COMPLETED`
+
+Implementation commit:
+`d4f3fce - feat: finalize v2 technical gameplay integration`
+
+Validation:
+- direct table destination placement: PASS (UMG/Slate projection leaf widget, tap/touch direct placement, old Play Left/Right gameplay flow replaced)
+- legal left/right destination presentation: PASS
+- stale-target cleanup: PASS
+- mobile touch target handling: PASS (44 canvas unit radius, 88-unit touch hit diameter)
+- player/table spacing & arm clearance: PASS (arms above rim, no penetration)
+- ~4% hero table/domino presentation scale: PASS (no regression)
+- shuffle/result/redeal integration: PASS (authoritative result hold, losing-team shuffler selection, smooth transition to fresh deal)
+- 14 consecutive hands: PASS (real runtime validation, 516.56s without restart)
+- 80 runtime placements: PASS
+- V1 regression: PASS (`/Game/Maps/GAME`, map SHA256 preserved)
+- Win64 build: PASS (`DominonlineEditor Win64 Development` Succeeded)
+- Automation: 68 PASSED / 0 FAILED / 0 WARNINGS (`Dominonline.AuthoritativeHandBarrier`, `Dominonline.DestinationStateLifecycle`, `Dominonline.BothEndsAuthoritativePlacement` added, cleanup warning resolved)
+- `git diff --check`: PASS
+
+---
+
+### [~] V2 — FINAL MAX VISUAL QUALITY PASS
+Status: `[~] ACTIVE`
+
+Next active stage focuses on heavy visual/art work:
+- [ ] face realism and anatomical expressions
+- [ ] hair realism and strand/silhouette refinement
+- [ ] glass/tea quality (armudu glass thickness, amber liquid reflections/caustics)
+- [ ] distant mobile domino readability (material/art pass for far rows)
+- [ ] background café patron animation and variety
+- [ ] Blender geometry/animation refinement and anatomical hand grip
