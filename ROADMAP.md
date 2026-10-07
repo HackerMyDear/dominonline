@@ -1,5 +1,9 @@
 # DOMİNO ONLİNE UNREAL — PROJECT RECOVERY / ROADMAP
 
+> **2026-10-06 — Final Max Visual pass, uncommitted: NOT READY FOR CHECKPOINT.**
+> Four seated background patrons now use independent lightweight skeletal animation; main hand poses/tile alignment, glass geometry/material, pip contrast/dense-six separation and cafe fill lighting were refined. Build and the 69-test suite pass; final native evidence and the 37-point critique are in `FINAL_MAX_VISUAL_PASS.md`. Character expressions/hair, opaque tea appearance and low-resolution pip sampling remain visual quality blockers. Safe HEAD stays `20a9c70`; no staging or commit was performed. Exact project/art/source lists are in `FINAL_MAX_VISUAL_FILES.json`.
+
+
 > Bu fayl layihənin “yaddaşı” kimi saxlanmalıdır.
 > Məqsəd: son təhlükəsiz Git vəziyyətini, tamamlanan mərhələləri, hazırda görülən işi və gələcək planı bir yerdə saxlamaq.
 >
@@ -1041,3 +1045,23 @@ Next active stage focuses on heavy visual/art work:
 - [ ] distant mobile domino readability (material/art pass for far rows)
 - [ ] background café patron animation and variety
 - [ ] Blender geometry/animation refinement and anatomical hand grip
+
+---
+
+### [~] V2 — FINAL P0 VISUAL CLOSURE (2026-10-06)
+
+Status: technical validation complete; **NOT READY FOR CHECKPOINT**.
+
+The focused pass reduced the main opponents' orange/specular cast, removed pale hair-root/forehead bands and painted zigzag wrinkles, fitted the cap, added clear glass/amber tea response, and increased contrast/area for dense sixes. Main LOD1 now uses its authored hair/cap geometry after removing only the three meshes' shared auto-LOD override. The shared settings asset, skeleton, five clips, background patrons and authority code are preserved.
+
+Validation: Win64 Development build PASS; 69 automation tests PASS / 0 FAILED / 0 test WARNINGS; separate rendered V1 PASS at 1280×600; 5 genuine completed hands, 31 accepted human placements and 25 maximum board tiles without runtime failures. Nineteen fresh primary captures plus forced LOD1 and Shuffle compatibility evidence were inspected.
+
+Remaining P0: rigid Young hair, broad painted brows/template expressions, pasted temple hair and skullcap-like Elder cap, and reliable far rotated sixes on a phone. Tea's broad pale top glint and sharp ornament transmission still limit realism. Android GPU/FPS/thermal performance was not measured. Passing tests does not close the visual quality bar.
+
+Handoff: `FINAL_P0_VISUAL_CLOSURE.md` (43 requested items), `FINAL_P0_VISUAL_FILES.json` (exact task delta and retained paths), and `Saved/Validation/FinalP0Closure/`. Original protected art and historical Saved evidence are SHA-verified; no stage or commit.
+
+---
+
+### V2 — FINAL P0 CLOSURE FOLLOW-UP (2026-10-06)
+
+Status: **NOT READY FOR CHECKPOINT**. The three main opponents received new face/neck, opaque hair and driver-cap derivatives. Amber/glass materials and adaptive far sixes were integrated. Validation: Win64 build PASS; automation 69 PASSED / 0 FAILED / 0 WARNINGS; separate rendered V1 1 PASSED / 0 FAILED / 0 WARNINGS; 4 genuine completed hands, 22 accepted placements, maximum 23 board tiles and 0 runtime failures. All 19 fresh native primary captures, forced LOD1, Shuffle and nine look-sweep images were reviewed. Remaining P0: Character naturalism: Young rounded cap-like hair/stern template face and Mature abrupt temple-hair paint boundary remain; Robust far-side pip readability across real phone angles/resolutions remains unproven and borderline in the tiny native seated view; Android packaging/performance validation blocked by missing UE5.8 Android platform files and no connected ADB device. The exact 43-item report is `FINAL_P0_VISUAL_CLOSURE2.md`; the file manifest is `FINAL_P0_VISUAL_FILES2.json`; evidence is under `Saved/Validation/FinalP0Closure2/`. Previous reports, art and Saved history are preserved. No stage, commit or clean was performed.

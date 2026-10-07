@@ -1,0 +1,987 @@
+{
+  "units": "1 world Blender unit = 1 metre; inherited local rig data centimetres and .01 object basis preserved",
+  "axis_forward": "-Y",
+  "axis_up": "Z",
+  "export_scale": 1,
+  "new_bones": 0,
+  "animations_changed": false,
+  "material_slots": [
+    "M_Stage5_Skin",
+    "M_Stage5_Upper",
+    "M_Stage5_Lower",
+    "M_Stage5_Hair",
+    "M_Stage5_Eyes"
+  ],
+  "hair_blend_mode": "opaque",
+  "alpha_transparency": false,
+  "new_grooms": 0,
+  "material_revision": "closure2_naturalism_v3",
+  "variants": [
+    {
+      "identity": "Young",
+      "source_blend_sha256": "c45aec83f628090a99f095ef0e4650cc260c2cc6ee600d45516c0a6fa211d402",
+      "source_rest_sha256": "7c8b8c61a043e8158868a04cf5c3bd952c790e996b8a455666cf8f9b8af457aa",
+      "source_triangles": 34721,
+      "triangle_delta_lod0": -224,
+      "lod0": {
+        "rig_rest_exact_match": true,
+        "rig_sha256": "7c8b8c61a043e8158868a04cf5c3bd952c790e996b8a455666cf8f9b8af457aa",
+        "bones": 101,
+        "slots": [
+          "M_Stage5_Skin",
+          "M_Stage5_Hair",
+          "M_Stage5_Eyes",
+          "M_Stage5_Lower",
+          "M_Stage5_Upper"
+        ],
+        "triangles": 34497,
+        "meshes": [
+          {
+            "name": "CC_Base_Body",
+            "vertices": 5425,
+            "triangles": 10603,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Skin",
+              "M_Stage5_Hair"
+            ]
+          },
+          {
+            "name": "CC_Base_Eye",
+            "vertices": 648,
+            "triangles": 1280,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Eyes"
+            ]
+          },
+          {
+            "name": "Pants_14249_Shape",
+            "vertices": 4561,
+            "triangles": 8976,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "TrendyLongSleevesShirt_v01_7902_Shape",
+            "vertices": 3360,
+            "triangles": 6412,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "hnsshoes_6176_Shape",
+            "vertices": 2080,
+            "triangles": 3804,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "UnderarmCloth",
+            "vertices": 931,
+            "triangles": 1662,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "P0_Young_FittedHair",
+            "vertices": 990,
+            "triangles": 1760,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Hair"
+            ]
+          }
+        ],
+        "maximum_weight_sum_error": 0.0037186656845733523,
+        "unweighted_vertices": 0,
+        "non_head_accessory_vertices": 0,
+        "world_bounds_m": [
+          [
+            -0.27292731404304504,
+            0.27313947677612305
+          ],
+          [
+            -0.6814664006233215,
+            0.16725492477416992
+          ],
+          [
+            0.5314226150512695,
+            1.7233784198760986
+          ]
+        ]
+      },
+      "lod1": {
+        "rig_rest_exact_match": true,
+        "rig_sha256": "7c8b8c61a043e8158868a04cf5c3bd952c790e996b8a455666cf8f9b8af457aa",
+        "bones": 101,
+        "slots": [
+          "M_Stage5_Skin",
+          "M_Stage5_Hair",
+          "M_Stage5_Eyes",
+          "M_Stage5_Lower",
+          "M_Stage5_Upper"
+        ],
+        "triangles": 15761,
+        "meshes": [
+          {
+            "name": "CC_Base_Body",
+            "vertices": 2342,
+            "triangles": 4453,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Skin",
+              "M_Stage5_Hair"
+            ]
+          },
+          {
+            "name": "CC_Base_Eye",
+            "vertices": 404,
+            "triangles": 792,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Eyes"
+            ]
+          },
+          {
+            "name": "Pants_14249_Shape",
+            "vertices": 1937,
+            "triangles": 3769,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "TrendyLongSleevesShirt_v01_7902_Shape",
+            "vertices": 1424,
+            "triangles": 2693,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "hnsshoes_6176_Shape",
+            "vertices": 924,
+            "triangles": 1596,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "UnderarmCloth",
+            "vertices": 447,
+            "triangles": 698,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "P0_Young_FittedHair",
+            "vertices": 990,
+            "triangles": 1760,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Hair"
+            ]
+          }
+        ],
+        "maximum_weight_sum_error": 0.0026451610028743744,
+        "unweighted_vertices": 0,
+        "non_head_accessory_vertices": 0,
+        "world_bounds_m": [
+          [
+            -0.27292731404304504,
+            0.27313947677612305
+          ],
+          [
+            -0.6814664006233215,
+            0.1671745926141739
+          ],
+          [
+            0.5312302708625793,
+            1.7233784198760986
+          ]
+        ]
+      },
+      "face_geometry": {
+        "changed_face_vertices": 461,
+        "neck_lighting_correction": "native unlit albedo clean; bounded front-neck fold relaxation and neutral neck tangent normal",
+        "max_face_delta_cm": 0.65000149473788,
+        "eye_top_cm": 161.7163543701172,
+        "eyelid_vertex_geometry_unchanged": true,
+        "identity": "Young",
+        "geometry_vertex_count_unchanged": true,
+        "body_weights_exact_match": true,
+        "body_uvs_exact_match": true,
+        "eye_geometry_uv_unchanged": true,
+        "removed_head_alpha_override_corners": 0,
+        "neck_override_corners": 5789,
+        "atlas": {
+          "source": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure\\T_P0_Young_Skin.png",
+          "source_sha256": "8f06979fff27de52f7cbb390c20e53b72c558a887110397fb4151c5c11c0f083",
+          "continuous_skin_rgb_srgb": [
+            0.8549020290374756,
+            0.6745098233222961,
+            0.6000000238418579
+          ],
+          "brow_reconstruction_pixels": 11953,
+          "new_brow_pixels": 557,
+          "brow_half_width_cm": 0.195,
+          "brow_strength": 0.61,
+          "neck_cleaned_pixels": 118691,
+          "native_corrective_revision": 2,
+          "upper_socket_cleanup_pixels": 1339,
+          "normal_brow_neck_cleanup_pixels": 128982
+        },
+        "scalp_hair": {
+          "painted_pixels": 0,
+          "opaque_skull_skin": true,
+          "side_start_abs_x_cm": 5.25,
+          "lower_y_cm": 157.5,
+          "upper_y_cm": 164.2,
+          "back_upper_extension_cm": 0.6,
+          "front_temple_upper_drop_cm": 0.7,
+          "crown_fade_cm": 1.5,
+          "front_fade_z_cm": 3.1,
+          "front_fade_width_cm": 1.7,
+          "neck_excluded": true,
+          "colour": "Young authored mesh hair only"
+        },
+        "eyes": {
+          "size": 512,
+          "iris_radius_uv": 0.103,
+          "pupil_radius_uv": 0.043,
+          "geometry_and_uv_unchanged": true,
+          "sclera": "warm off-white",
+          "reflection": "restrained authored iris glint plus native wet specular",
+          "native_material_recommendation": {
+            "roughness": 0.2,
+            "specular": 0.38
+          }
+        },
+        "textures": {
+          "skin": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Young_Skin.png",
+          "normal": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Young_Normal.png",
+          "eyes": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Eyes.png"
+        },
+        "source_hashes_unchanged": true,
+        "source_hashes": {
+          "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure\\T_P0_Young_Skin.png": "8f06979fff27de52f7cbb390c20e53b72c558a887110397fb4151c5c11c0f083",
+          "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\ReferencePolish\\T_V2_OpponentNormalAtlas.png": "2619bda03a3281714718c84c41d8e4d0f35117e87df30f8a31631889963d7cfd"
+        },
+        "cost": {
+          "new_face_triangles": 0,
+          "new_eye_triangles": 0,
+          "new_face_material_slots": 0,
+          "normal_texture_size": 1024,
+          "normal_sampler_replaces_old_sampler": true
+        }
+      },
+      "atlas": {
+        "source": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure\\T_P0_Young_Skin.png",
+        "source_sha256": "8f06979fff27de52f7cbb390c20e53b72c558a887110397fb4151c5c11c0f083",
+        "continuous_skin_rgb_srgb": [
+          0.8549020290374756,
+          0.6745098233222961,
+          0.6000000238418579
+        ],
+        "brow_reconstruction_pixels": 11953,
+        "new_brow_pixels": 557,
+        "brow_half_width_cm": 0.195,
+        "brow_strength": 0.61,
+        "neck_cleaned_pixels": 118691,
+        "native_corrective_revision": 2,
+        "upper_socket_cleanup_pixels": 1339,
+        "normal_brow_neck_cleanup_pixels": 128982
+      },
+      "hair": {
+        "design": "continuous asymmetric swept quiff, seven shallow flow ridges, eight rooted fringe tips; no intersecting longitudinal locks",
+        "opaque": true,
+        "new_groom": false,
+        "scalp_shader": "continuous skin shading from isolated albedo"
+      },
+      "cap": null,
+      "eye_geometry_uv_unchanged": true,
+      "body_weights_exact_match": true,
+      "source_unchanged": true
+    },
+    {
+      "identity": "Mature",
+      "source_blend_sha256": "b9143bd298a3219e0621ece776e9a66702e62420b26457545da87836798220ec",
+      "source_rest_sha256": "7c8b8c61a043e8158868a04cf5c3bd952c790e996b8a455666cf8f9b8af457aa",
+      "source_triangles": 33505,
+      "triangle_delta_lod0": -640,
+      "lod0": {
+        "rig_rest_exact_match": true,
+        "rig_sha256": "7c8b8c61a043e8158868a04cf5c3bd952c790e996b8a455666cf8f9b8af457aa",
+        "bones": 101,
+        "slots": [
+          "M_Stage5_Skin",
+          "M_Stage5_Hair",
+          "M_Stage5_Lower",
+          "M_Stage5_Eyes",
+          "M_Stage5_Upper"
+        ],
+        "triangles": 32865,
+        "meshes": [
+          {
+            "name": "CC_Base_Body",
+            "vertices": 5425,
+            "triangles": 10603,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Skin",
+              "M_Stage5_Hair"
+            ]
+          },
+          {
+            "name": "Pants_14249_Shape",
+            "vertices": 4561,
+            "triangles": 8976,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "CC_Base_Eye",
+            "vertices": 648,
+            "triangles": 1280,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Eyes"
+            ]
+          },
+          {
+            "name": "TrendyLongSleevesShirt_v01_7902_Shape",
+            "vertices": 3360,
+            "triangles": 6412,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "hnsshoes_6176_Shape",
+            "vertices": 2080,
+            "triangles": 3804,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "UnderarmCloth",
+            "vertices": 931,
+            "triangles": 1662,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "P0_Mature_FittedHair",
+            "vertices": 192,
+            "triangles": 128,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Hair"
+            ]
+          }
+        ],
+        "maximum_weight_sum_error": 0.0037186656845733523,
+        "unweighted_vertices": 0,
+        "non_head_accessory_vertices": 0,
+        "world_bounds_m": [
+          [
+            -0.27292731404304504,
+            0.27313947677612305
+          ],
+          [
+            -0.6814664006233215,
+            0.16725492477416992
+          ],
+          [
+            0.5314226150512695,
+            1.7104456424713135
+          ]
+        ]
+      },
+      "lod1": {
+        "rig_rest_exact_match": true,
+        "rig_sha256": "7c8b8c61a043e8158868a04cf5c3bd952c790e996b8a455666cf8f9b8af457aa",
+        "bones": 101,
+        "slots": [
+          "M_Stage5_Skin",
+          "M_Stage5_Hair",
+          "M_Stage5_Lower",
+          "M_Stage5_Eyes",
+          "M_Stage5_Upper"
+        ],
+        "triangles": 14129,
+        "meshes": [
+          {
+            "name": "CC_Base_Body",
+            "vertices": 2342,
+            "triangles": 4453,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Skin",
+              "M_Stage5_Hair"
+            ]
+          },
+          {
+            "name": "Pants_14249_Shape",
+            "vertices": 1937,
+            "triangles": 3769,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "CC_Base_Eye",
+            "vertices": 404,
+            "triangles": 792,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Eyes"
+            ]
+          },
+          {
+            "name": "TrendyLongSleevesShirt_v01_7902_Shape",
+            "vertices": 1424,
+            "triangles": 2693,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "hnsshoes_6176_Shape",
+            "vertices": 924,
+            "triangles": 1596,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "UnderarmCloth",
+            "vertices": 447,
+            "triangles": 698,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "P0_Mature_FittedHair",
+            "vertices": 192,
+            "triangles": 128,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Hair"
+            ]
+          }
+        ],
+        "maximum_weight_sum_error": 0.0026451610028743744,
+        "unweighted_vertices": 0,
+        "non_head_accessory_vertices": 0,
+        "world_bounds_m": [
+          [
+            -0.27292731404304504,
+            0.27313947677612305
+          ],
+          [
+            -0.6814664006233215,
+            0.1671745926141739
+          ],
+          [
+            0.5312302708625793,
+            1.7103139162063599
+          ]
+        ]
+      },
+      "face_geometry": {
+        "changed_face_vertices": 456,
+        "neck_lighting_correction": "native unlit albedo clean; bounded front-neck fold relaxation and neutral neck tangent normal",
+        "max_face_delta_cm": 0.6500007560615544,
+        "eye_top_cm": 161.49642944335938,
+        "eyelid_vertex_geometry_unchanged": true,
+        "identity": "Mature",
+        "geometry_vertex_count_unchanged": true,
+        "body_weights_exact_match": true,
+        "body_uvs_exact_match": true,
+        "eye_geometry_uv_unchanged": true,
+        "removed_head_alpha_override_corners": 1204,
+        "neck_override_corners": 5794,
+        "atlas": {
+          "source": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure\\T_P0_Mature_Skin.png",
+          "source_sha256": "5ee739e39ca5ef45abb90e10df286748d83f8bc4128bb6b59870b6b0d1caae62",
+          "continuous_skin_rgb_srgb": [
+            0.8549020290374756,
+            0.6705882549285889,
+            0.5960784554481506
+          ],
+          "brow_reconstruction_pixels": 11953,
+          "new_brow_pixels": 569,
+          "brow_half_width_cm": 0.21,
+          "brow_strength": 0.55,
+          "neck_cleaned_pixels": 118824,
+          "native_corrective_revision": 2,
+          "upper_socket_cleanup_pixels": 1287,
+          "normal_brow_neck_cleanup_pixels": 129053
+        },
+        "scalp_hair": {
+          "painted_pixels": 46735,
+          "opaque_skull_skin": true,
+          "side_start_abs_x_cm": 5.25,
+          "lower_y_cm": 157.5,
+          "upper_y_cm": 164.2,
+          "back_upper_extension_cm": 0.6,
+          "front_temple_upper_drop_cm": 0.7,
+          "crown_fade_cm": 1.5,
+          "front_fade_z_cm": 3.1,
+          "front_fade_width_cm": 1.7,
+          "neck_excluded": true,
+          "colour": "muted dark brown"
+        },
+        "eyes": {
+          "size": 512,
+          "iris_radius_uv": 0.103,
+          "pupil_radius_uv": 0.043,
+          "geometry_and_uv_unchanged": true,
+          "sclera": "warm off-white",
+          "reflection": "restrained authored iris glint plus native wet specular",
+          "native_material_recommendation": {
+            "roughness": 0.2,
+            "specular": 0.38
+          }
+        },
+        "textures": {
+          "skin": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Mature_Skin.png",
+          "normal": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Mature_Normal.png",
+          "eyes": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Eyes.png"
+        },
+        "source_hashes_unchanged": true,
+        "source_hashes": {
+          "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure\\T_P0_Mature_Skin.png": "5ee739e39ca5ef45abb90e10df286748d83f8bc4128bb6b59870b6b0d1caae62",
+          "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\ReferencePolish\\T_V2_OpponentNormalAtlas.png": "2619bda03a3281714718c84c41d8e4d0f35117e87df30f8a31631889963d7cfd"
+        },
+        "cost": {
+          "new_face_triangles": 0,
+          "new_eye_triangles": 0,
+          "new_face_material_slots": 0,
+          "normal_texture_size": 1024,
+          "normal_sampler_replaces_old_sampler": true
+        }
+      },
+      "atlas": {
+        "source": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure\\T_P0_Mature_Skin.png",
+        "source_sha256": "5ee739e39ca5ef45abb90e10df286748d83f8bc4128bb6b59870b6b0d1caae62",
+        "continuous_skin_rgb_srgb": [
+          0.8549020290374756,
+          0.6705882549285889,
+          0.5960784554481506
+        ],
+        "brow_reconstruction_pixels": 11953,
+        "new_brow_pixels": 569,
+        "brow_half_width_cm": 0.21,
+        "brow_strength": 0.55,
+        "neck_cleaned_pixels": 118824,
+        "native_corrective_revision": 2,
+        "upper_socket_cleanup_pixels": 1287,
+        "normal_brow_neck_cleanup_pixels": 129053
+      },
+      "hair": {
+        "design": "short follicle paint on real skull plus 32 shallow opaque wisps; no rectangular side shell",
+        "opaque": true,
+        "new_groom": false,
+        "scalp_shader": "continuous skin shading from isolated albedo"
+      },
+      "cap": null,
+      "eye_geometry_uv_unchanged": true,
+      "body_weights_exact_match": true,
+      "source_unchanged": true
+    },
+    {
+      "identity": "Elder",
+      "source_blend_sha256": "f50e4c2804f1536a1892a68381db068d6ad24d3c1307a6c63ae06dc77eb55780",
+      "source_rest_sha256": "7c8b8c61a043e8158868a04cf5c3bd952c790e996b8a455666cf8f9b8af457aa",
+      "source_triangles": 34657,
+      "triangle_delta_lod0": -780,
+      "lod0": {
+        "rig_rest_exact_match": true,
+        "rig_sha256": "7c8b8c61a043e8158868a04cf5c3bd952c790e996b8a455666cf8f9b8af457aa",
+        "bones": 101,
+        "slots": [
+          "M_Stage5_Lower",
+          "M_Stage5_Skin",
+          "M_Stage5_Hair",
+          "M_Stage5_Eyes",
+          "M_Stage5_Upper"
+        ],
+        "triangles": 33877,
+        "meshes": [
+          {
+            "name": "Pants_14249_Shape",
+            "vertices": 4561,
+            "triangles": 8976,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "CC_Base_Body",
+            "vertices": 5425,
+            "triangles": 10603,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Skin",
+              "M_Stage5_Hair"
+            ]
+          },
+          {
+            "name": "CC_Base_Eye",
+            "vertices": 648,
+            "triangles": 1280,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Eyes"
+            ]
+          },
+          {
+            "name": "TrendyLongSleevesShirt_v01_7902_Shape",
+            "vertices": 3360,
+            "triangles": 6412,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "hnsshoes_6176_Shape",
+            "vertices": 2080,
+            "triangles": 3804,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "UnderarmCloth",
+            "vertices": 931,
+            "triangles": 1662,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "P0_Elder_FittedHair",
+            "vertices": 192,
+            "triangles": 128,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Hair"
+            ]
+          },
+          {
+            "name": "P0_Elder_FittedCap",
+            "vertices": 433,
+            "triangles": 816,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Hair"
+            ]
+          },
+          {
+            "name": "P0_Elder_ContactPeak",
+            "vertices": 100,
+            "triangles": 196,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Hair"
+            ]
+          }
+        ],
+        "maximum_weight_sum_error": 0.0037186656845733523,
+        "unweighted_vertices": 0,
+        "non_head_accessory_vertices": 0,
+        "world_bounds_m": [
+          [
+            -0.27292731404304504,
+            0.27313947677612305
+          ],
+          [
+            -0.6814664006233215,
+            0.16725492477416992
+          ],
+          [
+            0.5314226150512695,
+            1.7114869356155396
+          ]
+        ]
+      },
+      "lod1": {
+        "rig_rest_exact_match": true,
+        "rig_sha256": "7c8b8c61a043e8158868a04cf5c3bd952c790e996b8a455666cf8f9b8af457aa",
+        "bones": 101,
+        "slots": [
+          "M_Stage5_Lower",
+          "M_Stage5_Skin",
+          "M_Stage5_Hair",
+          "M_Stage5_Eyes",
+          "M_Stage5_Upper"
+        ],
+        "triangles": 15141,
+        "meshes": [
+          {
+            "name": "Pants_14249_Shape",
+            "vertices": 1937,
+            "triangles": 3769,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "CC_Base_Body",
+            "vertices": 2342,
+            "triangles": 4453,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Skin",
+              "M_Stage5_Hair"
+            ]
+          },
+          {
+            "name": "CC_Base_Eye",
+            "vertices": 404,
+            "triangles": 792,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Eyes"
+            ]
+          },
+          {
+            "name": "TrendyLongSleevesShirt_v01_7902_Shape",
+            "vertices": 1424,
+            "triangles": 2693,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "hnsshoes_6176_Shape",
+            "vertices": 924,
+            "triangles": 1596,
+            "uv_channels": 1,
+            "slots": [
+              "M_Stage5_Lower"
+            ]
+          },
+          {
+            "name": "UnderarmCloth",
+            "vertices": 447,
+            "triangles": 698,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Upper"
+            ]
+          },
+          {
+            "name": "P0_Elder_FittedHair",
+            "vertices": 192,
+            "triangles": 128,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Hair"
+            ]
+          },
+          {
+            "name": "P0_Elder_FittedCap",
+            "vertices": 433,
+            "triangles": 816,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Hair"
+            ]
+          },
+          {
+            "name": "P0_Elder_ContactPeak",
+            "vertices": 100,
+            "triangles": 196,
+            "uv_channels": 2,
+            "slots": [
+              "M_Stage5_Hair"
+            ]
+          }
+        ],
+        "maximum_weight_sum_error": 0.0026451610028743744,
+        "unweighted_vertices": 0,
+        "non_head_accessory_vertices": 0,
+        "world_bounds_m": [
+          [
+            -0.27292731404304504,
+            0.27313947677612305
+          ],
+          [
+            -0.6814664006233215,
+            0.1671745926141739
+          ],
+          [
+            0.5312302708625793,
+            1.7114869356155396
+          ]
+        ]
+      },
+      "face_geometry": {
+        "changed_face_vertices": 469,
+        "neck_lighting_correction": "native unlit albedo clean; bounded front-neck fold relaxation and neutral neck tangent normal",
+        "max_face_delta_cm": 0.6499997674272194,
+        "eye_top_cm": 161.364501953125,
+        "eyelid_vertex_geometry_unchanged": true,
+        "identity": "Elder",
+        "geometry_vertex_count_unchanged": true,
+        "body_weights_exact_match": true,
+        "body_uvs_exact_match": true,
+        "eye_geometry_uv_unchanged": true,
+        "removed_head_alpha_override_corners": 274,
+        "neck_override_corners": 5812,
+        "atlas": {
+          "source": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure\\T_P0_Elder_Skin.png",
+          "source_sha256": "c11122b3ec402e038a8fb9c26c9f5f0a96fcd362395fdb81584a4178d7fb504d",
+          "continuous_skin_rgb_srgb": [
+            0.8549020290374756,
+            0.6666666865348816,
+            0.5921568870544434
+          ],
+          "brow_reconstruction_pixels": 11953,
+          "new_brow_pixels": 554,
+          "brow_half_width_cm": 0.205,
+          "brow_strength": 0.47,
+          "neck_cleaned_pixels": 118866,
+          "native_corrective_revision": 2,
+          "upper_socket_cleanup_pixels": 1652,
+          "normal_brow_neck_cleanup_pixels": 129055
+        },
+        "scalp_hair": {
+          "painted_pixels": 48383,
+          "opaque_skull_skin": true,
+          "side_start_abs_x_cm": 5.25,
+          "lower_y_cm": 157.5,
+          "upper_y_cm": 164.2,
+          "back_upper_extension_cm": 0.6,
+          "front_temple_upper_drop_cm": 0.7,
+          "crown_fade_cm": 1.5,
+          "front_fade_z_cm": 3.1,
+          "front_fade_width_cm": 1.7,
+          "neck_excluded": true,
+          "colour": "warm neutral grey"
+        },
+        "eyes": {
+          "size": 512,
+          "iris_radius_uv": 0.103,
+          "pupil_radius_uv": 0.043,
+          "geometry_and_uv_unchanged": true,
+          "sclera": "warm off-white",
+          "reflection": "restrained authored iris glint plus native wet specular",
+          "native_material_recommendation": {
+            "roughness": 0.2,
+            "specular": 0.38
+          }
+        },
+        "textures": {
+          "skin": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Elder_Skin.png",
+          "normal": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Elder_Normal.png",
+          "eyes": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Eyes.png"
+        },
+        "source_hashes_unchanged": true,
+        "source_hashes": {
+          "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure\\T_P0_Elder_Skin.png": "c11122b3ec402e038a8fb9c26c9f5f0a96fcd362395fdb81584a4178d7fb504d",
+          "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\ReferencePolish\\T_V2_OpponentNormalAtlas.png": "2619bda03a3281714718c84c41d8e4d0f35117e87df30f8a31631889963d7cfd"
+        },
+        "cost": {
+          "new_face_triangles": 0,
+          "new_eye_triangles": 0,
+          "new_face_material_slots": 0,
+          "normal_texture_size": 1024,
+          "normal_sampler_replaces_old_sampler": true
+        }
+      },
+      "atlas": {
+        "source": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure\\T_P0_Elder_Skin.png",
+        "source_sha256": "c11122b3ec402e038a8fb9c26c9f5f0a96fcd362395fdb81584a4178d7fb504d",
+        "continuous_skin_rgb_srgb": [
+          0.8549020290374756,
+          0.6666666865348816,
+          0.5921568870544434
+        ],
+        "brow_reconstruction_pixels": 11953,
+        "new_brow_pixels": 554,
+        "brow_half_width_cm": 0.205,
+        "brow_strength": 0.47,
+        "neck_cleaned_pixels": 118866,
+        "native_corrective_revision": 2,
+        "upper_socket_cleanup_pixels": 1652,
+        "normal_brow_neck_cleanup_pixels": 129055
+      },
+      "hair": {
+        "design": "short follicle paint on real skull plus 32 shallow opaque wisps; no rectangular side shell",
+        "opaque": true,
+        "new_groom": false,
+        "scalp_shader": "continuous skin shading from isolated albedo"
+      },
+      "cap": {
+        "design": "broad flattened driver-cap crown sloping toward a visible 3.50cm curved peak; skull-fitted closed hem",
+        "peak_extension_cm": 3.5,
+        "roof_y_cm": 171.15,
+        "cap_width_cm": 16.80618667602539
+      },
+      "eye_geometry_uv_unchanged": true,
+      "body_weights_exact_match": true,
+      "source_unchanged": true
+    }
+  ],
+  "source_preserved": true,
+  "generated_files": [
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\final_p0_character_manifest.json",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\SK_V2_Seated_Elder.fbx",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\SK_V2_Seated_Elder_LOD1.fbx",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\SK_V2_Seated_Mature.fbx",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\SK_V2_Seated_Mature_LOD1.fbx",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\SK_V2_Seated_Young.fbx",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\SK_V2_Seated_Young_LOD1.fbx",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Elder_Normal.png",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Elder_Skin.png",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Eyes.png",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_HairResponse.png",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Mature_Normal.png",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Mature_Skin.png",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_SkinResponse.png",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Young_Normal.png",
+    "ArtSource\\Blender\\Exports\\Characters\\FinalP0Closure2\\T_P0_Young_Skin.png",
+    "ArtSource\\Blender\\Working\\Characters\\FinalP0Closure2\\SK_V2_Seated_Elder.blend",
+    "ArtSource\\Blender\\Working\\Characters\\FinalP0Closure2\\SK_V2_Seated_Elder_LOD1.blend",
+    "ArtSource\\Blender\\Working\\Characters\\FinalP0Closure2\\SK_V2_Seated_Mature.blend",
+    "ArtSource\\Blender\\Working\\Characters\\FinalP0Closure2\\SK_V2_Seated_Mature_LOD1.blend",
+    "ArtSource\\Blender\\Working\\Characters\\FinalP0Closure2\\SK_V2_Seated_Young.blend",
+    "ArtSource\\Blender\\Working\\Characters\\FinalP0Closure2\\SK_V2_Seated_Young_LOD1.blend"
+  ]
+}

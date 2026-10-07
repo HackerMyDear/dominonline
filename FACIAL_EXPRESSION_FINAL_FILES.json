@@ -1,0 +1,346 @@
+{
+  "baseline_files_checked": 1167,
+  "existing_assets_modified": 3,
+  "other_baseline_files_unchanged": 1164,
+  "rig_weights_materials_hair_cap_clothing_preserved": true,
+  "lod1_sources_unchanged": true,
+  "full_automation_run": false,
+  "long_gameplay_run": false,
+  "no_staging_or_commit": true,
+  "changed_files": [
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Elder.uasset",
+      "status": "modified",
+      "sha256_before": "b64afa099a853d3b8d4187fac2049a1fb449ae98516f86570f58fafa9ab15e43",
+      "sha256": "d06f77fd2f7885e52a49825f8edf96a99762d6b6252a5a88cd9e6293dc6ab130"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Mature.uasset",
+      "status": "modified",
+      "sha256_before": "3ed4244c27b02f945bf7af2770c0bcc7958bedc7ebe907d2a619303753956316",
+      "sha256": "8bd94bf5c435b165e97e3ed242a958dbd528d757ce0b47c399851eb8a40bb339"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Young.uasset",
+      "status": "modified",
+      "sha256_before": "ff6c6338e672051993ad53799dd59e20df3ed851388306e2c05377a54de36677",
+      "sha256": "ab946d7a37f82567b63aa3910dbdf70ddc55a017ef0721c8d00ada45ee2f93c1"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/FacialExpressionFinal/facial_expression_manifest.json",
+      "status": "added",
+      "sha256": "88ba03f256b25f1385442374497fc495911f150f2b539f0448e0bdbdb5eafad4"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/FacialExpressionFinal/SK_V2_Seated_Elder.fbx",
+      "status": "added",
+      "sha256": "a00b67f41c302866f7d02fc6bd13b11c5c0b7531966c1acc9fe2dc8929e7c87a"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/FacialExpressionFinal/SK_V2_Seated_Mature.fbx",
+      "status": "added",
+      "sha256": "4292374377f1058c1243a397aafc5ef5eed50c4fdbc97645a78a19a1b1828aac"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/FacialExpressionFinal/SK_V2_Seated_Young.fbx",
+      "status": "added",
+      "sha256": "640889a231112758f159fbe2b392a67a362c745065c7834ac0e97fad1cccda76"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/facial_expression_final.py",
+      "status": "added",
+      "sha256": "565b06e0f86c4fe0872bec4f900cac9b26d3aecfb2b6d0d78a55e6318e75cc19"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/import_facial_expression_final.py",
+      "status": "added",
+      "sha256": "3f721772fd15bc87ca6586f688f0e355071f25929c7fe0e14ae03d592ec3cabe"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/validate_facial_expression_final.py",
+      "status": "added",
+      "sha256": "aa15e13a950a8ecb409c7f2e9d6e50a23e99f3fc021323a70e03a778ea339d90"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/FacialExpressionFinal/SK_V2_Seated_Elder.blend",
+      "status": "added",
+      "sha256": "39ba83eba8ad7e14af8759ee62f95add9383de582be6930d2e78ab7d16c262d4"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/FacialExpressionFinal/SK_V2_Seated_Mature.blend",
+      "status": "added",
+      "sha256": "43b69534541c89b858bbcfc97e0f3818c9c79d7d8550fc820021217a14d988aa"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/FacialExpressionFinal/SK_V2_Seated_Young.blend",
+      "status": "added",
+      "sha256": "9d821f456d8d65929fdf3cb7d01f9745e6ca5700468347113e552ac84564ebac"
+    },
+    {
+      "path": "FACIAL_EXPRESSION_FINAL.md",
+      "status": "added",
+      "sha256": "c8d4f83ca9b33370995894cc33765e28c09df9801301f9fadd9124c97ed13875"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/01_YoungFront.png",
+      "status": "added",
+      "sha256": "a1a7609618db3a6e884a46496bfdbc024370e6a47c8e819d1f603e0623303cdb"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/02_YoungThreeQuarter.png",
+      "status": "added",
+      "sha256": "8da9f1b9f0feabb2af860b827dfff103c2b32183858b09da4a4886b09c28eed1"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/03_MatureFront.png",
+      "status": "added",
+      "sha256": "565a52be7ba34153208c18f40a14fc4a2602ba96f338ce289566ef531a660f06"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/04_MatureThreeQuarter.png",
+      "status": "added",
+      "sha256": "e74b5fb917c9a0f16e7273cfdebd9d2384893e607b1d609cae9d6ab6fecaf0b7"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/05_ElderFront.png",
+      "status": "added",
+      "sha256": "a09634bc12641706e343156025b837a8fea79e273fc4a0451c9828555f52b146"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/06_ElderThreeQuarter.png",
+      "status": "added",
+      "sha256": "f284190de12c13abbe0cafac54ac5b9529e6869cb476a6fea5cd5206dc1c4555"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/07_AllThreeGameplay.png",
+      "status": "added",
+      "sha256": "a6cfaf5cda29c2a1184d2e44dc4d0abcb8e2441e971e1114b6bf1b92f63d1cdd"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/animation_validation.json",
+      "status": "added",
+      "sha256": "165e6b909bb6cd772b6af8c41119ecfeee956764c78b4cb1bcc8079a639b3375"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/blender.log",
+      "status": "added",
+      "sha256": "ddb68b043fd3926dc11a619e158d1a45e3dfd4f53d0284ba1d8e139652387c86"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/blender_corrective.log",
+      "status": "added",
+      "sha256": "8d68570bef91c343adb7e69b30672006db20d601cb0513a9e268c9c1de08ffdd"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/bridge.py",
+      "status": "added",
+      "sha256": "529f01b7483390f29665471d127767547b1599391680ceb981167f9b7246e60a"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/character_validation.json",
+      "status": "added",
+      "sha256": "c94551d76cd58b5a1d5ec453cfc08eb4e4ec978d3c843c915ed66bfae67ae068"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/editor-backup-2026.10.06-11.58.35.log",
+      "status": "added",
+      "sha256": "c84a42cc2f1de3fc64d56583ec219b11f3cb4554cd2693fa4fde1da5c5c74b83"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/editor.log",
+      "status": "added",
+      "sha256": "b4bbb10b579826f530e2cf6d749e6b780319e6c34b2f4207d770242a6f769aa7"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/editor_job_0001.done",
+      "status": "added",
+      "sha256": "e5b5e8c5570b25dd14df78b36f5e3250e12bfc1b2673f5e96566c73f0e1ae663"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/editor_job_0001.result",
+      "status": "added",
+      "sha256": "83b53f4a0ce10a0766238953a8a4d28a3d42abbdf5cd40b13889bdfca1706a9f"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/editor_job_0002.done",
+      "status": "added",
+      "sha256": "e5b5e8c5570b25dd14df78b36f5e3250e12bfc1b2673f5e96566c73f0e1ae663"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/editor_job_0002.result",
+      "status": "added",
+      "sha256": "7fc8f1ffd674c0f1a91705a6384b3742199e9b6855efa36efd7e6111fc4413cc"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/editor_pid.txt",
+      "status": "added",
+      "sha256": "fbe821625d0c40506d8e9ff5bf70fb34260eb1437cde6f08c9c2a7410cbbb987"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/editor_ready.txt",
+      "status": "added",
+      "sha256": "b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game-backup-2026.10.06-12.02.29.log",
+      "status": "added",
+      "sha256": "e7787dcf948cfa1442c5260aa4c1e9eb762b7d3633daf4f7e624a87b1d0b56a3"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game.log",
+      "status": "added",
+      "sha256": "e9113e0c9c866d7ea184cbbda34926b466016bb0fe17ad2b21c421e890c57fe1"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0001.done",
+      "status": "added",
+      "sha256": "9a9c803d4fa78042423c16c2113ad13d8a7a5828e367eddc380bd3257df014e8"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0001.result",
+      "status": "added",
+      "sha256": "344981cdff8fcab178fd180e670189b52a03869e9f303974dde8744e2c1f2420"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0002.done",
+      "status": "added",
+      "sha256": "d4170d91761c2244a94428cff110df207578459301264034e68774ca99ad8d2a"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0002.result",
+      "status": "added",
+      "sha256": "1ab704fdec8db54229b17f01f8ae4d692b4fb7676b6186984b9796183ada0b3a"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0003.done",
+      "status": "added",
+      "sha256": "9a9c803d4fa78042423c16c2113ad13d8a7a5828e367eddc380bd3257df014e8"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0003.result",
+      "status": "added",
+      "sha256": "27258ffabb82c9f168553154492f0befad5ef32d6b579651122a1ad9d7263db9"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0004.done",
+      "status": "added",
+      "sha256": "a691b0314f72b7c7d257a796c790e11c03551b98271c19a160c5262aed095d0f"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0004.result",
+      "status": "added",
+      "sha256": "a2d608c0dca23a6d7e9de8885c9f9109a1bdad8ddc33acc7fa6b3ae2cc1cb5f0"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0005.done",
+      "status": "added",
+      "sha256": "2c91e1d78e60c7631f6ce5d9fce1d30edf8f4eaad0111d08bca9fb8e1e2cf225"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0005.result",
+      "status": "added",
+      "sha256": "d1c3b174e6e5d246b998b4bd1b9753c6cac0c109425b073563717c9541dc7033"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0006.done",
+      "status": "added",
+      "sha256": "78d376dcbe7100b891cff09e2c3420d04c763205c89e182a2621b7c170adff4f"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0006.result",
+      "status": "added",
+      "sha256": "00379028558c4923e1756653a8b592872e49abc167e94d9e7085e62626fb049b"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0007.done",
+      "status": "added",
+      "sha256": "2c91e1d78e60c7631f6ce5d9fce1d30edf8f4eaad0111d08bca9fb8e1e2cf225"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0007.result",
+      "status": "added",
+      "sha256": "953aed8ccbf28037b2668d7249c8c94775065702fdab01d5af13734e979dc8a6"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0008.done",
+      "status": "added",
+      "sha256": "c921ce406d5f59f245a50afc7f5aaf1770acb8bb3e7e2d164197395c76f1735e"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0008.result",
+      "status": "added",
+      "sha256": "ea7ace8c7bf2370397cc7ded413d44cd66c6949404036aad3d21bc57a9a5b204"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0009.done",
+      "status": "added",
+      "sha256": "d4170d91761c2244a94428cff110df207578459301264034e68774ca99ad8d2a"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_job_0009.result",
+      "status": "added",
+      "sha256": "4dbe95fddbc4e684fd0294a4e7dd4c7ea550435c63d9fb2bdc1f9a9b22f26506"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_pid.txt",
+      "status": "added",
+      "sha256": "9ee5d82c7bf1dd1c374fb933e6486733835e1d9477f2ccd92ec4bf39a68d83f3"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/game_ready.txt",
+      "status": "added",
+      "sha256": "b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/git_diff_check.txt",
+      "status": "added",
+      "sha256": "176fc1c80bcf980794878fc4c9d1db138976f60714d958d4dd9597dbac05de60"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/git_diff_stat.txt",
+      "status": "added",
+      "sha256": "7d38ed4cda3600242a2f8254c92f125d8e9245b3aaf8e387bc875d6f6b720daf"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/git_diff_stat_stderr.txt",
+      "status": "added",
+      "sha256": "176fc1c80bcf980794878fc4c9d1db138976f60714d958d4dd9597dbac05de60"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/git_status.txt",
+      "status": "added",
+      "sha256": "0c92368523e3eb4b23c44d26be33e5edb3ebfdf214a09d86f565cf6c77e0dcf2"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/import_result.json",
+      "status": "added",
+      "sha256": "7ba79dc296b2d7889b1bc7f541269de875448f67c7b9e1f9855974f0262775e7"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/launch.ps1",
+      "status": "added",
+      "sha256": "995f6b6c10b9a2e3d3ca744002ef9956c9a6069dd4a62a42f238b726bd8f981e"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/revision1_validation.json",
+      "status": "added",
+      "sha256": "e83afa4e373751d04286cc6c585cf3f9fe57e7a1f7f60063849cf7e6b84933cb"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/scope_audit.json",
+      "status": "added",
+      "sha256": "a83d0b614cfb36da41d30aa0b41bfb4fdf94a2dfd9d1735fd891ccb7600dc8fd"
+    },
+    {
+      "path": "Saved/Validation/FacialExpressionFinal/visual_review.json",
+      "status": "added",
+      "sha256": "6bd6a12a0bfd8265eca7688d083f800e166985ba998c9b8717888cd75a0b05b9"
+    },
+    {
+      "path": "FACIAL_EXPRESSION_FINAL_FILES.json",
+      "status": "added",
+      "sha256": null
+    }
+  ],
+  "scope_note": "Authored files and validation evidence; ordinary Unreal cache/runtime log files outside the evidence directory excluded"
+}

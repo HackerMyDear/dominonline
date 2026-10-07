@@ -1,0 +1,865 @@
+{
+  "project": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline",
+  "decision": "READY FOR CHECKPOINT",
+  "scope": "This pass only; pre-existing dirty/untracked changes and older Python caches are excluded.",
+  "modified_existing_count": 3,
+  "new_dcc_file_count": 9,
+  "project_output_file_count": 122,
+  "files": [
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Content\\Art\\V2\\Characters\\MainOpponents\\Meshes\\SK_V2_Seated_Elder.uasset",
+      "relative_path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Elder.uasset",
+      "category": "modified_existing_lod1_asset",
+      "bytes": 7809676,
+      "sha256": "de41d696dd32fe0612d22061ad889c5f77dde5e7778207f8bd657a2d47575746"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Content\\Art\\V2\\Characters\\MainOpponents\\Meshes\\SK_V2_Seated_Mature.uasset",
+      "relative_path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Mature.uasset",
+      "category": "modified_existing_lod1_asset",
+      "bytes": 7686870,
+      "sha256": "b0b109d772b9a5cfa36c91fff257e3a46279da925100197fd8372b0de2a3e093"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Content\\Art\\V2\\Characters\\MainOpponents\\Meshes\\SK_V2_Seated_Young.uasset",
+      "relative_path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Young.uasset",
+      "category": "modified_existing_lod1_asset",
+      "bytes": 8065237,
+      "sha256": "b97993b8baab520ccfca682f8a4e8ae137d55aaf44e15a7886aad9176c188992"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalLOD1\\SK_V2_Seated_Elder_LOD1.fbx",
+      "relative_path": "ArtSource/Blender/Exports/Characters/FinalLOD1/SK_V2_Seated_Elder_LOD1.fbx",
+      "category": "new_dcc_source_export_import",
+      "bytes": 1850508,
+      "sha256": "c252b063b3e83c9a13c53b0c0e835e57c7aea3b82838f2310195adf49d0f6803"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalLOD1\\SK_V2_Seated_Mature_LOD1.fbx",
+      "relative_path": "ArtSource/Blender/Exports/Characters/FinalLOD1/SK_V2_Seated_Mature_LOD1.fbx",
+      "category": "new_dcc_source_export_import",
+      "bytes": 1609644,
+      "sha256": "bc4d7d323e119b91a22de16748c9db3b953ba9b42d6e4cb42030c686444249e0"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalLOD1\\SK_V2_Seated_Young_LOD1.fbx",
+      "relative_path": "ArtSource/Blender/Exports/Characters/FinalLOD1/SK_V2_Seated_Young_LOD1.fbx",
+      "category": "new_dcc_source_export_import",
+      "bytes": 1683676,
+      "sha256": "048fb2c54110f44e0b5ffdce2aa37340d1b750e3fd3fed0df7edfed16029378d"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Exports\\Characters\\FinalLOD1\\final_lod1_manifest.json",
+      "relative_path": "ArtSource/Blender/Exports/Characters/FinalLOD1/final_lod1_manifest.json",
+      "category": "new_dcc_source_export_import",
+      "bytes": 56270,
+      "sha256": "ef99c16512bc53169649e00874ce4fa7f2682dd0ef87d1063139df4f002ca5bf"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Scripts\\create_final_lod1.py",
+      "relative_path": "ArtSource/Blender/Scripts/create_final_lod1.py",
+      "category": "new_dcc_source_export_import",
+      "bytes": 16087,
+      "sha256": "5119162fecf4507ddc452fd09014394f85474556ae1f6d906100d7b6faaca8f1"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Scripts\\import_final_lod1.py",
+      "relative_path": "ArtSource/Blender/Scripts/import_final_lod1.py",
+      "category": "new_dcc_source_export_import",
+      "bytes": 5474,
+      "sha256": "fbe5166d665650a164b1127ce0d4c3d433e420223e047ad62969db8f692c7b5d"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Working\\Characters\\FinalLOD1\\SK_V2_Seated_Elder_LOD1.blend",
+      "relative_path": "ArtSource/Blender/Working/Characters/FinalLOD1/SK_V2_Seated_Elder_LOD1.blend",
+      "category": "new_dcc_source_export_import",
+      "bytes": 1012526,
+      "sha256": "cb83cf6612583ef1c11350d1f6a20182cd50259e095887304d341d7464e27897"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Working\\Characters\\FinalLOD1\\SK_V2_Seated_Mature_LOD1.blend",
+      "relative_path": "ArtSource/Blender/Working/Characters/FinalLOD1/SK_V2_Seated_Mature_LOD1.blend",
+      "category": "new_dcc_source_export_import",
+      "bytes": 987822,
+      "sha256": "4dd37ef1fb5347ffce2a6451f1b535b2df14ca9465034935132565154b4e4606"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Working\\Characters\\FinalLOD1\\SK_V2_Seated_Young_LOD1.blend",
+      "relative_path": "ArtSource/Blender/Working/Characters/FinalLOD1/SK_V2_Seated_Young_LOD1.blend",
+      "category": "new_dcc_source_export_import",
+      "bytes": 1030654,
+      "sha256": "fef99480139c14dbbbc8cc3486b3287aa73bae0323d4f0bc8adfd175c2b10173"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\01_Young_LOD0.png",
+      "relative_path": "Saved/Validation/FinalLOD1/01_Young_LOD0.png",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1037596,
+      "sha256": "2d6ffabbbe80cc312c6109da336d642a958250e0699b2eeb8a5794286cd061c6"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\02_Young_LOD1.png",
+      "relative_path": "Saved/Validation/FinalLOD1/02_Young_LOD1.png",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1036927,
+      "sha256": "be4ad16073e0716521a4b5ed19b6ebba9b297b293f29b54dc72d08991c26d9b2"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\03_Mature_LOD0.png",
+      "relative_path": "Saved/Validation/FinalLOD1/03_Mature_LOD0.png",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1422742,
+      "sha256": "48654d4127057cf95320f663c6ce0dd287b476b282c4b324ab2534be4fdd5ed8"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\04_Mature_LOD1.png",
+      "relative_path": "Saved/Validation/FinalLOD1/04_Mature_LOD1.png",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1420943,
+      "sha256": "7b6d249e509c2cf137173de168f84bb2dbc4a72941770bb372c8d580e6b2a5e6"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\05_Elder_LOD0.png",
+      "relative_path": "Saved/Validation/FinalLOD1/05_Elder_LOD0.png",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 980115,
+      "sha256": "4da3aa80927d6aab0307b281f5c27a96a1db922aeec7c2b54f07b0230649af2a"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\06_Elder_LOD1.png",
+      "relative_path": "Saved/Validation/FinalLOD1/06_Elder_LOD1.png",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 979106,
+      "sha256": "7f9f468ee30c279f97ff0717ec373dec9ad6f419880dd445013beec1cf1f1ed1"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\07_AllThree_Gameplay.png",
+      "relative_path": "Saved/Validation/FinalLOD1/07_AllThree_Gameplay.png",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1377613,
+      "sha256": "20cc51eccbaf81eb6c69ac74f28b5f244965f08452fa80f93aac0d627c57ab2c"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\08_LODTransition.png",
+      "relative_path": "Saved/Validation/FinalLOD1/08_LODTransition.png",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1378246,
+      "sha256": "36c1b050ea6fa21b315cb55eb94bd44ed6899a463efc776d147d905f4835ce4e"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\automatic_cvars.json",
+      "relative_path": "Saved/Validation/FinalLOD1/automatic_cvars.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 152,
+      "sha256": "c37d49dcdd774ddbce18968daf00ef18a863420783626fc9926935a1cb12cadc"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\automatic_probe.json",
+      "relative_path": "Saved/Validation/FinalLOD1/automatic_probe.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 845,
+      "sha256": "5b1ae8abe623b2f41d8af0b4af09f0af5af47aa416a2d9dd78c65fb3da70037f"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\Automation\\index.html",
+      "relative_path": "Saved/Validation/FinalLOD1/Automation/index.html",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 23356,
+      "sha256": "175cb8553a1df1d901f371e50f9846d2e3f7d86030c04aa9bbbb838ed708f6c6"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\Automation\\index.json",
+      "relative_path": "Saved/Validation/FinalLOD1/Automation/index.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 30038,
+      "sha256": "69210e75ea011b0acc2a64a65b2587ef6327f79ebaef15f24737427e927ece49"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\automation-backup-2026.10.06-21.57.27.log",
+      "relative_path": "Saved/Validation/FinalLOD1/automation-backup-2026.10.06-21.57.27.log",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 384909,
+      "sha256": "706ce1a8b7104281d10dffd6357c8ae3215521a8a1962c34e482467b7f8b799e"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\automation.log",
+      "relative_path": "Saved/Validation/FinalLOD1/automation.log",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 383192,
+      "sha256": "e6cfc73c2bc6e2d161e1db2b3a51c9dfd77fb43a1c88856873b153d123773f09"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\automation_pid.txt",
+      "relative_path": "Saved/Validation/FinalLOD1/automation_pid.txt",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 7,
+      "sha256": "13cbadf102bfd3d2373521f3a50ba0d5f085437ab8a865d85b23e568ec00d6ee"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\AutomationV1\\index.html",
+      "relative_path": "Saved/Validation/FinalLOD1/AutomationV1/index.html",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 23356,
+      "sha256": "175cb8553a1df1d901f371e50f9846d2e3f7d86030c04aa9bbbb838ed708f6c6"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\AutomationV1\\index.json",
+      "relative_path": "Saved/Validation/FinalLOD1/AutomationV1/index.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1120,
+      "sha256": "529fb3cad4e513c708cb596e69ae1984fce3f18b5c81e3fcc61c26f6c3520643"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\bridge.py",
+      "relative_path": "Saved/Validation/FinalLOD1/bridge.py",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1404,
+      "sha256": "9243847ac8605b2486022b051595dbd818659bfd2afbbac54f3fdece477cb82b"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\build.log",
+      "relative_path": "Saved/Validation/FinalLOD1/build.log",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1662,
+      "sha256": "f7456f39651620d4298b418eef270104af3b2295ae4b9692a81b92f661fbd1f9"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\build_exit.txt",
+      "relative_path": "Saved/Validation/FinalLOD1/build_exit.txt",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\component_bounds_probe.json",
+      "relative_path": "Saved/Validation/FinalLOD1/component_bounds_probe.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1325,
+      "sha256": "ea98c02c6b61219b0789d6b65a62558f2335f6265d3a07992ee933454a176464"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor-backup-2026.10.06-21.55.29.log",
+      "relative_path": "Saved/Validation/FinalLOD1/editor-backup-2026.10.06-21.55.29.log",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 337223,
+      "sha256": "3fb1932162acf8c0d18262ed2ee14b128f2cdbcfd3a389a738a3c9ac11688623"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor.log",
+      "relative_path": "Saved/Validation/FinalLOD1/editor.log",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 330656,
+      "sha256": "6b0e7149a54e69009e3e4cff5276dc8700cd1312bac4f7e71e32480460605e4d"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0001.done",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0001.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1399,
+      "sha256": "02669b683ef09ac8511085315f4390d97cd123b5bcf0a6eee7ab56742199572e"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0001.result",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0001.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 52,
+      "sha256": "83b53f4a0ce10a0766238953a8a4d28a3d42abbdf5cd40b13889bdfca1706a9f"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0002.done",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0002.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 198,
+      "sha256": "0da6111ba4ce9ba3474a2c1c1e216a8efe1f0f28e64dc3754a35892410cee5a5"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0002.result",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0002.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 691,
+      "sha256": "f0f9e93e25240fdab4c050e889da5a448ab41837bc98804aca898178158f74b3"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0003.done",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0003.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 907,
+      "sha256": "fbb08cd4beb2db2307241531b6e08148ae0ba2dc2074032774d94c0828aa691a"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0003.result",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0003.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 570,
+      "sha256": "9131de64caf8e18afd000478a74fb13b1700f6f0c42c268ee3c7173ed029f9ce"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0004.done",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0004.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 151,
+      "sha256": "e309b9a63f2f4dfe8c9bcac9c49340aa76deabbeaed510ff9a543115a2fa6faf"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0004.result",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0004.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 52,
+      "sha256": "ad055b9ebcdce032a8ffa8e6ab06a88cb20934e61090dd51bd7d02c80043eaa9"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0005.done",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0005.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 176,
+      "sha256": "d0bc6e62861c324c2cefdedf8b9fe38ea68da7a6a7d13f22db6258e4498acc3c"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0005.result",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0005.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 728,
+      "sha256": "ecd59bd756f4dbff0ec3a10f51322e19a8f551583423ddac0f8c969db0b07a1f"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0006.done",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0006.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 565,
+      "sha256": "612197d5eb40567ab0eae24d953a4eed33ae9fb61362f54419713c9d41f83bda"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0006.result",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0006.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 52,
+      "sha256": "338497d784f32d77243adf56ccae3eb6fae0a7080997c5277c4ea431386505c3"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0007.done",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0007.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 653,
+      "sha256": "076b6200b0931f5ba54d4329bf0f4f80b18b58eb8e2c953397d4f00cff863d98"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0007.result",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0007.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 52,
+      "sha256": "c0fe7b8c6147ddf636435d6605ee2117d820534b6554fb385c98009c5e763829"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0008.done",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0008.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 176,
+      "sha256": "d0bc6e62861c324c2cefdedf8b9fe38ea68da7a6a7d13f22db6258e4498acc3c"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0008.result",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0008.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 52,
+      "sha256": "d577c85e8676dfb30510f5f590ceffe6b19998ec50c75fced228d3d673e35a7f"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0009.done",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0009.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 176,
+      "sha256": "d0bc6e62861c324c2cefdedf8b9fe38ea68da7a6a7d13f22db6258e4498acc3c"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_job_0009.result",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_job_0009.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 52,
+      "sha256": "22cf3da7b9959cc351d4ab79685f9c46d7a255dd7fe6df306d28022373f4ba93"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_pid.txt",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_pid.txt",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 7,
+      "sha256": "9e4ddbf7603f48c820db9d1c43b2b64a507c69d1beaf320c62ec909e0fe3061c"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_probe.json",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_probe.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 15025,
+      "sha256": "098d6fad66c0596b1635042a1bc72cc3947c348690bf838fa9d58b118b58ebb5"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\editor_ready.txt",
+      "relative_path": "Saved/Validation/FinalLOD1/editor_ready.txt",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 5,
+      "sha256": "b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\final_lod1_validation.json",
+      "relative_path": "Saved/Validation/FinalLOD1/final_lod1_validation.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 476322,
+      "sha256": "fed0b16adec4e5ed5a8cc5cdba24ed600f7cfb9e0387a747b752b893f3146f26"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game.log",
+      "relative_path": "Saved/Validation/FinalLOD1/game.log",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 257452,
+      "sha256": "86da3d25f6239a5041fda3365f96b6b5d99c6c2dbbbeb14e537fe76f389f9b77"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0001.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0001.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 842,
+      "sha256": "0428a78a0069c4ddb7b0e06262e56fe67f507d652708d508c4eb1a8091b8788d"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0001.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0001.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "344981cdff8fcab178fd180e670189b52a03869e9f303974dde8744e2c1f2420"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0002.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0002.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 144,
+      "sha256": "1d85feae85c28a34aca698a4e910913474fa9c6cfcfe08423deb135e26d624b6"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0002.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0002.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "1ab704fdec8db54229b17f01f8ae4d692b4fb7676b6186984b9796183ada0b3a"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0003.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0003.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 249,
+      "sha256": "00f87a0683d1684c761300680b4e248bb49b87cff1122df85fcb821d3de3e32d"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0003.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0003.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "27258ffabb82c9f168553154492f0befad5ef32d6b579651122a1ad9d7263db9"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0004.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0004.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 144,
+      "sha256": "1d85feae85c28a34aca698a4e910913474fa9c6cfcfe08423deb135e26d624b6"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0004.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0004.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "a2d608c0dca23a6d7e9de8885c9f9109a1bdad8ddc33acc7fa6b3ae2cc1cb5f0"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0005.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0005.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 723,
+      "sha256": "5419e8c4f10e71fed8b2fff30e7683bf45b2c4317829f6dd3a65876835f8d929"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0005.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0005.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "d1c3b174e6e5d246b998b4bd1b9753c6cac0c109425b073563717c9541dc7033"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0006.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0006.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 782,
+      "sha256": "5e17abb9e399324e3877405338fa27bef858c5982363c586607ac46ebb95d4ed"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0006.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0006.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "00379028558c4923e1756653a8b592872e49abc167e94d9e7085e62626fb049b"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0007.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0007.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 568,
+      "sha256": "ed96b6b3c2e86cef4d03872c3660cb9a2d46fdcf68482d33c93ec67c296520bc"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0007.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0007.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 763,
+      "sha256": "20ed1cd3d4a4d5ae0469d4081a73ad3cc4d8253397ce767fcfa8bf45280f4d2f"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0008.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0008.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 559,
+      "sha256": "3de2bf65cb668407ea3f677d5af96be745a79b2ccd2dd29cdfcba9e5a1a51803"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0008.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0008.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "ea7ace8c7bf2370397cc7ded413d44cd66c6949404036aad3d21bc57a9a5b204"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0009.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0009.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 220,
+      "sha256": "de8720087112e8269d9c2900d55a2de67322c31f3002430e5c79ecc069fe3238"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0009.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0009.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "4dbe95fddbc4e684fd0294a4e7dd4c7ea550435c63d9fb2bdc1f9a9b22f26506"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0010.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0010.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 272,
+      "sha256": "e21ccce714901c0c91279a198e49fececf97735fbed6ab1c0f67fe70259b64bd"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0010.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0010.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 536,
+      "sha256": "ed0770bce51f770c1919f2dd5376839744c003bbd64305fff07b013851a9eb89"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0011.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0011.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1213,
+      "sha256": "2e5d9892e9d575bdebf7694fae2064111b340707d8d5bce2091b2c795208273f"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0011.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0011.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "1e078cd85f9f573184c54cd21f9418876cb0af5dcb6685e751b928d584a1abde"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0012.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0012.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 223,
+      "sha256": "2bd33854659fcb082e1b17b580d28e1f89faee8808df2fb7b7e44e733adac1e0"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0012.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0012.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "e25b4f34479238cd56e7c2a3d87ebc64bd28c24033400110b0905330af139252"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0013.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0013.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 506,
+      "sha256": "f488fb049735c7932d1576d2dabadd7d7ca475e38d95df5ef514f2dd45f2f5cc"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0013.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0013.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "34c9ccbaae533639f6b3c8279cb1c272aa4eb1f1633f204bfe1ba70ae54bf2b0"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0014.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0014.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 223,
+      "sha256": "2bd33854659fcb082e1b17b580d28e1f89faee8808df2fb7b7e44e733adac1e0"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0014.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0014.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "567dcaa1517abbe7715560e79d29e681fc25a5e889d839f1c4ae7a59e10ffc13"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0015.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0015.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 995,
+      "sha256": "a9f898b131f8cd7acff2a4514ab3b26e78db2df552a7ed4dc958e1af1c30d5e9"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0015.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0015.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "a1c5f8df6fc7e56508fc8376447459d447e44f99d158a5d01fe13851e2febf3f"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0016.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0016.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 229,
+      "sha256": "9b30faa2b254a0dc4468a727412d6d075d075cec0e74c17ff223bb0bc2c4239f"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0016.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0016.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "fd93c3f592f32fdcc42efc71883fa76a7a4a60cd3ae2b27a4dd41f4cc9e7c0ae"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0017.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0017.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 229,
+      "sha256": "9b30faa2b254a0dc4468a727412d6d075d075cec0e74c17ff223bb0bc2c4239f"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0017.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0017.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "62750496c6e408daf10d942d8b5d33b2b77df60f4f38f52eb19380147505178e"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0018.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0018.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 144,
+      "sha256": "1d85feae85c28a34aca698a4e910913474fa9c6cfcfe08423deb135e26d624b6"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0018.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0018.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "022e418395fd61727847c58792e908bbb739598987a9bceeda18cd2a35dd6d17"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0019.done",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0019.done",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 121,
+      "sha256": "c3132b91c75d4fe2465a9ca8cfa3a5533c112be0884c9aca50feb648167db05a"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_job_0019.result",
+      "relative_path": "Saved/Validation/FinalLOD1/game_job_0019.result",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 50,
+      "sha256": "4f72f0377ab7cc3dbeed9511e67bf45367eb084b579faa0e924467dac67b2a4b"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_pid.txt",
+      "relative_path": "Saved/Validation/FinalLOD1/game_pid.txt",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 6,
+      "sha256": "b1415dbd19d8b340ce96fcbc83b298b97bffd1dbf3a7d0e4ad864577b0c9b6c7"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\game_ready.txt",
+      "relative_path": "Saved/Validation/FinalLOD1/game_ready.txt",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 5,
+      "sha256": "b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\git_checks.json",
+      "relative_path": "Saved/Validation/FinalLOD1/git_checks.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1364,
+      "sha256": "e0d3bdb0b7ee14b66001228d9a75af6648feb20d68014dafde7bed90950a01df"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\git_diff_check.txt",
+      "relative_path": "Saved/Validation/FinalLOD1/git_diff_check.txt",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 494,
+      "sha256": "bd91351fa77bcb055015d260846808c4e120f53a396651e0254de997890927eb"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\git_diff_stat.txt",
+      "relative_path": "Saved/Validation/FinalLOD1/git_diff_stat.txt",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1677,
+      "sha256": "898d0c6fe05d7d36960bbfb7f27160c01fa403e1b7a41778ade053e029295b6a"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\git_status.txt",
+      "relative_path": "Saved/Validation/FinalLOD1/git_status.txt",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 79848,
+      "sha256": "e94cd9bc12256d37a9cb4ef5a47fb62645aa28cd6490d50d898eb992f686fa01"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\import_pipeline_probe.json",
+      "relative_path": "Saved/Validation/FinalLOD1/import_pipeline_probe.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 916,
+      "sha256": "ade639b3e5a6b236af49c0081a641f9f86b051617a12aa4735013a76bf8bb363"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\import_result.json",
+      "relative_path": "Saved/Validation/FinalLOD1/import_result.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 2930,
+      "sha256": "e6ac52b4db3fe0c647436c0e091c74a3ac4c3da471eb362ecbe7ce744260fb4e"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\launch.ps1",
+      "relative_path": "Saved/Validation/FinalLOD1/launch.ps1",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1695,
+      "sha256": "3893984e85667c39204df04364c8a13988fcc7fc2d71b2b80be937cc8f3a8aa8"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\native_import_settings.json",
+      "relative_path": "Saved/Validation/FinalLOD1/native_import_settings.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 350,
+      "sha256": "c4dba5ea60236bc35d280388160ac23913dee3ae92fb385ab35e62bb45039896"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\native_lod_after.json",
+      "relative_path": "Saved/Validation/FinalLOD1/native_lod_after.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 14418,
+      "sha256": "68f4c0a6d9f664642b189e0da6166d26eaf5a927f280fcd02db2d97e9c13cb4f"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\native_lod_audit.py",
+      "relative_path": "Saved/Validation/FinalLOD1/native_lod_audit.py",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 6308,
+      "sha256": "e9a6e8c98c15ae91bfd8d2e19c9b6276225e86b5aba4d526b56204e56be70d84"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\native_lod_before.json",
+      "relative_path": "Saved/Validation/FinalLOD1/native_lod_before.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 14416,
+      "sha256": "d9ee83369830d8b94206edd351018a8a6356e96a762a7a653acd0a815d3ab4e8"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\native_probe.json",
+      "relative_path": "Saved/Validation/FinalLOD1/native_probe.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 8960,
+      "sha256": "b7bcd401b41c84fc79f4a0e8b9897dc58161b7dd32a5a5b7f9e3f81dd8e7f7b8"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\native_property_names.json",
+      "relative_path": "Saved/Validation/FinalLOD1/native_property_names.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 906,
+      "sha256": "e390155ea255fe00cec04e768e753d4ad972bcb78d37df7c4d8cad4367573d03"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\pause_tick_probe.json",
+      "relative_path": "Saved/Validation/FinalLOD1/pause_tick_probe.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 627,
+      "sha256": "8251d33ec74c920d6cde9b32c689fd6e66bca3dc9ae525cfdf76af7d2c3ef06d"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\runtime_validation.json",
+      "relative_path": "Saved/Validation/FinalLOD1/runtime_validation.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 16181,
+      "sha256": "bab0d25d0918c8bcb09a10e1ba4db25a7a0502ff99521857b2b773326f358da1"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\runtime_validation.py",
+      "relative_path": "Saved/Validation/FinalLOD1/runtime_validation.py",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 6461,
+      "sha256": "ca8a54e796caf2405ecd9b9217fb7655b39cbf87d76d84b01b7c592402e7684c"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\scope_audit.json",
+      "relative_path": "Saved/Validation/FinalLOD1/scope_audit.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 461,
+      "sha256": "81e2363d56f474f83d13368c6052d6eb48e79c3b0b6ab1c47a6365e9a48c2c62"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\v1-backup-2026.10.06-21.58.47.log",
+      "relative_path": "Saved/Validation/FinalLOD1/v1-backup-2026.10.06-21.58.47.log",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 218737,
+      "sha256": "61a96bcb258310ec6344286b7ccb37572dc547b8b593d8d2c0cd306995d54dc7"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\v1.log",
+      "relative_path": "Saved/Validation/FinalLOD1/v1.log",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 218912,
+      "sha256": "1322d51981aef832bf817ca5ee28a19edd73d2384cc6b82a74ac4afd92c878c1"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\v1_pid.txt",
+      "relative_path": "Saved/Validation/FinalLOD1/v1_pid.txt",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 7,
+      "sha256": "867814134708f280273c1e772f916869c189ddcfc8556b76c9beb75c4b570f9e"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\validate_final_lod1.py",
+      "relative_path": "Saved/Validation/FinalLOD1/validate_final_lod1.py",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 28839,
+      "sha256": "bc003edec8906e9c72f2395702992ebed721453b425591323500b67a964dc880"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\Validation\\FinalLOD1\\visual_review.json",
+      "relative_path": "Saved/Validation/FinalLOD1/visual_review.json",
+      "category": "new_validation_evidence_or_helper",
+      "bytes": 1088,
+      "sha256": "f9233f02e180db723f0423c9b42fd112b2224194606e8685d5fb42769476de83"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\FINAL_LOD1_PASS.md",
+      "relative_path": "FINAL_LOD1_PASS.md",
+      "category": "new_final_report",
+      "bytes": 8910,
+      "sha256": "040c663ee537c9256427b79fbab117032e9bb9469e2ef264cae659a88338f9c3"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\FINAL_LOD1_FILES.json",
+      "relative_path": "FINAL_LOD1_FILES.json",
+      "category": "new_self_manifest",
+      "sha256": null,
+      "reason": "Self-manifest excludes its own size/hash to avoid a recursive fingerprint."
+    }
+  ],
+  "temporary_additional_evidence": "C:\\Users\\Senan Ehmedov\\AppData\\Local\\Temp\\Dominonline_FinalLOD1_20261007"
+}
