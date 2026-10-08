@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+  <gameActivityClassAdditions>
+    <insert><![CDATA[
+    private javax.crypto.SecretKey DominonlineSessionKey() throws Exception {
+        java.security.KeyStore store = java.security.KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        String alias = "DominonlineAccountSessionV1";
+        if (!store.containsAlias(alias)) {
+            javax.crypto.KeyGenerator generator = javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore");
+            generator.init(new android.security.keystore.KeyGenParameterSpec.Builder(alias,
+                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true).build());
+            generator.generateKey();
+        }
+        return (javax.crypto.SecretKey) store.getKey(alias, null);
+    }
+    public boolean AndroidThunkJava_DominonlineSaveSession(String value) {
+        try {
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, DominonlineSessionKey());
+            byte[] plaintext = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            byte[] encrypted = cipher.doFinal(plaintext);
+            java.util.Arrays.fill(plaintext, (byte)0);
+            return getSharedPreferences("DominonlineAccount", MODE_PRIVATE).edit()
+                .putString("iv", android.util.Base64.encodeToString(cipher.getIV(), android.util.Base64.NO_WRAP))
+                .putString("data", android.util.Base64.encodeToString(encrypted, android.util.Base64.NO_WRAP)).commit();
+        } catch (Exception ignored) { return false; }
+    }
+    public String AndroidThunkJava_DominonlineLoadSession() {
+        try {
+            android.content.SharedPreferences prefs = getSharedPreferences("DominonlineAccount", MODE_PRIVATE);
+            String data = prefs.getString("data", ""), iv = prefs.getString("iv", "");
+            if (data.isEmpty() || iv.isEmpty()) return "";
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, DominonlineSessionKey(),
+                new javax.crypto.spec.GCMParameterSpec(128, android.util.Base64.decode(iv, android.util.Base64.NO_WRAP)));
+            byte[] plaintext = cipher.doFinal(android.util.Base64.decode(data, android.util.Base64.NO_WRAP));
+            String value = new String(plaintext, java.nio.charset.StandardCharsets.UTF_8);
+            java.util.Arrays.fill(plaintext, (byte)0);
+            return value;
+        } catch (Exception ignored) { AndroidThunkJava_DominonlineClearSession(); return ""; }
+    }
+    public boolean AndroidThunkJava_DominonlineClearSession() {
+        return getSharedPreferences("DominonlineAccount", MODE_PRIVATE).edit().clear().commit();
+    }
+    ]]></insert>
+  </gameActivityClassAdditions>
+</root>
