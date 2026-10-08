@@ -17,7 +17,7 @@ public:
     bool IsValid() const;
 };
 
-enum class EDominonlineAccountRequest : uint8 { Signup, Login, Refresh, Profile, Logout, Role, Progression, ChangePassword, RewardLookup, RewardClaim };
+enum class EDominonlineAccountRequest : uint8 { Signup, Login, Refresh, Profile, Logout, Role, Progression, ChangePassword, RewardLookup, RewardClaim, CosmeticsSnapshot, CosmeticsPurchase, CosmeticsEquip, CosmeticsUnequip };
 struct FDominonlineHttpResult { bool bConnected = false; int32 Status = 0; FString Json; };
 using FDominonlineHttpCompletion = TFunction<void(const FDominonlineHttpResult&)>;
 

@@ -1,4 +1,6 @@
 #include "DominonlineAccountWidget.h"
+#include "DominonlineInventorySubsystem.h"
+#include "DominonlineNameRenderer.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominoPresentationStyle.h"
 #include "Engine/GameInstance.h"
@@ -34,11 +36,15 @@ void UDominonlineAccountWidget::NativeConstruct()
     Super::NativeConstruct();
     Account = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>() : nullptr;
     if (Account) Account->OnAuthStateChanged.AddUniqueDynamic(this, &UDominonlineAccountWidget::HandleState);
+    Inventory=GetGameInstance()?GetGameInstance()->GetSubsystem<UDominonlineInventorySubsystem>():nullptr;
+    if(Inventory)Inventory->OnInventoryChanged.AddUniqueDynamic(this,&UDominonlineAccountWidget::HandleInventoryChanged);
     Refresh();
 }
 void UDominonlineAccountWidget::NativeDestruct()
 {
     if (Account) Account->OnAuthStateChanged.RemoveDynamic(this, &UDominonlineAccountWidget::HandleState);
+    if(Inventory)Inventory->OnInventoryChanged.RemoveDynamic(this,&UDominonlineAccountWidget::HandleInventoryChanged);
+    Inventory=nullptr;
     Account = nullptr; Super::NativeDestruct();
 }
 void UDominonlineAccountWidget::Build()
@@ -105,10 +111,13 @@ void UDominonlineAccountWidget::Build()
     auto* ProfileFrame = WidgetTree->ConstructWidget<USizeBox>(); ProfileFrame->SetWidthOverride(300); ProfileFrame->AddChild(ProfileBar);
     auto* ProfileSlot = Root->AddChildToOverlay(ProfileFrame); ProfileSlot->SetHorizontalAlignment(HAlign_Right); ProfileSlot->SetVerticalAlignment(VAlign_Top); ProfileSlot->SetPadding(FMargin(12));
     auto* ProfileContent = WidgetTree->ConstructWidget<UVerticalBox>(); ProfileBar->SetContent(ProfileContent);
+    ProfileDisplayName=Label(FString(),22,Ivory);ProfileDisplayName->SetWrapTextAt(250);ProfileContent->AddChildToVerticalBox(ProfileDisplayName);
     ProfileLabel = Label(FString(), 18, Ivory); ProfileLabel->SetWrapTextAt(250); ProfileContent->AddChildToVerticalBox(ProfileLabel);
     XPBar = WidgetTree->ConstructWidget<UProgressBar>(); XPBar->SetFillColorAndOpacity(Gold);
     auto* ProgressBox = WidgetTree->ConstructWidget<USizeBox>(); ProgressBox->SetHeightOverride(10); ProgressBox->AddChild(XPBar);
     ProfileContent->AddChildToVerticalBox(ProgressBox)->SetPadding(FMargin(0,8));
+    auto* Cosmetics=Button(TEXT("KOSMETİKA"));ProfileContent->AddChildToVerticalBox(Cosmetics)->SetPadding(FMargin(0,4));
+    Cosmetics->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleCosmetics);
     AdminEntry = Button(TEXT("ADMİN")); ProfileContent->AddChildToVerticalBox(AdminEntry)->SetPadding(FMargin(0,4));
     AdminEntry->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminEntry);
     auto* PasswordSettings = Button(TEXT("PAROLU DƏYİŞ")); ProfileContent->AddChildToVerticalBox(PasswordSettings)->SetPadding(FMargin(0,4));
@@ -126,8 +135,8 @@ void UDominonlineAccountWidget::Build()
     UtilityTitle = Label(FString(),30,Gold); UtilityContent->AddChildToVerticalBox(UtilityTitle)->SetPadding(FMargin(0,0,0,20));
     AdminPlaceholders = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(AdminPlaceholders);
     // Presentation placeholders only; privileged operations must later reauthorize on the backend.
-    for (const auto* Title : {TEXT("Oyunçular"),TEXT("Turnirlər"),TEXT("Mükafatlar"),TEXT("İqtisadiyyat"),TEXT("Resurslar"),TEXT("Moderasiya")})
-        AdminPlaceholders->AddChildToVerticalBox(Label(FString(Title)+TEXT("  ·  Tezliklə"),20,Ivory))->SetPadding(FMargin(0,5));
+    for (const auto* Title : {TEXT("Oyunçular"),TEXT("Turnirlər"),TEXT("Mükafatlar"),TEXT("İqtisadiyyat"),TEXT("Resurslar"),TEXT("Moderasiya"),TEXT("Kosmetika")})
+        AdminPlaceholders->AddChildToVerticalBox(Label(FString(Title)+TEXT("  ·  Tezliklə"),19,Ivory))->SetPadding(FMargin(0,3));
     PasswordForm = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(PasswordForm);
     auto PasswordField = [this,Label,FieldFont](const TCHAR* Title)
     {
@@ -182,8 +191,9 @@ void UDominonlineAccountWidget::Refresh()
         const FString XPText = Progression.bHasNextLevel
             ? FString::Printf(TEXT("%lld / %lld XP"),static_cast<long long>(Progression.TotalXP),static_cast<long long>(Progression.NextLevelXP))
             : FString::Printf(TEXT("%lld XP  ·  Son səviyyə"),static_cast<long long>(Progression.TotalXP));
-        ProfileLabel->SetText(FText::FromString(FString::Printf(TEXT("%s\n@%s\nSəviyyə %d  ·  %s%s"),
-            *Profile.DisplayName, *Profile.Username, Profile.Level, *XPText,
+        DominonlineNameRenderer::Apply(ProfileDisplayName,Profile.DisplayName,Inventory?Inventory->GetEquippedNameStyle():FDominonlineNameStyle{});
+        ProfileLabel->SetText(FText::FromString(FString::Printf(TEXT("@%s\nSəviyyə %d  ·  %s\n%lld Coin  ·  %s%s"),
+            *Profile.Username, Profile.Level, *XPText,static_cast<long long>(Profile.Coins),Inventory?*Inventory->GetEquippedNameLabel():TEXT("Standart ad"),
             Account->IsSessionPersisted() ? TEXT("") : TEXT("\nSessiya yalnız bu açılış üçün saxlanılıb."))));
         XPBar->SetPercent(Progression.ProgressToNextLevel);
     }
@@ -207,6 +217,8 @@ void UDominonlineAccountWidget::HandleSubmit()
 }
 void UDominonlineAccountWidget::HandleLogout() { if (Account) Account->Logout(); bRegister = false; Refresh(); }
 void UDominonlineAccountWidget::HandleRetry() { if (Account) Account->RetryConnection(); }
+void UDominonlineAccountWidget::HandleInventoryChanged(){Refresh();}
+void UDominonlineAccountWidget::HandleCosmetics(){if(Inventory)Inventory->ShowCosmetics();}
 void UDominonlineAccountWidget::HandleAdminEntry()
 {
     if (!Account || !Account->CanOpenAdminPanel()) return;

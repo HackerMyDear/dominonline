@@ -11,6 +11,7 @@ class UHorizontalBox;
 class UBorder;
 class UButton;
 class UProgressBar;
+class UDominonlineInventorySubsystem;
 
 UCLASS()
 class DOMINONLINE_API UDominonlineAccountWidget : public UUserWidget
@@ -22,6 +23,8 @@ protected:
     virtual void NativeDestruct() override;
 private:
     UPROPERTY(Transient) TObjectPtr<UDominonlineAccountSubsystem> Account;
+    UPROPERTY(Transient) TObjectPtr<UDominonlineInventorySubsystem> Inventory;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> ProfileDisplayName;
     UPROPERTY(Transient) TObjectPtr<UEditableTextBox> Username;
     UPROPERTY(Transient) TObjectPtr<UEditableTextBox> DisplayName;
     UPROPERTY(Transient) TObjectPtr<UEditableTextBox> Email;
@@ -56,6 +59,8 @@ private:
     void Build();
     void Refresh();
     UFUNCTION() void HandleState(EDominonlineAuthState NewState);
+    UFUNCTION() void HandleInventoryChanged();
+    UFUNCTION() void HandleCosmetics();
     UFUNCTION() void ShowLogin();
     UFUNCTION() void ShowRegister();
     UFUNCTION() void HandleSubmit();

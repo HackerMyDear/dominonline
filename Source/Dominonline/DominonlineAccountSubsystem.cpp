@@ -252,3 +252,16 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendR
         [Weak,RequestGeneration,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& Result)
     { if (Weak.IsValid() && Weak->Generation==RequestGeneration) Completion(Result); });
 }
+
+TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendInventoryRequest(
+    EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
+{
+    const bool bAllowed=Kind==EDominonlineAccountRequest::CosmeticsSnapshot || Kind==EDominonlineAccountRequest::CosmeticsPurchase
+        || Kind==EDominonlineAccountRequest::CosmeticsEquip || Kind==EDominonlineAccountRequest::CosmeticsUnequip;
+    if (!bAllowed || !IsReady() || IsBusy() || !Transport.IsValid() || Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
+    { Completion({false,0,FString()}); return nullptr; }
+    const uint64 Stamp=Generation; const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
+    return Transport->Send(Kind,Body,Session.AccessToken,Session.UserId,
+        [Weak,Stamp,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& Result)
+        { if(Weak.IsValid() && Weak->Generation==Stamp) Completion(Result); });
+}

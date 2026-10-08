@@ -7,6 +7,7 @@
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
 #include "Misc/ConfigCacheIni.h"
+#include "HAL/PlatformMisc.h"
 
 #if PLATFORM_WINDOWS
 #include "Windows/WindowsHWrapper.h"
@@ -54,6 +55,10 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::ChangePassword: return TEXT("/auth/v1/user");
     case EDominonlineAccountRequest::RewardLookup: return TEXT("/rest/v1/rpc/get_my_match_reward");
     case EDominonlineAccountRequest::RewardClaim: return TEXT("/rest/v1/rpc/claim_my_match_reward");
+    case EDominonlineAccountRequest::CosmeticsSnapshot: return TEXT("/rest/v1/rpc/get_my_cosmetics");
+    case EDominonlineAccountRequest::CosmeticsPurchase: return TEXT("/rest/v1/rpc/purchase_cosmetic_with_coins");
+    case EDominonlineAccountRequest::CosmeticsEquip: return TEXT("/rest/v1/rpc/equip_cosmetic");
+    case EDominonlineAccountRequest::CosmeticsUnequip: return TEXT("/rest/v1/rpc/unequip_cosmetic");
     case EDominonlineAccountRequest::Profile:
         return TEXT("/rest/v1/profiles?select=id,username,display_name,level,xp,coins&limit=1&id=eq.") + FGenericPlatformHttp::UrlEncode(AuthUserId);
     default: return FString();
@@ -180,7 +185,20 @@ namespace
 }
 
 TSharedRef<IDominonlineAccountTransport> DominonlineAccountServices::Http(const UDominonlineAccountSettings& Settings) { return MakeShared<FAccountHttp>(Settings); }
-TSharedRef<IDominonlineSessionStore> DominonlineAccountServices::ProtectedStore() { return MakeShared<FProtectedSessionStore>(); }
+TSharedRef<IDominonlineSessionStore> DominonlineAccountServices::ProtectedStore()
+{
+#if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
+    // Isolate even the startup restore ticker, before the live test injects its services.
+    const FString FixtureSlot=FPlatformMisc::GetEnvironmentVariable(TEXT("DOMINONLINE_TEST_SLOT"));
+    if(!FixtureSlot.IsEmpty())
+    {
+        FGuid Slot;
+        if(!FGuid::ParseExact(FixtureSlot,EGuidFormats::DigitsWithHyphens,Slot) || !Slot.IsValid()) Slot=FGuid::NewGuid();
+        return MakeShared<FProtectedSessionStore>(Slot);
+    }
+#endif
+    return MakeShared<FProtectedSessionStore>();
+}
 #if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
 TSharedRef<IDominonlineSessionStore> DominonlineAccountServices::ProtectedTestStore(const FGuid& Slot) { return MakeShared<FProtectedSessionStore>(Slot); }
 #endif

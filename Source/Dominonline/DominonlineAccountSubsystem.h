@@ -47,6 +47,7 @@ public:
     // Narrow internal transport bridge. Tokens remain private; reward callbacks
     // are invalidated with the same account generation used by Auth requests.
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendRewardRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendInventoryRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
 
 #if WITH_DEV_AUTOMATION_TESTS
     void InstallTestServices(TSharedRef<IDominonlineAccountTransport> InTransport, TSharedRef<IDominonlineSessionStore> InStore);

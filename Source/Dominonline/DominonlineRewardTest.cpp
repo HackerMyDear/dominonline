@@ -19,13 +19,13 @@ namespace
   TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> Send(EDominonlineAccountRequest Kind,const FString& Body,const FString&,const FString&,FDominonlineHttpCompletion Complete) override { Queue.Add({Kind,Body,MoveTemp(Complete)});return nullptr; }
   void Reply(const FString& Json,int32 Status=200,bool Connected=true) {if(Queue.IsEmpty())return;auto P=MoveTemp(Queue[0]);Queue.RemoveAt(0);P.Complete({Connected,Status,Json});}
  };
- struct FFixture
+ struct FRewardFixture
  {
   TStrongObjectPtr<UGameInstance> Owner{NewObject<UGameInstance>()};
   TStrongObjectPtr<UDominonlineAccountSubsystem> Account{NewObject<UDominonlineAccountSubsystem>(Owner.Get())};
   TStrongObjectPtr<UDominonlineRewardSubsystem> Rewards{NewObject<UDominonlineRewardSubsystem>(Owner.Get())};
   TSharedRef<FHttp> Http=MakeShared<FHttp>();
-  FFixture(bool TestAd=false) {Account->InstallTestServices(Http,MakeShared<FStore>());Rewards->InstallAccountForTest(Account.Get(),TestAd);}
+  FRewardFixture(bool TestAd=false) {Account->InstallTestServices(Http,MakeShared<FStore>());Rewards->InstallAccountForTest(Account.Get(),TestAd);}
   void Profile(int64 Coins,int64 XP)
   {
    const int32 Level=XP>=100?2:1;
@@ -61,7 +61,7 @@ bool FRewardProtocol::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRewardFlow,"Dominonline.Reward.Unit.NormalRetryAndLogout",EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FRewardFlow::RunTest(const FString&)
 {
- FFixture F; F.Ready();F.Lookup();
+ FRewardFixture F; F.Ready();F.Lookup();
  TestEqual(TEXT("Completed-event lookup reaches Pending"),F.Rewards->GetRewardState(),EDominonlineRewardState::Pending);
  F.Rewards->ClaimRewardedAlternative();TestTrue(TEXT("Production ad unavailable sends no request"),F.Http->Queue.IsEmpty());
  F.Rewards->ClaimNormalReward();F.Rewards->ClaimNormalReward();TestEqual(TEXT("Claim serialized"),F.Http->Queue.Num(),1);
@@ -81,7 +81,7 @@ bool FRewardFlow::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRewardAlternative,"Dominonline.Reward.Unit.TrustedAlternativeAndErrors",EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FRewardAlternative::RunTest(const FString&)
 {
- FFixture F(true);F.Ready();F.Lookup(true);F.Rewards->ClaimRewardedAlternative();
+ FRewardFixture F(true);F.Ready();F.Lookup(true);F.Rewards->ClaimRewardedAlternative();
  TestTrue(TEXT("Test-only trusted alternative sends choice, not amount"),F.Http->Queue.Num()==1 && F.Http->Queue[0].Body.Contains(TEXT("rewarded")) && !F.Http->Queue[0].Body.Contains(TEXT("10")));
  F.Http->Reply(Receipt(true));F.Profile(10,100);
  TestTrue(TEXT("Rewarded alternative returns ten total"),F.Rewards->GetRewardResult().CoinsGained==10 && F.Account->GetProfile().Coins==10);
