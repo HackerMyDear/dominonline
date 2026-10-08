@@ -1,0 +1,51 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "DominonlineAccountTypes.h"
+#include "DominonlineRewardTypes.h"
+#include "DominonlineRewardSubsystem.generated.h"
+class UDominonlineAccountSubsystem;
+class UDominonlineRewardWidget;
+class IHttpRequest;
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDominonlineRewardChanged,EDominonlineRewardState,State);
+UCLASS()
+class DOMINONLINE_API UDominonlineRewardSubsystem : public UGameInstanceSubsystem
+{
+ GENERATED_BODY()
+public:
+ virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+ virtual void Deinitialize() override;
+ // Gameplay adapter emits only an opaque completed match ID. It does not
+ // certify completion: the server must already have a trusted event for it.
+ UFUNCTION(BlueprintCallable) void RequestCompletedMatchReward(const FString& CompletedMatchId);
+ UFUNCTION(BlueprintCallable) void ClaimNormalReward();
+ UFUNCTION(BlueprintCallable) void ClaimRewardedAlternative();
+ UFUNCTION(BlueprintCallable) void RetryRewardRequest();
+ UFUNCTION(BlueprintCallable) void ShowRewardPresentation();
+ UFUNCTION(BlueprintCallable) void HideRewardPresentation();
+ UFUNCTION(BlueprintPure) EDominonlineRewardState GetRewardState() const { return State; }
+ UFUNCTION(BlueprintPure) FDominonlineRewardEvent GetRewardEvent() const { return Event; }
+ UFUNCTION(BlueprintPure) FDominonlineRewardResult GetRewardResult() const { return Result; }
+ UFUNCTION(BlueprintPure) FString GetRewardMessage() const { return Message; }
+ UFUNCTION(BlueprintPure) bool IsBusy() const { return State==EDominonlineRewardState::LoadingEvent || State==EDominonlineRewardState::Claiming; }
+ UFUNCTION(BlueprintPure) bool IsAdOptionAvailable() const { return bAdProviderIntegrated && Event.bAdAvailable && Event.bEnabled; }
+ UPROPERTY(BlueprintAssignable) FDominonlineRewardChanged OnRewardChanged;
+#if WITH_DEV_AUTOMATION_TESTS
+ void InstallAccountForTest(UDominonlineAccountSubsystem* InAccount,bool bTestAdProvider=false);
+#endif
+private:
+ UPROPERTY(Transient) TObjectPtr<UDominonlineAccountSubsystem> Account;
+ UPROPERTY(Transient) TObjectPtr<UDominonlineRewardWidget> Presentation;
+ EDominonlineRewardState State=EDominonlineRewardState::Idle;
+ FDominonlineRewardEvent Event;
+ FDominonlineRewardResult Result;
+ FString MatchId,OwnUser,Message;
+ bool bLastRewarded=false;
+ bool bAdProviderIntegrated=false; // No fake production watched-ad path.
+ uint64 Generation=0;
+ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> Request;
+ void SetState(EDominonlineRewardState NewState,const FString& Text=FString());
+ void Cancel();
+ void Claim(bool bRewarded);
+ UFUNCTION() void HandleAccountState(EDominonlineAuthState AuthState);
+};
