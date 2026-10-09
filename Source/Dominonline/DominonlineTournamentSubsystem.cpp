@@ -12,7 +12,7 @@ void UDominonlineTournamentSubsystem::Cancel(){++Generation;if(Request){Request-
 void UDominonlineTournamentSubsystem::Notify(const FString& T){Message=T;OnTournamentChanged.Broadcast();}
 bool UDominonlineTournamentSubsystem::CanRequest() const{return Account&&Account->IsReady()&&!Account->IsBusy()&&!bBusy;}
 bool UDominonlineTournamentSubsystem::CanAdmin() const{return CanRequest()&&Account->CanOpenAdminPanel();}
-bool UDominonlineTournamentSubsystem::CanJoin() const{return CanRequest()&&!HasPendingJoin()&&!Details.bRegistered&&DominonlineTournamentProtocol::Eligible(Details.Tournament,Account->GetProfile().Level,Account->GetProfile().Coins,FDateTime::UtcNow());}
+bool UDominonlineTournamentSubsystem::CanJoin() const{return CanRequest()&&Details.Tournament.TeamMode==TEXT("solo_1v1")&&!HasPendingJoin()&&!Details.bRegistered&&DominonlineTournamentProtocol::Eligible(Details.Tournament,Account->GetProfile().Level,Account->GetProfile().Coins,FDateTime::UtcNow());}
 void UDominonlineTournamentSubsystem::Send(EDominonlineAccountRequest K,const FString& Body,FDominonlineHttpCompletion Completion)
 {Cancel();const uint64 Stamp=Generation;const TWeakObjectPtr<UDominonlineTournamentSubsystem> Weak(this);bBusy=true;OnTournamentChanged.Broadcast();Request=Account->SendTournamentRequest(K,Body,[Weak,Stamp,C=MoveTemp(Completion)](const auto& R){if(!Weak.IsValid()||Weak->Generation!=Stamp)return;auto* S=Weak.Get();S->Request.Reset();S->bBusy=false;C(R);});}
 void UDominonlineTournamentSubsystem::FetchList(bool AdminView,int32 InOffset)

@@ -1,5 +1,6 @@
 #include "DominonlineTournamentWidget.h"
 #include "DominonlineTournamentMatchTypes.h"
+#include "DominonlineTournamentOperationsSubsystem.h"
 #include "DominonlineTournamentSubsystem.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominonlineInventorySubsystem.h"
@@ -24,7 +25,7 @@ namespace DominonlineTournamentUI
  FString StatusName(const FString& S){if(S==TEXT("draft"))return TEXT("Qaralama");if(S==TEXT("registration_open"))return TEXT("Qeydiyyat açıqdır");if(S==TEXT("registration_closed"))return TEXT("Qeydiyyat bağlanıb");if(S==TEXT("in_progress"))return TEXT("Davam edir");if(S==TEXT("completed"))return TEXT("Tamamlanıb");return TEXT("Ləğv edilib");}
  FString FormatName(const FString& F){return F==TEXT("league")?TEXT("Liqa · xal sistemi"):TEXT("Tək eliminasiya");}
  FString Coin(int64 N){return FString::Printf(TEXT("%lld Coin"),static_cast<long long>(N));}
- FString OptionName(const FString& Key,const FString& V){if(Key==TEXT("format"))return FormatName(V);if(Key==TEXT("team_mode"))return V==TEXT("team_2v2")?TEXT("Komanda 2v2"):TEXT("Solo 1v1");if(Key==TEXT("is_visible")||Key==TEXT("allow_withdrawal"))return V==TEXT("true")?TEXT("Bəli"):TEXT("Xeyr");if(Key==TEXT("refund_policy")){if(V==TEXT("full_before_close"))return TEXT("Qeydiyyat bağlanmadan tam geri ödəniş");if(V==TEXT("admin_only"))return TEXT("Yalnız Admin əməliyyatı");return TEXT("Geri ödəniş yoxdur");}return V;}
+ FString OptionName(const FString& Key,const FString& V){if(Key==TEXT("format"))return FormatName(V);if(Key==TEXT("team_mode"))return V==TEXT("team_2v2")?TEXT("Komanda 2v2"):TEXT("Solo 1v1");if(Key==TEXT("team_entry_fee_policy"))return V==TEXT("per_team")?TEXT("Yalnız kapitan ödəyir"):TEXT("Hər oyunçu ödəyir");if(Key==TEXT("is_visible")||Key==TEXT("allow_withdrawal")||Key==TEXT("check_in_required"))return V==TEXT("true")?TEXT("Bəli"):TEXT("Xeyr");if(Key==TEXT("refund_policy")){if(V==TEXT("full_before_close"))return TEXT("Qeydiyyat bağlanmadan tam geri ödəniş");if(V==TEXT("admin_only"))return TEXT("Yalnız Admin əməliyyatı");return TEXT("Geri ödəniş yoxdur");}return V;}
  FString ParticipantStatus(const FString& S){if(S==TEXT("registered"))return TEXT("Qeydiyyatlı");if(S==TEXT("checked_in"))return TEXT("İştirak təsdiqlənib");if(S==TEXT("active"))return TEXT("Aktiv");if(S==TEXT("eliminated"))return TEXT("Məğlub olub");if(S==TEXT("disqualified"))return TEXT("Diskvalifikasiya");return TEXT("Qeydiyyatdan çıxıb");}
  bool UnsignedNumber(const FString& V){if(V.IsEmpty()||V.Len()>19)return false;int64 N=0;for(TCHAR C:V){if(C<'0'||C>'9'||N>(MAX_int64-(C-'0'))/10)return false;N=N*10+C-'0';}return true;}
  UTextBlock* Label(UWidgetTree* Tree,const FString& S,int32 Size){auto* L=Tree->ConstructWidget<UTextBlock>();DominoPresentationStyle::BrandText(L,Size);L->SetText(FText::FromString(S));L->SetColorAndOpacity(Ivory);L->SetAutoWrapText(true);return L;}
@@ -34,8 +35,8 @@ namespace DominonlineTournamentUI
 void UDominonlineTournamentActionButton::Configure(UDominonlineTournamentWidget* O,const FString& A,const FString& V){Owner=O;Action=A;Value=V;OnClicked.AddUniqueDynamic(this,&UDominonlineTournamentActionButton::Click);}
 void UDominonlineTournamentActionButton::Click(){if(Owner)Owner->Act(Action,Value);}
 TSharedRef<SWidget> UDominonlineTournamentWidget::RebuildWidget(){if(WidgetTree&&!WidgetTree->RootWidget)Build();return Super::RebuildWidget();}
-void UDominonlineTournamentWidget::NativeConstruct(){Super::NativeConstruct();Tournaments=GetGameInstance()->GetSubsystem<UDominonlineTournamentSubsystem>();Tournaments->OnTournamentChanged.AddUniqueDynamic(this,&UDominonlineTournamentWidget::Refresh);Refresh();}
-void UDominonlineTournamentWidget::NativeDestruct(){if(Tournaments)Tournaments->OnTournamentChanged.RemoveDynamic(this,&UDominonlineTournamentWidget::Refresh);Tournaments=nullptr;Super::NativeDestruct();}
+void UDominonlineTournamentWidget::NativeConstruct(){Super::NativeConstruct();Tournaments=GetGameInstance()->GetSubsystem<UDominonlineTournamentSubsystem>();Tournaments->OnTournamentChanged.AddUniqueDynamic(this,&UDominonlineTournamentWidget::Refresh);Operations=GetGameInstance()->GetSubsystem<UDominonlineTournamentOperationsSubsystem>();Operations->OnOperationsChanged.AddUniqueDynamic(this,&UDominonlineTournamentWidget::Refresh);Refresh();if(Operations&&!Operations->IsBusy())Operations->FetchNotifications();}
+void UDominonlineTournamentWidget::NativeDestruct(){if(Tournaments)Tournaments->OnTournamentChanged.RemoveDynamic(this,&UDominonlineTournamentWidget::Refresh);if(Operations)Operations->OnOperationsChanged.RemoveDynamic(this,&UDominonlineTournamentWidget::Refresh);Operations=nullptr;Tournaments=nullptr;Super::NativeDestruct();}
 void UDominonlineTournamentWidget::Configure(bool Admin){bAdmin=Admin;View=TEXT("list");Selected.Empty();Filter.Empty();if(Rows&&Tournaments)Refresh();}
 void UDominonlineTournamentWidget::Build()
 {
@@ -49,7 +50,7 @@ void UDominonlineTournamentWidget::Build()
 }
 void UDominonlineTournamentWidget::Text(const FString& S,int32 Size){Rows->AddChildToVerticalBox(DominonlineTournamentUI::Label(WidgetTree,S,Size))->SetPadding(FMargin(0,5));}
 void UDominonlineTournamentWidget::Button(const FString& Label,const FString& Action,const FString& Val,bool Enabled)
-{auto* B=WidgetTree->ConstructWidget<UDominonlineTournamentActionButton>();B->Configure(this,Action,Val);auto S=B->GetStyle();S.SetNormalPadding(FMargin(12)).SetPressedPadding(FMargin(12));B->SetStyle(S);B->SetBackgroundColor(FLinearColor(.12f,.09f,.035f,1));auto* L=DominonlineTournamentUI::Label(WidgetTree,Label,19);L->SetAutoWrapText(false);L->SetColorAndOpacity(DominonlineTournamentUI::Gold);B->SetContent(L);B->SetIsEnabled(Enabled&&!Tournaments->IsBusy());Rows->AddChildToVerticalBox(B)->SetPadding(FMargin(0,4));}
+{auto* B=WidgetTree->ConstructWidget<UDominonlineTournamentActionButton>();B->Configure(this,Action,Val);auto S=B->GetStyle();S.SetNormalPadding(FMargin(12)).SetPressedPadding(FMargin(12));B->SetStyle(S);B->SetBackgroundColor(FLinearColor(.12f,.09f,.035f,1));auto* L=DominonlineTournamentUI::Label(WidgetTree,Label,19);L->SetAutoWrapText(false);L->SetColorAndOpacity(DominonlineTournamentUI::Gold);B->SetContent(L);B->SetIsEnabled(Enabled&&!Tournaments->IsBusy()&&(!Operations||!Operations->IsBusy()));Rows->AddChildToVerticalBox(B)->SetPadding(FMargin(0,4));}
 void UDominonlineTournamentWidget::Field(const FString& Key,const FString& Label,const FString& Initial)
 {Text(Label,17);auto* E=WidgetTree->ConstructWidget<UEditableTextBox>();auto Style=E->GetWidgetStyle();auto* Sample=DominonlineTournamentUI::Label(WidgetTree,FString(),19);Style.SetFont(Sample->GetFont());const FSlateColor Ink(FLinearColor(.008f,.025f,.015f,1));Style.SetForegroundColor(Ink).SetFocusedForegroundColor(Ink);Style.TextStyle.SetColorAndOpacity(Ink);E->SetWidgetStyle(Style);E->SetText(FText::FromString(Initial));auto* Box=WidgetTree->ConstructWidget<USizeBox>();Box->SetHeightOverride(48);Box->AddChild(E);Rows->AddChildToVerticalBox(Box)->SetPadding(FMargin(0,0,0,8));Inputs.Add(Key,E);}
 void UDominonlineTournamentWidget::Choice(const FString& Key,const FString& Label,const TArray<FString>& Options,const FString& Initial)
@@ -57,15 +58,17 @@ void UDominonlineTournamentWidget::Choice(const FString& Key,const FString& Labe
 FString UDominonlineTournamentWidget::Value(const FString& K) const{if(const auto* E=Inputs.Find(K))return (*E)->GetText().ToString();if(const auto* C=Choices.Find(K)){const auto* V=ChoiceValues.Find(K+TEXT("|")+(*C)->GetSelectedOption());return V?*V:FString();}return FString();}
 void UDominonlineTournamentWidget::Refresh()
 {
- using namespace DominonlineTournamentUI;if(!Rows||!Tournaments)return;auto* Account=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();const bool Busy=Tournaments->IsBusy()||!Account->IsReady();Status->SetText(FText::FromString(Busy?TEXT("Məlumatlar yoxlanılır…"):Tournaments->GetMessage()));
+ using namespace DominonlineTournamentUI;if(!Rows||!Tournaments)return;auto* Account=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();const bool Busy=Tournaments->IsBusy()||(Operations&&Operations->IsBusy())||!Account->IsReady();Status->SetText(FText::FromString(Busy?TEXT("Məlumatlar yoxlanılır…"):(Operations&&!Operations->Message().IsEmpty()?Operations->Message():Tournaments->GetMessage())));
  if(bSaving&&!Busy){bSaving=false;if(Tournaments->GetMessage().IsEmpty()){Selected=Tournaments->GetDetails().Tournament.Id;View=Selected.IsEmpty()?TEXT("list"):TEXT("details");Inputs.Empty();Choices.Empty();}}
  if(bAdmin&&!Account->CanOpenAdminPanel()){Rows->ClearChildren();Text(TEXT("Admin rolu təsdiqlənməlidir."));return;}
- if((View==TEXT("create")||View==TEXT("edit")||View==TEXT("reward")||View==TEXT("placement")||View==TEXT("team")||View==TEXT("dispute"))&&Inputs.Num()>0){Rows->SetIsEnabled(!Busy);return;}
+ if((View==TEXT("create")||View==TEXT("edit")||View==TEXT("reward")||View==TEXT("placement")||View==TEXT("team")||View==TEXT("dispute")||View==TEXT("op_create")||View==TEXT("op_search")||View==TEXT("op_schedule")||View==TEXT("op_config")||View==TEXT("op_check_open"))&&Inputs.Num()>0){Rows->SetIsEnabled(!Busy);return;}
  // Keep the verified current detail rows visible while polling; rebuild only when the reply arrives.
- if(Busy&&Account->IsReady()&&!bSaving&&(View==TEXT("bracket")||View==TEXT("details"))&&Rows->GetChildrenCount()>0&&Tournaments->GetDetails().Tournament.Id==Selected){Rows->SetIsEnabled(false);return;}
+ if(Busy&&Account->IsReady()&&!bSaving&&(View==TEXT("bracket")||View==TEXT("details")||View==TEXT("op_operations")||View==TEXT("op_admin_teams")||View==TEXT("op_notifications"))&&Rows->GetChildrenCount()>0&&Tournaments->GetDetails().Tournament.Id==Selected){Rows->SetIsEnabled(false);return;}
  Rows->ClearChildren();Inputs.Empty();Choices.Empty();ChoiceValues.Empty();Rows->SetIsEnabled(!Busy);Heading->SetText(FText::FromString(bAdmin?TEXT("ADMİN · TURNİRLƏR"):TEXT("ÇEMPİONATLAR · TURNİRLƏR")));
  if(View==TEXT("details")&&Selected.IsEmpty()&&!Busy)Selected=Tournaments->GetDetails().Tournament.Id;
+ if(OperationsView())return;
  if(View==TEXT("list")){
+  if(Operations)Button(FString::Printf(TEXT("BİLDİRİŞLƏR · %d YENİ"),Operations->UnreadCount()),TEXT("op_notifications"));
   if(bAdmin)Button(TEXT("YENİ TURNİR YARAT"),TEXT("create"),FString(),!Tournaments->GetFormats().IsEmpty());
   const TArray<FString> Names={TEXT("YAXINLAŞAN"),TEXT("QEYDİYYAT AÇIQ"),TEXT("DAVAM EDİR"),TEXT("TAMAMLANMIŞ")};const TArray<FString> Filters={TEXT("upcoming"),TEXT("registration_open"),TEXT("in_progress"),TEXT("completed")};
   if(!bAdmin){auto* Tabs=WidgetTree->ConstructWidget<UHorizontalBox>();Rows->AddChildToVerticalBox(Tabs)->SetPadding(FMargin(0,0,0,8));for(int32 I=0;I<Names.Num();++I){auto* B=WidgetTree->ConstructWidget<UDominonlineTournamentActionButton>();B->Configure(this,TEXT("filter"),Filters[I]);auto S=B->GetStyle();S.SetNormalPadding(FMargin(10)).SetPressedPadding(FMargin(10));B->SetStyle(S);B->SetBackgroundColor(FLinearColor(.12f,.09f,.035f,1));auto* TabLabel=Label(WidgetTree,Names[I],18);TabLabel->SetColorAndOpacity(Gold);B->SetContent(TabLabel);auto* TabSlot=Tabs->AddChildToHorizontalBox(B);TabSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));TabSlot->SetPadding(FMargin(3,0));}}
@@ -96,7 +99,7 @@ void UDominonlineTournamentWidget::Details()
  if(View==TEXT("participants")||View==TEXT("standings")){
   Text(bAdmin?TEXT("İŞTİRAKÇILAR VƏ YEKUN YERLƏR"):TEXT("XAL CƏDVƏLİ"),24);
   for(const auto& P:D.Standings){Text(FString::Printf(TEXT("%s · @%s\nYer %s · Xal %lld · Qələbə %d · Məğlubiyyət %d · %s"),*P.DisplayName,*P.Username,*(P.Rank>0?FString::FromInt(P.Rank):FString(TEXT("—"))),static_cast<long long>(P.Score),P.Wins,P.Losses,*ParticipantStatus(P.Status)),20);if(bAdmin&&T.Status==TEXT("in_progress")&&T.BracketVersion!=2)Button(TEXT("YEKUN YERİ TƏYİN ET"),TEXT("placement"),P.Id);}
-  if(D.Offset>0)Button(TEXT("ƏVVƏLKİ İŞTİRAKÇILAR"),TEXT("participantprev"));if(D.bMoreParticipants)Button(TEXT("NÖVBƏTİ İŞTİRAKÇILAR"),TEXT("participantnext"));if(bAdmin&&T.TeamMode==TEXT("team_2v2")&&T.Status==TEXT("registration_closed")&&T.BracketVersion!=2)Button(TEXT("İKİ ÜZVLÜ KOMANDA YARAT"),TEXT("team"));Button(TEXT("DETALLARA QAYIT"),TEXT("details_local"));return;
+  if(D.Offset>0)Button(TEXT("ƏVVƏLKİ İŞTİRAKÇILAR"),TEXT("participantprev"));if(D.bMoreParticipants)Button(TEXT("NÖVBƏTİ İŞTİRAKÇILAR"),TEXT("participantnext"));Button(TEXT("DETALLARA QAYIT"),TEXT("details_local"));return;
  }
  if(D.bRegistered&&T.BracketVersion==2){
   const FString Own=DominonlineTournamentMatchProtocol::OwnState(D);
@@ -123,7 +126,7 @@ void UDominonlineTournamentWidget::Details()
  Text(TEXT("MÜKAFATLAR"),24);for(const auto& R:T.Rewards){Text(FString::Printf(TEXT("%d–%d yer · %s"),R.From,R.To,*R.Summary()),20);if(bAdmin&&T.Status!=TEXT("in_progress")&&T.Status!=TEXT("completed")&&T.Status!=TEXT("cancelled"))Button(TEXT("MÜKAFATI DƏYİŞ"),TEXT("reward"),R.Id);}
  if(D.bRegistered){const auto& P=D.OwnRegistration;Text(P.Status==TEXT("withdrawn")?TEXT("QEYDİYYATDAN ÇIXMISINIZ"):TEXT("QEYDİYYAT TAMAMLANDI"),25);Text(TEXT("Status: ")+ParticipantStatus(P.Status)+TEXT(" · Ödənilib: ")+Coin(P.FeePaid),20);}
  for(const auto& R:D.OwnRewards)Text(TEXT("VERİLƏN MÜKAFAT · ")+R.Summary(),24);
- if(!bAdmin){if(!D.bRegistered)Button(TEXT("TURNİRƏ QOŞUL"),TEXT("join"),FString(),Tournaments->CanJoin());else if(T.bAllowWithdrawal&&T.Status==TEXT("registration_open")&&D.OwnRegistration.Status!=TEXT("withdrawn"))Button(TEXT("QEYDİYYATDAN ÇIX"),TEXT("withdraw_confirm"));}
+ if(!bAdmin){if(T.TeamMode==TEXT("solo_1v1")&&!D.bRegistered)Button(TEXT("TURNİRƏ QOŞUL"),TEXT("join"),FString(),Tournaments->CanJoin());else if(T.TeamMode==TEXT("solo_1v1")&&T.bAllowWithdrawal&&T.Status==TEXT("registration_open")&&D.OwnRegistration.Status!=TEXT("withdrawn"))Button(TEXT("QEYDİYYATDAN ÇIX"),TEXT("withdraw_confirm"));}
  if(bAdmin){
   if(T.Status==TEXT("draft")){Button(TEXT("QARALAMANI DƏYİŞ"),TEXT("edit"));Button(TEXT("QEYDİYYATI AÇ"),TEXT("admin"),TEXT("open"));}
   if(T.Status==TEXT("registration_open"))Button(TEXT("QEYDİYYATI BAĞLA"),TEXT("admin"),TEXT("close"));
@@ -134,6 +137,7 @@ void UDominonlineTournamentWidget::Details()
   if(T.Status!=TEXT("completed")&&T.Status!=TEXT("cancelled"))Button(TEXT("TURNİRİ LƏĞV ET"),TEXT("cancel_confirm"));
   Button(TEXT("İŞTİRAKÇILARA BAX"),TEXT("participants"));
  }
+ if(Operations){Button(T.TeamMode==TEXT("team_2v2")?TEXT("KOMANDA · İŞTİRAK · MATÇ VAXTI"):TEXT("İŞTİRAK · MATÇ VAXTI"),TEXT("op_operations"));if(Operations->Data().TournamentId==T.Id&&Operations->Data().Enabled)Text(DominonlineTournamentOperationsProtocol::StateLabel(Operations->Data().CheckInState),20);}
  Button(T.Format==TEXT("league")?TEXT("XAL CƏDVƏLİ"):TEXT("BRACKETƏ BAX"),T.Format==TEXT("league")?TEXT("standings"):TEXT("bracket"));Button(TEXT("MƏLUMATLARI YENİLƏ"),TEXT("detailreload"));
 }
 void UDominonlineTournamentWidget::Form()
@@ -173,9 +177,10 @@ void UDominonlineTournamentWidget::Submit()
 void UDominonlineTournamentWidget::Act(const FString& Action,const FString& Val)
 {
  if(!Tournaments)return;if(Action==TEXT("back")){if(View==TEXT("list")){Tournaments->Hide();return;}View=TEXT("list");Inputs.Empty();Choices.Empty();if(!Tournaments->IsBusy())Tournaments->FetchList(bAdmin);Refresh();return;}
- if(Tournaments->IsBusy())return;
+ if(Tournaments->IsBusy()||(Operations&&Operations->IsBusy()))return;
+ RefreshSeconds=0;if(OperationsAction(Action,Val)){Refresh();return;}
  if(Action==TEXT("filter")){Filter=Val;View=TEXT("list");}
- else if(Action==TEXT("details")){Selected=Val;View=TEXT("details");Tournaments->FetchDetails(Val);}
+ else if(Action==TEXT("details")){Selected=Val;View=TEXT("details");Tournaments->FetchDetails(Val);if(Operations&&!Operations->IsBusy())Operations->Fetch(Val);}
  else if(Action==TEXT("details_local")){View=TEXT("details");}
  else if(Action==TEXT("reload")){Tournaments->FetchList(bAdmin,Tournaments->ListOffset());}
  else if(Action==TEXT("detailreload")){Tournaments->FetchDetails(Selected);}
@@ -205,4 +210,4 @@ void UDominonlineTournamentWidget::ScrollForTest(float Offset){RefreshSeconds=0;
 #endif
 
 void UDominonlineTournamentWidget::NativeTick(const FGeometry& Geometry,float Delta)
-{Super::NativeTick(Geometry,Delta);RefreshSeconds+=Delta;if(RefreshSeconds<5)return;RefreshSeconds=0;if(Tournaments&&!Tournaments->IsBusy()&&!Selected.IsEmpty()&&(View==TEXT("bracket")||View==TEXT("details"))&&Tournaments->GetDetails().Tournament.BracketVersion==2)Tournaments->FetchDetails(Selected);}
+{Super::NativeTick(Geometry,Delta);RefreshSeconds+=Delta;if(RefreshSeconds<5)return;RefreshSeconds=0;if(Operations&&!Operations->IsBusy()){if(View==TEXT("op_notifications"))Operations->FetchNotifications(Operations->NotificationOffset());else if(!Selected.IsEmpty()&&(View==TEXT("op_operations")||View==TEXT("op_admin_teams")||View==TEXT("details")))Operations->Fetch(Selected);}if(Tournaments&&!Tournaments->IsBusy()&&!Selected.IsEmpty()&&(View==TEXT("bracket")||View==TEXT("details")||View==TEXT("op_operations")||View==TEXT("op_admin_teams")||View==TEXT("op_notifications"))&&Tournaments->GetDetails().Tournament.BracketVersion==2)Tournaments->FetchDetails(Selected);}

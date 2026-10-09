@@ -63,6 +63,18 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::GiftSend: return TEXT("/rest/v1/rpc/gift_cosmetic");
     case EDominonlineAccountRequest::GiftHistory: return TEXT("/rest/v1/rpc/get_my_gifts");
     case EDominonlineAccountRequest::GiftRead: return TEXT("/rest/v1/rpc/mark_gift_read");
+    case EDominonlineAccountRequest::TournamentOperations: return TEXT("/rest/v1/rpc/get_tournament_operations");
+    case EDominonlineAccountRequest::TournamentTeamCreate: return TEXT("/rest/v1/rpc/create_tournament_team");
+    case EDominonlineAccountRequest::TournamentTeamInvite: return TEXT("/rest/v1/rpc/invite_tournament_teammate");
+    case EDominonlineAccountRequest::TournamentTeamRespond: return TEXT("/rest/v1/rpc/respond_to_team_invitation");
+    case EDominonlineAccountRequest::TournamentTeamManage: return TEXT("/rest/v1/rpc/manage_tournament_team");
+    case EDominonlineAccountRequest::TournamentTeamRegister: return TEXT("/rest/v1/rpc/register_team_for_tournament");
+    case EDominonlineAccountRequest::TournamentCheckIn: return TEXT("/rest/v1/rpc/check_in_to_tournament");
+    case EDominonlineAccountRequest::TournamentMatchReady: return TEXT("/rest/v1/rpc/mark_tournament_match_ready");
+    case EDominonlineAccountRequest::TournamentOperationsAdmin: return TEXT("/rest/v1/rpc/tournament_operations_admin");
+    case EDominonlineAccountRequest::TournamentTeamSearch: return TEXT("/rest/v1/rpc/search_tournament_teammates");
+    case EDominonlineAccountRequest::TournamentNotifications: return TEXT("/rest/v1/rpc/get_player_notifications");
+    case EDominonlineAccountRequest::TournamentNotificationRead: return TEXT("/rest/v1/rpc/mark_player_notification_read");
     case EDominonlineAccountRequest::TournamentList: return TEXT("/rest/v1/rpc/get_tournaments");
     case EDominonlineAccountRequest::TournamentDetails: return TEXT("/rest/v1/rpc/get_tournament_details");
     case EDominonlineAccountRequest::TournamentJoin: return TEXT("/rest/v1/rpc/register_for_tournament");

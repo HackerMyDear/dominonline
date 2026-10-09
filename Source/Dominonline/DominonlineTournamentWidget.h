@@ -11,6 +11,7 @@ class UTextBlock;
 class UEditableTextBox;
 class UComboBoxString;
 class UScrollBox;
+class UDominonlineTournamentOperationsSubsystem;
 UCLASS()
 class DOMINONLINE_API UDominonlineTournamentChoice:public UComboBoxString
 {
@@ -43,6 +44,7 @@ protected:
  void NativeDestruct() override;
 private:
  UPROPERTY(Transient) TObjectPtr<UDominonlineTournamentSubsystem> Tournaments;
+ UPROPERTY(Transient) TObjectPtr<UDominonlineTournamentOperationsSubsystem> Operations;
  UPROPERTY(Transient) TObjectPtr<UVerticalBox> Rows;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Heading;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Status;
@@ -54,6 +56,8 @@ private:
  TMap<FString,FString> ChoiceValues;
  FString ConfirmationAction;int64 QuotedFee=0;
  void Build();
+ bool OperationsView();
+ bool OperationsAction(const FString& Action,const FString& Value);
  void Text(const FString& Value,int32 Size=20);
  void Button(const FString& Label,const FString& Action,const FString& Value=FString(),bool Enabled=true);
  void Field(const FString& Key,const FString& Label,const FString& Value);

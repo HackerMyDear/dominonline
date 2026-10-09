@@ -17,7 +17,7 @@ public:
     bool IsValid() const;
 };
 
-enum class EDominonlineAccountRequest : uint8 { Signup, Login, Refresh, Profile, Logout, Role, Progression, ChangePassword, RewardLookup, RewardClaim, CosmeticsSnapshot, CosmeticsPurchase, CosmeticsEquip, CosmeticsUnequip, GiftLookup, GiftSend, GiftHistory, GiftRead, TournamentList, TournamentDetails, TournamentJoin, TournamentWithdraw, TournamentAdmin, TournamentFinalize, TournamentGenerate, TournamentRewardRetry, TournamentDispute };
+enum class EDominonlineAccountRequest : uint8 { Signup, Login, Refresh, Profile, Logout, Role, Progression, ChangePassword, RewardLookup, RewardClaim, CosmeticsSnapshot, CosmeticsPurchase, CosmeticsEquip, CosmeticsUnequip, GiftLookup, GiftSend, GiftHistory, GiftRead, TournamentList, TournamentDetails, TournamentJoin, TournamentWithdraw, TournamentAdmin, TournamentFinalize, TournamentGenerate, TournamentRewardRetry, TournamentDispute, TournamentOperations, TournamentTeamCreate, TournamentTeamInvite, TournamentTeamRespond, TournamentTeamManage, TournamentTeamRegister, TournamentCheckIn, TournamentMatchReady, TournamentOperationsAdmin, TournamentTeamSearch, TournamentNotifications, TournamentNotificationRead };
 struct FDominonlineHttpResult { bool bConnected = false; int32 Status = 0; FString Json; };
 using FDominonlineHttpCompletion = TFunction<void(const FDominonlineHttpResult&)>;
 

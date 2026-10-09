@@ -269,8 +269,8 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendI
 TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendTournamentRequest(
     EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
 {
-    const bool Allowed=Kind>=EDominonlineAccountRequest::TournamentList&&Kind<=EDominonlineAccountRequest::TournamentDispute;
-    const bool Admin=Kind==EDominonlineAccountRequest::TournamentAdmin||Kind==EDominonlineAccountRequest::TournamentFinalize||Kind==EDominonlineAccountRequest::TournamentGenerate||Kind==EDominonlineAccountRequest::TournamentRewardRetry||Kind==EDominonlineAccountRequest::TournamentDispute;
+    const bool Allowed=Kind>=EDominonlineAccountRequest::TournamentList&&Kind<=EDominonlineAccountRequest::TournamentNotificationRead;
+    const bool Admin=Kind==EDominonlineAccountRequest::TournamentAdmin||Kind==EDominonlineAccountRequest::TournamentFinalize||Kind==EDominonlineAccountRequest::TournamentGenerate||Kind==EDominonlineAccountRequest::TournamentRewardRetry||Kind==EDominonlineAccountRequest::TournamentDispute||Kind==EDominonlineAccountRequest::TournamentOperationsAdmin;
     if(!Allowed||!IsReady()||IsBusy()||(Admin&&!CanOpenAdminPanel())||!Transport.IsValid()||Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
     {Completion({false,0,FString()});return nullptr;}
     const uint64 Stamp=Generation;const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
