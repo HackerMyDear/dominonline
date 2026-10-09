@@ -4,10 +4,12 @@
 #include "DominonlineAccountTypes.h"
 #include "DominonlineAccountServices.h"
 #include "DominonlineTournamentTypes.h"
+#include "DominonlineTournamentMatchTypes.h"
 #include "DominonlineTournamentSubsystem.generated.h"
 class UDominonlineAccountSubsystem;
 class UDominonlineTournamentWidget;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FDominonlineTournamentChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDominonlineTournamentLaunchRequested,const FDominonlineTournamentGameContext&,Context);
 UCLASS()
 class DOMINONLINE_API UDominonlineTournamentSubsystem:public UGameInstanceSubsystem
 {
@@ -22,6 +24,10 @@ public:
  UFUNCTION(BlueprintCallable) void Withdraw();
  UFUNCTION(BlueprintCallable) void AdminAction(const FString& Action,const FString& Payload=TEXT("{}"));
  UFUNCTION(BlueprintCallable) void FinalizeRewards();
+ UFUNCTION(BlueprintCallable) void GenerateBracket();
+ UFUNCTION(BlueprintCallable) void ReportDispute(const FString& MatchId,const FString& Reason);
+ UFUNCTION(BlueprintCallable) void RequestAssignedMatchLaunch();
+ UFUNCTION(BlueprintPure) FDominonlineTournamentGameContext GetNextMatchContext() const;
  UFUNCTION(BlueprintCallable) void Show(bool AdminView=false);
  UFUNCTION(BlueprintCallable) void Hide();
  UFUNCTION(BlueprintPure) bool IsBusy() const{return bBusy;}
@@ -41,6 +47,7 @@ public:
  bool HasMore() const{return bMore;}
  int32 ListOffset() const{return Offset;}
  UPROPERTY(BlueprintAssignable) FDominonlineTournamentChanged OnTournamentChanged;
+ UPROPERTY(BlueprintAssignable) FDominonlineTournamentLaunchRequested OnTournamentMatchLaunchRequested;
 #if WITH_DEV_AUTOMATION_TESTS
  void InstallAccountForTest(UDominonlineAccountSubsystem* InAccount);
  const FDominonlineTournamentJoinIntent& IntentForTest() const{return Pending;}

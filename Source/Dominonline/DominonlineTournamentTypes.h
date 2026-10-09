@@ -40,6 +40,10 @@ struct DOMINONLINE_API FDominonlineTournament
  UPROPERTY(BlueprintReadOnly) bool bVisible=true;
  UPROPERTY(BlueprintReadOnly) bool bAllowWithdrawal=true;
  UPROPERTY(BlueprintReadOnly) TArray<FDominonlineTournamentReward> Rewards;
+ UPROPERTY(BlueprintReadOnly) int32 BracketVersion=0;
+ UPROPERTY(BlueprintReadOnly) FString ChampionParticipant;
+ UPROPERTY(BlueprintReadOnly) FString ChampionTeam;
+ UPROPERTY(BlueprintReadOnly) FString RewardStatus;
 };
 USTRUCT(BlueprintType)
 struct DOMINONLINE_API FDominonlineTournamentParticipant
@@ -52,6 +56,8 @@ struct DOMINONLINE_API FDominonlineTournamentParticipant
  UPROPERTY(BlueprintReadOnly) FString TeamId;
  UPROPERTY(BlueprintReadOnly) FString Status;
  UPROPERTY(BlueprintReadOnly) int32 Rank=0;
+ UPROPERTY(BlueprintReadOnly) int32 PlacementFrom=0;
+ UPROPERTY(BlueprintReadOnly) int32 PlacementTo=0;
  UPROPERTY(BlueprintReadOnly) int32 Wins=0;
  UPROPERTY(BlueprintReadOnly) int32 Losses=0;
  UPROPERTY(BlueprintReadOnly) int32 Seed=0;
@@ -75,6 +81,12 @@ struct DOMINONLINE_API FDominonlineTournamentMatch
  UPROPERTY(BlueprintReadOnly) FString WinnerTeam;
  UPROPERTY(BlueprintReadOnly) int32 Round=1;
  UPROPERTY(BlueprintReadOnly) int32 Number=1;
+ UPROPERTY(BlueprintReadOnly) FString GameSession;
+ UPROPERTY(BlueprintReadOnly) FString Instance;
+ UPROPERTY(BlueprintReadOnly) FString ResultReference;
+ UPROPERTY(BlueprintReadOnly) FString Reason;
+ UPROPERTY(BlueprintReadOnly) FString ScheduledAt;
+ UPROPERTY(BlueprintReadOnly) bool bBye=false;
 };
 USTRUCT(BlueprintType)
 struct DOMINONLINE_API FDominonlineTournamentRegistrationResult
@@ -103,6 +115,8 @@ struct DOMINONLINE_API FDominonlineTournamentDetails
  UPROPERTY(BlueprintReadOnly) TArray<FDominonlineTournamentMatch> Matches;
  UPROPERTY(BlueprintReadOnly) TArray<FDominonlineTournamentReward> OwnRewards;
  UPROPERTY(BlueprintReadOnly) TMap<FString,FString> TeamNames;
+ UPROPERTY(BlueprintReadOnly) TMap<FString,FString> ParticipantLabels;
+ UPROPERTY(BlueprintReadOnly) TArray<FString> MatchAudit;
 };
 struct FDominonlineTournamentJoinIntent {FString Owner,Tournament,Request;};
 namespace DominonlineTournamentProtocol

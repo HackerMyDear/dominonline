@@ -1,4 +1,5 @@
 #include "DominonlineTournamentTypes.h"
+#include "DominonlineTournamentMatchTypes.h"
 #include "DominonlineRewardTypes.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonSerializer.h"
@@ -19,7 +20,7 @@ namespace DominonlineTournamentInternal
  bool Time(const TSharedPtr<FJsonObject>& O,const TCHAR* K,FString& V){FDateTime D;return Text(O,K,V,64)&&FDateTime::ParseIso8601(*V,D);}
  bool Participant(const TSharedPtr<FJsonObject>& O,FDominonlineTournamentParticipant& P,bool Own=false)
  {return Id(O,TEXT("id"),P.Id)&&Id(O,TEXT("team_id"),P.TeamId,true)&&Text(O,TEXT("registration_status"),P.Status,20)&&TArray<FString>{TEXT("registered"),TEXT("checked_in"),TEXT("active"),TEXT("eliminated"),TEXT("disqualified"),TEXT("withdrawn")}.Contains(P.Status)
-  &&Small(O,TEXT("rank"),P.Rank,true)&&Small(O,TEXT("wins"),P.Wins)&&Small(O,TEXT("losses"),P.Losses)&&Small(O,TEXT("seed"),P.Seed,true)&&Num(O,TEXT("score"),P.Score)
+  &&Small(O,TEXT("rank"),P.Rank,true)&&Small(O,TEXT("placement_from"),P.PlacementFrom,true)&&Small(O,TEXT("placement_to"),P.PlacementTo,true)&&Small(O,TEXT("wins"),P.Wins)&&Small(O,TEXT("losses"),P.Losses)&&Small(O,TEXT("seed"),P.Seed,true)&&Num(O,TEXT("score"),P.Score)
   &&(Own?(Id(O,TEXT("user_id"),P.UserId)&&Num(O,TEXT("fee_paid"),P.FeePaid)&&Num(O,TEXT("refund_paid"),P.RefundPaid)):(Text(O,TEXT("username"),P.Username,20)&&Text(O,TEXT("display_name"),P.DisplayName,32)));}
  bool Reward(const TSharedPtr<FJsonObject>& O,FDominonlineTournamentReward& R,bool Grant=false)
  {return Id(O,TEXT("id"),R.Id)&&Small(O,TEXT("placement_from"),R.From,Grant)&&Small(O,TEXT("placement_to"),R.To,Grant)&&Num(O,Grant?TEXT("coin_amount"):TEXT("coin_reward"),R.Coins)&&Num(O,Grant?TEXT("xp_amount"):TEXT("xp_reward"),R.XP)
@@ -39,7 +40,7 @@ bool DominonlineTournamentProtocol::ParseTournament(const TSharedPtr<FJsonObject
  ||!Time(O,TEXT("registration_start"),T.RegistrationStart)||!Time(O,TEXT("registration_end"),T.RegistrationEnd)||!Time(O,TEXT("start_at"),T.StartAt)||!Small(O,TEXT("minimum_level"),T.MinimumLevel)||T.MinimumLevel<1||!Small(O,TEXT("maximum_level"),T.MaximumLevel,true)||!Small(O,TEXT("max_participants"),T.MaxParticipants)||T.MaxParticipants<2||T.MaxParticipants>1024||!Small(O,TEXT("participant_count"),T.ParticipantCount)||T.ParticipantCount>T.MaxParticipants||!Num(O,TEXT("entry_coin_cost"),T.EntryCost)||!Text(O,TEXT("refund_policy"),T.RefundPolicy,24)||!TArray<FString>{TEXT("none"),TEXT("full_before_close"),TEXT("admin_only")}.Contains(T.RefundPolicy)||!O->TryGetBoolField(TEXT("is_visible"),T.bVisible)||!O->TryGetBoolField(TEXT("allow_withdrawal"),T.bAllowWithdrawal)
  ||!Rows(O,TEXT("rewards"),T.Rewards,32,[](const auto& P,auto& R){return Reward(P,R);}))return false;
  FDateTime Start,End,Play;FDateTime::ParseIso8601(*T.RegistrationStart,Start);FDateTime::ParseIso8601(*T.RegistrationEnd,End);FDateTime::ParseIso8601(*T.StartAt,Play);
- if(Start>=End||End>Play||(T.MaximumLevel>0&&T.MaximumLevel<T.MinimumLevel))return false;Out=MoveTemp(T);return true;
+ if(Start>=End||End>Play||(T.MaximumLevel>0&&T.MaximumLevel<T.MinimumLevel))return false;if(!Small(O,TEXT("bracket_version"),T.BracketVersion,true)||!Id(O,TEXT("champion_participant_id"),T.ChampionParticipant,true)||!Id(O,TEXT("champion_team_id"),T.ChampionTeam,true)||!Text(O,TEXT("reward_distribution_status"),T.RewardStatus,16,true))return false;Out=MoveTemp(T);return true;
 }
 bool DominonlineTournamentProtocol::ParseList(const FString& Json,TArray<FDominonlineTournament>& Out,TArray<FString>& Formats,TArray<FString>& Modes,TArray<FString>& Refunds,bool& More)
 {
@@ -53,9 +54,11 @@ bool DominonlineTournamentProtocol::ParseDetails(const FString& Json,const FStri
  if(!O||!O->TryGetObjectField(TEXT("tournament"),T)||!ParseTournament(*T,D.Tournament)||!D.Tournament.Id.Equals(Tournament,ESearchCase::IgnoreCase)||!Small(O,TEXT("page_offset"),D.Offset)||!O->TryGetBoolField(TEXT("has_more"),D.bMoreParticipants))return false;
  const TSharedPtr<FJsonObject>* P=nullptr;if(O->TryGetObjectField(TEXT("own_registration"),P)){if(!Participant(*P,D.OwnRegistration,true)||!D.OwnRegistration.UserId.Equals(Owner,ESearchCase::IgnoreCase))return false;D.bRegistered=true;}else if(!O->HasTypedField<EJson::Null>(TEXT("own_registration")))return false;
  if(!Rows(O,TEXT("participants"),D.Standings,100,[](const auto& V,auto& R){return Participant(V,R);})||!Rows(O,TEXT("own_rewards"),D.OwnRewards,32,[&](const auto& V,auto& R){FString U;return Id(V,TEXT("user_id"),U)&&U.Equals(Owner,ESearchCase::IgnoreCase)&&Reward(V,R,true);})
- ||!Rows(O,TEXT("matches"),D.Matches,1023,[](const auto& V,auto& M){return Id(V,TEXT("id"),M.Id)&&Text(V,TEXT("status"),M.Status,20)&&TArray<FString>{TEXT("pending"),TEXT("ready"),TEXT("in_progress"),TEXT("completed"),TEXT("forfeit"),TEXT("cancelled")}.Contains(M.Status)&&Small(V,TEXT("round_number"),M.Round)&&M.Round>0&&M.Round<=10&&Small(V,TEXT("match_number"),M.Number)&&M.Number>0&&Id(V,TEXT("participant_a_id"),M.ParticipantA,true)&&Id(V,TEXT("participant_b_id"),M.ParticipantB,true)&&Id(V,TEXT("team_a_id"),M.TeamA,true)&&Id(V,TEXT("team_b_id"),M.TeamB,true)&&Id(V,TEXT("winner_participant_id"),M.WinnerParticipant,true)&&Id(V,TEXT("winner_team_id"),M.WinnerTeam,true);}))return false;
+ ||!Rows(O,TEXT("matches"),D.Matches,1023,[](const auto& V,auto& M){return DominonlineTournamentMatchProtocol::ParseMatch(V,M);}))return false;
  const TArray<TSharedPtr<FJsonValue>>* Teams=nullptr;if(!O->TryGetArrayField(TEXT("teams"),Teams)||Teams->Num()>512)return false;
  for(const auto& V:*Teams){const TSharedPtr<FJsonObject>* Team=nullptr;FString TeamId,Name;if(!V->TryGetObject(Team)||!Team||!Id(*Team,TEXT("id"),TeamId)||!Text(*Team,TEXT("name"),Name,80,true))return false;D.TeamNames.Add(TeamId,Name.IsEmpty()?FString::Printf(TEXT("Komanda %d"),D.TeamNames.Num()+1):Name);}
+ const TSharedPtr<FJsonObject>* Labels=nullptr;if(O->HasField(TEXT("participant_labels"))){if(!O->TryGetObjectField(TEXT("participant_labels"),Labels)||(*Labels)->Values.Num()>1024)return false;for(const auto& L:(*Labels)->Values){FString Name;if(!DominonlineRewardProtocol::ValidId(FString(*L.Key))||!L.Value->TryGetString(Name)||Name.Len()>80)return false;D.ParticipantLabels.Add(FString(*L.Key),Name);}}
+ const TArray<TSharedPtr<FJsonValue>>* Audit=nullptr;if(O->HasField(TEXT("match_audit"))){if(!O->TryGetArrayField(TEXT("match_audit"),Audit)||Audit->Num()>100)return false;for(const auto& V:*Audit){const TSharedPtr<FJsonObject>* A=nullptr;FString Source,Reason,Match;if(!V->TryGetObject(A)||!Id(*A,TEXT("tournament_match_id"),Match)||!Text(*A,TEXT("source"),Source,32)||!Text(*A,TEXT("reason"),Reason,1000,true))return false;const FString Label=Source==TEXT("server")?TEXT("Server nəticəsi"):Source==TEXT("conflict")?TEXT("Nəticə ziddiyyəti"):Source==TEXT("admin_dispute")?TEXT("Admin mübahisə qeydi"):TEXT("Oyunsuz keçid");D.MatchAudit.Add(Label+TEXT(" · ")+Match.Left(8)+(Reason.IsEmpty()?FString():TEXT(" · ")+Reason));}}
  Out=MoveTemp(D);return true;
 }
 bool DominonlineTournamentProtocol::ParseReceipt(const FString& Json,const FDominonlineTournamentJoinIntent& I,FDominonlineTournamentRegistrationResult& Out)

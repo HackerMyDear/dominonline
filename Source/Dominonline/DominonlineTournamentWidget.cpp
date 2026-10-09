@@ -1,4 +1,5 @@
 #include "DominonlineTournamentWidget.h"
+#include "DominonlineTournamentMatchTypes.h"
 #include "DominonlineTournamentSubsystem.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominonlineInventorySubsystem.h"
@@ -59,7 +60,9 @@ void UDominonlineTournamentWidget::Refresh()
  using namespace DominonlineTournamentUI;if(!Rows||!Tournaments)return;auto* Account=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();const bool Busy=Tournaments->IsBusy()||!Account->IsReady();Status->SetText(FText::FromString(Busy?TEXT("Məlumatlar yoxlanılır…"):Tournaments->GetMessage()));
  if(bSaving&&!Busy){bSaving=false;if(Tournaments->GetMessage().IsEmpty()){Selected=Tournaments->GetDetails().Tournament.Id;View=Selected.IsEmpty()?TEXT("list"):TEXT("details");Inputs.Empty();Choices.Empty();}}
  if(bAdmin&&!Account->CanOpenAdminPanel()){Rows->ClearChildren();Text(TEXT("Admin rolu təsdiqlənməlidir."));return;}
- if((View==TEXT("create")||View==TEXT("edit")||View==TEXT("reward")||View==TEXT("placement")||View==TEXT("team"))&&Inputs.Num()>0){Rows->SetIsEnabled(!Busy);return;}
+ if((View==TEXT("create")||View==TEXT("edit")||View==TEXT("reward")||View==TEXT("placement")||View==TEXT("team")||View==TEXT("dispute"))&&Inputs.Num()>0){Rows->SetIsEnabled(!Busy);return;}
+ // Keep the verified current detail rows visible while polling; rebuild only when the reply arrives.
+ if(Busy&&Account->IsReady()&&!bSaving&&(View==TEXT("bracket")||View==TEXT("details"))&&Rows->GetChildrenCount()>0&&Tournaments->GetDetails().Tournament.Id==Selected){Rows->SetIsEnabled(false);return;}
  Rows->ClearChildren();Inputs.Empty();Choices.Empty();ChoiceValues.Empty();Rows->SetIsEnabled(!Busy);Heading->SetText(FText::FromString(bAdmin?TEXT("ADMİN · TURNİRLƏR"):TEXT("ÇEMPİONATLAR · TURNİRLƏR")));
  if(View==TEXT("details")&&Selected.IsEmpty()&&!Busy)Selected=Tournaments->GetDetails().Tournament.Id;
  if(View==TEXT("list")){
@@ -77,7 +80,7 @@ void UDominonlineTournamentWidget::Refresh()
   }
   if(Tournaments->ListOffset()>0)Button(TEXT("ƏVVƏLKİ TURNİRLƏR"),TEXT("listprev"));if(Tournaments->HasMore())Button(TEXT("NÖVBƏTİ TURNİRLƏR"),TEXT("listnext"));return;
  }
- if(View==TEXT("create")||View==TEXT("edit")){Form();return;}if(View==TEXT("reward")){RewardForm();return;}if(View==TEXT("placement")||View==TEXT("team")){ParticipantForm();return;}
+ if(View==TEXT("dispute")){Text(TEXT("NƏTİCƏ MÜBAHİSƏSİ · AUDİT"),26);Text(TEXT("Bu əməliyyat nəticəni və sonrakı matçları dəyişmir. Orijinal nəticə saxlanır."),18);Field(TEXT("reason"),TEXT("Səbəb · ən azı 10 simvol"),FString());Button(TEXT("AUDİT QEYDİNİ SAXLA"),TEXT("save_dispute"));Button(TEXT("GERİ"),TEXT("bracket"));return;}if(View==TEXT("create")||View==TEXT("edit")){Form();return;}if(View==TEXT("reward")){RewardForm();return;}if(View==TEXT("placement")||View==TEXT("team")){ParticipantForm();return;}
  if(View==TEXT("confirm")){
   const int64 Balance=Account->GetProfile().Coins;int64 After=0;Text(TEXT("TURNİRƏ QOŞULMAĞI TƏSDİQLƏ"),27);Text(Tournaments->GetDetails().Tournament.Name,24);Text(TEXT("Giriş haqqı: ")+Coin(QuotedFee));Text(TEXT("Cari balans: ")+Coin(Balance));const bool Enough=DominonlineTournamentProtocol::BalanceAfter(Balance,QuotedFee,After);Text(TEXT("Qalan balans: ")+(Enough?Coin(After):TEXT("Kifayət etmir")));Button(TEXT("QOŞUL"),TEXT("confirm_join"),FString(),Enough&&Tournaments->CanJoin());Button(TEXT("LƏĞV ET"),TEXT("details_local"));return;
  }
@@ -86,20 +89,37 @@ void UDominonlineTournamentWidget::Refresh()
 }
 void UDominonlineTournamentWidget::Details()
 {
- using namespace DominonlineTournamentUI;const auto& D=Tournaments->GetDetails();const auto& T=D.Tournament;if(T.Id!=Selected){Text(TEXT("Turnir məlumatları yüklənir…"));return;}Text(T.Name,28);Text(StatusName(T.Status),23);Text(T.Description);Text(FormatName(T.Format)+TEXT(" · ")+(T.TeamMode==TEXT("team_2v2")?TEXT("Komandalar 2v2"):TEXT("Solo 1v1")));
+ using namespace DominonlineTournamentUI;const auto& D=Tournaments->GetDetails();const auto& T=D.Tournament;if(T.Id!=Selected){Text(TEXT("Turnir məlumatları yüklənir…"));return;}Text(T.Name,28);Text(StatusName(T.Status),23);if(View!=TEXT("bracket")){Text(T.Description);Text(FormatName(T.Format)+TEXT(" · ")+(T.TeamMode==TEXT("team_2v2")?TEXT("Komandalar 2v2"):TEXT("Solo 1v1")));
  Text(FString::Printf(TEXT("Səviyyə: %d+  ·  %s  ·  %d / %d iştirakçı"),T.MinimumLevel,*Coin(T.EntryCost),T.ParticipantCount,T.MaxParticipants));if(T.MaximumLevel>0)Text(FString::Printf(TEXT("Maksimum səviyyə: %d"),T.MaximumLevel));
  Text(TEXT("Qeydiyyat: ")+DominonlineTournamentProtocol::Date(T.RegistrationStart)+TEXT(" — ")+DominonlineTournamentProtocol::Date(T.RegistrationEnd),18);Text(TEXT("Başlama: ")+DominonlineTournamentProtocol::Date(T.StartAt),18);
- Text(T.RefundPolicy==TEXT("full_before_close")?TEXT("Qayda: qeydiyyat bağlanmadan çıxışda giriş haqqı tam qaytarılır."):TEXT("Qayda: çıxışda avtomatik geri ödəniş yoxdur."),18);
+ Text(T.RefundPolicy==TEXT("full_before_close")?TEXT("Qayda: qeydiyyat bağlanmadan çıxışda giriş haqqı tam qaytarılır."):TEXT("Qayda: çıxışda avtomatik geri ödəniş yoxdur."),18);}
  if(View==TEXT("participants")||View==TEXT("standings")){
   Text(bAdmin?TEXT("İŞTİRAKÇILAR VƏ YEKUN YERLƏR"):TEXT("XAL CƏDVƏLİ"),24);
-  for(const auto& P:D.Standings){Text(FString::Printf(TEXT("%s · @%s\nYer %s · Xal %lld · Qələbə %d · Məğlubiyyət %d · %s"),*P.DisplayName,*P.Username,*(P.Rank>0?FString::FromInt(P.Rank):FString(TEXT("—"))),static_cast<long long>(P.Score),P.Wins,P.Losses,*ParticipantStatus(P.Status)),20);if(bAdmin&&T.Status==TEXT("in_progress"))Button(TEXT("YEKUN YERİ TƏYİN ET"),TEXT("placement"),P.Id);}
-  if(D.Offset>0)Button(TEXT("ƏVVƏLKİ İŞTİRAKÇILAR"),TEXT("participantprev"));if(D.bMoreParticipants)Button(TEXT("NÖVBƏTİ İŞTİRAKÇILAR"),TEXT("participantnext"));if(bAdmin&&T.TeamMode==TEXT("team_2v2")&&T.Status==TEXT("registration_closed"))Button(TEXT("İKİ ÜZVLÜ KOMANDA YARAT"),TEXT("team"));Button(TEXT("DETALLARA QAYIT"),TEXT("details_local"));return;
+  for(const auto& P:D.Standings){Text(FString::Printf(TEXT("%s · @%s\nYer %s · Xal %lld · Qələbə %d · Məğlubiyyət %d · %s"),*P.DisplayName,*P.Username,*(P.Rank>0?FString::FromInt(P.Rank):FString(TEXT("—"))),static_cast<long long>(P.Score),P.Wins,P.Losses,*ParticipantStatus(P.Status)),20);if(bAdmin&&T.Status==TEXT("in_progress")&&T.BracketVersion!=2)Button(TEXT("YEKUN YERİ TƏYİN ET"),TEXT("placement"),P.Id);}
+  if(D.Offset>0)Button(TEXT("ƏVVƏLKİ İŞTİRAKÇILAR"),TEXT("participantprev"));if(D.bMoreParticipants)Button(TEXT("NÖVBƏTİ İŞTİRAKÇILAR"),TEXT("participantnext"));if(bAdmin&&T.TeamMode==TEXT("team_2v2")&&T.Status==TEXT("registration_closed")&&T.BracketVersion!=2)Button(TEXT("İKİ ÜZVLÜ KOMANDA YARAT"),TEXT("team"));Button(TEXT("DETALLARA QAYIT"),TEXT("details_local"));return;
+ }
+ if(D.bRegistered&&T.BracketVersion==2){
+  const FString Own=DominonlineTournamentMatchProtocol::OwnState(D);
+  Text(Own==TEXT("champion")?TEXT("ÇEMPİON · 1-Cİ YER"):Own==TEXT("eliminated")?TEXT("ELİMİNASİYA · TURNİRİ TAMAMLADINIZ"):Own==TEXT("in_progress")?TEXT("OYUN GEDİR"):Own==TEXT("ready")?TEXT("NÖVBƏTİ MATÇ · HAZIR"):TEXT("NÖVBƏTİ MATÇ · RƏQİB GÖZLƏNİLİR"),25);
+  if(const auto* M=DominonlineTournamentMatchProtocol::NextMatch(D)){const bool A=M->ParticipantA==D.OwnRegistration.Id||(!D.OwnRegistration.TeamId.IsEmpty()&&M->TeamA==D.OwnRegistration.TeamId);Text(FString::Printf(TEXT("Raund %d · Matç %d · %s\nRəqib: %s"),M->Round,M->Number,*DominonlineTournamentMatchProtocol::MatchState(*M),*DominonlineTournamentMatchProtocol::SideLabel(D,A?M->ParticipantB:M->ParticipantA,A?M->TeamB:M->TeamA)),20);if(!bAdmin){if(Tournaments->OnTournamentMatchLaunchRequested.IsBound())Button(TEXT("MATÇA QOŞUL"),TEXT("launch"),FString(),Tournaments->GetNextMatchContext().IsValid());else Text(TEXT("Oyun serverinə qoşulma gözlənilir."),18);}}
+  if(D.OwnRegistration.PlacementFrom>0)Text(FString::Printf(TEXT("Yekun yer: %d–%d"),D.OwnRegistration.PlacementFrom,D.OwnRegistration.PlacementTo),20);
  }
  if(View==TEXT("bracket")){
-  Text(TEXT("BRACKET · MƏRHƏLƏLƏR"),24);Text(TEXT("Canlı matçlar və mərhələ keçidləri növbəti inteqrasiyada aktivləşəcək."),18);
-  for(const auto& M:D.Matches)Text(FString::Printf(TEXT("Mərhələ %d · Matç %d · %s\n%s  /  %s"),M.Round,M.Number,*M.Status,*(T.TeamMode==TEXT("team_2v2")?TeamName(D,M.TeamA):ParticipantName(D,M.ParticipantA)),*(T.TeamMode==TEXT("team_2v2")?TeamName(D,M.TeamB):ParticipantName(D,M.ParticipantB))),22);
-  if(D.Matches.IsEmpty())Text(TEXT("Bracket hələ yaradılmayıb."));Button(TEXT("DETALLARA QAYIT"),TEXT("details_local"));return;
+  Text(bAdmin?TEXT("MATÇ MONİTORİNQİ · BRACKET"):TEXT("BRACKET · MƏRHƏLƏLƏR"),24);
+  const auto Rounds=DominonlineTournamentMatchProtocol::Rounds(D);const int32 Final=Rounds.IsEmpty()?0:Rounds.Last();
+  for(int32 Round:Rounds){Text(Round==Final?TEXT("FİNAL"):Round==Final-1?TEXT("YARIMFİNAL"):FString::Printf(TEXT("RAUND %d"),Round),26);
+   for(const auto& M:D.Matches){if(M.Round!=Round)continue;const bool Own=D.bRegistered&&(M.ParticipantA==D.OwnRegistration.Id||M.ParticipantB==D.OwnRegistration.Id||(!D.OwnRegistration.TeamId.IsEmpty()&&(M.TeamA==D.OwnRegistration.TeamId||M.TeamB==D.OwnRegistration.TeamId)));
+    if(Own){Text(TEXT("▶ SİZİN MATÇINIZ"),23);if(auto* L=Cast<UTextBlock>(Rows->GetChildAt(Rows->GetChildrenCount()-1)))L->SetColorAndOpacity(DominonlineTournamentUI::Gold);}
+    Text(FString::Printf(TEXT("Matç %d · %s\n%s  —  %s"),M.Number,*DominonlineTournamentMatchProtocol::MatchState(M),*DominonlineTournamentMatchProtocol::SideLabel(D,M.ParticipantA,M.TeamA),*DominonlineTournamentMatchProtocol::SideLabel(D,M.ParticipantB,M.TeamB)),22);
+    if(!M.WinnerParticipant.IsEmpty()||!M.WinnerTeam.IsEmpty())Text(TEXT("Qalib: ")+DominonlineTournamentMatchProtocol::SideLabel(D,M.WinnerParticipant,M.WinnerTeam),20);
+    if(!M.Reason.IsEmpty())Text(FString(TEXT("Səbəb: "))+(M.bBye?TEXT("Oyunsuz keçid"):M.Reason==TEXT("normal")?TEXT("Normal nəticə"):M.Reason==TEXT("disconnect_forfeit")?TEXT("Bağlantıdan sonra təslim"):M.Reason==TEXT("admin_resolution")?TEXT("Admin qərarı"):TEXT("Təslim")),18);if(!M.ScheduledAt.IsEmpty())Text(DominonlineTournamentProtocol::Date(M.ScheduledAt),18);
+    if(bAdmin&&(M.Status==TEXT("completed")||M.Status==TEXT("forfeit")))Button(TEXT("MÜBAHİSƏ AUDİTİ ƏLAVƏ ET"),TEXT("dispute"),M.Id);
+   }
+  }
+  if(D.Matches.IsEmpty())Text(TEXT("Bracket hələ yaradılmayıb."));if(bAdmin){Text(TEXT("NƏTİCƏ AUDİTİ · SON 100 QEYD"),24);for(const auto& A:D.MatchAudit)Text(A,18);}
+  Button(TEXT("YENİLƏ"),TEXT("detailreload"));Button(TEXT("DETALLARA QAYIT"),TEXT("details_local"));return;
  }
+ if(T.BracketVersion==2&&T.Status==TEXT("completed"))Text(T.RewardStatus==TEXT("completed")?TEXT("Mükafat çatdırılması tamamlanıb"):T.RewardStatus==TEXT("failed")?TEXT("Mükafat çatdırılması gözləyir · Admin təhlükəsiz təkrar edə bilər"):TEXT("Mükafatlar hazırlanır"),19);
  Text(TEXT("MÜKAFATLAR"),24);for(const auto& R:T.Rewards){Text(FString::Printf(TEXT("%d–%d yer · %s"),R.From,R.To,*R.Summary()),20);if(bAdmin&&T.Status!=TEXT("in_progress")&&T.Status!=TEXT("completed")&&T.Status!=TEXT("cancelled"))Button(TEXT("MÜKAFATI DƏYİŞ"),TEXT("reward"),R.Id);}
  if(D.bRegistered){const auto& P=D.OwnRegistration;Text(P.Status==TEXT("withdrawn")?TEXT("QEYDİYYATDAN ÇIXMISINIZ"):TEXT("QEYDİYYAT TAMAMLANDI"),25);Text(TEXT("Status: ")+ParticipantStatus(P.Status)+TEXT(" · Ödənilib: ")+Coin(P.FeePaid),20);}
  for(const auto& R:D.OwnRewards)Text(TEXT("VERİLƏN MÜKAFAT · ")+R.Summary(),24);
@@ -108,8 +128,8 @@ void UDominonlineTournamentWidget::Details()
   if(T.Status==TEXT("draft")){Button(TEXT("QARALAMANI DƏYİŞ"),TEXT("edit"));Button(TEXT("QEYDİYYATI AÇ"),TEXT("admin"),TEXT("open"));}
   if(T.Status==TEXT("registration_open"))Button(TEXT("QEYDİYYATI BAĞLA"),TEXT("admin"),TEXT("close"));
   if(T.Status==TEXT("registration_closed")){if(T.Format==TEXT("single_elimination"))Button(TEXT("BRACKET YARAT"),TEXT("admin"),TEXT("bracket"));Button(TEXT("TURNİRİ BAŞLAT"),TEXT("admin"),TEXT("start"));}
-  if(T.Status==TEXT("in_progress"))Button(TEXT("TURNİRİ TAMAMLA"),TEXT("admin"),TEXT("complete"));
-  if(T.Status==TEXT("completed"))Button(TEXT("MÜKAFATLARI VER"),TEXT("finalize_confirm"));
+  if(T.Status==TEXT("in_progress")&&T.BracketVersion!=2)Button(TEXT("TURNİRİ TAMAMLA"),TEXT("admin"),TEXT("complete"));
+  if(T.Status==TEXT("completed"))Button(T.RewardStatus==TEXT("failed")?TEXT("MÜKAFAT ÇATDIRILMASINI TƏKRARLA"):TEXT("MÜKAFATLARI YOXLAMAQ"),TEXT("finalize_confirm"));
   if(T.Status==TEXT("draft")||T.Status==TEXT("registration_open")||T.Status==TEXT("registration_closed"))Button(TEXT("MÜKAFAT ƏLAVƏ ET"),TEXT("reward"));
   if(T.Status!=TEXT("completed")&&T.Status!=TEXT("cancelled"))Button(TEXT("TURNİRİ LƏĞV ET"),TEXT("cancel_confirm"));
   Button(TEXT("İŞTİRAKÇILARA BAX"),TEXT("participants"));
@@ -164,7 +184,10 @@ void UDominonlineTournamentWidget::Act(const FString& Action,const FString& Val)
  else if(Action==TEXT("retry")){Tournaments->RetryJoin();}
  else if(Action==TEXT("withdraw_confirm")){View=TEXT("withdraw");Rows->ClearChildren();Text(TEXT("QEYDİYYATDAN ÇIXIŞ"),26);Text(Tournaments->GetDetails().Tournament.RefundPolicy==TEXT("full_before_close")?TEXT("Qeydiyyat vaxtı bitməyibsə ödənilən haqq qaytarılacaq."):TEXT("Ödənilən giriş haqqı qaytarılmayacaq."));Button(TEXT("ÇIXIŞI TƏSDİQLƏ"),TEXT("withdraw"));Button(TEXT("GERİ"),TEXT("details_local"));return;}
  else if(Action==TEXT("withdraw")){View=TEXT("details");Tournaments->Withdraw();}
- else if(Action==TEXT("admin")){Tournaments->AdminAction(Val);}
+ else if(Action==TEXT("admin")){if(Val==TEXT("bracket"))Tournaments->GenerateBracket();else Tournaments->AdminAction(Val);}
+ else if(Action==TEXT("launch")){Tournaments->RequestAssignedMatchLaunch();}
+ else if(Action==TEXT("dispute")){if(!Tournaments->CanAdmin())return;View=TEXT("dispute");PlacementId=Val;Inputs.Empty();}
+ else if(Action==TEXT("save_dispute")){if(Value(TEXT("reason")).TrimStartAndEnd().Len()<10){Status->SetText(FText::FromString(TEXT("Ən azı 10 simvolluq səbəb yazın.")));return;}bSaving=true;Tournaments->ReportDispute(PlacementId,Value(TEXT("reason")));return;}
  else if(Action==TEXT("cancel_confirm")||Action==TEXT("finalize_confirm")){View=TEXT("admin_confirm");ConfirmationAction=Action==TEXT("cancel_confirm")?TEXT("cancel"):TEXT("finalize");}
  else if(Action==TEXT("admin_confirmed")){View=TEXT("details");if(ConfirmationAction==TEXT("finalize"))Tournaments->FinalizeRewards();else Tournaments->AdminAction(TEXT("cancel"));}
  else if(Action==TEXT("listnext")||Action==TEXT("listprev")){Tournaments->FetchList(bAdmin,Tournaments->ListOffset()+(Action==TEXT("listnext")?50:-50));}
@@ -172,11 +195,14 @@ void UDominonlineTournamentWidget::Act(const FString& Action,const FString& Val)
  else if(Action==TEXT("save")){Submit();return;}
  else if(Action==TEXT("remove_reward")){auto O=MakeShared<FJsonObject>();O->SetStringField(TEXT("id"),Val);View=TEXT("details");Inputs.Empty();Tournaments->AdminAction(TEXT("remove_reward"),DominonlineTournamentProtocol::Write(O));}
  else if(Action==TEXT("create")||Action==TEXT("edit")||Action==TEXT("reward")||Action==TEXT("placement")||Action==TEXT("team")){if(!Tournaments->CanAdmin())return;View=Action;Inputs.Empty();Choices.Empty();RewardId=Action==TEXT("reward")?Val:FString();PlacementId=Action==TEXT("placement")?Val:FString();}
- else if(Action==TEXT("participants")||Action==TEXT("standings")||Action==TEXT("bracket")){View=Action;}
+ else if(Action==TEXT("participants")||Action==TEXT("standings")||Action==TEXT("bracket")){View=Action;Selected=Tournaments->GetDetails().Tournament.Id;}
  if(View==TEXT("details")&&Selected.IsEmpty())Selected=Tournaments->GetDetails().Tournament.Id;Refresh();
 }
 #if WITH_DEV_AUTOMATION_TESTS
 void UDominonlineTournamentWidget::FillForTest(const FString& Key,const FString& S){if(auto* E=Inputs.Find(Key))(*E)->SetText(FText::FromString(S));else if(auto* C=Choices.Find(Key))(*C)->SetSelectedOption(DominonlineTournamentUI::OptionName(Key,S));}
 int32 UDominonlineTournamentWidget::RowCountForTest() const{return Rows?Rows->GetChildrenCount():0;}
-void UDominonlineTournamentWidget::ScrollForTest(float Offset){if(Scroll)Scroll->SetScrollOffset(Offset);}
+void UDominonlineTournamentWidget::ScrollForTest(float Offset){RefreshSeconds=0;if(Scroll)Scroll->SetScrollOffset(Offset);ForceLayoutPrepass();}
 #endif
+
+void UDominonlineTournamentWidget::NativeTick(const FGeometry& Geometry,float Delta)
+{Super::NativeTick(Geometry,Delta);RefreshSeconds+=Delta;if(RefreshSeconds<5)return;RefreshSeconds=0;if(Tournaments&&!Tournaments->IsBusy()&&!Selected.IsEmpty()&&(View==TEXT("bracket")||View==TEXT("details"))&&Tournaments->GetDetails().Tournament.BracketVersion==2)Tournaments->FetchDetails(Selected);}

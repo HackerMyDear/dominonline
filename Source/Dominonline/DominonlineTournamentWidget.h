@@ -39,6 +39,7 @@ public:
 protected:
  TSharedRef<SWidget> RebuildWidget() override;
  void NativeConstruct() override;
+ void NativeTick(const FGeometry& Geometry,float Delta) override;
  void NativeDestruct() override;
 private:
  UPROPERTY(Transient) TObjectPtr<UDominonlineTournamentSubsystem> Tournaments;
@@ -49,7 +50,7 @@ private:
  UPROPERTY(Transient) TMap<FString,TObjectPtr<UEditableTextBox>> Inputs;
  UPROPERTY(Transient) TMap<FString,TObjectPtr<UComboBoxString>> Choices;
  bool bAdmin=false;FString View=TEXT("list"),Selected,RewardId,PlacementId,Filter;
- bool bSaving=false;
+ bool bSaving=false;float RefreshSeconds=0;
  TMap<FString,FString> ChoiceValues;
  FString ConfirmationAction;int64 QuotedFee=0;
  void Build();

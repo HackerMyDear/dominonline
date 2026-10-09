@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoGameMode.h"
+#include "DominonlineTournamentServerBridge.h"
 #include "DominoPresentationTiming.h"
 
 #include "DominoDealer.h"
@@ -14,6 +15,7 @@
 
 ADominoGameMode::ADominoGameMode()
 {
+	TournamentServerBridge = CreateDefaultSubobject<UDominonlineTournamentServerBridge>(TEXT("TournamentServerBridge"));
 	GameStateClass = ADominoGameState::StaticClass();
 	PlayerControllerClass = ADominoPlayerController::StaticClass();
 	PlayerStateClass = ADominoPlayerState::StaticClass();
@@ -889,6 +891,7 @@ FDominoGameFlowResult ADominoGameMode::CompletePhysicalSet()
 	{
 		GameplayPhase = EDominoGameplayPhase::MatchComplete;
 		RefreshPublicGameState();
+		OnAuthoritativeMatchCompleted.Broadcast(this, MatchState);
 		return MakeSuccess();
 	}
 

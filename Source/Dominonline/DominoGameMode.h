@@ -60,6 +60,9 @@ struct DOMINONLINE_API FDominoGameFlowResult
 	}
 };
 
+class ADominoGameMode;
+DECLARE_MULTICAST_DELEGATE_TwoParams(FDominoAuthoritativeMatchCompleted,ADominoGameMode*,const FDominoMatchState&);
+
 /** Server-only coordinator that composes the existing pure-domain rule systems. */
 UCLASS()
 class DOMINONLINE_API ADominoGameMode : public AGameModeBase
@@ -68,6 +71,9 @@ class DOMINONLINE_API ADominoGameMode : public AGameModeBase
 
 public:
 	ADominoGameMode();
+	/** Native server observation of the existing winner; never a client result RPC. */
+	FDominoAuthoritativeMatchCompleted OnAuthoritativeMatchCompleted;
+	class UDominonlineTournamentServerBridge* GetTournamentServerBridge() const { return TournamentServerBridge; }
 
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
@@ -143,6 +149,7 @@ public:
 	static int32 GetTeammatePlayer(int32 PlayerIndex);
 
 private:
+	UPROPERTY(Transient) TObjectPtr<class UDominonlineTournamentServerBridge> TournamentServerBridge;
 	EDominoGameplayPhase GameplayPhase = EDominoGameplayPhase::WaitingForPlayers;
 	FDominoBoard Board;
 	FDominoTurnState TurnState;
@@ -218,6 +225,7 @@ private:
 	friend struct FDominoReplicationTestAccessor;
 	friend struct FDominoLobbyTestAccessor;
 	friend struct FDominoVsComputerTestAccessor;
+	friend struct FDominonlineTournamentCompletionTestAccessor;
 	TObjectPtr<ADominoGameState> TestGameStateOverride;
 #endif
 };
