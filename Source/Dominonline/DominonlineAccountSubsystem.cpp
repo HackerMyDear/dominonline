@@ -265,3 +265,15 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendI
         [Weak,Stamp,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& Result)
         { if(Weak.IsValid() && Weak->Generation==Stamp) Completion(Result); });
 }
+
+TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendGiftRequest(
+    EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
+{
+    const bool Allowed=Kind==EDominonlineAccountRequest::GiftLookup||Kind==EDominonlineAccountRequest::GiftSend
+        ||Kind==EDominonlineAccountRequest::GiftHistory||Kind==EDominonlineAccountRequest::GiftRead;
+    if(!Allowed||!IsReady()||IsBusy()||!Transport.IsValid()||Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
+    {Completion({false,0,FString()});return nullptr;}
+    const uint64 Stamp=Generation;const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
+    return Transport->Send(Kind,Body,Session.AccessToken,Session.UserId,
+        [Weak,Stamp,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& R){if(Weak.IsValid()&&Weak->Generation==Stamp)Completion(R);});
+}

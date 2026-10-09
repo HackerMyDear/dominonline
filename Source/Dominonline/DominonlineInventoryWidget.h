@@ -4,6 +4,10 @@
 #include "Components/Button.h"
 #include "DominonlineInventoryWidget.generated.h"
 class UDominonlineInventorySubsystem;
+class UDominonlineGiftSubsystem;
+class UDominonlineInventoryWidget;
+class UEditableTextBox;
+class UHorizontalBox;
 class UTextBlock;
 class UVerticalBox;
 UCLASS()
@@ -12,8 +16,10 @@ class DOMINONLINE_API UDominonlineCosmeticActionButton : public UButton
  GENERATED_BODY()
 public:
  void Configure(UDominonlineInventorySubsystem* InInventory,const FString& InKey,const FString& InCategory,int32 InAction);
+ void SetShop(UDominonlineInventoryWidget* InShop){Shop=InShop;}
 private:
  UPROPERTY(Transient) TObjectPtr<UDominonlineInventorySubsystem> Inventory;
+ UPROPERTY(Transient) TObjectPtr<UDominonlineInventoryWidget> Shop;
  FString Key,Category;int32 Action=0;
  UFUNCTION() void HandleAction();
 };
@@ -21,17 +27,31 @@ UCLASS()
 class DOMINONLINE_API UDominonlineInventoryWidget : public UUserWidget
 {
  GENERATED_BODY()
+public:
+ void BeginBuy(const FString& Key);
+ void BeginGift(const FString& Key);
+ void ReadGift(const FString& Id);
 protected:
  TSharedRef<SWidget> RebuildWidget() override;
  void NativeConstruct() override;
  void NativeDestruct() override;
 private:
  UPROPERTY(Transient) TObjectPtr<UDominonlineInventorySubsystem> Inventory;
+ UPROPERTY(Transient) TObjectPtr<UDominonlineGiftSubsystem> Gifts;
+ UPROPERTY(Transient) TObjectPtr<UEditableTextBox> UsernameEdit;
+ UPROPERTY(Transient) TObjectPtr<UEditableTextBox> MessageEdit;
  UPROPERTY(Transient) TObjectPtr<UVerticalBox> Cards;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Status;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Balance;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Preview;
+ UPROPERTY(Transient) TObjectPtr<UHorizontalBox> ShopNavigation;
+ UPROPERTY(Transient) TObjectPtr<UHorizontalBox> CategoryFilters;
  FString Filter=TEXT("name_style");
+ FString SelectedKey,SelectedRecipient,SearchText,GiftMessage,PreviousReceipt;
+ int32 View=0,Modal=0;
+ int64 QuotedCost=0;
+ void BuildModal();
+ void BuildHistory();
  void Build();
  UFUNCTION() void Refresh();
  UFUNCTION() void Close();
@@ -41,10 +61,24 @@ private:
  UFUNCTION() void Drinks();
  UFUNCTION() void Snacks();
  UFUNCTION() void Special();
+ UFUNCTION() void ShopView();
+ UFUNCTION() void MineView();
+ UFUNCTION() void SentView();
+ UFUNCTION() void ReceivedView();
+ UFUNCTION() void FindRecipient();
+ UFUNCTION() void SelectRecipient();
+ UFUNCTION() void Confirm();
+ UFUNCTION() void CancelModal();
 #if WITH_DEV_AUTOMATION_TESTS
 public:
  void FilterForTest(const FString& Category){Filter=Category;Refresh();}
  FString PreviewForTest() const;
  int32 CardCountForTest() const;
+ void ViewForTest(int32 InView){View=InView;Modal=0;Refresh();}
+ void SearchForTest(const FString& Name);
+ void SelectForTest(){SelectRecipient();}
+ void ConfirmForTest(){Confirm();}
+ void CancelForTest(){CancelModal();}
+ int32 ModalForTest() const{return Modal;}
 #endif
 };

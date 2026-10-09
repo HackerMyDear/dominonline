@@ -59,6 +59,10 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::CosmeticsPurchase: return TEXT("/rest/v1/rpc/purchase_cosmetic_with_coins");
     case EDominonlineAccountRequest::CosmeticsEquip: return TEXT("/rest/v1/rpc/equip_cosmetic");
     case EDominonlineAccountRequest::CosmeticsUnequip: return TEXT("/rest/v1/rpc/unequip_cosmetic");
+    case EDominonlineAccountRequest::GiftLookup: return TEXT("/rest/v1/rpc/lookup_gift_recipient");
+    case EDominonlineAccountRequest::GiftSend: return TEXT("/rest/v1/rpc/gift_cosmetic");
+    case EDominonlineAccountRequest::GiftHistory: return TEXT("/rest/v1/rpc/get_my_gifts");
+    case EDominonlineAccountRequest::GiftRead: return TEXT("/rest/v1/rpc/mark_gift_read");
     case EDominonlineAccountRequest::Profile:
         return TEXT("/rest/v1/profiles?select=id,username,display_name,level,xp,coins&limit=1&id=eq.") + FGenericPlatformHttp::UrlEncode(AuthUserId);
     default: return FString();

@@ -13,7 +13,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectIterator.h"
 #if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
-namespace
+namespace DominonlineInventoryLiveInternal
 {
  class FInventoryLiveCommand:public IAutomationLatentCommand
  {
@@ -50,13 +50,13 @@ namespace
    if(Phase==2){Inventory->Purchase(TEXT("name_gold"));Phase=3;return false;}
    if(Phase==3)
    {
-    const auto* Gold=Inventory->FindItem(TEXT("name_gold"));
-    if(!Test->TestTrue(TEXT("Live purchase uses own Auth and authoritative 1000 balance"),Gold&&Gold->bOwned&&Account->IsReady()&&Account->GetProfile().Coins==1000&&Inventory->GetPurchaseResult().AmountPaid==1000))return Finish();
+    const auto* InventoryGoldItem=Inventory->FindItem(TEXT("name_gold"));
+    if(!Test->TestTrue(TEXT("Live purchase uses own Auth and authoritative 1000 balance"),InventoryGoldItem&&InventoryGoldItem->bOwned&&Account->IsReady()&&Account->GetProfile().Coins==1000&&Inventory->GetPurchaseResult().AmountPaid==1000))return Finish();
     Inventory->Equip(TEXT("name_gold"),TEXT("name_style"));Phase=4;return false;
    }
    if(Phase==4)
    {
-    const auto* Gold=Inventory->FindItem(TEXT("name_gold"));if(!Test->TestTrue(TEXT("Live equipped Gold"),Gold&&Gold->bEquipped))return Finish();
+    const auto* InventoryGoldItem=Inventory->FindItem(TEXT("name_gold"));if(!Test->TestTrue(TEXT("Live equipped Gold"),InventoryGoldItem&&InventoryGoldItem->bEquipped))return Finish();
     Capture(TEXT("02-gold-owned-equipped"));Phase=5;Next=Now+1;return false;
    }
    if(Phase==5)
@@ -92,10 +92,10 @@ namespace
    if(Phase==12){Test->TestEqual(TEXT("Live name unequip restores Standard"),Inventory->GetEquippedNameLabel(),FString(TEXT("Standart ad")));Inventory->Equip(TEXT("name_gold"),TEXT("name_style"));Phase=13;return false;}
    if(Phase==100)
    {
-    const auto* Gold=Inventory->FindItem(TEXT("name_gold"));
+    const auto* InventoryGoldItem=Inventory->FindItem(TEXT("name_gold"));
     FString Status=TEXT("Disposable Level5 / 2000 Coin fixture. Click Gold AL, then SEC; visit all five filters, then GERI.");
-    const bool Bought=Gold && Gold->bOwned && Inventory->HasUiActionForTest(TEXT("buy:name_gold"));
-    const bool Equipped=Gold && Gold->bEquipped && Inventory->HasUiActionForTest(TEXT("equip:name_gold"));
+    const bool Bought=InventoryGoldItem && InventoryGoldItem->bOwned && Inventory->HasUiActionForTest(TEXT("buy:name_gold"));
+    const bool Equipped=InventoryGoldItem && InventoryGoldItem->bEquipped && Inventory->HasUiActionForTest(TEXT("equip:name_gold"));
     bool Filters=true;for(const auto* Category:{TEXT("name_style"),TEXT("table_prop"),TEXT("drink"),TEXT("snack"),TEXT("special")})
      Filters=Filters&&Inventory->HasUiActionForTest(FString(TEXT("filter:"))+Category);
     if(Bought)Status=TEXT("Gold purchase observed. Select Gold, visit all five filters, then close with GERI.");
@@ -113,7 +113,7 @@ namespace
  };
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryLive,"Dominonline.Inventory.Live.PlayerFixture",EAutomationTestFlags_ApplicationContextMask|EAutomationTestFlags::ProductFilter)
-bool FInventoryLive::RunTest(const FString&){AddInfo(TEXT("Live disposable Player fixture; screenshots require separate visual inspection and physical input validation."));ADD_LATENT_AUTOMATION_COMMAND(FInventoryLiveCommand(this));return true;}
+bool FInventoryLive::RunTest(const FString&){AddInfo(TEXT("Live disposable Player fixture; screenshots require separate visual inspection and physical input validation."));ADD_LATENT_AUTOMATION_COMMAND(DominonlineInventoryLiveInternal::FInventoryLiveCommand(this));return true;}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInventoryManual,"Dominonline.Inventory.Manual.PlayerFixture",EAutomationTestFlags_ApplicationContextMask|EAutomationTestFlags::ProductFilter)
-bool FInventoryManual::RunTest(const FString&){ADD_LATENT_AUTOMATION_COMMAND(FInventoryLiveCommand(this,true));return true;}
+bool FInventoryManual::RunTest(const FString&){ADD_LATENT_AUTOMATION_COMMAND(DominonlineInventoryLiveInternal::FInventoryLiveCommand(this,true));return true;}
 #endif

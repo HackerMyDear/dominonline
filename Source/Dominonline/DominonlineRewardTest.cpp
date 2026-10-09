@@ -4,7 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "UObject/StrongObjectPtr.h"
 #if WITH_DEV_AUTOMATION_TESTS
-namespace
+namespace DominonlineRewardTestInternal
 {
  const FString User=TEXT("11111111-1111-4111-8111-111111111111"), Match=TEXT("22222222-2222-4222-8222-222222222222"), EventId=TEXT("33333333-3333-4333-8333-333333333333");
  FString EventJson(bool Ad=false) { return FString::Printf(TEXT("{\"event_id\":\"%s\",\"match_id\":\"%s\",\"user_id\":\"%s\",\"reward_state\":\"pending\",\"normal_coins\":1,\"rewarded_total_coins\":10,\"xp_amount\":5,\"enabled\":true,\"ad_available\":%s}"),*EventId,*Match,*User,Ad?TEXT("true"):TEXT("false")); }
@@ -36,7 +36,6 @@ namespace
   void Ready() {Account->Login(TEXT("qa@example.invalid"),TEXT("fixture-password"));Http->Reply(FString::Printf(TEXT("{\"access_token\":\"fixture.token.value\",\"refresh_token\":\"fixture-refresh\",\"token_type\":\"bearer\",\"expires_in\":3600,\"user\":{\"id\":\"%s\"}}"),*User));Profile(0,95);}
   void Lookup(bool Ad=false) {Rewards->RequestCompletedMatchReward(Match);Http->Reply(EventJson(Ad));}
  };
-}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRewardProtocol,"Dominonline.Reward.Unit.Protocol",EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FRewardProtocol::RunTest(const FString&)
 {
@@ -93,5 +92,6 @@ bool FRewardAlternative::RunTest(const FString&)
  F.Http->Reply(Receipt(true,true));F.Http->Reply(TEXT(""),0,false);
  TestTrue(TEXT("Profile refresh failure keeps successful immutable receipt"),F.Rewards->GetRewardState()==EDominonlineRewardState::Claimed && F.Rewards->GetRewardResult().bDuplicate);
  return true;
+}
 }
 #endif
