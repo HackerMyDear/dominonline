@@ -1,5 +1,6 @@
 #include "DominonlineAccountWidget.h"
 #include "DominonlineInventorySubsystem.h"
+#include "DominonlineTournamentSubsystem.h"
 #include "DominonlineNameRenderer.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominoPresentationStyle.h"
@@ -118,6 +119,8 @@ void UDominonlineAccountWidget::Build()
     ProfileContent->AddChildToVerticalBox(ProgressBox)->SetPadding(FMargin(0,8));
     auto* Cosmetics=Button(TEXT("KOSMETİKA"));ProfileContent->AddChildToVerticalBox(Cosmetics)->SetPadding(FMargin(0,4));
     Cosmetics->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleCosmetics);
+    auto* TournamentEntry=Button(TEXT("TURNİRLƏR"));ProfileContent->AddChildToVerticalBox(TournamentEntry)->SetPadding(FMargin(0,4));
+    TournamentEntry->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleTournaments);
     AdminEntry = Button(TEXT("ADMİN")); ProfileContent->AddChildToVerticalBox(AdminEntry)->SetPadding(FMargin(0,4));
     AdminEntry->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminEntry);
     auto* PasswordSettings = Button(TEXT("PAROLU DƏYİŞ")); ProfileContent->AddChildToVerticalBox(PasswordSettings)->SetPadding(FMargin(0,4));
@@ -135,7 +138,9 @@ void UDominonlineAccountWidget::Build()
     UtilityTitle = Label(FString(),30,Gold); UtilityContent->AddChildToVerticalBox(UtilityTitle)->SetPadding(FMargin(0,0,0,20));
     AdminPlaceholders = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(AdminPlaceholders);
     // Presentation placeholders only; privileged operations must later reauthorize on the backend.
-    for (const auto* Title : {TEXT("Oyunçular"),TEXT("Turnirlər"),TEXT("Mükafatlar"),TEXT("İqtisadiyyat"),TEXT("Resurslar"),TEXT("Moderasiya"),TEXT("Kosmetika")})
+    auto* AdminTournaments=Button(TEXT("TURNİRLƏRİ İDARƏ ET"));AdminPlaceholders->AddChildToVerticalBox(AdminTournaments)->SetPadding(FMargin(0,5));
+    AdminTournaments->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminTournaments);
+    for (const auto* Title : {TEXT("Oyunçular"),TEXT("Mükafatlar"),TEXT("İqtisadiyyat"),TEXT("Resurslar"),TEXT("Moderasiya"),TEXT("Kosmetika")})
         AdminPlaceholders->AddChildToVerticalBox(Label(FString(Title)+TEXT("  ·  Tezliklə"),19,Ivory))->SetPadding(FMargin(0,3));
     PasswordForm = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(PasswordForm);
     auto PasswordField = [this,Label,FieldFont](const TCHAR* Title)
@@ -219,6 +224,8 @@ void UDominonlineAccountWidget::HandleLogout() { if (Account) Account->Logout();
 void UDominonlineAccountWidget::HandleRetry() { if (Account) Account->RetryConnection(); }
 void UDominonlineAccountWidget::HandleInventoryChanged(){Refresh();}
 void UDominonlineAccountWidget::HandleCosmetics(){if(Inventory)Inventory->ShowCosmetics();}
+void UDominonlineAccountWidget::HandleTournaments(){if(Account&&Account->IsReady())GetGameInstance()->GetSubsystem<UDominonlineTournamentSubsystem>()->Show();}
+void UDominonlineAccountWidget::HandleAdminTournaments(){if(Account&&Account->CanOpenAdminPanel())GetGameInstance()->GetSubsystem<UDominonlineTournamentSubsystem>()->Show(true);}
 void UDominonlineAccountWidget::HandleAdminEntry()
 {
     if (!Account || !Account->CanOpenAdminPanel()) return;

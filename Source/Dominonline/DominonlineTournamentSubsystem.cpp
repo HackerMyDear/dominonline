@@ -1,0 +1,68 @@
+#include "DominonlineTournamentSubsystem.h"
+#include "DominonlineTournamentWidget.h"
+#include "DominonlineAccountSubsystem.h"
+#include "DominonlineRewardTypes.h"
+#include "Engine/GameInstance.h"
+#include "Interfaces/IHttpRequest.h"
+#include "Dom/JsonObject.h"
+void UDominonlineTournamentSubsystem::Initialize(FSubsystemCollectionBase& C)
+{C.InitializeDependency<UDominonlineAccountSubsystem>();Super::Initialize(C);Account=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);if(Account->IsReady())HandleAccount(Account->GetAuthState());}
+void UDominonlineTournamentSubsystem::Deinitialize(){Cancel();Hide();if(Account)Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);OnTournamentChanged.Clear();Super::Deinitialize();}
+void UDominonlineTournamentSubsystem::Cancel(){++Generation;if(Request){Request->OnProcessRequestComplete().Unbind();Request->CancelRequest();Request.Reset();}bBusy=false;}
+void UDominonlineTournamentSubsystem::Notify(const FString& T){Message=T;OnTournamentChanged.Broadcast();}
+bool UDominonlineTournamentSubsystem::CanRequest() const{return Account&&Account->IsReady()&&!Account->IsBusy()&&!bBusy;}
+bool UDominonlineTournamentSubsystem::CanAdmin() const{return CanRequest()&&Account->CanOpenAdminPanel();}
+bool UDominonlineTournamentSubsystem::CanJoin() const{return CanRequest()&&!HasPendingJoin()&&!Details.bRegistered&&DominonlineTournamentProtocol::Eligible(Details.Tournament,Account->GetProfile().Level,Account->GetProfile().Coins,FDateTime::UtcNow());}
+void UDominonlineTournamentSubsystem::Send(EDominonlineAccountRequest K,const FString& Body,FDominonlineHttpCompletion Completion)
+{Cancel();const uint64 Stamp=Generation;const TWeakObjectPtr<UDominonlineTournamentSubsystem> Weak(this);bBusy=true;OnTournamentChanged.Broadcast();Request=Account->SendTournamentRequest(K,Body,[Weak,Stamp,C=MoveTemp(Completion)](const auto& R){if(!Weak.IsValid()||Weak->Generation!=Stamp)return;auto* S=Weak.Get();S->Request.Reset();S->bBusy=false;C(R);});}
+void UDominonlineTournamentSubsystem::FetchList(bool AdminView,int32 InOffset)
+{
+ if(!CanRequest())return;if(AdminView&&!CanAdmin()){Notify(TEXT("Admin rolu təsdiqlənməyib."));return;}bAdminList=AdminView;Offset=FMath::Max(0,InOffset);auto O=MakeShared<FJsonObject>();O->SetNumberField(TEXT("list_offset"),Offset);O->SetBoolField(TEXT("admin_view"),AdminView);
+ Send(EDominonlineAccountRequest::TournamentList,DominonlineTournamentProtocol::Write(O),[this](const auto& R){TArray<FDominonlineTournament> Rows;TArray<FString> F,M,P;bool More=false;if(!R.bConnected||R.Status<200||R.Status>=300){Notify(DominonlineTournamentProtocol::SafeError(R.Status,R.Json));return;}if(!DominonlineTournamentProtocol::ParseList(R.Json,Rows,F,M,P,More)){Notify(TEXT("Turnir siyahısı təsdiqlənmədi."));return;}Tournaments=MoveTemp(Rows);Formats=MoveTemp(F);Modes=MoveTemp(M);Refunds=MoveTemp(P);bMore=More;Notify();});
+}
+void UDominonlineTournamentSubsystem::FetchDetails(const FString& Id,int32 Page)
+{
+ if(!CanRequest()||!DominonlineRewardProtocol::ValidId(Id))return;SelectedId=Id;auto O=MakeShared<FJsonObject>();O->SetStringField(TEXT("tournament_id"),Id);O->SetNumberField(TEXT("page_offset"),FMath::Max(0,Page));const FString Own=Account->GetProfile().UserId;
+ Send(EDominonlineAccountRequest::TournamentDetails,DominonlineTournamentProtocol::Write(O),[this,Id,Own](const auto& R){FDominonlineTournamentDetails D;if(!R.bConnected||R.Status<200||R.Status>=300){Notify(DominonlineTournamentProtocol::SafeError(R.Status,R.Json));return;}if(!DominonlineTournamentProtocol::ParseDetails(R.Json,Id,Own,D)){Notify(TEXT("Turnir məlumatları təsdiqlənmədi."));return;}Details=MoveTemp(D);Notify();});
+}
+void UDominonlineTournamentSubsystem::Join()
+{
+ if(!CanJoin())return;Pending={Account->GetProfile().UserId,Details.Tournament.Id,FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens)};
+ if(!DominonlineTournamentProtocol::SaveIntent(Pending)){Pending={};Notify(TEXT("Sorğu saxlanmadı; Coin xərclənmədi."));return;}RetryJoin();
+}
+void UDominonlineTournamentSubsystem::RetryJoin()
+{
+ if(!CanRequest()||Pending.Request.IsEmpty()||Pending.Owner!=Account->GetProfile().UserId)return;auto O=MakeShared<FJsonObject>();O->SetStringField(TEXT("tournament_id"),Pending.Tournament);O->SetStringField(TEXT("request_id"),Pending.Request);const auto Intent=Pending;
+ Send(EDominonlineAccountRequest::TournamentJoin,DominonlineTournamentProtocol::Write(O),[this,Intent](const auto& R){
+  if(!R.bConnected||R.Status<200||R.Status>=300){if(R.bConnected&&R.Status>=400&&R.Status<500&&R.Status!=408&&R.Status!=429){if(DominonlineTournamentProtocol::ClearIntent(Intent.Owner))Pending={};else bIntentBlocked=true;}Notify(DominonlineTournamentProtocol::SafeError(R.Status,R.Json));return;}
+  FDominonlineTournamentRegistrationResult Parsed;if(!DominonlineTournamentProtocol::ParseReceipt(R.Json,Intent,Parsed)){Notify(TEXT("Qeydiyyat cavabı təsdiqlənmədi. Eyni sorğunu təkrar yoxlayın."));return;}Receipt=MoveTemp(Parsed);SelectedId=Receipt.TournamentId;
+  if(DominonlineTournamentProtocol::ClearIntent(Intent.Owner))Pending={};else bIntentBlocked=true;
+  bRefreshDetails=true;Notify(TEXT("Qeydiyyat tamamlandı."));Account->FetchOwnProfile();
+ });
+}
+void UDominonlineTournamentSubsystem::Withdraw()
+{
+ if(!CanRequest()||!Details.bRegistered)return;auto O=MakeShared<FJsonObject>();O->SetStringField(TEXT("tournament_id"),Details.Tournament.Id);
+ Send(EDominonlineAccountRequest::TournamentWithdraw,DominonlineTournamentProtocol::Write(O),[this](const auto& R){if(!R.bConnected||R.Status<200||R.Status>=300){Notify(DominonlineTournamentProtocol::SafeError(R.Status,R.Json));return;}bRefreshDetails=true;Notify(TEXT("Turnirdən çıxış təsdiqləndi."));Account->FetchOwnProfile();});
+}
+void UDominonlineTournamentSubsystem::AdminAction(const FString& Action,const FString& Payload)
+{
+ if(!CanAdmin()){Notify(TEXT("Bu əməliyyat üçün təsdiqlənmiş Admin rolu tələb olunur."));return;}
+ auto P=DominonlineTournamentProtocol::Object(Payload);if(!P){Notify(TEXT("Formanı yoxlayın."));return;}auto O=MakeShared<FJsonObject>();if(Action==TEXT("create")){O->SetField(TEXT("tournament_id"),MakeShared<FJsonValueNull>());Details={};SelectedId.Empty();}else O->SetStringField(TEXT("tournament_id"),Details.Tournament.Id);O->SetStringField(TEXT("action"),Action);O->SetObjectField(TEXT("payload"),P.ToSharedRef());
+ Send(EDominonlineAccountRequest::TournamentAdmin,DominonlineTournamentProtocol::Write(O),[this](const auto& R){if(!R.bConnected||R.Status<200||R.Status>=300){Notify(DominonlineTournamentProtocol::SafeError(R.Status,R.Json));return;}FDominonlineTournament T;if(!DominonlineTournamentProtocol::ParseTournament(DominonlineTournamentProtocol::Object(R.Json),T)){Notify(TEXT("Admin cavabı təsdiqlənmədi."));return;}Details.Tournament=MoveTemp(T);FetchDetails(Details.Tournament.Id);});
+}
+void UDominonlineTournamentSubsystem::FinalizeRewards()
+{if(!CanAdmin())return;auto O=MakeShared<FJsonObject>();O->SetStringField(TEXT("tournament_id"),Details.Tournament.Id);Send(EDominonlineAccountRequest::TournamentFinalize,DominonlineTournamentProtocol::Write(O),[this](const auto& R){if(!R.bConnected||R.Status<200||R.Status>=300){Notify(DominonlineTournamentProtocol::SafeError(R.Status,R.Json));return;}const auto O=DominonlineTournamentProtocol::Object(R.Json);FString Id;if(!O||!O->TryGetStringField(TEXT("tournament_id"),Id)||!Id.Equals(Details.Tournament.Id,ESearchCase::IgnoreCase)){Notify(TEXT("Mükafat cavabı təsdiqlənmədi."));return;}FetchDetails(Details.Tournament.Id);});}
+void UDominonlineTournamentSubsystem::HandleAccount(EDominonlineAuthState State)
+{
+ if(!Account||!Account->HasSession()||State==EDominonlineAuthState::Unauthenticated){Cancel();Hide();Tournaments.Empty();Details={};Receipt={};Pending={};Owner.Empty();SelectedId.Empty();Formats.Empty();Modes.Empty();Refunds.Empty();bIntentBlocked=false;bRefreshDetails=false;Notify();return;}
+ if(!Account->IsReady()){if(bBusy){Cancel();bRefreshDetails=!SelectedId.IsEmpty();Notify(TEXT("Sessiya dəyişdi. Nəticəni yeniləyib yoxlayın."));}return;}
+ const FString Id=Account->GetProfile().UserId;if(Owner!=Id){Cancel();Owner=Id;bIntentBlocked=!DominonlineTournamentProtocol::LoadIntent(Id,Pending);}
+ if(bRefreshDetails&&!SelectedId.IsEmpty()){bRefreshDetails=false;FetchDetails(SelectedId);}else if(Tournaments.IsEmpty()&&!bBusy)FetchList(bAdminList&&Account->CanOpenAdminPanel(),Offset);else OnTournamentChanged.Broadcast();
+}
+void UDominonlineTournamentSubsystem::Show(bool AdminView)
+{if(!Account||!Account->IsReady()||(AdminView&&!Account->CanOpenAdminPanel())||!GetWorld())return;if(!Presentation)Presentation=CreateWidget<UDominonlineTournamentWidget>(GetGameInstance(),UDominonlineTournamentWidget::StaticClass());Presentation->Configure(AdminView);if(!Presentation->IsInViewport())Presentation->AddToViewport(180);if(CanRequest())FetchList(AdminView);}
+void UDominonlineTournamentSubsystem::Hide(){if(Presentation)Presentation->RemoveFromParent();Presentation=nullptr;}
+#if WITH_DEV_AUTOMATION_TESTS
+void UDominonlineTournamentSubsystem::InstallAccountForTest(UDominonlineAccountSubsystem* In){Cancel();Hide();if(Account)Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);Account=In;Owner.Empty();Tournaments.Empty();Details={};Receipt={};Pending={};bIntentBlocked=false;bRefreshDetails=false;Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);if(Account->IsReady())HandleAccount(Account->GetAuthState());}
+#endif

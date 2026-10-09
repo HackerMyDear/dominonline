@@ -63,6 +63,12 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::GiftSend: return TEXT("/rest/v1/rpc/gift_cosmetic");
     case EDominonlineAccountRequest::GiftHistory: return TEXT("/rest/v1/rpc/get_my_gifts");
     case EDominonlineAccountRequest::GiftRead: return TEXT("/rest/v1/rpc/mark_gift_read");
+    case EDominonlineAccountRequest::TournamentList: return TEXT("/rest/v1/rpc/get_tournaments");
+    case EDominonlineAccountRequest::TournamentDetails: return TEXT("/rest/v1/rpc/get_tournament_details");
+    case EDominonlineAccountRequest::TournamentJoin: return TEXT("/rest/v1/rpc/register_for_tournament");
+    case EDominonlineAccountRequest::TournamentWithdraw: return TEXT("/rest/v1/rpc/withdraw_from_tournament");
+    case EDominonlineAccountRequest::TournamentAdmin: return TEXT("/rest/v1/rpc/admin_tournament_action");
+    case EDominonlineAccountRequest::TournamentFinalize: return TEXT("/rest/v1/rpc/finalize_tournament_rewards");
     case EDominonlineAccountRequest::Profile:
         return TEXT("/rest/v1/profiles?select=id,username,display_name,level,xp,coins&limit=1&id=eq.") + FGenericPlatformHttp::UrlEncode(AuthUserId);
     default: return FString();

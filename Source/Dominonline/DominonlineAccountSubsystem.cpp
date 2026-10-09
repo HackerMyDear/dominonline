@@ -266,6 +266,16 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendI
         { if(Weak.IsValid() && Weak->Generation==Stamp) Completion(Result); });
 }
 
+TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendTournamentRequest(
+    EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
+{
+    const bool Allowed=Kind>=EDominonlineAccountRequest::TournamentList&&Kind<=EDominonlineAccountRequest::TournamentFinalize;
+    const bool Admin=Kind==EDominonlineAccountRequest::TournamentAdmin||Kind==EDominonlineAccountRequest::TournamentFinalize;
+    if(!Allowed||!IsReady()||IsBusy()||(Admin&&!CanOpenAdminPanel())||!Transport.IsValid()||Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
+    {Completion({false,0,FString()});return nullptr;}
+    const uint64 Stamp=Generation;const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
+    return Transport->Send(Kind,Body,Session.AccessToken,Session.UserId,[Weak,Stamp,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& R){if(Weak.IsValid()&&Weak->Generation==Stamp)Completion(R);});
+}
 TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendGiftRequest(
     EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
 {

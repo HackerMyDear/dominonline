@@ -61,6 +61,8 @@ private:
     UFUNCTION() void HandleState(EDominonlineAuthState NewState);
     UFUNCTION() void HandleInventoryChanged();
     UFUNCTION() void HandleCosmetics();
+    UFUNCTION() void HandleTournaments();
+    UFUNCTION() void HandleAdminTournaments();
     UFUNCTION() void ShowLogin();
     UFUNCTION() void ShowRegister();
     UFUNCTION() void HandleSubmit();

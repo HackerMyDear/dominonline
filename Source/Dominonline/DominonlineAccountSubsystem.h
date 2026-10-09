@@ -49,6 +49,7 @@ public:
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendRewardRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendInventoryRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendGiftRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendTournamentRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
 
 #if WITH_DEV_AUTOMATION_TESTS
     void InstallTestServices(TSharedRef<IDominonlineAccountTransport> InTransport, TSharedRef<IDominonlineSessionStore> InStore);
