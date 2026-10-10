@@ -29,6 +29,9 @@ ADominoCharacterPresentation::ADominoCharacterPresentation()
 	PublicTileBacks->SetVisibility(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> RackTile(TEXT("/Game/Art/V2/Domino/SM_V2_DominoTile.SM_V2_DominoTile"));
 	if (RackTile.Succeeded()) PublicTileBacks->SetStaticMesh(RackTile.Object);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PackBlank(
+		TEXT("/Game/Art/V2/Domino/PackRev1/SM_Domino_00.SM_Domino_00"));
+	if (PackBlank.Succeeded()) PublicTileBacks->SetStaticMesh(PackBlank.Object);
 
 	TorsoMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Torso"));
 	TorsoMesh->SetupAttachment(Root);
@@ -116,7 +119,9 @@ void ADominoCharacterPresentation::BeginPlay()
 		PrimaryActorTick.TickInterval = 1.f / 30.f;
 		SetActorTickEnabled(true);
 		PublicTileBacks->SetVisibility(true);
-		if (UMaterialInterface* Back = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/V2/Materials/M_V2_Surface_Master.M_V2_Surface_Master")))
+		const bool bPackBack = PublicTileBacks->GetStaticMesh()
+			&& PublicTileBacks->GetStaticMesh()->GetFName() == TEXT("SM_Domino_00");
+		if (UMaterialInterface* Back = bPackBack ? nullptr : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/V2/Materials/M_V2_Surface_Master.M_V2_Surface_Master")))
 		{
 			UMaterialInstanceDynamic* BackMaterial = UMaterialInstanceDynamic::Create(Back, this);
 			BackMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.015f, 0.065f, 0.038f));
@@ -218,9 +223,12 @@ bool ADominoCharacterPresentation::TriggerConfirmedTilePlay(int32 LeftPip, int32
 	HandTile->SetActorEnableCollision(false);
 	HandTile->SetPips(LeftPip, RightPip);
 	HandTile->AttachToComponent(CharacterMesh, FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("CC_Base_R_Hand"));
-	HandTile->SetActorRelativeLocation(FVector(4.f, 0.f, 0.f));
+	// The authored palm faces down. Its bone X axis is the palm normal and
+	// the fingers extend along -Y; seat the tile beneath the palm rather than
+	// four centimetres above the wrist, with its face toward the palm normal.
+	HandTile->SetActorRelativeLocation(FVector(-1.3f, -7.f, 2.5f));
 	HandTile->SetActorScale3D(FVector(DominoTablePresentation::SizeScale));
-	HandTile->SetActorRelativeRotation(FRotator(0.f, 0.f, 90.f));
+	HandTile->SetActorRelativeRotation(FRotationMatrix::MakeFromXZ(FVector(0.f, -1.f, 0.f), FVector(1.f, 0.f, 0.f)).Rotator());
 	TilePlacement = Placement;
 	TileInteractionElapsed = 0.f;
 	bTileReleased = false;
@@ -469,13 +477,13 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 	FLinearColor Skin(0.46f, 0.24f, 0.14f);
 	FLinearColor Hair(0.018f, 0.012f, 0.009f);
 	FLinearColor Lower(0.035f, 0.045f, 0.055f);
-	FLinearColor Upper(0.055f, 0.12f, 0.15f);
+	FLinearColor Upper(0.12f, 0.082f, 0.055f);
 	float Scale = 1.f;
 	switch (Role)
 	{
 	case EDominoCharacterRole::Left:
 		Skin = FLinearColor(0.50f, 0.30f, 0.19f);
-		Upper = FLinearColor(0.035f, 0.18f, 0.16f);
+		Upper = FLinearColor(0.18f, 0.095f, 0.055f);
 		Lower = FLinearColor(0.035f, 0.055f, 0.07f);
 		Scale = 0.97f;
 		break;
@@ -509,8 +517,8 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 			: Role == EDominoCharacterRole::Right ? FLinearColor(.97f, .96f, .92f) : FLinearColor(.95f, .96f, .95f);
 		Hair = Role == EDominoCharacterRole::Right ? FLinearColor(.88f, .88f, .83f)
 			: Role == EDominoCharacterRole::Across ? FLinearColor(.055f, .047f, .038f) : FLinearColor(.035f, .024f, .016f);
-		Upper = Role == EDominoCharacterRole::Right ? FLinearColor(.47f, .53f, .46f)
-			: Role == EDominoCharacterRole::Across ? FLinearColor(.69f, .65f, .53f) : FLinearColor(.17f, .31f, .34f);
+		Upper = Role == EDominoCharacterRole::Right ? FLinearColor(.47f, .38f, .28f)
+			: Role == EDominoCharacterRole::Across ? FLinearColor(.69f, .65f, .53f) : FLinearColor(.35f, .095f, .08f);
 		Lower = Role == EDominoCharacterRole::Right ? FLinearColor(.058f, .062f, .052f)
 			: Role == EDominoCharacterRole::Across ? FLinearColor(.045f, .045f, .043f) : FLinearColor(.035f, .055f, .07f);
 		// Mesh silhouettes carry identity. Keep all chair/foot anchors at the

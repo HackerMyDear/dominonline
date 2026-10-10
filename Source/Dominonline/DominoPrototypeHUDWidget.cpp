@@ -408,17 +408,15 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 				SeatPanelTextBlocks[SeatIdx]->SetText(FText::FromString(VisibleSeatLine));
 				SeatPanelTextBlocks[SeatIdx]->SetColorAndOpacity(FSlateColor(
 					SeatIdx == DominoGameState->CurrentPlayerIndex
-						? FLinearColor(0.35f, 1.f, 0.45f, 1.f)
-						: FLinearColor(0.96f, 0.90f, 0.73f, 1.f)));
+						? DominoPresentationStyle::AmberHighlight
+						: DominoPresentationStyle::Ivory));
 			}
 			if (SeatPanelBorders.IsValidIndex(SeatIdx) && SeatPanelBorders[SeatIdx])
 			{
 				SeatPanelBorders[SeatIdx]->SetBrushColor(
 					SeatIdx == DominoGameState->CurrentPlayerIndex
-						? FLinearColor(0.12f, 0.95f, 0.30f, 1.f)
-						: (TeamIndex == 0
-							? FLinearColor(0.10f, 0.48f, 0.78f, 1.f)
-							: FLinearColor(0.72f, 0.16f, 0.12f, 1.f)));
+						? DominoPresentationStyle::AntiqueGold
+						: DominoPresentationStyle::AntiqueGold.CopyWithNewOpacity(0.36f));
 
 				bool bImmersive = OwningDominoController &&
 					OwningDominoController->GetViewMode() == EDominoViewMode::ImmersiveSeated;
@@ -465,8 +463,8 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		{
 			TurnIndicatorTextBlock->SetText(FText::FromString(TurnIndicatorText));
 			TurnIndicatorTextBlock->SetColorAndOpacity(bLocalPlayerTurn
-				? FSlateColor(FLinearColor(0.15f, 0.95f, 0.25f, 1.0f))  // bright green
-				: FSlateColor(FLinearColor(0.85f, 0.85f, 0.85f, 1.0f))); // light grey
+				? FSlateColor(DominoPresentationStyle::AmberHighlight)
+				: FSlateColor(DominoPresentationStyle::Ivory));
 		}
 		if (PhaseTextBlock)
 		{
@@ -485,19 +483,19 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		{
 			TimerTextBlock->SetText(FText::FromString(TimerSummaryText));
 
-			// Color: pass = red, turn = orange, vote = blue.
-			FLinearColor TimerColor = FLinearColor(0.7f, 0.7f, 0.7f, 1.0f);
+			// Warm accents keep timed actions distinct from the felt table.
+			FLinearColor TimerColor = DominoPresentationStyle::Muted;
 			if (DominoGameState->CurrentTimerMode == EDominoPublicTimerMode::Pass)
 			{
-				TimerColor = FLinearColor(1.0f, 0.25f, 0.15f, 1.0f);
+				TimerColor = DominoPresentationStyle::DangerText;
 			}
 			else if (DominoGameState->CurrentTimerMode == EDominoPublicTimerMode::NormalMove)
 			{
-				TimerColor = FLinearColor(1.0f, 0.65f, 0.05f, 1.0f);
+				TimerColor = DominoPresentationStyle::AmberHighlight;
 			}
 			else if (bVotePanelVisible)
 			{
-				TimerColor = FLinearColor(0.2f, 0.6f, 1.0f, 1.0f);
+				TimerColor = DominoPresentationStyle::AntiqueGold;
 			}
 			TimerTextBlock->SetColorAndOpacity(FSlateColor(TimerColor));
 		}
@@ -547,7 +545,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 			}
 			PassStateTextBlock->SetText(FText::FromString(PassText));
 			PassStateTextBlock->SetColorAndOpacity(
-				FSlateColor(FLinearColor(1.0f, 0.45f, 0.1f, 1.0f)));
+				FSlateColor(DominoPresentationStyle::AmberHighlight));
 		}
 
 		if (LobbyTextBlock)
@@ -567,10 +565,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 				&& bPlayLeftLegal;
 			PlayLeftButton->SetIsEnabled(bLeftEnabled);
 
-			// Tint disabled direction grey so it's visually distinct.
-			PlayLeftButton->SetBackgroundColor(bLeftEnabled
-				? FLinearColor(0.2f, 0.7f, 1.0f, 1.0f)
-				: FLinearColor(0.35f, 0.35f, 0.35f, 1.0f));
+			DominoPresentationStyle::Button(PlayLeftButton, bLeftEnabled);
 		}
 		if (PlayRightButton)
 		{
@@ -578,9 +573,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 				&& SelectedHandIndex != INDEX_NONE
 				&& bPlayRightLegal;
 			PlayRightButton->SetIsEnabled(bRightEnabled);
-			PlayRightButton->SetBackgroundColor(bRightEnabled
-				? FLinearColor(0.2f, 0.7f, 1.0f, 1.0f)
-				: FLinearColor(0.35f, 0.35f, 0.35f, 1.0f));
+			DominoPresentationStyle::Button(PlayRightButton, bRightEnabled);
 		}
 		if (PassButton)
 		{
@@ -795,17 +788,17 @@ void UDominoPrototypeHUDWidget::BuildWidgetTree()
 void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 {
 	const bool bCafeV2 = GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2"));
-	const FLinearColor DeepGreen(0.008f, 0.055f, 0.035f, 0.94f);
-	const FLinearColor PanelGreen(0.012f, 0.095f, 0.060f, 0.94f);
-	const FLinearColor Gold(0.72f, 0.43f, 0.10f, 1.f);
-	const FLinearColor Ivory(0.96f, 0.90f, 0.73f, 1.f);
-	const FLinearColor Muted(0.72f, 0.75f, 0.68f, 1.f);
+	const FLinearColor CharcoalPanel = DominoPresentationStyle::Charcoal.CopyWithNewOpacity(0.94f);
+	const FLinearColor WalnutPanel = DominoPresentationStyle::Walnut.CopyWithNewOpacity(0.94f);
+	const FLinearColor Gold = DominoPresentationStyle::AntiqueGold;
+	const FLinearColor Ivory = DominoPresentationStyle::Ivory;
+	const FLinearColor Muted = DominoPresentationStyle::Muted;
 
 	UCanvasPanel* RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(
 		UCanvasPanel::StaticClass(), TEXT("ClassicHUDRoot"));
 	WidgetTree->RootWidget = RootCanvas;
 
-	auto AddPanel = [this, RootCanvas, DeepGreen, Gold, bCafeV2](
+	auto AddPanel = [this, RootCanvas, Gold, bCafeV2](
 		const FName Name, const FAnchors& Anchors, const FVector2D& Alignment,
 		const FVector2D& Position, const FVector2D& Size, UBorder*& OutBorder,
 		const FLinearColor& FillColor) -> UVerticalBox*
@@ -862,7 +855,7 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 	auto AddButton = [this, Ivory, Gold](UHorizontalBox* Row, const FName Name, const TCHAR* Label)
 	{
 		UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-		Button->SetBackgroundColor(FLinearColor(0.025f, 0.22f, 0.13f, 1.f));
+		DominoPresentationStyle::Button(Button);
 		UTextBlock* ButtonLabel = WidgetTree->ConstructWidget<UTextBlock>();
 		ButtonLabel->SetText(FText::FromString(Label));
 		ButtonLabel->SetColorAndOpacity(FSlateColor(Ivory));
@@ -880,7 +873,7 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 	UBorder* TitleBorder = nullptr;
 	UVerticalBox* TitlePanel = AddPanel(TEXT("BrandPanel"), FAnchors(0.f, 0.f),
 		FVector2D::ZeroVector, FVector2D(20.f, 18.f), FVector2D(270.f, 66.f),
-		TitleBorder, PanelGreen);
+		TitleBorder, WalnutPanel);
 	UTextBlock* Brand = AddText(TitlePanel, TEXT("DominonlineBrand"), 30, Ivory);
 	Brand->SetText(FText::FromString(TEXT("DOMINONLINE")));
 	UTextBlock* BrandSub = AddText(TitlePanel, TEXT("DominonlineSubBrand"), 11, Gold);
@@ -889,7 +882,7 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 	UBorder* TurnBorder = nullptr;
 	UVerticalBox* TurnPanel = AddPanel(TEXT("TurnPanel"), FAnchors(0.f, 0.f),
 		FVector2D::ZeroVector, FVector2D(20.f, 98.f), FVector2D(270.f, 132.f),
-		TurnBorder, DeepGreen);
+		TurnBorder, CharcoalPanel);
 	TurnIndicatorTextBlock = AddText(TurnPanel, TEXT("TurnIndicator"), 25, Ivory);
 	PhaseTextBlock = AddText(TurnPanel, TEXT("PhaseStatus"), 14, Muted);
 	TimerTextBlock = AddText(TurnPanel, TEXT("TimerStatus"), 23, Gold);
@@ -897,13 +890,13 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 	UBorder* ScoreBorder = nullptr;
 	UVerticalBox* ScorePanel = AddPanel(TEXT("MatchScorePanel"), FAnchors(0.5f, 0.f),
 		FVector2D(0.5f, 0.f), FVector2D(0.f, 14.f), FVector2D(470.f, 110.f),
-		ScoreBorder, DeepGreen);
+		ScoreBorder, CharcoalPanel);
 	ScorePanelTextBlock = AddText(ScorePanel, TEXT("ScorePanel"), 18, Ivory, ETextJustify::Center);
 
 	UBorder* ViewBorder = nullptr;
 	UVerticalBox* ViewPanel = AddPanel(TEXT("ViewPanel"), FAnchors(1.f, 0.f),
 		FVector2D(1.f, 0.f), FVector2D(-20.f, 18.f), FVector2D(170.f, 62.f),
-		ViewBorder, DeepGreen);
+		ViewBorder, CharcoalPanel);
 	UHorizontalBox* ViewRow = WidgetTree->ConstructWidget<UHorizontalBox>(
 		UHorizontalBox::StaticClass(), TEXT("ViewModeRow"));
 	ViewPanel->AddChildToVerticalBox(ViewRow);
@@ -929,7 +922,7 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 		UBorder* SeatBorder = nullptr;
 		UVerticalBox* SeatPanel = AddPanel(
 			*FString::Printf(TEXT("SeatPanel%d"), Seat), SeatAnchors[Seat], SeatAlignments[Seat],
-			SeatPositions[Seat], SeatSizes[Seat], SeatBorder, PanelGreen);
+			SeatPositions[Seat], SeatSizes[Seat], SeatBorder, WalnutPanel);
 		UTextBlock* SeatText = AddText(SeatPanel,
 			*FString::Printf(TEXT("SeatPanelText%d"), Seat), 15, Ivory, ETextJustify::Center);
 		SeatPanelBorders.Add(SeatBorder);
@@ -942,21 +935,21 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 	UBorder* HandBorder = nullptr;
 	UVerticalBox* HandPanel = AddPanel(TEXT("HandPanel"), FAnchors(0.f, 1.f),
 		FVector2D(0.f, 1.f), FVector2D(20.f, -34.f), FVector2D(510.f, 154.f),
-		HandBorder, DeepGreen);
+		HandBorder, CharcoalPanel);
 	HandTextBlock = AddText(HandPanel, TEXT("HandStatus"), 17, Ivory);
 	HandButtonBox = WidgetTree->ConstructWidget<UHorizontalBox>(
 		UHorizontalBox::StaticClass(), TEXT("HandButtons"));
 	HandPanel->AddChildToVerticalBox(HandButtonBox)->SetPadding(FMargin(0.f, 3.f));
 	LegalMoveTextBlock = AddText(HandPanel, TEXT("LegalMoveHint"), 13,
-		FLinearColor(0.44f, 0.95f, 0.58f, 1.f));
+		DominoPresentationStyle::AmberHighlight);
 	PassStateTextBlock = AddText(HandPanel, TEXT("PassState"), 13,
-		FLinearColor(1.f, 0.48f, 0.12f, 1.f));
+		DominoPresentationStyle::AmberHighlight);
 	FeedbackTextBlock = AddText(HandPanel, TEXT("Feedback"), 12, Muted);
 
 	UBorder* ActionBorder = nullptr;
 	UVerticalBox* ActionPanel = AddPanel(TEXT("ActionPanel"), FAnchors(1.f, 1.f),
 		FVector2D(1.f, 1.f), FVector2D(-20.f, -34.f), FVector2D(430.f, 112.f),
-		ActionBorder, DeepGreen);
+		ActionBorder, CharcoalPanel);
 	UHorizontalBox* ActionRow = WidgetTree->ConstructWidget<UHorizontalBox>(
 		UHorizontalBox::StaticClass(), TEXT("ActionButtons"));
 	ActionPanel->AddChildToVerticalBox(ActionRow);
@@ -974,7 +967,7 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 	UBorder* FooterBorder = nullptr;
 	UVerticalBox* FooterPanel = AddPanel(TEXT("BoardFooter"), FAnchors(1.f, 0.f),
 		FVector2D(1.f, 0.f), FVector2D(-20.f, 90.f), FVector2D(270.f, 54.f),
-		FooterBorder, FLinearColor(0.004f, 0.025f, 0.018f, 0.92f));
+		FooterBorder, DominoPresentationStyle::Charcoal.CopyWithNewOpacity(0.92f));
 	UHorizontalBox* FooterRow = WidgetTree->ConstructWidget<UHorizontalBox>(
 		UHorizontalBox::StaticClass(), TEXT("FooterRow"));
 	FooterPanel->AddChildToVerticalBox(FooterRow);
@@ -995,7 +988,7 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 	UBorder* VoteBorder = nullptr;
 	UVerticalBox* VoteContainer = AddPanel(TEXT("VoteContainer"), FAnchors(0.5f, 0.5f),
 		FVector2D(0.5f, 0.5f), FVector2D(0.f, 160.f), FVector2D(420.f, 72.f),
-		VoteBorder, DeepGreen);
+		VoteBorder, CharcoalPanel);
 	VoteContainerBorder = VoteBorder;
 	VotePanel = WidgetTree->ConstructWidget<UHorizontalBox>(
 		UHorizontalBox::StaticClass(), TEXT("ExtensionVotePanel"));
@@ -1154,8 +1147,8 @@ void UDominoPrototypeHUDWidget::SetFeedbackText(
 	{
 		FeedbackTextBlock->SetText(FText::FromString(FeedbackText));
 		FeedbackTextBlock->SetColorAndOpacity(bSuccess
-			? FSlateColor(FLinearColor(0.2f, 0.8f, 0.2f, 1.0f))
-			: FSlateColor(FLinearColor(1.0f, 0.35f, 0.2f, 1.0f)));
+			? FSlateColor(DominoPresentationStyle::AmberHighlight)
+			: FSlateColor(DominoPresentationStyle::DangerText));
 	}
 }
 

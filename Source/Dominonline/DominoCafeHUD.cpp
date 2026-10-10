@@ -49,7 +49,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
         UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
         Button(Control, bPrimary);
         UTextBlock* CaptionWidget = WidgetTree->ConstructWidget<UTextBlock>();
-        Text(CaptionWidget, 16, bPrimary ? Brass : Ivory);
+        Text(CaptionWidget, 16, Ivory);
         CaptionWidget->SetText(FText::FromString(Caption));
         CaptionWidget->SetJustification(ETextJustify::Center);
         Control->SetContent(CaptionWidget);
@@ -60,7 +60,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     };
 
     UVerticalBox* Brand = PanelAt(TEXT("CafeBrand"), FVector2D(20, 18), FVector2D(216, 58));
-    UTextBlock* BrandLabel = Label(Brand, TEXT("DominonlineBrand"), 26, Brass);
+    UTextBlock* BrandLabel = Label(Brand, TEXT("DominonlineBrand"), 26, AntiqueGold);
     BrandText(BrandLabel, 26); BrandLabel->SetText(FText::FromString(TEXT("Dominonline")));
     Label(Brand, TEXT("DominonlineSubBrand"), 11, Muted)->SetVisibility(ESlateVisibility::Collapsed);
 
@@ -91,7 +91,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
 
     UVerticalBox* Turn = PanelAt(TEXT("CafeTurn"), FVector2D(20, 88), FVector2D(216, 88));
     TurnIndicatorTextBlock = Label(Turn, TEXT("TurnIndicator"), 18);
-    TimerTextBlock = Label(Turn, TEXT("TimerStatus"), 17, Brass);
+    TimerTextBlock = Label(Turn, TEXT("TimerStatus"), 17, AntiqueGold);
     BoardTextBlock = Label(Turn, TEXT("BoardState"), 13, Muted);
 
     SeatPanelBorders.Reset(); SeatPanelTextBlocks.Reset();
@@ -136,7 +136,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     Hand->AddChildToVerticalBox(HandButtonBox)->SetHorizontalAlignment(HAlign_Center);
     LegalMoveTextBlock = Label(Hand, TEXT("LegalMoveHint"), 12, Ivory);
     LegalMoveTextBlock->SetJustification(ETextJustify::Center);
-    PassStateTextBlock = Label(Hand, TEXT("PassState"), 13, Brass);
+    PassStateTextBlock = Label(Hand, TEXT("PassState"), 13, AmberHighlight);
     PassStateTextBlock->SetJustification(ETextJustify::Center);
 
     UVerticalBox* Actions = PanelAt(TEXT("CafeActions"), FVector2D(948, 602), FVector2D(312, 102));
@@ -181,7 +181,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
 
     UVerticalBox* Result = PanelAt(TEXT("CafeResult"), FVector2D(435, 98), FVector2D(410, 54));
     ResultBorder = Cast<UBorder>(Result->GetParent());
-    ResultText = Label(Result, TEXT("ResultMessage"), 16, Brass);
+    ResultText = Label(Result, TEXT("ResultMessage"), 16, AntiqueGold);
     ResultText->SetJustification(ETextJustify::Center);
     ResultBorder->SetVisibility(ESlateVisibility::Collapsed);
 
@@ -212,7 +212,7 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
     const float Remaining = FMath::Max(0.f, State.ServerTimerEndTime - State.GetServerWorldTimeSeconds());
     TimerTextBlock->SetText(FText::FromString(State.CurrentTimerMode == EDominoPublicTimerMode::None ? (State.bHandActive ? TEXT("Choosing a tile") : TEXT("Ready to play"))
         : FString::Printf(TEXT("%s   %ds"), bPassRequired ? TEXT("Passing") : TEXT("Time left"), FMath::CeilToInt(Remaining))));
-    Text(TimerTextBlock, 17, State.CurrentTimerMode != EDominoPublicTimerMode::None && Remaining < 5.f && bLocalPlayerTurn ? FLinearColor(0.95f, 0.55f, 0.31f) : Brass);
+    Text(TimerTextBlock, 17, State.CurrentTimerMode != EDominoPublicTimerMode::None && Remaining < 5.f && bLocalPlayerTurn ? DangerText : AntiqueGold);
     const auto* ActiveShuffle = OwningDominoController ? OwningDominoController->GetShufflePresentation() : nullptr;
     const bool bBusyPresentation = ActiveShuffle && ActiveShuffle->IsPresenting();
     const bool bHoldingResult = ActiveShuffle && ActiveShuffle->GetStage() == EDominoShuffleStage::ResultHold;
@@ -235,7 +235,7 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
         const TCHAR* Names[] = { TEXT("YOUR TURN"), TEXT("LEFT IS PLAYING"), TEXT("PARTNER'S TURN"), TEXT("RIGHT IS PLAYING") };
         TurnIndicatorTextBlock->SetText(FText::FromString(Names[Relative]));
     }
-    Text(TurnIndicatorTextBlock, !bPlaying || bPassRequired ? 16 : 18, bLocalPlayerTurn ? FLinearColor(0.48f, 0.90f, 0.67f) : Ivory);
+    Text(TurnIndicatorTextBlock, !bPlaying || bPassRequired ? 16 : 18, bLocalPlayerTurn ? AmberHighlight : Ivory);
     const FString BoardHint = State.bMatchComplete ? TEXT("Final result") : State.PlayedTileCount > 0
         ? FString::Printf(TEXT("Open ends  %d  /  %d"), State.LeftOpenPip, State.RightOpenPip)
         : State.RequiredStartingDoublePip >= 0
@@ -256,8 +256,8 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
         if (ActiveShuffle && ActiveShuffle->GetStage() == EDominoShuffleStage::Mixing)
             SeatPanelTextBlocks[Seat]->SetText(FText::FromString(FString::Printf(TEXT("%s\n%s"), Names[Relative],
                 Seat == ActiveShuffle->GetShuffleSeat() ? TEXT("Mixing") : TEXT("Next hand"))));
-        Text(SeatPanelTextBlocks[Seat], 13, bPlaying && Seat == State.CurrentPlayerIndex ? Brass : Ivory);
-        Panel(SeatPanelBorders[Seat], bPlaying && Seat == State.CurrentPlayerIndex ? Green : Ink);
+        Text(SeatPanelTextBlocks[Seat], 13, Ivory);
+        Panel(SeatPanelBorders[Seat], bPlaying && Seat == State.CurrentPlayerIndex ? TeaAmber : Charcoal);
         SeatPanelBorders[Seat]->SetPadding(FMargin(8.f, 4.f));
         SeatPanelBorders[Seat]->SetVisibility(Relative == 0 || (Relative == 2 && (bHoldingResult || State.bMatchComplete))
             ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
@@ -274,7 +274,7 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
         FButtonStyle Style = Control->GetStyle();
         Style.SetNormalPadding(FMargin(12.f, 22.f)); Style.SetPressedPadding(FMargin(12.f, 23.f, 12.f, 21.f));
         Control->SetStyle(Style);
-        if (UTextBlock* Caption = Cast<UTextBlock>(Control->GetContent())) Text(Caption, 16, Control->GetIsEnabled() ? Brass : Muted.CopyWithNewOpacity(0.62f));
+        if (UTextBlock* Caption = Cast<UTextBlock>(Control->GetContent())) Text(Caption, 16, Control->GetIsEnabled() ? Ivory : Muted);
     }
     HandTextBlock->SetText(FText::FromString(FString::Printf(TEXT("YOUR HAND  /  %d %s"), DisplayedPrivateHand.Num(), DisplayedPrivateHand.Num() == 1 ? TEXT("TILE") : TEXT("TILES"))));
     LegalMoveTextBlock->SetText(FText::FromString(!bPlaying ? TEXT("") : !bLocalPlayerTurn ? TEXT("Select your next tile while you wait") : bPassRequired ? TEXT("")

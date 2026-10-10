@@ -218,6 +218,7 @@ bool FDominoHandEndVisualTest::RunTest(const FString&)
     struct FCase { FString Name; TArray<TArray<FDominoTile>> Hands; int32 Carry; int32 Seat; };
     const TArray<FCase> Cases = {
         {TEXT("Normal"), NormalHands(), 12, 0},
+        {TEXT("Waiting"), NormalHands(), 12, 0},
         {TEXT("Blocked"), {{FDominoTile(1,1)}, {FDominoTile(2,2)}, {FDominoTile(3,4)}, {FDominoTile(2,5)}}, 0, 1},
         {TEXT("Equality"), {{FDominoTile(1,1)}, {FDominoTile(2,2)}, {FDominoTile(2,2)}, {FDominoTile(1,1)}}, 30, 0},
         {TEXT("Special"), {{}, {FDominoTile(0,0)}, {FDominoTile(1,2)}, {FDominoTile(4,5)}}, 12, 0},
@@ -243,6 +244,7 @@ bool FDominoHandEndVisualTest::RunTest(const FString&)
             R.Summary.NextStarterText = TEXT("Match complete - no next hand");
         }
         R.bAwaitingContinue = true; R.ReviewDeadline = 30;
+        if (C.Name == TEXT("Waiting")) R.ContinuedSeats.Add(C.Seat);
         UI->Present(R, C.Seat, 0, nullptr);
         const auto Widget = UI->TakeWidget();
         for (const FVector2D Size : {FVector2D(1280,720), FVector2D(854,480)})

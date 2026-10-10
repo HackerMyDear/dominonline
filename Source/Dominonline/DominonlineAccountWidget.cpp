@@ -24,8 +24,9 @@
 
 namespace
 {
-    const FLinearColor Walnut(0.028f, 0.012f, 0.007f, 1.f), Green(0.012f, 0.060f, 0.036f, 1.f);
-    const FLinearColor Gold(0.83f, 0.58f, 0.23f, 1.f), Ivory(0.95f, 0.91f, 0.79f, 1.f);
+    const FLinearColor Walnut = DominoPresentationStyle::Walnut;
+    const FLinearColor Gold = DominoPresentationStyle::AntiqueGold;
+    const FLinearColor Ivory = DominoPresentationStyle::Ivory;
 }
 TSharedRef<SWidget> UDominonlineAccountWidget::RebuildWidget()
 {
@@ -56,7 +57,7 @@ void UDominonlineAccountWidget::Build()
     auto* Scale = WidgetTree->ConstructWidget<UScaleBox>(); Scale->SetStretch(EStretch::ScaleToFit); Gate->SetContent(Scale);
     auto* Design = WidgetTree->ConstructWidget<USizeBox>(); Design->SetWidthOverride(1280); Design->SetHeightOverride(720); Scale->AddChild(Design);
     auto* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(); Design->AddChild(Canvas);
-    auto* Card = WidgetTree->ConstructWidget<UBorder>(); Card->SetBrushColor(Green); Card->SetPadding(FMargin(30, 18));
+    auto* Card = WidgetTree->ConstructWidget<UBorder>(); DominoPresentationStyle::Panel(Card, DominoPresentationStyle::Charcoal); Card->SetPadding(FMargin(30, 18));
     auto* CardSlot = Canvas->AddChildToCanvas(Card); CardSlot->SetAnchors(FAnchors(0.5f)); CardSlot->SetAlignment(FVector2D(0.5,0.5)); CardSlot->SetSize(FVector2D(580,660));
     auto* Content = WidgetTree->ConstructWidget<UVerticalBox>(); Card->SetContent(Content);
     auto Label = [this](const FString& Text, int32 Size, FLinearColor Color)
@@ -71,9 +72,9 @@ void UDominonlineAccountWidget::Build()
     Content->AddChildToVerticalBox(Welcome)->SetPadding(FMargin(0,0,0,14));
     auto Button = [this, Label](const FString& Text, UTextBlock** OutLabel = nullptr)
     {
-        auto* Widget = WidgetTree->ConstructWidget<UButton>(); Widget->SetBackgroundColor(FLinearColor(0.12f,0.09f,0.035f,1.f));
+        auto* Widget = WidgetTree->ConstructWidget<UButton>(); DominoPresentationStyle::Button(Widget);
         auto Style = Widget->GetStyle(); Style.SetNormalPadding(FMargin(12)).SetPressedPadding(FMargin(12)); Widget->SetStyle(Style);
-        auto* Caption = Label(Text, 19, Gold); Caption->SetAutoWrapText(false); Caption->SetJustification(ETextJustify::Center);
+        auto* Caption = Label(Text, 19, Ivory); Caption->SetColorAndOpacity(FSlateColor::UseForeground()); Caption->SetAutoWrapText(false); Caption->SetJustification(ETextJustify::Center);
         Widget->SetContent(Caption); if (OutLabel) *OutLabel = Caption; return Widget;
     };
     Tabs = WidgetTree->ConstructWidget<UHorizontalBox>(); Content->AddChildToVerticalBox(Tabs)->SetPadding(FMargin(0,0,0,10));
@@ -89,7 +90,7 @@ void UDominonlineAccountWidget::Build()
         Row->AddChildToVerticalBox(Label(Text, 14, Ivory));
         Edit = WidgetTree->ConstructWidget<UEditableTextBox>(); Edit->SetIsPassword(bPassword);
         auto EditStyle = Edit->GetWidgetStyle(); auto Font = FieldFont; Font.Size = 19; EditStyle.SetFont(Font);
-        const FSlateColor InputInk(FLinearColor(0.008f,0.025f,0.015f,1.f));
+        const FSlateColor InputInk(DominoPresentationStyle::InputInk);
         EditStyle.SetForegroundColor(InputInk).SetFocusedForegroundColor(InputInk);
         EditStyle.TextStyle.SetColorAndOpacity(InputInk); Edit->SetWidgetStyle(EditStyle);
         auto* Box = WidgetTree->ConstructWidget<USizeBox>(); Box->SetHeightOverride(48); Box->AddChild(Edit); Row->AddChildToVerticalBox(Box);
@@ -103,12 +104,13 @@ void UDominonlineAccountWidget::Build()
     ConfirmationRow = Field(TEXT("Parolu təkrar daxil edin"), Edit, true); Confirmation = Edit;
     UTextBlock* Caption = nullptr;
     Submit = Button(TEXT("DAXİL OL"), &Caption); SubmitLabel = Caption;
+    DominoPresentationStyle::Button(Submit, true);
     Content->AddChildToVerticalBox(Submit)->SetPadding(FMargin(0,12,0,6)); Submit->OnClicked.AddDynamic(this, &UDominonlineAccountWidget::HandleSubmit);
     Status = Label(FString(), 14, Ivory); Content->AddChildToVerticalBox(Status)->SetPadding(FMargin(0,4));
     Retry = Button(TEXT("YENİDƏN CƏHD ET")); Content->AddChildToVerticalBox(Retry)->SetPadding(FMargin(0,4)); Retry->OnClicked.AddDynamic(this, &UDominonlineAccountWidget::HandleRetry);
     Cancel = Button(TEXT("GERİ / HESABDAN ÇIX")); Content->AddChildToVerticalBox(Cancel)->SetPadding(FMargin(0,4)); Cancel->OnClicked.AddDynamic(this, &UDominonlineAccountWidget::HandleLogout);
 
-    ProfileBar = WidgetTree->ConstructWidget<UBorder>(); ProfileBar->SetBrushColor(Green.CopyWithNewOpacity(0.97f)); ProfileBar->SetPadding(FMargin(12));
+    ProfileBar = WidgetTree->ConstructWidget<UBorder>(); DominoPresentationStyle::Panel(ProfileBar, Walnut.CopyWithNewOpacity(0.97f)); ProfileBar->SetPadding(FMargin(12));
     auto* ProfileFrame = WidgetTree->ConstructWidget<USizeBox>(); ProfileFrame->SetWidthOverride(300); ProfileFrame->AddChild(ProfileBar);
     auto* ProfileSlot = Root->AddChildToOverlay(ProfileFrame); ProfileSlot->SetHorizontalAlignment(HAlign_Right); ProfileSlot->SetVerticalAlignment(VAlign_Top); ProfileSlot->SetPadding(FMargin(12));
     auto* ProfileContent = WidgetTree->ConstructWidget<UVerticalBox>(); ProfileBar->SetContent(ProfileContent);
@@ -132,7 +134,7 @@ void UDominonlineAccountWidget::Build()
     auto* UtilityScale = WidgetTree->ConstructWidget<UScaleBox>(); UtilityScale->SetStretch(EStretch::ScaleToFit); UtilityGate->SetContent(UtilityScale);
     auto* UtilityDesign = WidgetTree->ConstructWidget<USizeBox>(); UtilityDesign->SetWidthOverride(1280); UtilityDesign->SetHeightOverride(720); UtilityScale->AddChild(UtilityDesign);
     auto* UtilityCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(); UtilityDesign->AddChild(UtilityCanvas);
-    auto* UtilityCard = WidgetTree->ConstructWidget<UBorder>(); UtilityCard->SetBrushColor(Green); UtilityCard->SetPadding(FMargin(30,24));
+    auto* UtilityCard = WidgetTree->ConstructWidget<UBorder>(); DominoPresentationStyle::Panel(UtilityCard, DominoPresentationStyle::Charcoal); UtilityCard->SetPadding(FMargin(30,24));
     auto* UtilityCardSlot = UtilityCanvas->AddChildToCanvas(UtilityCard); UtilityCardSlot->SetAnchors(FAnchors(0.5f)); UtilityCardSlot->SetAlignment(FVector2D(0.5f)); UtilityCardSlot->SetSize(FVector2D(620,540));
     auto* UtilityContent = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityCard->SetContent(UtilityContent);
     UtilityTitle = Label(FString(),30,Gold); UtilityContent->AddChildToVerticalBox(UtilityTitle)->SetPadding(FMargin(0,0,0,20));
@@ -148,13 +150,14 @@ void UDominonlineAccountWidget::Build()
         PasswordForm->AddChildToVerticalBox(Label(Title,18,Ivory))->SetPadding(FMargin(0,6));
         auto* Input = WidgetTree->ConstructWidget<UEditableTextBox>(); Input->SetIsPassword(true);
         auto Style = Input->GetWidgetStyle(); auto Font = FieldFont; Font.Size = 20; Style.SetFont(Font);
-        const FSlateColor Ink(FLinearColor(0.008f,0.025f,0.015f,1.f));
+        const FSlateColor Ink(DominoPresentationStyle::InputInk);
         Style.SetForegroundColor(Ink).SetFocusedForegroundColor(Ink); Style.TextStyle.SetColorAndOpacity(Ink); Input->SetWidgetStyle(Style);
         auto* Box = WidgetTree->ConstructWidget<USizeBox>(); Box->SetHeightOverride(52); Box->AddChild(Input); PasswordForm->AddChildToVerticalBox(Box);
         return Input;
     };
     NewPassword = PasswordField(TEXT("Yeni parol")); NewConfirmation = PasswordField(TEXT("Yeni parolu təsdiqləyin"));
     PasswordSubmit = Button(TEXT("PAROLU YENİLƏ")); PasswordForm->AddChildToVerticalBox(PasswordSubmit)->SetPadding(FMargin(0,16));
+    DominoPresentationStyle::Button(PasswordSubmit, true);
     PasswordSubmit->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandlePasswordSubmit);
     UtilityMessage = Label(FString(),18,Ivory); UtilityContent->AddChildToVerticalBox(UtilityMessage)->SetPadding(FMargin(0,12));
     auto* UtilityBack = Button(TEXT("GERİ")); UtilityContent->AddChildToVerticalBox(UtilityBack)->SetPadding(FMargin(0,12));
@@ -189,6 +192,8 @@ void UDominonlineAccountWidget::Refresh()
     if (bBusy) Message = Account->GetAuthState() == EDominonlineAuthState::LoadingProfile ? TEXT("Profil yüklənir…")
         : Account->GetAuthState() == EDominonlineAuthState::RefreshingSession ? TEXT("Sessiya yoxlanılır…") : TEXT("Bir qədər gözləyin…");
     Status->SetText(FText::FromString(Message));
+    Status->SetColorAndOpacity(Account && Account->GetAuthState() == EDominonlineAuthState::AuthError
+        ? DominoPresentationStyle::DangerText : DominoPresentationStyle::Muted);
     if (bReady)
     {
         const auto Profile = Account->GetProfile();

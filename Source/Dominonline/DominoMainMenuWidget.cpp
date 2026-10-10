@@ -1,6 +1,11 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoMainMenuWidget.h"
+#include "DominonlineAccountSubsystem.h"
+#include "DominonlineAccountWidget.h"
+#include "Engine/GameInstance.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 
 #include "DominoPlayerController.h"
 #include "DominoPresentationAudio.h"
@@ -21,12 +26,11 @@
 
 namespace DominoMenuVisuals
 {
-	const FLinearColor Backdrop(0.008f, 0.018f, 0.014f, 0.90f);
-	const FLinearColor Panel(0.012f, 0.075f, 0.050f, 0.96f);
-	const FLinearColor Button(0.018f, 0.16f, 0.095f, 1.f);
-	const FLinearColor Gold(0.84f, 0.53f, 0.13f, 1.f);
-	const FLinearColor Ivory(0.98f, 0.91f, 0.72f, 1.f);
-	const FLinearColor Muted(0.70f, 0.76f, 0.68f, 1.f);
+	const FLinearColor Backdrop = DominoPresentationStyle::Charcoal.CopyWithNewOpacity(0.90f);
+	const FLinearColor Panel = DominoPresentationStyle::Walnut;
+	const FLinearColor Gold = DominoPresentationStyle::AntiqueGold;
+	const FLinearColor Ivory = DominoPresentationStyle::Ivory;
+	const FLinearColor Muted = DominoPresentationStyle::Muted;
 }
 
 void UDominoMainMenuWidget::InitializeForPlayer(ADominoPlayerController* InController)
@@ -40,15 +44,50 @@ TSharedRef<SWidget> UDominoMainMenuWidget::RebuildWidget()
 	{
 		if (GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2"))) BuildCafeWidgetTree();
 		else BuildWidgetTree();
+		MainMenuSurface = WidgetTree->RootWidget;
+		MainMenuSurface->SetVisibility(ESlateVisibility::Collapsed);
+		UOverlay* GateRoot = WidgetTree->ConstructWidget<UOverlay>();
+		WidgetTree->RootWidget = GateRoot;
+		auto* MenuSlot = GateRoot->AddChildToOverlay(MainMenuSurface);
+		MenuSlot->SetHorizontalAlignment(HAlign_Fill); MenuSlot->SetVerticalAlignment(VAlign_Fill);
+		AccountWidget = CreateWidget<UDominonlineAccountWidget>(GetOwningPlayer(), UDominonlineAccountWidget::StaticClass());
+		if (AccountWidget)
+		{
+			auto* AccountSlot = GateRoot->AddChildToOverlay(AccountWidget);
+			AccountSlot->SetHorizontalAlignment(HAlign_Fill); AccountSlot->SetVerticalAlignment(VAlign_Fill);
+		}
 	}
 	return Super::RebuildWidget();
 }
+
+void UDominoMainMenuWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	AccountSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>() : nullptr;
+	if (AccountSubsystem) AccountSubsystem->OnAuthStateChanged.AddUniqueDynamic(this, &UDominoMainMenuWidget::HandleAccountState);
+	HandleAccountState(AccountSubsystem ? AccountSubsystem->GetAuthState() : EDominonlineAuthState::Unauthenticated);
+}
+void UDominoMainMenuWidget::NativeDestruct()
+{
+	if (AccountSubsystem) AccountSubsystem->OnAuthStateChanged.RemoveDynamic(this, &UDominoMainMenuWidget::HandleAccountState);
+	AccountSubsystem = nullptr;
+	Super::NativeDestruct();
+}
+void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
+{
+	if (MainMenuSurface) MainMenuSurface->SetVisibility(AccountSubsystem && AccountSubsystem->IsReady() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+}
+#if WITH_DEV_AUTOMATION_TESTS
+bool UDominoMainMenuWidget::IsMenuSurfaceVisibleForTest() const
+{
+	return MainMenuSurface && MainMenuSurface->GetVisibility() == ESlateVisibility::Visible;
+}
+#endif
 
 void UDominoMainMenuWidget::BuildWidgetTree()
 {
 	const FLinearColor Backdrop = DominoMenuVisuals::Backdrop;
 	const FLinearColor Panel = DominoMenuVisuals::Panel;
-	const FLinearColor ButtonColor = DominoMenuVisuals::Button;
 	const FLinearColor Gold = DominoMenuVisuals::Gold;
 	const FLinearColor Ivory = DominoMenuVisuals::Ivory;
 	const FLinearColor Muted = DominoMenuVisuals::Muted;
@@ -65,7 +104,7 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	BackdropSlot->SetOffsets(FMargin(0.f));
 
 	UBorder* Card = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("MenuCard"));
-	Card->SetBrushColor(Panel);
+	DominoPresentationStyle::Panel(Card, Panel);
 	Card->SetPadding(FMargin(26.f, 20.f));
 	UCanvasPanelSlot* CardSlot = Root->AddChildToCanvas(Card);
 	CardSlot->SetAnchors(FAnchors(0.5f, 0.5f));
@@ -98,10 +137,10 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	ActionList = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ActionList"));
 	Content->AddChildToVerticalBox(ActionList)->SetPadding(FMargin(34.f, 20.f, 34.f, 8.f));
 
-	auto AddButton = [this, ButtonColor, Ivory](const FName Name, const TCHAR* Label)
+	auto AddButton = [this, Ivory](const FName Name, const TCHAR* Label)
 	{
 		UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-		Button->SetBackgroundColor(ButtonColor);
+		DominoPresentationStyle::Button(Button);
 		UTextBlock* ButtonLabel = WidgetTree->ConstructWidget<UTextBlock>();
 		ButtonLabel->SetText(FText::FromString(Label));
 		ButtonLabel->SetColorAndOpacity(FSlateColor(Ivory));
@@ -121,7 +160,7 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	UButton* SettingsButton = AddButton(TEXT("Settings"), TEXT("SETTINGS"));
 	UButton* ExitButton = AddButton(TEXT("Exit"), TEXT("EXIT"));
 	// Make the only immediately playable route the visual primary action.
-	PlayButton->SetBackgroundColor(FLinearColor(0.25f, 0.20f, 0.055f, 1.f));
+	DominoPresentationStyle::Button(PlayButton, true);
 	PlayButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePlayVsComputerClicked);
 	HostButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleHostClicked);
 	JoinButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleJoinClicked);
@@ -130,7 +169,7 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	ExitButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleExitClicked);
 
 	PanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InfoPanel"));
-	PanelBorder->SetBrushColor(FLinearColor(0.005f, 0.025f, 0.018f, 0.98f));
+	DominoPresentationStyle::Panel(PanelBorder, DominoPresentationStyle::Charcoal.CopyWithNewOpacity(0.98f));
 	PanelBorder->SetPadding(FMargin(18.f));
 	PanelBorder->SetVisibility(ESlateVisibility::Collapsed);
 	Content->AddChildToVerticalBox(PanelBorder)->SetPadding(FMargin(34.f, 14.f));
@@ -151,7 +190,7 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	PanelBodyText->SetFont(BodyFont);
 	InfoScroll->AddChild(PanelBodyText);
 	UButton* BackButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("Back"));
-	BackButton->SetBackgroundColor(ButtonColor);
+	DominoPresentationStyle::Button(BackButton);
 	UTextBlock* BackLabel = WidgetTree->ConstructWidget<UTextBlock>();
 	BackLabel->SetText(FText::FromString(TEXT("BACK TO MENU")));
 	BackLabel->SetColorAndOpacity(FSlateColor(Ivory));
@@ -183,6 +222,7 @@ void UDominoMainMenuWidget::ReturnToMainPanel()
 
 void UDominoMainMenuWidget::HandlePlayVsComputerClicked()
 {
+	if (!AccountSubsystem || !AccountSubsystem->IsReady()) return;
 	PlayClick();
 	if (OwningDominoController) OwningDominoController->StartVsComputerFromMainMenu();
 }

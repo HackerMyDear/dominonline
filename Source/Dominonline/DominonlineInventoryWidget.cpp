@@ -18,11 +18,11 @@
 #include "Components/EditableTextBox.h"
 namespace
 {
- const FLinearColor InventoryWalnut(0.028f,0.012f,0.007f,1),InventoryGreen(0.012f,0.060f,0.036f,1),InventoryGold(0.83f,0.58f,0.23f,1),InventoryIvory(0.95f,0.91f,0.79f,1);
+ const FLinearColor InventoryWalnut=DominoPresentationStyle::Walnut,InventoryGold=DominoPresentationStyle::AntiqueGold,InventoryIvory=DominoPresentationStyle::Ivory;
  UTextBlock* InventoryLabel(UWidgetTree* Tree,const FString& Text,int32 Size=18)
  {auto* L=Tree->ConstructWidget<UTextBlock>();DominoPresentationStyle::BrandText(L,Size);L->SetText(FText::FromString(Text));L->SetColorAndOpacity(InventoryIvory);L->SetAutoWrapText(true);return L;}
  UButton* InventoryButton(UWidgetTree* Tree,const FString& Text)
- {auto* B=Tree->ConstructWidget<UButton>();B->SetBackgroundColor(FLinearColor(.12f,.09f,.035f,1));auto S=B->GetStyle();S.SetNormalPadding(FMargin(14)).SetPressedPadding(FMargin(14));B->SetStyle(S);auto* L=InventoryLabel(Tree,Text,18);L->SetAutoWrapText(false);L->SetColorAndOpacity(InventoryGold);B->SetContent(L);return B;}
+ {auto* B=Tree->ConstructWidget<UButton>();DominoPresentationStyle::Button(B);auto S=B->GetStyle();S.SetNormalPadding(FMargin(14)).SetPressedPadding(FMargin(14));B->SetStyle(S);auto* L=InventoryLabel(Tree,Text,18);L->SetAutoWrapText(false);L->SetColorAndOpacity(FSlateColor::UseForeground());B->SetContent(L);return B;}
 }
 void UDominonlineCosmeticActionButton::Configure(UDominonlineInventorySubsystem* InInventory,const FString& InKey,const FString& InCategory,int32 InAction)
 {Inventory=InInventory;Key=InKey;Category=InCategory;Action=InAction;OnClicked.AddUniqueDynamic(this,&UDominonlineCosmeticActionButton::HandleAction);}
@@ -45,7 +45,7 @@ void UDominonlineInventoryWidget::Build()
  auto* Back=WidgetTree->ConstructWidget<UBorder>();Back->SetBrushColor(InventoryWalnut);Back->SetPadding(FMargin(0));WidgetTree->RootWidget=Back;
  auto* Scale=WidgetTree->ConstructWidget<UScaleBox>();Scale->SetStretch(EStretch::ScaleToFit);Back->SetContent(Scale);
  auto* Design=WidgetTree->ConstructWidget<USizeBox>();Design->SetWidthOverride(1100);Design->SetHeightOverride(680);Scale->AddChild(Design);
- auto* Panel=WidgetTree->ConstructWidget<UBorder>();Panel->SetBrushColor(InventoryGreen);Panel->SetPadding(FMargin(24));Design->AddChild(Panel);
+ auto* Panel=WidgetTree->ConstructWidget<UBorder>();DominoPresentationStyle::Panel(Panel,DominoPresentationStyle::Charcoal);Panel->SetPadding(FMargin(24));Design->AddChild(Panel);
  auto* Content=WidgetTree->ConstructWidget<UVerticalBox>();Panel->SetContent(Content);
  auto* Title=InventoryLabel(WidgetTree,TEXT("KOSMETİKA · MAĞAZA VƏ HƏDİYYƏLƏR"),28);Title->SetColorAndOpacity(InventoryGold);Content->AddChildToVerticalBox(Title);
  auto* Tabs=WidgetTree->ConstructWidget<UHorizontalBox>();ShopNavigation=Tabs;Content->AddChildToVerticalBox(Tabs)->SetPadding(FMargin(0,8));
@@ -83,6 +83,9 @@ void UDominonlineInventoryWidget::Refresh()
  ShopNavigation->SetVisibility(Modal==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
  CategoryFilters->SetVisibility(Modal==0&&View<2?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
  Preview->SetVisibility(Modal==0&&View<2?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+ for(int32 Tab=0;Tab<ShopNavigation->GetChildrenCount();++Tab)if(auto* B=Cast<UButton>(ShopNavigation->GetChildAt(Tab)))DominoPresentationStyle::Button(B,Tab==View);
+ const TArray<FString> FilterKeys={TEXT("name_style"),TEXT("table_prop"),TEXT("drink"),TEXT("snack"),TEXT("special")};
+ for(int32 Tab=0;Tab<CategoryFilters->GetChildrenCount()&&Tab<FilterKeys.Num();++Tab)if(auto* B=Cast<UButton>(CategoryFilters->GetChildAt(Tab)))DominoPresentationStyle::Button(B,Filter==FilterKeys[Tab]);
  if(Modal!=0){BuildModal();return;}if(View>=2){BuildHistory();return;}
  Cards->AddChildToVerticalBox(InventoryLabel(WidgetTree,View==1?TEXT("ƏŞYALARIM · sahib olduğunuz əşyalar"):TEXT("MAĞAZA · yeni nüsxə alın və ya hədiyyə edin"),18));
  if(View==0)Snapshot.Catalog.StableSort([](const auto& A,const auto& B){return !A.bOwned&&B.bOwned;});
@@ -92,14 +95,14 @@ void UDominonlineInventoryWidget::Refresh()
    ? !I.Category.Equals(TEXT("name_style"),ESearchCase::CaseSensitive)&&!I.Category.Equals(TEXT("table_prop"),ESearchCase::CaseSensitive)&&!I.Category.Equals(TEXT("drink"),ESearchCase::CaseSensitive)&&!I.Category.Equals(TEXT("snack"),ESearchCase::CaseSensitive)
    : I.Category.Equals(Filter,ESearchCase::CaseSensitive);
   if(!Match||(View==1&&!I.bOwned))continue;
-  auto* Card=WidgetTree->ConstructWidget<UBorder>();Card->SetBrushColor(InventoryWalnut);Card->SetPadding(FMargin(16));Cards->AddChildToVerticalBox(Card)->SetPadding(FMargin(0,4));
+  auto* Card=WidgetTree->ConstructWidget<UBorder>();DominoPresentationStyle::Panel(Card,InventoryWalnut);Card->SetPadding(FMargin(16));Cards->AddChildToVerticalBox(Card)->SetPadding(FMargin(0,4));
   auto* Row=WidgetTree->ConstructWidget<UHorizontalBox>();Card->SetContent(Row);auto* Details=WidgetTree->ConstructWidget<UVerticalBox>();Row->AddChildToHorizontalBox(Details)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
   auto* Name=InventoryLabel(WidgetTree,I.DisplayName,22);if(I.Category.Equals(TEXT("name_style"),ESearchCase::CaseSensitive))DominonlineNameRenderer::Apply(Name,I.DisplayName,I.NameStyle);Details->AddChildToVerticalBox(Name);
   const FString Owned=I.bEquipped?TEXT("Seçilib"):I.bOwned?TEXT("Sizindir"):I.bLockedByLevel?TEXT("Bağlıdır"):TEXT("Əldə edilməyib");
   const FString Price=I.bHasCoinPrice?FString::Printf(TEXT("%lld Coin"),static_cast<long long>(I.CoinPrice)):TEXT("Xüsusi mükafat");
   const TMap<FString,FString> Rarities={{TEXT("common"),TEXT("Adi")},{TEXT("uncommon"),TEXT("Fərqli")},{TEXT("rare"),TEXT("Nadir")},{TEXT("epic"),TEXT("Epik")},{TEXT("legendary"),TEXT("Əfsanəvi")},{TEXT("exclusive"),TEXT("Eksklüziv")}};
   const FString* Rarity=Rarities.Find(I.Rarity);
-  Details->AddChildToVerticalBox(InventoryLabel(WidgetTree,FString::Printf(TEXT("%s  ·  Səviyyə %d  ·  %s  ·  %s"),Rarity?**Rarity:*I.Rarity,I.RequiredLevel,*Price,*Owned),17));
+  auto* Ownership=InventoryLabel(WidgetTree,FString::Printf(TEXT("%s  ·  Səviyyə %d  ·  %s  ·  %s"),Rarity?**Rarity:*I.Rarity,I.RequiredLevel,*Price,*Owned),17);Ownership->SetColorAndOpacity(I.bLockedByLevel?DominoPresentationStyle::DangerText:I.bEquipped?DominoPresentationStyle::AmberHighlight:DominoPresentationStyle::Muted);Details->AddChildToVerticalBox(Ownership);
   if(I.Category==TEXT("name_style")){auto* Live=InventoryLabel(WidgetTree,FString(),24);DominonlineNameRenderer::Apply(Live,Account&&Account->IsReady()?Account->GetProfile().DisplayName:TEXT("OYUNÇU ADI"),I.NameStyle);Details->AddChildToVerticalBox(Live);if(!I.NameStyle.BadgeKey.IsEmpty())Details->AddChildToVerticalBox(InventoryLabel(WidgetTree,TEXT("PREMIUM"),14));}
   if(I.bLockedByLevel)Details->AddChildToVerticalBox(InventoryLabel(WidgetTree,FString::Printf(TEXT("Səviyyə %d tələb olunur"),I.RequiredLevel),17));
   if(I.bTournamentExclusive)Details->AddChildToVerticalBox(InventoryLabel(WidgetTree,TEXT("Turnir mükafatı · Eksklüziv"),17));
@@ -108,8 +111,8 @@ void UDominonlineInventoryWidget::Refresh()
   auto Action=[&](const TCHAR* Caption,int32 Kind,bool Enabled)
   {
    auto* B=WidgetTree->ConstructWidget<UDominonlineCosmeticActionButton>();B->Configure(Inventory,I.ItemKey,I.Category,Kind);B->SetShop(this);
-   B->SetBackgroundColor(FLinearColor(.12f,.09f,.035f,1));auto S=B->GetStyle();S.SetNormalPadding(FMargin(16)).SetPressedPadding(FMargin(16));B->SetStyle(S);
-   auto* L=InventoryLabel(WidgetTree,Caption,18);L->SetAutoWrapText(false);L->SetColorAndOpacity(InventoryGold);B->SetContent(L);B->SetIsEnabled(!Busy&&Enabled);
+   DominoPresentationStyle::Button(B,Kind==0||Kind==1);auto S=B->GetStyle();S.SetNormalPadding(FMargin(16)).SetPressedPadding(FMargin(16));B->SetStyle(S);
+   auto* L=InventoryLabel(WidgetTree,Caption,18);L->SetAutoWrapText(false);L->SetColorAndOpacity(FSlateColor::UseForeground());B->SetContent(L);B->SetIsEnabled(!Busy&&Enabled);
    Row->AddChildToHorizontalBox(B)->SetPadding(FMargin(6,0));
   };
   const bool CoinAllowed=I.bCoinPurchasable&&I.bHasCoinPrice&&!I.bAdminGrantOnly&&(!I.bTournamentExclusive||I.bTournamentCoinPurchase)&&!I.bLockedByLevel;
@@ -186,7 +189,7 @@ void UDominonlineInventoryWidget::BuildModal()
  auto* Form=WidgetTree->ConstructWidget<UVerticalBox>();Box->SetContent(Form);
  auto Label=[&](const FString& Text,int32 Size=20){auto* L=InventoryLabel(WidgetTree,Text,Size);Form->AddChildToVerticalBox(L)->SetPadding(FMargin(0,2));return L;};
  auto Button=[&](const TCHAR* Text){auto* B=InventoryButton(WidgetTree,Text);Form->AddChildToVerticalBox(B)->SetPadding(FMargin(0,5));return B;};
- auto Input=[&](const TCHAR* Hint,const FString& Value){auto* E=WidgetTree->ConstructWidget<UEditableTextBox>();E->SetHintText(FText::FromString(Hint));E->SetText(FText::FromString(Value));auto Style=E->GetWidgetStyle();auto* FontLabel=InventoryLabel(WidgetTree,FString(),20);Style.SetFont(FontLabel->GetFont());const FSlateColor Ink(FLinearColor(.008f,.025f,.015f,1));Style.SetForegroundColor(Ink).SetFocusedForegroundColor(Ink);Style.TextStyle.SetColorAndOpacity(Ink);E->SetWidgetStyle(Style);auto* Size=WidgetTree->ConstructWidget<USizeBox>();Size->SetHeightOverride(52);Size->AddChild(E);Form->AddChildToVerticalBox(Size)->SetPadding(FMargin(0,6));return E;};
+ auto Input=[&](const TCHAR* Hint,const FString& Value){auto* E=WidgetTree->ConstructWidget<UEditableTextBox>();E->SetHintText(FText::FromString(Hint));E->SetText(FText::FromString(Value));auto Style=E->GetWidgetStyle();auto* FontLabel=InventoryLabel(WidgetTree,FString(),20);Style.SetFont(FontLabel->GetFont());const FSlateColor Ink(DominoPresentationStyle::InputInk);Style.SetForegroundColor(Ink).SetFocusedForegroundColor(Ink);Style.TextStyle.SetColorAndOpacity(Ink);E->SetWidgetStyle(Style);auto* Size=WidgetTree->ConstructWidget<USizeBox>();Size->SetHeightOverride(52);Size->AddChild(E);Form->AddChildToVerticalBox(Size)->SetPadding(FMargin(0,6));return E;};
  const bool Busy=Inventory->IsBusy()||Gifts->IsBusy()||!Account->IsReady();
  if(Modal==4){Label(TEXT("HƏDİYYƏ GÖNDƏRİLDİ"),28);Label(I->DisplayName,24);Label(TEXT("Alıcı: @")+Gifts->GetReceipt().Username);Label(TEXT("Yeni nüsxə alıcıya çatdı. Sizin əşyanız saxlanıldı."),18);auto* B=Button(TEXT("MAĞAZAYA QAYIT"));B->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::CancelModal);return;}
  Label(Modal==1?TEXT("ALIŞI TƏSDİQLƏYİN"):Modal==2?TEXT("HƏDİYYƏ · ALICI AXTARIŞI"):TEXT("HƏDİYYƏNİ TƏSDİQLƏYİN"),26);

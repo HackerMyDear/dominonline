@@ -24,22 +24,23 @@ void UDominonlineRewardWidget::NativeDestruct()
 { if(Rewards) Rewards->OnRewardChanged.RemoveDynamic(this,&UDominonlineRewardWidget::Refresh); Rewards=nullptr; Super::NativeDestruct(); }
 void UDominonlineRewardWidget::Build()
 {
- const FLinearColor Gold(0.83f,0.58f,0.23f,1.f),Ivory(0.95f,0.91f,0.79f,1.f);
- auto* Root=WidgetTree->ConstructWidget<UBorder>(); Root->SetBrushColor(FLinearColor(0.028f,0.012f,0.007f,0.97f)); Root->SetPadding(FMargin(0)); WidgetTree->RootWidget=Root;
+ const FLinearColor Gold=DominoPresentationStyle::AntiqueGold,Ivory=DominoPresentationStyle::Ivory;
+ auto* Root=WidgetTree->ConstructWidget<UBorder>(); Root->SetBrushColor(DominoPresentationStyle::Walnut.CopyWithNewOpacity(0.97f)); Root->SetPadding(FMargin(0)); WidgetTree->RootWidget=Root;
  auto* Scale=WidgetTree->ConstructWidget<UScaleBox>(); Scale->SetStretch(EStretch::ScaleToFit); Root->SetContent(Scale);
  auto* Design=WidgetTree->ConstructWidget<USizeBox>(); Design->SetWidthOverride(1280); Design->SetHeightOverride(720); Scale->AddChild(Design);
  auto* Canvas=WidgetTree->ConstructWidget<UCanvasPanel>(); Design->AddChild(Canvas);
- auto* Card=WidgetTree->ConstructWidget<UBorder>(); Card->SetBrushColor(FLinearColor(0.012f,0.060f,0.036f,1.f)); Card->SetPadding(FMargin(30,20));
+ auto* Card=WidgetTree->ConstructWidget<UBorder>(); DominoPresentationStyle::Panel(Card,DominoPresentationStyle::Charcoal); Card->SetPadding(FMargin(30,20));
  auto* CardSlot=Canvas->AddChildToCanvas(Card); CardSlot->SetAnchors(FAnchors(0.5f)); CardSlot->SetAlignment(FVector2D(0.5f)); CardSlot->SetSize(FVector2D(620,560));
  auto* Content=WidgetTree->ConstructWidget<UVerticalBox>(); Card->SetContent(Content);
  auto Label=[this,Content,Ivory](const TCHAR* Text,int32 Size)
  { auto* L=WidgetTree->ConstructWidget<UTextBlock>(); L->SetText(FText::FromString(Text)); DominoPresentationStyle::BrandText(L,Size); L->SetColorAndOpacity(Ivory); L->SetAutoWrapText(true); Content->AddChildToVerticalBox(L)->SetPadding(FMargin(0,8)); return L; };
  auto* Title=Label(TEXT("MATÇ MÜKAFATI"),30); Title->SetColorAndOpacity(Gold);
  Summary=Label(TEXT("Mükafat yoxlanılır…"),24); LevelUp=Label(TEXT(""),26); LevelUp->SetColorAndOpacity(Gold); Message=Label(TEXT(""),18);
- auto Button=[this,Content,Gold](const TCHAR* Text)
- { auto* B=WidgetTree->ConstructWidget<UButton>(); auto Style=B->GetStyle(); Style.SetNormalPadding(FMargin(12)).SetPressedPadding(FMargin(12)); B->SetStyle(Style); B->SetBackgroundColor(FLinearColor(0.12f,0.09f,0.035f,1.f));
-   auto* L=WidgetTree->ConstructWidget<UTextBlock>(); DominoPresentationStyle::BrandText(L,19); L->SetColorAndOpacity(Gold); L->SetText(FText::FromString(Text)); L->SetJustification(ETextJustify::Center); B->SetContent(L); Content->AddChildToVerticalBox(B)->SetPadding(FMargin(0,5)); return B; };
+ auto Button=[this,Content,Ivory](const TCHAR* Text)
+ { auto* B=WidgetTree->ConstructWidget<UButton>(); DominoPresentationStyle::Button(B); auto Style=B->GetStyle(); Style.SetNormalPadding(FMargin(12)).SetPressedPadding(FMargin(12)); B->SetStyle(Style);
+   auto* L=WidgetTree->ConstructWidget<UTextBlock>(); DominoPresentationStyle::BrandText(L,19); L->SetColorAndOpacity(FSlateColor::UseForeground()); L->SetText(FText::FromString(Text)); L->SetJustification(ETextJustify::Center); B->SetContent(L); Content->AddChildToVerticalBox(B)->SetPadding(FMargin(0,5)); return B; };
  Normal=Button(TEXT("NORMAL MÜKAFATI AL")); Normal->OnClicked.AddDynamic(this,&UDominonlineRewardWidget::ClaimNormal);
+ DominoPresentationStyle::Button(Normal,true);
  Ad=Button(TEXT("REKLAM — 10 COIN CƏMİ · ƏLÇATAN DEYİL")); Ad->OnClicked.AddDynamic(this,&UDominonlineRewardWidget::ClaimAd);
  Retry=Button(TEXT("YENİDƏN CƏHD ET")); Retry->OnClicked.AddDynamic(this,&UDominonlineRewardWidget::RetryRequest);
  auto* Back=Button(TEXT("BAĞLA")); Back->OnClicked.AddDynamic(this,&UDominonlineRewardWidget::Close);
@@ -56,6 +57,7 @@ void UDominonlineRewardWidget::Refresh(EDominonlineRewardState State)
  LevelUp->SetText(FText::FromString(Claimed && Result.bLevelUp && !Result.bDuplicate?FString::Printf(TEXT("SƏVİYYƏ ARTDI!\nSəviyyə %d"),Result.Level):FString()));
  FString Text=Rewards->GetRewardMessage(); if(Claimed && Result.bDuplicate) Text=TEXT("Bu mükafat artıq alınıb. Əlavə məbləğ yazılmadı.");
  Message->SetText(FText::FromString(Text));
+ Message->SetColorAndOpacity(State==EDominonlineRewardState::Error?DominoPresentationStyle::DangerText:DominoPresentationStyle::Muted);
  Normal->SetVisibility(Claimed?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
  Normal->SetIsEnabled(!Rewards->IsBusy() && Event.bEnabled && !Event.EventId.IsEmpty());
  Ad->SetIsEnabled(!Rewards->IsBusy() && !Claimed && Rewards->IsAdOptionAvailable());

@@ -6,6 +6,8 @@
 #include "Domino3DPrototype.h"
 #include "DominoCharacterPresentation.h"
 #include "DominoCafeEnvironmentV2.h"
+#include "DominonlineAccountSubsystem.h"
+#include "Engine/GameInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/PlayerCameraManager.h"
@@ -173,8 +175,16 @@ namespace
 				Character->IsHidden(), bExpectedHidden);
 			if (World->GetMapName().Contains(TEXT("V2")))
 			{
-				Test->TestTrue(TEXT("V2 opponent uses the seated skeletal character"),
-					Character->IsUsingSkeletalCharacter());
+			const USkeletalMeshComponent* Mesh = Character->FindComponentByClass<USkeletalMeshComponent>();
+			Test->TestTrue(TEXT("V2 opponent retains the seated skeletal character asset"),
+				Mesh && Mesh->GetSkeletalMeshAsset());
+			if (Mesh)
+			{
+				const ADominoPlayerController* Controller = GetRenderedValidationController();
+				// Classic table view keeps the public racks and hides the seated bodies.
+				Test->TestEqual(TEXT("V2 seated body visibility follows the active view"),
+					Mesh->IsVisible(), Controller && Controller->GetViewMode() == EDominoViewMode::ImmersiveSeated);
+			}
 			}
 			if (Character->IsActiveTurn())
 			{
@@ -496,3 +506,87 @@ bool FDominoClassicRenderedRuntimeTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
 	return true;
 }
+
+// Palette review uses the existing real scene fixture without changing gameplay or camera controls.
+#if WITH_DEV_AUTOMATION_TESTS
+namespace DominoPaletteRuntime
+{
+    class FSessionStore final : public IDominonlineSessionStore
+    {
+    public:
+        bool Load(FString&) override { return false; }
+        bool Save(const FString&) override { return true; }
+        bool Clear() override { return true; }
+    };
+    class FTransport final : public IDominonlineAccountTransport
+    {
+        struct FPending { EDominonlineAccountRequest Kind; FDominonlineHttpCompletion Complete; };
+        TArray<FPending> Pending;
+    public:
+        TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Send(EDominonlineAccountRequest Kind,
+            const FString&, const FString&, const FString&, FDominonlineHttpCompletion Complete) override
+        { Pending.Add({Kind, MoveTemp(Complete)}); return nullptr; }
+        void Reply(EDominonlineAccountRequest Kind, const FString& Json)
+        {
+            const int32 Index = Pending.IndexOfByPredicate([&](const auto& P) { return P.Kind == Kind; });
+            if (Index == INDEX_NONE) return;
+            auto P = MoveTemp(Pending[Index]); Pending.RemoveAt(Index); P.Complete({true, 200, Json});
+        }
+    };
+}
+DEFINE_LATENT_AUTOMATION_COMMAND_ONE_PARAMETER(FPrepareDominoPaletteMenu, FAutomationTestBase*, Test);
+bool FPrepareDominoPaletteMenu::Update()
+{
+    auto* Controller = GetRenderedValidationController();
+    if (!Controller || !Controller->GetGameInstance()) return false;
+    auto* Account = Controller->GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();
+    if (!Account) return false;
+    auto Transport = MakeShared<DominoPaletteRuntime::FTransport>();
+    Account->InstallTestServices(Transport, MakeShared<DominoPaletteRuntime::FSessionStore>());
+    const FString User = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens);
+    Account->Login(TEXT("palette@example.invalid"), TEXT("fixture-password"));
+    Transport->Reply(EDominonlineAccountRequest::Login, FString::Printf(TEXT("{\"access_token\":\"palette.fixture.token\",\"refresh_token\":\"palette-fixture-refresh\",\"token_type\":\"bearer\",\"expires_in\":3600,\"user\":{\"id\":\"%s\"}}"), *User));
+    Transport->Reply(EDominonlineAccountRequest::Profile, FString::Printf(TEXT("[{\"id\":\"%s\",\"username\":\"rashad_92\",\"display_name\":\"Rəşad\",\"level\":5,\"xp\":425,\"coins\":2000}]"), *User));
+    Transport->Reply(EDominonlineAccountRequest::Role, TEXT("\"player\""));
+    Transport->Reply(EDominonlineAccountRequest::Progression, TEXT("[{\"level\":5,\"total_xp\":425,\"level_start_xp\":400,\"next_level\":6,\"next_level_xp\":500}]"));
+    Test->TestTrue(TEXT("Real menu uses isolated in-memory account data"), Account->IsReady());
+    return true;
+}
+DEFINE_LATENT_AUTOMATION_COMMAND(FSetDominoPaletteOpponentTurn);
+bool FSetDominoPaletteOpponentTurn::Update()
+{
+	ADominoPlayerController* Controller = GetRenderedValidationController();
+	if (!Controller || !Controller->GetPrototypeHUDWidget()) return false;
+	auto* State = Controller->GetWorld()->GetGameState<ADominoGameState>();
+	if (!State) return false;
+	State->CurrentPlayerIndex = 1;
+	Controller->GetPrototypeHUDWidget()->RefreshFromReplicatedState();
+	Controller->Tick(0.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoPaletteRuntimeVisualTest, "Dominonline.Palette.Visual.Runtime",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+bool FDominoPaletteRuntimeVisualTest::RunTest(const FString&)
+{
+	const auto State = MakeShared<FDominoRenderedValidationState>();
+	ADD_LATENT_AUTOMATION_COMMAND(FPrepareDominoPaletteMenu(this));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(2.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("PaletteValidation/Screens/MainMenuScene.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FPrepareDominoRenderedValidation(this, State));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(2.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("PaletteValidation/Screens/GameplayHUD.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoPaletteOpponentTurn());
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("PaletteValidation/Screens/GameplayHUD-Opponent.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FSetDominoEnvironmentReviewCamera());
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(2.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FCaptureDominoRenderedValidation(TEXT("PaletteValidation/Screens/Environment.png")));
+	ADD_LATENT_AUTOMATION_COMMAND(FEngineWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FRestoreDominoRenderedCamera());
+	return true;
+}
+#endif
