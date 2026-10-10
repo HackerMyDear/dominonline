@@ -611,6 +611,17 @@ void ADominoPlayerController::RequestPassFromHUD()
 	ServerRequestPass();
 }
 
+void ADominoPlayerController::RequestContinueHandFromHUD(int32 ResultSerial)
+{
+	ServerContinueHand(ResultSerial);
+}
+
+void ADominoPlayerController::ServerContinueHand_Implementation(int32 ResultSerial)
+{
+	if (auto* Mode = GetWorld()->GetAuthGameMode<ADominoGameMode>())
+		SendGameFlowFeedback(Mode->TryContinueHandForController(this, ResultSerial), TEXT("Hand review confirmed"));
+}
+
 void ADominoPlayerController::RequestExtensionVoteFromHUD(int32 Vote)
 {
 	LastHUDVote = Vote;

@@ -267,6 +267,7 @@ private:
 	TObjectPtr<UTextBlock> ResultText;
 	UPROPERTY(Transient)
 	TObjectPtr<UHorizontalBox> LookControls;
+	UPROPERTY(Transient) TObjectPtr<class UDominoHandEndWidget> HandEndPanel;
 	void RebuildHandButtons();
 	void UpdateLegalMoveLegality();
 	bool CanRouteGameplayAction();

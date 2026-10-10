@@ -29,6 +29,8 @@ public:
 
 	UFUNCTION(Server, Reliable)
 	void ServerRequestPass();
+	UFUNCTION(Server, Reliable)
+	void ServerContinueHand(int32 ResultSerial);
 
 	UFUNCTION(Server, Reliable)
 	void ServerSubmitExtensionVote(int32 Vote);
@@ -45,6 +47,7 @@ public:
 	/** Local HUD routing seam; these methods only forward to the existing server RPCs. */
 	void RequestPlayTileFromHUD(int32 HandTileIndex, int32 BoardSide);
 	void RequestPassFromHUD();
+	void RequestContinueHandFromHUD(int32 ResultSerial);
 	void RequestExtensionVoteFromHUD(int32 Vote);
 	void RequestStartMatchFromHUD(int32 InitialMatchTarget);
 	void RequestStartVsComputerFromHUD(int32 InitialMatchTarget);

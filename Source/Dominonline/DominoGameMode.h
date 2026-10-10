@@ -123,6 +123,7 @@ public:
 		int32 HandTileIndex,
 		int32 BoardSide);
 	FDominoGameFlowResult TryPassForController(APlayerController* RequestingController);
+	FDominoGameFlowResult TryContinueHandForController(APlayerController* RequestingController, int32 ResultSerial);
 	FDominoGameFlowResult SubmitExtensionVoteForController(
 		APlayerController* RequestingController,
 		EDominoExtensionVote Vote);
@@ -175,10 +176,13 @@ private:
 	FTimerHandle BotActionTimerHandle;
 	FTimerHandle ExtensionVoteTimerHandle;
 	FTimerHandle HandPresentationTimer;
-	enum class EHandContinuation : uint8 { NextHand, NextSet, ExtensionVote };
+	enum class EHandContinuation : uint8 { NextHand, NextSet, ExtensionVote, MatchComplete };
 	EHandContinuation PendingHandContinuation = EHandContinuation::NextHand;
 	FDominoGameFlowResult ContinueAfterHandPresentation(EHandContinuation Continuation);
 	void FinishHandPresentation();
+	void BeginHandTransition();
+	void MaybeFinishHandReview();
+	bool UsesHandEndPanelFlow() const;
 
 	void StartTurnTimer();
 	void ClearAllTimers();
@@ -224,6 +228,8 @@ private:
 	bool IsGameplayInputPhase() const;
 
 #if WITH_DEV_AUTOMATION_TESTS
+	friend struct FDominoHandEndTestAccessor;
+	bool bHandEndPanelTestOverride = false;
 	friend struct FDominoGameFlowTestAccessor;
 	friend struct FDominoIntegrationTestAccessor;
 	friend struct FDominoPrototypeRuntimeTestAccessor;

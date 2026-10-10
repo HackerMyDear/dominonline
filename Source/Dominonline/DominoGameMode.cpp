@@ -59,6 +59,7 @@ void ADominoGameMode::Logout(AController* Exiting)
 	if(MatchServerRuntime->IsManaged())MatchServerRuntime->Disconnected(ExitingPlayer);
 	Super::Logout(Exiting);
 	RefreshPublicGameState();
+	MaybeFinishHandReview();
 }
 
 FDominoGameFlowResult ADominoGameMode::TryStartMatchFromLobby(
@@ -154,6 +155,12 @@ FDominoGameFlowResult ADominoGameMode::StartDominoMatch(
 	}
 
 	GetWorld()->GetTimerManager().ClearTimer(HandPresentationTimer);
+	if (auto* Public = ResolvePublicGameState())
+	{
+		const int32 Serial = Public->LastHandResult.Serial;
+		Public->LastHandResult = FDominoPublicHandResult{};
+		Public->LastHandResult.Serial = Serial;
+	}
 	MatchState = MoveTemp(NewMatchState);
 	SetScoreState.Reset();
 	TieCarryState.Reset();
@@ -876,6 +883,16 @@ FDominoGameFlowResult ADominoGameMode::CompleteResolvedHand(
 		Result.PresentationStartTime = GetWorld()->GetTimeSeconds();
 		Result.FinalBoard.Reset();
 		Result.RemainingCounts.Reset();
+		Result.ContinuedSeats.Reset();
+		Result.bAwaitingContinue = false;
+		const int32 NextSeat = SetScoreState.IsSetComplete() ? INDEX_NONE : ResolveNextHandStartingPlayer(Outcome, ActingPlayerIndex);
+		Result.Summary = FDominoHandEndSummaryBuilder::Build(Outcome, ServerHands, ActingPlayerIndex, NextSeat);
+		Result.Summary.Team0SetScore = SetScoreState.GetTeamAScore();
+		Result.Summary.Team1SetScore = SetScoreState.GetTeamBScore();
+		Result.Summary.Team0MatchWins = MatchState.GetTeamAMatchWins();
+		Result.Summary.Team1MatchWins = MatchState.GetTeamBMatchWins();
+		Result.Summary.MatchTarget = MatchState.GetTargetMatchWins();
+		Result.Summary.bSetComplete = SetScoreState.IsSetComplete();
 		for (const auto& Hand : ServerHands) Result.RemainingCounts.Add(Hand.Num());
 		for (const FDominoBoardTile& Tile : Board.GetPlayedTiles())
 			Result.FinalBoard.Add({Tile.PhysicalTile.Left, Tile.PhysicalTile.Right,
@@ -911,11 +928,26 @@ FDominoGameFlowResult ADominoGameMode::CompletePhysicalSet()
 	}
 
 	++CompletedPhysicalSetCount;
+	if (auto* Public = ResolvePublicGameState(); Public && Public->LastHandResult.Summary.bValid)
+	{
+		auto& Summary = Public->LastHandResult.Summary;
+		Summary.Team0MatchWins = MatchState.GetTeamAMatchWins();
+		Summary.Team1MatchWins = MatchState.GetTeamBMatchWins();
+		Summary.bMatchComplete = MatchState.IsMatchComplete();
+		if (SetResult.bIsSpecial101To0)
+		{
+			if (!Summary.SpecialRuleNotes.IsEmpty()) Summary.SpecialRuleNotes += TEXT("  ");
+			Summary.SpecialRuleNotes += TEXT("101-to-0 set: two match wins awarded by the existing set rule.");
+		}
+		if (Summary.bMatchComplete) Summary.NextStarterText = TEXT("Match complete - no next hand");
+	}
 	GameplayPhase = EDominoGameplayPhase::SetComplete;
 	if (MatchState.IsMatchComplete())
 	{
 		GameplayPhase = EDominoGameplayPhase::MatchComplete;
 		RefreshPublicGameState();
+		if (UsesHandEndPanelFlow() && ResolvePublicGameState() && ResolvePublicGameState()->LastHandResult.Summary.bValid)
+			return ContinueAfterHandPresentation(EHandContinuation::MatchComplete);
 		OnAuthoritativeMatchCompleted.Broadcast(this, MatchState);
 		return MakeSuccess();
 	}
@@ -1447,6 +1479,21 @@ void ADominoGameMode::EndPlay(const EEndPlayReason::Type Reason)
 FDominoGameFlowResult ADominoGameMode::ContinueAfterHandPresentation(EHandContinuation Continuation)
 {
 	PendingHandContinuation = Continuation;
+	if (UsesHandEndPanelFlow())
+	{
+		if (auto* Public = ResolvePublicGameState(); Public && Public->LastHandResult.Summary.bValid)
+		{
+			ClearAllTimers();
+			auto& Result = Public->LastHandResult;
+			Result.bAwaitingContinue = true;
+			Result.ReviewDeadline = GetWorld()->GetTimeSeconds() + 30.f;
+			RefreshPublicGameState();
+			Public->ForceNetUpdate();
+			GetWorld()->GetTimerManager().SetTimer(HandPresentationTimer, this, &ADominoGameMode::BeginHandTransition, 30.f, false);
+			MaybeFinishHandReview();
+			return MakeSuccess();
+		}
+	}
 	if (!GetWorld()->GetMapName().Contains(TEXT("CafeGameplay_V2")))
 	{
 		if (Continuation == EHandContinuation::NextSet) return StartPreparedNextSet();
@@ -1465,10 +1512,72 @@ FDominoGameFlowResult ADominoGameMode::ContinueAfterHandPresentation(EHandContin
 
 void ADominoGameMode::FinishHandPresentation()
 {
-	if (!HasAuthority() || (GameplayPhase != EDominoGameplayPhase::ResolvingHand && GameplayPhase != EDominoGameplayPhase::SetComplete)) return;
+	if (!HasAuthority() || (GameplayPhase != EDominoGameplayPhase::ResolvingHand && GameplayPhase != EDominoGameplayPhase::SetComplete
+		&& !(GameplayPhase == EDominoGameplayPhase::MatchComplete && PendingHandContinuation == EHandContinuation::MatchComplete))) return;
+	if (auto* Public = ResolvePublicGameState(); Public && Public->LastHandResult.bAwaitingContinue) return;
+	if (PendingHandContinuation == EHandContinuation::MatchComplete)
+	{
+		OnAuthoritativeMatchCompleted.Broadcast(this, MatchState);
+		return;
+	}
 	FDominoGameFlowResult Result;
 	if (PendingHandContinuation == EHandContinuation::NextSet) Result = StartPreparedNextSet();
 	else if (PendingHandContinuation == EHandContinuation::ExtensionVote) Result = BeginExtensionVote();
 	else Result = StartHand();
 	UE_LOG(LogTemp,Display,TEXT("V2_HAND_CONTINUE Success=%d Phase=%d Tiles=%d"),Result.IsSuccess(),static_cast<int32>(GameplayPhase),Board.GetPlayedTileCount());
+}
+
+bool ADominoGameMode::UsesHandEndPanelFlow() const
+{
+#if WITH_DEV_AUTOMATION_TESTS
+	if (bHandEndPanelTestOverride) return true;
+#endif
+	return GetWorld() && (GetWorld()->WorldType == EWorldType::Game || GetWorld()->WorldType == EWorldType::PIE);
+}
+
+FDominoGameFlowResult ADominoGameMode::TryContinueHandForController(APlayerController* Controller, int32 Serial)
+{
+	if (!HasAuthority()) return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	auto* Public = ResolvePublicGameState();
+	if (!Public || !Public->LastHandResult.bAwaitingContinue || Public->LastHandResult.Serial != Serial)
+		return MakeFailure(EDominoGameFlowFailure::InvalidPhase);
+	const int32 Seat = ResolveSeatForController(Controller);
+	if (!FDominoConnectionRules::IsValidPlayerIndex(Seat) || !IsSeatOwnedByConnectedController(Seat))
+		return MakeFailure(EDominoGameFlowFailure::InvalidPlayerIndex);
+	const bool bChanged = !Public->LastHandResult.ContinuedSeats.Contains(Seat);
+	Public->LastHandResult.ContinuedSeats.AddUnique(Seat);
+	Public->ForceNetUpdate();
+	MaybeFinishHandReview();
+	return MakeSuccess(bChanged);
+}
+
+void ADominoGameMode::MaybeFinishHandReview()
+{
+	auto* Public = ResolvePublicGameState();
+	if (!HasAuthority() || !Public || !Public->LastHandResult.bAwaitingContinue) return;
+	for (const auto& Pair : ControllerSeats)
+		if (Pair.Key.IsValid() && !Public->LastHandResult.ContinuedSeats.Contains(Pair.Value))
+		{
+			GetWorld()->GetTimerManager().SetTimer(HandPresentationTimer, this, &ADominoGameMode::BeginHandTransition,
+				FMath::Max(.01f, Public->LastHandResult.ReviewDeadline - GetWorld()->GetTimeSeconds()), false);
+			return;
+		}
+	const float Remaining = Public->LastHandResult.PresentationStartTime + DominoPresentationTiming::ResultHold - GetWorld()->GetTimeSeconds();
+	if (Remaining > 0.f)
+		GetWorld()->GetTimerManager().SetTimer(HandPresentationTimer, this, &ADominoGameMode::MaybeFinishHandReview, Remaining, false);
+	else BeginHandTransition();
+}
+
+void ADominoGameMode::BeginHandTransition()
+{
+	auto* Public = ResolvePublicGameState();
+	if (!HasAuthority() || !Public || !Public->LastHandResult.bAwaitingContinue) return;
+	Public->LastHandResult.bAwaitingContinue = false;
+	// Start the existing result/shuffle clock only once the review gate is released.
+	Public->LastHandResult.PresentationStartTime = GetWorld()->GetTimeSeconds();
+	Public->ForceNetUpdate();
+	GetWorld()->GetTimerManager().ClearTimer(HandPresentationTimer);
+	if (PendingHandContinuation == EHandContinuation::MatchComplete) { FinishHandPresentation(); return; }
+	GetWorld()->GetTimerManager().SetTimer(HandPresentationTimer, this, &ADominoGameMode::FinishHandPresentation,
+		DominoPresentationTiming::Transition + .08f, false);
 }

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
+#include "DominoHandEndSummary.h"
 #include "DominoGameState.generated.h"
 
 UENUM(BlueprintType)
@@ -61,7 +62,7 @@ struct FDominoPublicBoardTile
 	}
 };
 
-/** Completed-hand projection, retained across immediate authoritative redeals. No private tiles. */
+/** Completed-hand projection. Revealed tiles belong only to the resolved hand. */
 USTRUCT(BlueprintType)
 struct FDominoPublicHandResult
 {
@@ -73,6 +74,10 @@ struct FDominoPublicHandResult
 	UPROPERTY(BlueprintReadOnly) float PresentationStartTime = 0.f;
 	UPROPERTY(BlueprintReadOnly) TArray<FDominoPublicBoardTile> FinalBoard;
 	UPROPERTY(BlueprintReadOnly) TArray<int32> RemainingCounts;
+	UPROPERTY(BlueprintReadOnly) FDominoHandEndSummary Summary;
+	UPROPERTY(BlueprintReadOnly) bool bAwaitingContinue = false;
+	UPROPERTY(BlueprintReadOnly) float ReviewDeadline = 0.f;
+	UPROPERTY(BlueprintReadOnly) TArray<int32> ContinuedSeats;
 };
 
 /** Replicated public projection of the server-authoritative domino flow. */

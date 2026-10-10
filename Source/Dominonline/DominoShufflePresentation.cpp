@@ -24,6 +24,14 @@ void ADominoShufflePresentation::BeginPlay()
 {
     Super::BeginPlay();
     if (!GetWorld()->GetMapName().Contains(TEXT("V2"))) return;
+    UStaticMesh* PackBlank = LoadObject<UStaticMesh>(nullptr,
+        TEXT("/Game/Art/V2/Domino/PackRev1/SM_Domino_00.SM_Domino_00"));
+    if (PackBlank)
+    {
+        // Face-down pools never carry the hidden hands' numbered faces.
+        Stones->SetStaticMesh(PackBlank);
+        return;
+    }
     Stones->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/V2/Domino/SM_V2_DominoTile.SM_V2_DominoTile")));
     auto* Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/V2/Materials/M_V2_Surface_Master.M_V2_Surface_Master"));
     if (Surface)
@@ -59,8 +67,22 @@ void ADominoShufflePresentation::Observe(const ADominoGameState& State)
     if (Stage == EDominoShuffleStage::AwaitingDeal &&
         (State.GameplayPhase == EDominoGameplayPhase::WaitingForOpeningMove || State.GameplayPhase == EDominoGameplayPhase::TurnInProgress
         || State.GameplayPhase == EDominoGameplayPhase::ExtensionVote || State.bMatchComplete)) Cancel();
-    if (ObservedSerial == INDEX_NONE) { ObservedSerial = State.LastHandResult.Serial; return; }
-    if (State.LastHandResult.Serial == ObservedSerial) return;
+    if (ObservedSerial == INDEX_NONE)
+    {
+        ObservedSerial = State.LastHandResult.Serial;
+        if (!State.LastHandResult.bAwaitingContinue) return;
+        --ObservedSerial; // Reconnecting during review must observe the same retained result.
+    }
+    if (State.LastHandResult.Serial == ObservedSerial)
+    {
+        if (Stage == EDominoShuffleStage::ResultHold && Result.bAwaitingContinue && !State.LastHandResult.bAwaitingContinue)
+        {
+            Result = State.LastHandResult;
+            Elapsed = FMath::Max(0.f, State.GetServerWorldTimeSeconds() - Result.PresentationStartTime);
+            SetActorTickEnabled(true);
+        }
+        return;
+    }
     ObservedSerial = State.LastHandResult.Serial;
     if (State.bMatchComplete || State.GameplayPhase == EDominoGameplayPhase::MatchComplete) { Cancel(); return; }
     Cancel(); Result = State.LastHandResult;
@@ -74,8 +96,10 @@ void ADominoShufflePresentation::Observe(const ADominoGameState& State)
     if (Result.WinningTeam == INDEX_NONE)
         for (int32 Seat : {2, 1, 3, 0}) if (Available[Seat]) { ShuffleSeat = Seat; break; }
     if (ShuffleSeat != INDEX_NONE && Loser >= 0) PreviousSeats[Loser] = ShuffleSeat;
-    Stage = EDominoShuffleStage::ResultHold; Elapsed = FMath::Max(0.f, State.GetServerWorldTimeSeconds() - Result.PresentationStartTime); bInitial = false;
-    SetActorTickEnabled(true);
+    Stage = EDominoShuffleStage::ResultHold;
+    Elapsed = Result.bAwaitingContinue ? 0.f : FMath::Max(0.f, State.GetServerWorldTimeSeconds() - Result.PresentationStartTime);
+    bInitial = false;
+    SetActorTickEnabled(!Result.bAwaitingContinue);
     UE_LOG(LogTemp, Display, TEXT("V2_SHUFFLE_RESULT Serial=%d WinnerTeam=%d Points=%d FinalTiles=%d ChosenSeat=%d"),
         Result.Serial, Result.WinningTeam, Result.Points, Result.FinalBoard.Num(), ShuffleSeat);
 }
@@ -113,6 +137,7 @@ void ADominoShufflePresentation::UpdateStones(float Alpha)
 }
 void ADominoShufflePresentation::Tick(float DeltaTime)
 {
+    if (Stage == EDominoShuffleStage::ResultHold && Result.bAwaitingContinue) return;
     Super::Tick(DeltaTime); Elapsed += DeltaTime;
     if (Stage == EDominoShuffleStage::ResultHold && Elapsed >= DominoPresentationTiming::ResultHold)
     {

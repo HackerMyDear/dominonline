@@ -8,6 +8,7 @@
 #include "DominoPlayerState.h"
 #include "DominoPresentationStyle.h"
 #include "DominoTileFaceWidget.h"
+#include "DominoHandEndWidget.h"
 #include "DominoPresentationAudio.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -166,6 +167,13 @@ TSharedRef<SWidget> UDominoPrototypeHUDWidget::RebuildWidget()
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
 		BuildWidgetTree();
+		if (auto* Root = Cast<UCanvasPanel>(WidgetTree->RootWidget))
+		{
+			HandEndPanel = WidgetTree->ConstructWidget<UDominoHandEndWidget>(UDominoHandEndWidget::StaticClass(), TEXT("HandEndBreakdown"));
+			auto* HandEndSlot = Root->AddChildToCanvas(HandEndPanel);
+			HandEndSlot->SetAnchors(FAnchors(0, 0, 1, 1)); HandEndSlot->SetOffsets(FMargin(0)); HandEndSlot->SetZOrder(1000);
+			HandEndPanel->SetVisibility(ESlateVisibility::Collapsed);
+		}
 	}
 	return Super::RebuildWidget();
 }
@@ -686,6 +694,12 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		RebuildHandButtons();
 	}
 	if (bCafeLayout) UpdateCafePresentation();
+	if (HandEndPanel)
+	{
+		if (DominoGameState) HandEndPanel->Present(DominoGameState->LastHandResult, DominoPlayerState ? DominoPlayerState->SeatIndex : INDEX_NONE,
+			DominoGameState->GetServerWorldTimeSeconds(), OwningDominoController);
+		else HandEndPanel->SetVisibility(ESlateVisibility::Collapsed);
+	}
 }
 
 // ---------------------------------------------------------------------------
