@@ -83,7 +83,7 @@ void UDominonlineTournamentServerBridge::RetryPendingResult()
    if(IFileManager::Get().Delete(*OutboxPath(),false,true,true)){PendingPayload.Empty();IFileManager::Get().Delete(*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("TournamentServer"),Context.TournamentMatchId+TEXT(".assignment.json")),false,true,true);}else bBlocked=true;return;
   }
   if(R.bConnected&&R.Status>=400&&R.Status<500&&R.Status!=408&&R.Status!=429){bBlocked=true;return;}
-  if(Attempts<4&&GetWorld())GetWorld()->GetTimerManager().SetTimer(RetryTimer,this,&UDominonlineTournamentServerBridge::RetryPendingResult,static_cast<float>(Attempts*2),false);
+  if(GetWorld())GetWorld()->GetTimerManager().SetTimer(RetryTimer,this,&UDominonlineTournamentServerBridge::RetryPendingResult,static_cast<float>(FMath::Min(Attempts*2,30)),false);
  });
 }
 void UDominonlineTournamentServerBridge::Send(const FString& Endpoint,const FString& Body,FDominonlineHttpCompletion Completion)

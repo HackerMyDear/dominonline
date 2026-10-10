@@ -1,101 +1,105 @@
 # Dominonline dedicated server deployment
 
-Project: `cgrwidizrbruqaturueb`; protocol `1`, build `dominonline-1`.
+## Current release gate — 2026-10-10
 
-This implements a provider-neutral infrastructure boundary. It does not deploy a cloud fleet or promise production availability. Existing Domino rules, tournament seeding, bracket advancement, rewards, check-in and no-show policy remain authoritative.
+Project `cgrwidizrbruqaturueb`; game build **dominonline-2**, admission protocol **2**, required engine **UE 5.8.3**. Checkpoint `0d04330` remains HEAD. No commit is part of this work.
 
-## Build and content
+**A source-built cooked Server package is still unavailable.** Installed engine: `C:\Program Files\Epic Games\UE_5.8`, `Build.version` 5.8.3, changelist 58210709, compatible changelist 55116800, branch `++UE5+Release-5.8`; `Engine/Build/InstalledBuild.txt` exists. The actual `DominonlineServer Win64 Development` attempt fails with “Server targets are not currently supported from this engine distribution.” An Editor `-server` process is development evidence only. It does not satisfy this release gate.
 
-`Source/DominonlineServer.Target.cs` selects `TargetType.Server`. The shared game module still compiles its existing UMG/Slate classes; removing those dependencies requires a separate module split. Dedicated controllers do not construct local presentation, and a dedicated process does not restore the player's protected account session.
+No separate source checkout was found under the Epic installation, Documents/source directories or D:/E:/G:/H:/I: roots; a subsequent full C: source-marker scan also found only the Launcher installation. Noninteractive Git access to `EpicGames/UnrealEngine` returns Repository not found. This proves local Git cannot acquire it; it does not prove whether the user's Epic/GitHub accounts are linked. The Launcher installation and `.uproject` engine association have been preserved.
 
-The installed Epic Launcher UE 5.8.3 rejects `DominonlineServer Win64 Development` with **“Server targets are not currently supported from this engine distribution.”** There is no packaged `DominonlineServer.exe` artifact from this installation. Build a matching UE source distribution, then build the server target and cook/package `/Game/Maps/CafeGameplay_V2` and its referenced content with the Server platform. See [Epic's dedicated server prerequisites](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-dedicated-servers-in-unreal-engine).
+No server cook/archive, `DominonlineServer.exe`, deployment directory, artifact size, standalone startup, packaged handshake or packaged reconnect/crash PASS is claimed. Full evidence/status is in `PRODUCTION_SERVER_UNBLOCK_REPORT.md` and ignored `Saved/ProductionServerValidation/`.
 
-For local validation only, `C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe <uproject> /Game/Maps/CafeGameplay_V2 -server -NullRHI -NoSound` runs an actual headless dedicated world against uncooked project content. This is not a production server package. The compiled project module is `Binaries/Win64/UnrealEditor-Dominonline.dll`.
+## Matching source acquisition and setup
 
-## Startup inputs
+Follow [Epic account linking](https://www.unrealengine.com/ue-on-github), [source acquisition](https://dev.epicgames.com/documentation/en-us/unreal-engine/downloading-source-code-in-unreal-engine), [source build](https://dev.epicgames.com/documentation/en-us/unreal-engine/building-unreal-engine-from-source), and [dedicated server prerequisites](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-dedicated-servers-in-unreal-engine).
 
-```
-DominonlineServer.exe /Game/Maps/CafeGameplay_V2 -unattended -NoSound -port=7777
-  -TournamentId=<uuid> -TournamentMatchId=<uuid> -MatchSessionId=<uuid>
-  -ServerInstanceId=<uuid> -StartupNonce=<uuid> -ServerHost=<dns-or-ipv4>
-```
+1. Link the licensed Epic account to GitHub, accept the EpicGames organization invitation, and authenticate Git using the OS credential manager. Never put a PAT in a URL or project file.
+2. Verify access and the exact release tag: `git ls-remote https://github.com/EpicGames/UnrealEngine.git refs/tags/5.8.3-release`. That tag cannot currently be verified from this machine. If unavailable, obtain Epic's exact 5.8.3 release source/ref; do not substitute `release`, `ue5-main`, 5.8.0 or another patch.
+3. Clone the verified tag side by side, for example `git clone --depth 1 --branch 5.8.3-release https://github.com/EpicGames/UnrealEngine.git H:\Unreal\UE_5.8.3`. This is a proposed path, not an existing installation. Inspect `Engine/Build/Build.version` and record the source commit.
+4. In that checkout run `Setup.bat`, then `GenerateProjectFiles.bat`. Avoid excluding Android dependencies if the source tree will build Android clients. Launcher Android tooling remains independently usable.
+5. Build the matching Editor/cook tools: `Engine\Build\BatchFiles\Build.bat UnrealEditor Win64 Development -WaitMutex -MaxParallelActions=2`. The Visual Studio solution equivalent is Development Editor / Win64 / UE5. Build ShaderCompileWorker and UnrealPak if not already produced/available. Generate project files for this project with the source engine's batch script; explicit `-Project` build commands below avoid changing the Launcher association.
 
-All startup arguments are public identifiers/configuration. The allocator supplies **`DOMINONLINE_MATCH_SERVER_PROOF` in the child environment**, never on the command line. It is a cryptographically random 256-bit session credential, bound to the session, server instance, startup nonce and expiration. The server removes the environment variable after loading it. The database stores its SHA-256 digest in an unexposed private table. No service-role key is required by this server process. `DefaultAccount.ini` contains only the public URL/publishable API key.
+**Disk budget:** plan 300–500 GiB free for source/dependencies, Editor and Server intermediates, symbols, caches and staged archives. This is a conservative engineering budget, not a measured 5.8.3 requirement; measure after Setup and after builds. Audit free space: C: 21.1 GiB, D: 71.1, H: 195.0. None meets that budget. E:/G:/I: are FAT32-backed cloud drives and are unsuitable for this build workflow. Do not delete the Launcher install to make space. Local RAM is 15.79 GiB; two compilation actions limit memory pressure. More RAM and an adequately sized NTFS SSD improve feasibility.
 
-Production allocator workers need a trusted backend service credential from a secret manager, separate from the server process. No cloud credential belongs in Unreal config, source, client environment, build artifact or process command line. The local operator adapter uses the already authenticated pinned Supabase CLI; the brief claim SQL file is in ignored Saved/, has a current-user-only ACL and is deleted in `finally`. CLI error output is suppressed because database error contexts can contain parameters.
+**Toolchain:** installed VS 2026 Community 18.10 and Build Tools 18.8; the actual Win64 compiler selected is MSVC 14.51.36257 with Windows SDK 10.0.26100.0. UBT accepts it with a non-preferred compiler warning. The matching engine's `Engine/Config/Windows/Windows_SDK.json` prefers 14.50.35717–14.50.x or 14.44.35207–14.44.x, but bans 14.50 through 35722 and 14.44 through 35210. Use **14.50.35723+** or **14.44.35211+** within those families for the source build. Windows SDK minimum is 10.0.19041.0. Source-engine compilation has not been verified with any compiler here.
 
-## Allocator contract
+## Build, cook and artifact contract
 
-`tools/server_allocator.py` defines `Backend` and `ServerAllocator` abstractions with `request_server`, `get_allocation_status`, and `terminate_server`. `LocalProcessAllocator` is explicitly development-only; `FutureCloudAllocator` raises until an actual hosting adapter is configured. No provider was selected.
+From a prepared source engine:
 
-Example local operator invocation:
-
-```
-python tools/server_allocator.py --local-development --match-id <uuid>
-  --server-exe "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
-  --editor-server --port 7777
+```powershell
+& 'H:\Unreal\UE_5.8.3\Engine\Build\BatchFiles\Build.bat' DominonlineServer Win64 Development '-Project=C:\Users\Senan Ehmedov\Documents\Unreal Projects\Dominonline\Dominonline.uproject' -WaitMutex -NoHotReloadFromIDE -MaxParallelActions=2
+& 'H:\Unreal\UE_5.8.3\Engine\Build\BatchFiles\RunUAT.bat' BuildCookRun '-project=C:\Users\Senan Ehmedov\Documents\Unreal Projects\Dominonline\Dominonline.uproject' -noP4 -unattended -build -cook -stage -pak -prereqs -archive -server -noclient -serverplatform=Win64 -serverconfig=Development -target=DominonlineServer '-map=/Game/Maps/CafeGameplay_V2' '-archivedirectory=H:\DominonlineArtifacts\UE_5.8.3-Development-Server'
 ```
 
-The worker calls `allocate_match_server` using service authorization. The backend locks the tournament, rechecks `ops_launch`, creates one durable requested session and frozen player assignments, and returns the same active session on replay. `claim_match_server` atomically reserves one instance/proof and delegates to the existing trusted match assignment RPC. Concurrent claims with different credentials fail before a process is launched. A worker seeing an existing non-requested allocation does not launch a duplicate.
+The selected map and reachable dependencies are cooked for Server. This does not change client cooking configuration or asset content. A future server-specific map/module split can reduce visual dependencies further without altering gameplay rules.
 
-Currently the observed path is `requested -> server_starting -> ready -> players_connecting -> in_progress -> completed`. `allocating`/`allocated` are reserved states for provider adapters; `failed`/`expired` are terminal recovery states. `cancelled` is reserved for a future reviewed cancellation operation. Players cannot write any transition. `normal_online` is a schema extension point; Quick Match/Private Room/Ranked have no allocation endpoint yet.
+Preferred entrypoint: `tools/package_dedicated_server.ps1 -SourceEngine <actual-source-root> -ArtifactDirectory <new-empty-directory>`, with Python 3.12+ available as `python`. It validates exact engine version/source markers, builds the Server target, cooks/archives, then runs `tools/verify_server_artifact.py`. It refuses the Launcher distribution, mismatched versions, incomplete source tools, overwrites and missing executable. The verifier requires an x64 PE `DominonlineServer.exe`, a Development/Win64/Server build receipt, staged runtime DLLs and a nonempty cooked PAK; rejects developer/private material, symlinks and junctions; checks text credentials including legacy service-role JWTs; writes a SHA-256 inventory, total bytes and `server-artifact-manifest.json`. Manifest validation does **not** prove startup/network behavior.
 
-## Backend RPC boundary
+Deploy the **whole UAT WindowsServer directory**, including the launcher, `Dominonline/Binaries/Win64`, Engine runtime dependencies, cooked PAK/config data and prerequisites selected by UAT. Do not hand-copy only the EXE. Store writable runtime Saved/outbox data on persistent storage outside the immutable archive. Inject secrets at launch. No Auth sessions, SQL files, private keys, local test material, source directories or allocator credentials belong in the archive. Offline text scanning is one gate; binary inspection and real packaged secret scans still require the artifact.
 
-| RPC | Caller | Purpose |
-|---|---|---|
-| `allocate_match_server(tournament_match_id)` | service worker | Single durable eligible allocation |
-| `claim_match_server(session_id, instance_id, startup_nonce, server_proof)` | service worker | Exclusive instance claim and existing bracket assignment |
-| `match_server_command(session_id, instance_id, server_proof, action, payload)` | scoped server | Registration, admission, connections, heartbeat, result and failure |
-| `request_match_join(match_session_id)` | assigned authenticated user | Own 90-second join credential |
-| `get_match_routing(tournament_match_id)` | assigned user / verified Admin | Safe session monitor and own assignment |
-| `expire_match_sessions()` | service worker | Bounded stale/start/expiry sweep, no winner |
+## Startup and networking
 
-Public wrappers use SECURITY INVOKER; private mutations use SECURITY DEFINER with an empty search path and explicit grants. Both public tables and private credential/ticket tables have RLS. Client SELECT is own assignment/session, with verified Admin monitor access; client INSERT/UPDATE/DELETE is denied. Server RPC execution with a publishable key requires the matching secret proof before it reveals trusted context. See [Supabase function security](https://supabase.com/docs/guides/database/functions).
+```text
+DominonlineServer.exe /Game/Maps/CafeGameplay_V2 -unattended -NoSound -NullRHI -port=7777
+ -TournamentId=<uuid> -TournamentMatchId=<uuid> -MatchSessionId=<uuid>
+ -ServerInstanceId=<uuid> -StartupNonce=<uuid> -ServerHost=<reachable-dns-or-ipv4>
+```
 
-`register` requires the claimed nonce, exact build/protocol/map and a safe endpoint. It returns immutable match context and the four assignments. Server registration retry must use the same endpoint/nonce. Seats are fixed: team 0 uses 0/2, team 1 uses 1/3, ordered deterministically within each frozen team. UUIDs themselves are not credentials.
+The allocator puts **DOMINONLINE_MATCH_SERVER_PROOF** in the child environment only; the dedicated process reads and removes it. This random 256-bit proof is scoped to session/instance/nonce/expiry and stored as a hash in an unexposed private table. Managed servers require no service-role key, database password or encryption master secret. `DefaultAccount.ini` contains the public HTTPS URL and publishable API key. A production worker's credential must remain in its secret manager/operator boundary; it is never inherited into UE. The existing unmanaged legacy server bridge's server-only credential is not used by managed match sessions.
 
-## Join and reconnect
+Game traffic: configured **UDP 7777** (fixture UDP 7787). Backend: outbound **HTTPS/TCP 443**. No RCON listener is configured. Host firewall, NAT, DNS and external reachability remain deployment work. No firewall rules were changed.
 
-Issuance checks `auth.uid()` and a real `auth.sessions` row, assignment state, live heartbeat, session expiry and active bracket binding. Tokens are random 32 bytes, expire after 90 seconds and are stored only as hashes. New issuance invalidates any unused previous ticket for that owner/session. A token is bound to its Auth session, user and match session.
+## Encryption and admission
 
-Unreal requests authorization through its own existing account transport and travels with session/user/seat/team/token options. `PreLoginAsync` checks the base UE admission rules and calls `validate_join` over HTTPS before login is completed. The backend checks expiry, replay, exact user/session/seat/team and still-live Auth session, consumes the token and returns a 30-second admission lease. `Login` consumes the local lease; `PostLogin` binds the server-owned UUID and seat to the existing Domino PlayerState. Arbitrary client seat selection never runs the normal first-free-seat path. A fifth identity, replay or occupied seat is rejected.
+`AESGCMHandlerComponent` and `PlatformCrypto` are Epic engine plugins. `DominonlineTransport` is a thin PacketHandler factory over Epic's AES-256-GCM component, with one additional rule: discard plaintext packets after encryption is enabled, without passing them to the net connection. Dropping rather than closing handles a delayed bootstrap packet arriving after activation; no plaintext gameplay is accepted. Epic's implementation owns cryptography, random IV initialization, per-packet counter and authentication tags. There is no hardcoded production key. The secure GameInstance hooks the supported encryption token/ACK delegates and preloads client decryption with `OnPendingNetGameConnectionCreated` before an encrypted challenge can arrive ([Epic UE-95508](https://issues.unrealengine.com/issue/UE-95508)).
 
-The backend marks `connected` only on the server's admission acknowledgment. The server starts existing Domino gameplay after four admitted connections and an accepted `in_progress` heartbeat. Reconnection issues a fresh credential for the same disconnected user and immutable seat within 120 seconds. It calls the existing disconnected-seat restoration and preserves bot/disconnect rules. An admission abandoned before PostLogin can be retried after its 30-second lease expires.
+Engine configuration:
 
-**Native solo runtime remains blocked deliberately:** the current Domino GameMode requires four gameplay seats. Backend two-player assignments and existing solo bracket/result regression are supported; this task does not invent two bots or change the 1v1 rule. A dedicated solo gameplay adapter is a separate explicit decision.
+```ini
+[PacketHandlerComponents]
+EncryptionComponent=DominonlineTransport
+[ConsoleVariables]
+net.AllowEncryption=2
+net.RequiredEncryptionNetDriverDefNames=GameNetDriver
+```
 
-## Heartbeat, cleanup and crashes
+`GameInstanceClass=/Script/Dominonline.DominonlineSecureGameInstance`. Missing material/failure is rejected; there is no plaintext fallback for managed connections. UE's initial stateless handshake/Hello/encryption acknowledgement are bootstrap messages, not confidential gameplay. The cleartext Hello contains **session UUID + a random opaque one-use reference**, not the join bearer or key. The encrypted login then carries the admission token and user/seat/team/version context. Never reuse the join bearer as `EncryptionToken`.
 
-Heartbeat cadence is 20 seconds. Backend count is derived from server-acknowledged assignments and checked against the server's reported count. Missing heartbeat for 90 seconds fails an active session. Allocation/startup and waiting-for-connection timeout is three minutes; session lifetime is two hours. The trusted sweep handles at most 100 stale sessions per call and revokes credentials/assignments. Expired ticket rows are pruned after an hour. Completed session rows remain useful for review; long-term archival is a future retention policy.
+Authenticated `request_match_join` returns a 90-second admission token and a separate random 32-byte key/reference over HTTPS. These remain in client memory; keys never become FURL options. `match_join_tickets` is private/RLS with no client or service direct SELECT. Its key is nullable and erased after admission; remaining expired records are pruned by the existing sweeper. The scoped server alone requests `encryption_key`; it checks proof, live session, Auth session, expiry, fixed seat/team and one-use reference. `validate_join` additionally binds the reference to the exact hashed bearer, versions and handshake claim; existing admission/replay/roster checks remain active. A Session A reference cannot yield material on Session B. Issuing fresh authorization invalidates unused older tickets. An interrupted handshake requests fresh material rather than reusing a consumed reference.
 
-The local worker drives the sweep; no production scheduler is deployed. A server startup/crash/start failure never awards a winner. A started session records `requires_review`; a never-started failure also preserves the existing bracket assignment. Automated replacement/rebinding is intentionally not implemented: it requires a reviewed recovery operation that maintains immutable result identity. No-show/forfeit policy remains separate.
+Application build **dominonline-2**, protocol **2** are enforced by join-response parsing, server registration and admission. Travel includes explicit Build/Protocol. UE's network version check additionally rejects incompatible engine/network layouts. Roll out matching clients/backend/servers together; old protocol-1 joins fail closed. No engine compatibility check is overridden.
 
-## Authoritative result
+Stock URL logging categories are disabled before travel; HTTP bodies, packet payload tracing, crash dumps and reverse-proxy body logging must not capture credentials. Native log scans cover issued join tokens and AES keys. Crash-dump/core and third-party telemetry review remains a release gate. Bootstrap reference flooding and packet-loss/retransmission behavior require external testing and rate limiting before production exposure.
 
-The existing GameMode completion delegate feeds `TournamentServerBridge` and its existing durable result outbox. Managed servers use the scoped `result` command, which checks session state, heartbeat, instance and all immutable result references, then delegates to the unchanged tournament result implementation. That implementation validates the winning side, records one receipt, advances the bracket and pays existing rewards. Accepted results mark the session completed; identical retries return the existing receipt. Conflicting, wrong-session and failed-session submissions are denied.
+## Reconnect and crash recovery
 
-A server waits for the actual accepted receipt before its shutdown grace. Failed/uncertain HTTP attempts keep the existing result outbox for retry. Outboxes contain result identifiers/metadata, no join token or server proof. Production orchestration must preserve the server outbox across restarts and provide a bounded retry/review mechanism after the current bridge's retry budget is exhausted.
+Existing four-seat gameplay and frozen backend assignments remain authoritative. Disconnect is acknowledged through the scoped server command. The same Auth user requests fresh authorization within the **120-second** window and receives a new token/key for the original seat/team. A live/occupied assignment cannot obtain or consume duplicate authorization. Admission leases remain 30 seconds. Solo native gameplay still requires an explicit separate adapter; no bots or 1v1 rules were invented.
 
-## Network and logging prerequisites
+Heartbeat interval is 20 seconds; stale threshold 90 seconds; startup/waiting threshold three minutes; session TTL two hours. Production must schedule the trusted bounded `expire_match_sessions` sweep. A forced exit stops heartbeat; stale failure revokes the server proof/assignments, writes no result and pays no reward.
 
-The game port defaults to UDP 7777 using Unreal's IpNetDriver; the fixture uses UDP 7787. Expose the configured game UDP port through the host/load balancer. Backend traffic requires outbound HTTPS/TCP 443. No RCON/admin TCP listener is configured. This task does not change Windows firewall rules.
+**Before gameplay:** trusted `replace_pre_match_session(failed_session_id)` accepts only failed/expired, never-started sessions with no result/winner and no live competing allocation. Under tournament/session locks it creates a new session, copies frozen player/seat/team assignments, invalidates old proof/tickets and resets only the old server assignment fields for the established claim flow. Round/slot/opponents/readiness/seeding/rewards stay fixed. Exact retries return the same replacement. This changes infrastructure assignment state, not bracket progression rules. Operator usage: `server_allocator.py --local-development --match-id <uuid> --replace-pre-match <failed-session-uuid> --server-exe <packaged-server-exe>`.
 
-**Production internet deployment is blocked until Unreal transport encryption is configured and tested.** This local harness uses the stock UDP driver, which does not protect bearer travel options from a network observer. Configure/review Unreal PacketHandler encryption or an authenticated encrypted transport, with session keys provisioned separately, before exposing the game port publicly. Short expiry/replay prevention alone does not replace transport encryption.
+**After gameplay begins:** `failed`/`expired` plus `metadata.requires_review=true`; preserve the unresolved tournament match. No winner, reward, automatic replay or automatic replacement. The replacement RPC refuses it. A restart with the old proof fails; recovery requires a reviewed decision and any later gameplay-state recovery design.
 
-Stock UE writes full travel/login URLs in several log categories. `ProtectTravelLogs` disables those categories before credential travel/admission. Do not re-enable URL/body/packet tracing on a credential-bearing process. The local test scans captured logs for every issued token. Production source-engine integration should redact sensitive FURL options at the logging source and validate crash/telemetry pipelines; logging suppression is a foundation, not a general-purpose redaction system. Application diagnostics may contain session/match UUIDs, safe stage labels and counts; never body/token/password/proof values. Disable request-body capture in reverse proxies and tracing.
+## Result and completion acknowledgements
 
-## Scaling and next deployment
+The existing authoritative completion bridge and result outbox are retained. Transient HTTP failures retry with backoff capped at 30 seconds; permanent/conflicting responses block for review. Exact result retries retain the existing receipt and award once. Outboxes contain result identifiers, not join tokens/proofs/keys. Persistent storage is required for crash recovery.
 
-A future provider adapter must reserve healthy capacity, bind one process/port to one claimed session, expose a reachable endpoint, inject only scoped credentials, monitor startup/heartbeat, preserve result outboxes and terminate only after acknowledgement or explicit reviewed failure. Add claim/recovery leases, worker high availability, encrypted transport, health/capacity metrics, region selection, version rollout and a production sweeper before automatic scaling. No AWS/GameLift/Agones migration or paid deployment was performed.
+The process shutdown gate is **accepted authoritative receipt AND an explicit successful `completion_ack` response confirming that this same session is completed with the bound accepted result**. Until both arrive, the server remains alive. The local allocator now waits for the game process to exit instead of killing it when it first sees a completed database row; a nonzero server exit still fails for operator review. If its monitoring deadline expires after completion, it leaves the still-running process for operator review instead of bypassing this ACK gate. Hosting supervisors must honor the same contract.
 
-Recommended next task: **CLOUD SERVER DEPLOYMENT + AUTO SCALING + PRODUCTION MATCHMAKING**, beginning with the source-engine server package and encrypted transport prerequisites.
+## Android and release validation
 
-## Validation evidence
+The AES-GCM plugin supports Android. Existing Android UPL/Keystore configuration, package settings and SDK setup are preserved. Installed SDK includes android-36 and NDK 27.2.12479018 (r27c), matching the local engine's Android_SDK.json requirements. Android arm64 native compilation and linking passed and produced `Binaries/Android/Dominonline-arm64.so`, including a final `-SkipDeploy` build of the latest transport changes. A UBA failure during that final native validation was followed by a successful `-NoUBA -MaxParallelActions=1` retry. Overall packaging failed in Gradle with `java.io.IOException: Unable to establish loopback connection`, including a retry with process-only IPv4 JVM options. The installed JDK 21.0.12.1 passed a direct loopback probe. No global JVM or Android configuration was changed to work around it. No connected Android device was found; no APK/package or physical-device PASS is implied.
 
-Evidence is in ignored `Saved/DedicatedServerValidation/`: migration rehearsal/push, backend security tests, Editor build, unit report and disposable live native-process reports. The live test opts into fixture seeding explicitly and cleans by exact UUID/email/username/tournament-key guards, signs out fixture Auth sessions, and verifies the real Admin and protected session remain unchanged. The dedicated test completion hook compiles only with dev automation and requires an explicit process flag plus the exact disposable tournament UUID; it is absent in Shipping.
+Run backend rollback checks with `supabase/tests/dedicated_match_sessions.sql`. Native development drills: `supabase/tests/test_secure_server_live.ps1 -AllowFixtureSeed -Scenario Complete`, `PreMatchCrash`, or `InProgressCrash`. They seed only guarded disposable identities/tournaments, use separate native processes, verify cleanup and preserve the real Admin/protected session. They use Launcher Editor `-server/-game` until a matching packaged artifact is available. Do not interpret them as standalone/package certification. The dev completion hook is fixture-gated and absent in Shipping; it proves result delivery, not a manually played match.
 
-No git commit or staging is part of this task. Existing `rls_auto_enable` and leaked-password-protection advisor warnings are outside its scope.
+Current results: dedicated backend **102 checks**, existing tournament/match/operations **70/56/57**, Unreal regression **57 passed with zero warnings/failures**; Win64 Editor/Game builds and latest Android native compile/link passed. Native completion/reconnect **39**, pre-match crash/restart **25**, in-progress crash **27** checks passed, all with zero fixture remnants. Completion verifies natural native server/allocator exit codes **0 / 0** and scans issued tokens/AES keys against logs. Backend outage recovery, WAN captures and actual packaged-client/server certification remain pending.
+
+Remaining production gates: matching source access and adequate disk; source engine and actual Server build; cook/package; packaged client/server encrypted flow and negative probes; WAN/packet-loss captures and secret/telemetry audit; validated hosting/firewall; production sweeper/persistent outbox/review procedures. No AWS GameLift, Kubernetes, Agones, autoscaling or billing was added. The requested next task **CLOUD HOSTING + AUTO SCALING + PRODUCTION MATCHMAKING** is appropriate only after these package/encryption gates pass.
+
+## Historical checkpoint evidence
 
 ### Verified on 2026-10-09
 
@@ -109,4 +113,4 @@ No git commit or staging is part of this task. Existing `rls_auto_enable` and le
 - Existing unrelated work was checked against 1,454 baseline file hashes: 13 existing source files changed for this task, none missing, all other baseline files unchanged. Exact task inventory is in `DEDICATED_SERVER_FILES.json`.
 - Task file whitespace checks passed. Full-tree `git diff --check` still reports the pre-existing `Config/DefaultEditor.ini:6` blank line at EOF. There is no staged change or new commit.
 
-Production release remains blocked by the missing source-engine cooked server package, encrypted game transport, configured hosting/scheduler/recovery/retention, and a native solo gameplay adapter if solo deployment is required. The local Editor dedicated process is a development validation artifact.
+At that historical checkpoint, production release was blocked by the source-engine cooked server package, encrypted transport, hosting/scheduler/recovery/retention, and a native solo adapter if required. The current encrypted transport and recovery results above supersede that checkpoint; the source-engine packaged-server gate remains blocked.

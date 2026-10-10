@@ -1,0 +1,166 @@
+{
+  "generated_utc": "2026-10-10T06:34:42.562848+00:00",
+  "project_root": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline",
+  "head": "0d04330464de4fe8e68829bdc03b68bcacd5bc0c",
+  "head_unchanged": true,
+  "staged_files": [],
+  "task_files": 25,
+  "modified_baseline_files": 15,
+  "new_deliverables": 10,
+  "baseline_files": 1470,
+  "baseline_unchanged": 1455,
+  "missing_baseline_files": [],
+  "files": [
+    {
+      "path": "Config/DefaultEngine.ini",
+      "change": "modified",
+      "baseline_sha256": "a4a2d23c9f5ec12a1281c7e693586fe94fd7f110d2fa9b4d82ec597d3cbd5cd2",
+      "sha256": "8c928e50955866d24160f640af30829b646e532fcc18193ce081cff358673030"
+    },
+    {
+      "path": "DEDICATED_SERVER_DEPLOYMENT.md",
+      "change": "modified",
+      "baseline_sha256": "c868d6179a4913b2eb44090b3e10441d66bc2bcdfdb174abba32ce02c098086a",
+      "sha256": "e7324181894f19a9a033a9e1bef9cd5491fb9f08e7f126dd830cf6ded109140e"
+    },
+    {
+      "path": "Dominonline.uproject",
+      "change": "modified",
+      "baseline_sha256": "9c27a7e77e7b30b5ff8c6404bb35741d9074797c96b906f0a83518781b8d4fb8",
+      "sha256": "acc52bfbc3bb6de685b928874e2836c3bc213fd9b291683afc564724de2f65db"
+    },
+    {
+      "path": "PRODUCTION_SERVER_FILES.json",
+      "change": "added",
+      "baseline_sha256": null,
+      "sha256": null,
+      "note": "Own digest omitted to avoid recursive self-hashing."
+    },
+    {
+      "path": "PRODUCTION_SERVER_UNBLOCK_REPORT.md",
+      "change": "added",
+      "baseline_sha256": null,
+      "sha256": "9878968e635726ae569956a9900e945f847e17e85879cdd8c9aaff9e14b971d5"
+    },
+    {
+      "path": "Source/Dominonline/DominoPackPresentationTest.cpp",
+      "change": "modified",
+      "baseline_sha256": "3748eb2fb82e8541a6d33abdfe4f19d6230f5d9ee36b63c437415c10ea5c1ca9",
+      "sha256": "5362c406012e171e342e4d5033aae3129373f01f237cb2007acb4535a0ebb573"
+    },
+    {
+      "path": "Source/Dominonline/Dominonline.Build.cs",
+      "change": "modified",
+      "baseline_sha256": "e8597b0bfbc213adccb0cb54f4a9866fbb8d973199e41075f450451b8b837d39",
+      "sha256": "77f4db71ec29b85d6666b3df99b929fc2652f9354533c696b3d387b07a553a35"
+    },
+    {
+      "path": "Source/Dominonline/DominonlineMatchRoutingSubsystem.cpp",
+      "change": "modified",
+      "baseline_sha256": "99a6bf0d57b639ee9728acfaf17c777052a5033ab3edf30c14a1e70ae7854458",
+      "sha256": "61d5eee6d491e5efee2e54f1fd2e6ee13db0fc82d3ff996e7e11ee299455b5f1"
+    },
+    {
+      "path": "Source/Dominonline/DominonlineMatchRoutingVisualTest.cpp",
+      "change": "modified",
+      "baseline_sha256": "9260c7d4a45e0a853119df4056236c256dde337c19deb88e74ee8948865a55b1",
+      "sha256": "9b19361c11698990332f2467cd6e0f09d9da14970619693a5c36a44a896c2126"
+    },
+    {
+      "path": "Source/Dominonline/DominonlineMatchServerRuntime.cpp",
+      "change": "modified",
+      "baseline_sha256": "fe584b8e05ffb62d09768367da53d48ba48e34e6966de4d44ec103ea362b2be2",
+      "sha256": "250fc5c26e8c6b800e2528e4179b7000e1bbafa2e9b3bd0c869eee04196fb3eb"
+    },
+    {
+      "path": "Source/Dominonline/DominonlineMatchServerRuntime.h",
+      "change": "modified",
+      "baseline_sha256": "3bfd951b04b0a144fa7a7f04e3bd00c5493f2fecc46b51a7b23863de7e4c1432",
+      "sha256": "da88144294da3132176e1f5dab18eda4b4a5550dd72ebb1bc8a0d533220b5c11"
+    },
+    {
+      "path": "Source/Dominonline/DominonlineMatchSessionTest.cpp",
+      "change": "modified",
+      "baseline_sha256": "df02a1917bf1660209635284082b1c10a625ad55463c16f998f8ddf32ea9b249",
+      "sha256": "da4fb4cd1d382504da251971c9b302b0d97ab858f0a222e7f7f63cb2135219ee"
+    },
+    {
+      "path": "Source/Dominonline/DominonlineMatchSessionTypes.cpp",
+      "change": "modified",
+      "baseline_sha256": "6a49e56b6b4c0271327617af19d03009a50e53c56e895b6f1a6a2daa00949400",
+      "sha256": "f920bafe1467023239323bca32b3253e5797b1c27a16fce976b5d3c4a88991dd"
+    },
+    {
+      "path": "Source/Dominonline/DominonlineMatchSessionTypes.h",
+      "change": "modified",
+      "baseline_sha256": "593883b8c3d1047a879b8ce770b7eebe47dccefbbef73973daa1d80db0743332",
+      "sha256": "630b2990d0230daf610f234246456b7eef7a077ab254ecfa142ee159865af784"
+    },
+    {
+      "path": "Source/Dominonline/DominonlineSecureGameInstance.cpp",
+      "change": "added",
+      "baseline_sha256": null,
+      "sha256": "44ebe82b413b163affefc8263811b6a5ab847ff647352f398ce5e8910d95b364"
+    },
+    {
+      "path": "Source/Dominonline/DominonlineSecureGameInstance.h",
+      "change": "added",
+      "baseline_sha256": null,
+      "sha256": "34655d759c8de1ac7634596a2d1b3579a7c824d584a59dced72462e98e44a7fd"
+    },
+    {
+      "path": "Source/Dominonline/DominonlineTournamentServerBridge.cpp",
+      "change": "modified",
+      "baseline_sha256": "4e0d8230ae5dd75daca8809ca5173d4561b848bb3471f4c542eb4173e31a8853",
+      "sha256": "77797972ee507698034e2cbe79bbb897812e1a00b03f1677f96cfa98e71f56f8"
+    },
+    {
+      "path": "Source/DominonlineTransport/DominonlineTransport.Build.cs",
+      "change": "added",
+      "baseline_sha256": null,
+      "sha256": "99657dfeebf9e750d4b01f998547b74b874779ab1ac921cdcb0c74a2ed6ba210"
+    },
+    {
+      "path": "Source/DominonlineTransport/Private/DominonlineTransport.cpp",
+      "change": "added",
+      "baseline_sha256": null,
+      "sha256": "f7d7ef03b62f03d77f50d065ce08dc7527285b5c987d421dbf08d1cf060643dc"
+    },
+    {
+      "path": "supabase/migrations/20261010052205_encrypted_transport_recovery.sql",
+      "change": "added",
+      "baseline_sha256": null,
+      "sha256": "c76b895fd7207b2207b3ec6e3566bf747f2980aaf63cf11715442e7e09dfabf9"
+    },
+    {
+      "path": "supabase/tests/dedicated_match_sessions.sql",
+      "change": "modified",
+      "baseline_sha256": "fdcff7fda2034433ec04ccefb372af935c9b74f86c361ebbfe161aae5af3f0ad",
+      "sha256": "d46300ad4ed7b54dfc3505b370924baa5145751d58dbecf5a3372b9c23c8a956"
+    },
+    {
+      "path": "supabase/tests/test_secure_server_live.ps1",
+      "change": "added",
+      "baseline_sha256": null,
+      "sha256": "6b9e32b3d874ac86fb62c41e54016f705fa3a81709107ed1ca46e1fe09eb941d"
+    },
+    {
+      "path": "tools/package_dedicated_server.ps1",
+      "change": "added",
+      "baseline_sha256": null,
+      "sha256": "9f65f92ed987cad5ed2d43961467b8073b1b1a77424ac96d9a12a3458c86873b"
+    },
+    {
+      "path": "tools/server_allocator.py",
+      "change": "modified",
+      "baseline_sha256": "15c5a146c85d612112dfcca4b2dcb868d8a4357d8b45a7df1ae02eb14919ddbe",
+      "sha256": "941e804ccd4a55d7f9d25c6e23bfb88bba4c40e9df16146a8020dce7a730bd57"
+    },
+    {
+      "path": "tools/verify_server_artifact.py",
+      "change": "added",
+      "baseline_sha256": null,
+      "sha256": "758d403d438e06f52d5b5c047dd1ac5d6cf44536a64f39262d4d6f021c9319d4"
+    }
+  ]
+}

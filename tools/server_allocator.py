@@ -79,6 +79,10 @@ class LocalCliBackend(Backend):
         # Sweep is an explicit trusted worker operation, never a player heartbeat.
         return self.query(f"begin;set local role service_role;select public.expire_match_sessions();select to_jsonb(s) as session from public.match_sessions s where id='{session_id}';commit;")[0]["session"]
 
+    def replace_pre_match(self, session_id):
+        session_id = str(uuid.UUID(session_id))
+        return self.query(f"begin;set local role service_role;select public.replace_pre_match_session('{session_id}') as session;commit;")[0]["session"]
+
 
 @dataclass
 class Allocation:
@@ -97,11 +101,14 @@ class ServerAllocator(ABC):
 
 
 class LocalProcessAllocator(ServerAllocator):
-    def __init__(self, executable: Path, port=7777, editor_server=False, simulate_fixture=False):
+    def __init__(self, executable: Path, port=7777, editor_server=False, simulate_fixture=False, fixture_completion_delay=0):
         self.executable = executable.resolve(strict=True)
         if self.executable.suffix.lower() != ".exe" or not 1024 <= port <= 65535:
             raise ValueError("Invalid server configuration")
         self.port, self.editor_server, self.simulate_fixture = port, editor_server, simulate_fixture
+        if not 0 <= fixture_completion_delay <= 300:
+            raise ValueError("Invalid fixture completion delay")
+        self.fixture_completion_delay = fixture_completion_delay
         self.active: dict[str, Allocation] = {}
 
     def request_server(self, session, instance, nonce, proof):
@@ -116,6 +123,7 @@ class LocalProcessAllocator(ServerAllocator):
             if os.environ.get("DOMINONLINE_TEST_TOURNAMENT_ID") != session["tournament_id"]:
                 raise RuntimeError("Simulation requires exact disposable fixture context")
             args += ["-DominonlineDedicatedTest"]
+            args += [f"-DominonlineDedicatedTestDelay={self.fixture_completion_delay}"]
         env = os.environ.copy()
         # Never inherit operator credentials into the game process.
         for key in list(env):
@@ -159,33 +167,50 @@ def main():
     parser.add_argument("--simulate-fixture", action="store_true")
     parser.add_argument("--port", type=int, default=7777)
     parser.add_argument("--timeout", type=int, default=600)
+    parser.add_argument("--replace-pre-match", help="Exact failed session UUID; refused once gameplay has started")
+    parser.add_argument("--fixture-completion-delay", type=int, default=0)
     args = parser.parse_args()
     backend = LocalCliBackend()
-    provider = LocalProcessAllocator(args.server_exe, args.port, args.editor_server, args.simulate_fixture)
-    session = backend.request_session(args.match_id)
+    provider = LocalProcessAllocator(args.server_exe, args.port, args.editor_server, args.simulate_fixture, args.fixture_completion_delay)
+    session = backend.replace_pre_match(args.replace_pre_match) if args.replace_pre_match else backend.request_session(args.match_id)
+    if session["tournament_match_id"] != str(uuid.UUID(args.match_id)):
+        raise RuntimeError("Replacement does not belong to the requested match")
     if session["status"] != "requested":
         raise RuntimeError("Existing allocation belongs to another worker; no duplicate process launched")
     instance, nonce, proof = str(uuid.uuid4()), str(uuid.uuid4()), secrets.token_hex(32)
     # Database claim serializes competing workers before either may create a process.
     session = backend.claim(session["id"], instance, nonce, proof)
     allocation = None
+    completed = False
     try:
         allocation = provider.request_server(session, instance, nonce, proof)
         proof = ""
         deadline = time.monotonic() + args.timeout
         while time.monotonic() < deadline:
+            # Once backend completion is known, observe the process before any
+            # further CLI/network round trip can delay acknowledging its exit.
+            if completed and provider.get_allocation_status(allocation) != "running":
+                if allocation.process.returncode != 0:
+                    raise RuntimeError("Server failed after completion; operator review required")
+                return 0
             state = backend.status(session["id"])["status"]
             print(json.dumps({"session_id": session["id"], "state": state}), flush=True)
-            if state in {"completed", "failed", "expired", "cancelled"}:
-                if state == "completed":
-                    time.sleep(10)
-                return 0 if state == "completed" else 1
+            if state == "completed":
+                completed = True
+                # The game process owns the result + completion ACK shutdown gate.
+                # A completed database row alone never authorizes killing it.
+                if provider.get_allocation_status(allocation) != "running":
+                    if allocation.process.returncode != 0:
+                        raise RuntimeError("Server failed after completion; operator review required")
+                    return 0
+            elif state in {"failed", "expired", "cancelled"}:
+                return 1
             if provider.get_allocation_status(allocation) != "running":
                 raise RuntimeError("Server exited; trusted stale sweep will mark the session for review")
             time.sleep(20)
         raise RuntimeError("Local allocator deadline reached; no result fabricated")
     finally:
-        if allocation:
+        if allocation and not completed:
             provider.terminate_server(allocation)
 
 

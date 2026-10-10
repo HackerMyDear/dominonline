@@ -3,6 +3,7 @@
 #include "Components/ActorComponent.h"
 #include "DominonlineMatchSessionTypes.h"
 #include "DominonlineAccountServices.h"
+#include "Engine/NetworkDelegates.h"
 #include "DominonlineMatchServerRuntime.generated.h"
 class APlayerController;
 /** Exists on GameMode only. A per-session proof is read only by a dedicated process. */
@@ -23,11 +24,14 @@ public:
  int32 Seat(APlayerController* Controller) const;
  FString User(APlayerController* Controller) const;
  void SendResult(const FString& Body,FDominonlineHttpCompletion Completion);
+ void ResolveEncryption(const FString& Reference,const FOnEncryptionKeyResponse& Delegate);
 private:
  struct FAdmission{FString Id,User;int32 Seat=INDEX_NONE,Team=INDEX_NONE;FDateTime Expiry;};
  FDomServerStartup Startup;FDomMatchSession Session;TArray<FDomSessionPlayer> Players;
  FString Proof;int32 ConnectionChanges=0;bool bManaged=false,bReady=false,bFailed=false,bSendingHeartbeat=false,bStarting=false;
  TMap<FString,FAdmission> Pending;
+ TSet<FString> EncryptionAdmissions;
+ bool bShutdownScheduled=false;
  TMap<TWeakObjectPtr<APlayerController>,FAdmission> Controllers;
  TArray<TSharedPtr<IHttpRequest,ESPMode::ThreadSafe>> Requests;
  FTimerHandle Timer;double Began=0;

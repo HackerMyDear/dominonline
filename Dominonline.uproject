@@ -5,12 +5,21 @@
 	"Description": "",
 	"Modules": [
 		{
+			"Name": "DominonlineTransport",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
 			"Name": "Dominonline",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
 		}
 	],
 	"Plugins": [
+		{
+			"Name": "AESGCMHandlerComponent",
+			"Enabled": true
+		},
 		{
 			"Name": "ModelingToolsEditorMode",
 			"Enabled": true,

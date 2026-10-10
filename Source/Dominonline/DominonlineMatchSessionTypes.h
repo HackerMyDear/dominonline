@@ -14,7 +14,7 @@ struct DOMINONLINE_API FDomMatchSession
 /** Memory only. Never serialize a join credential to disk or diagnostic output. */
 struct DOMINONLINE_API FDomJoinAuthorization
 {
- FString SessionId,UserId,Host,Token,Build; FDateTime Expiry; int32 Port=0,Seat=INDEX_NONE,Team=INDEX_NONE,Protocol=0;
+ FString SessionId,UserId,Host,Token,Build,EncryptionReference,EncryptionKey; FDateTime Expiry; int32 Port=0,Seat=INDEX_NONE,Team=INDEX_NONE,Protocol=0;
  FString TravelUrl() const;
 };
 struct DOMINONLINE_API FDomServerStartup
@@ -23,6 +23,9 @@ struct DOMINONLINE_API FDomServerStartup
 };
 namespace DomSessionProtocol
 {
+ inline constexpr int32 Version=2;
+ inline constexpr const TCHAR* Build=TEXT("dominonline-2");
+ DOMINONLINE_API bool EncryptionReference(const FString& Value,const FString& SessionId);
  DOMINONLINE_API bool Startup(const TCHAR* CommandLine,FDomServerStartup& Out);
  DOMINONLINE_API bool Session(const TSharedPtr<FJsonObject>& O,FDomMatchSession& Out);
  DOMINONLINE_API bool Player(const TSharedPtr<FJsonObject>& O,FDomSessionPlayer& Out);
