@@ -45,6 +45,8 @@ protected:
 private:
  UPROPERTY(Transient) TObjectPtr<UDominonlineTournamentSubsystem> Tournaments;
  UPROPERTY(Transient) TObjectPtr<UDominonlineTournamentOperationsSubsystem> Operations;
+ UPROPERTY(Transient) TObjectPtr<class UDominonlineMatchRoutingSubsystem> Routing;
+ FString RoutingMatch;
  UPROPERTY(Transient) TObjectPtr<UVerticalBox> Rows;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Heading;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Status;
@@ -76,6 +78,9 @@ public:
  int32 RowCountForTest() const;
  void ScrollForTest(float Offset);
  void CreateKeyForTest(const FString& Key){TestCreateKey=Key;}
+ void ShowRoutingForTest(){View=TEXT("routing");Refresh();}
+ bool RoutingInputsEnabledForTest()const;
+ bool RoutingViewForTest()const{return View==TEXT("routing");}
 private:
  FString TestCreateKey;
 #endif

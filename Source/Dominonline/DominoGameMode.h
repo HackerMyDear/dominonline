@@ -74,6 +74,10 @@ public:
 	/** Native server observation of the existing winner; never a client result RPC. */
 	FDominoAuthoritativeMatchCompleted OnAuthoritativeMatchCompleted;
 	class UDominonlineTournamentServerBridge* GetTournamentServerBridge() const { return TournamentServerBridge; }
+	class UDominonlineMatchServerRuntime* GetMatchServerRuntime() const { return MatchServerRuntime; }
+	virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
+	virtual void PreLoginAsync(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,const FOnPreLoginCompleteDelegate& OnComplete) override;
+	virtual APlayerController* Login(UPlayer* NewPlayer,ENetRole RemoteRole,const FString& Portal,const FString& Options,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
 
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
@@ -150,6 +154,7 @@ public:
 
 private:
 	UPROPERTY(Transient) TObjectPtr<class UDominonlineTournamentServerBridge> TournamentServerBridge;
+	UPROPERTY(Transient) TObjectPtr<class UDominonlineMatchServerRuntime> MatchServerRuntime;
 	EDominoGameplayPhase GameplayPhase = EDominoGameplayPhase::WaitingForPlayers;
 	FDominoBoard Board;
 	FDominoTurnState TurnState;

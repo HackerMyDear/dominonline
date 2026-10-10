@@ -5,6 +5,7 @@
 void UDominonlineAccountSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
+    if(IsRunningDedicatedServer())return;
     const auto* Settings = &UDominonlineAccountSettings::Get();
     bConfigured = Settings->IsValid(); MinimumPasswordLength = Settings->MinimumPasswordLength;
     Transport = DominonlineAccountServices::Http(*Settings); Store = DominonlineAccountServices::ProtectedStore();
@@ -269,7 +270,7 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendI
 TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendTournamentRequest(
     EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
 {
-    const bool Allowed=Kind>=EDominonlineAccountRequest::TournamentList&&Kind<=EDominonlineAccountRequest::TournamentNotificationRead;
+    const bool Allowed=Kind>=EDominonlineAccountRequest::TournamentList&&Kind<=EDominonlineAccountRequest::MatchJoin;
     const bool Admin=Kind==EDominonlineAccountRequest::TournamentAdmin||Kind==EDominonlineAccountRequest::TournamentFinalize||Kind==EDominonlineAccountRequest::TournamentGenerate||Kind==EDominonlineAccountRequest::TournamentRewardRetry||Kind==EDominonlineAccountRequest::TournamentDispute||Kind==EDominonlineAccountRequest::TournamentOperationsAdmin;
     if(!Allowed||!IsReady()||IsBusy()||(Admin&&!CanOpenAdminPanel())||!Transport.IsValid()||Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
     {Completion({false,0,FString()});return nullptr;}

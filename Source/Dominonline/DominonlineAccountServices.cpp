@@ -74,7 +74,9 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::TournamentOperationsAdmin: return TEXT("/rest/v1/rpc/tournament_operations_admin");
     case EDominonlineAccountRequest::TournamentTeamSearch: return TEXT("/rest/v1/rpc/search_tournament_teammates");
     case EDominonlineAccountRequest::TournamentNotifications: return TEXT("/rest/v1/rpc/get_player_notifications");
-    case EDominonlineAccountRequest::TournamentNotificationRead: return TEXT("/rest/v1/rpc/mark_player_notification_read");
+    case EDominonlineAccountRequest::MatchRouting: return TEXT("/rest/v1/rpc/get_match_routing");
+      case EDominonlineAccountRequest::MatchJoin: return TEXT("/rest/v1/rpc/request_match_join");
+      case EDominonlineAccountRequest::TournamentNotificationRead: return TEXT("/rest/v1/rpc/mark_player_notification_read");
     case EDominonlineAccountRequest::TournamentList: return TEXT("/rest/v1/rpc/get_tournaments");
     case EDominonlineAccountRequest::TournamentDetails: return TEXT("/rest/v1/rpc/get_tournament_details");
     case EDominonlineAccountRequest::TournamentJoin: return TEXT("/rest/v1/rpc/register_for_tournament");

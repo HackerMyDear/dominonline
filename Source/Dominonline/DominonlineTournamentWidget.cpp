@@ -1,6 +1,7 @@
 #include "DominonlineTournamentWidget.h"
 #include "DominonlineTournamentMatchTypes.h"
 #include "DominonlineTournamentOperationsSubsystem.h"
+#include "DominonlineMatchRoutingSubsystem.h"
 #include "DominonlineTournamentSubsystem.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominonlineInventorySubsystem.h"
@@ -35,8 +36,8 @@ namespace DominonlineTournamentUI
 void UDominonlineTournamentActionButton::Configure(UDominonlineTournamentWidget* O,const FString& A,const FString& V){Owner=O;Action=A;Value=V;OnClicked.AddUniqueDynamic(this,&UDominonlineTournamentActionButton::Click);}
 void UDominonlineTournamentActionButton::Click(){if(Owner)Owner->Act(Action,Value);}
 TSharedRef<SWidget> UDominonlineTournamentWidget::RebuildWidget(){if(WidgetTree&&!WidgetTree->RootWidget)Build();return Super::RebuildWidget();}
-void UDominonlineTournamentWidget::NativeConstruct(){Super::NativeConstruct();Tournaments=GetGameInstance()->GetSubsystem<UDominonlineTournamentSubsystem>();Tournaments->OnTournamentChanged.AddUniqueDynamic(this,&UDominonlineTournamentWidget::Refresh);Operations=GetGameInstance()->GetSubsystem<UDominonlineTournamentOperationsSubsystem>();Operations->OnOperationsChanged.AddUniqueDynamic(this,&UDominonlineTournamentWidget::Refresh);Refresh();if(Operations&&!Operations->IsBusy())Operations->FetchNotifications();}
-void UDominonlineTournamentWidget::NativeDestruct(){if(Tournaments)Tournaments->OnTournamentChanged.RemoveDynamic(this,&UDominonlineTournamentWidget::Refresh);if(Operations)Operations->OnOperationsChanged.RemoveDynamic(this,&UDominonlineTournamentWidget::Refresh);Operations=nullptr;Tournaments=nullptr;Super::NativeDestruct();}
+void UDominonlineTournamentWidget::NativeConstruct(){Super::NativeConstruct();Routing=GetGameInstance()->GetSubsystem<UDominonlineMatchRoutingSubsystem>();Routing->OnRoutingChanged.AddUniqueDynamic(this,&UDominonlineTournamentWidget::Refresh);Tournaments=GetGameInstance()->GetSubsystem<UDominonlineTournamentSubsystem>();Tournaments->OnTournamentChanged.AddUniqueDynamic(this,&UDominonlineTournamentWidget::Refresh);Operations=GetGameInstance()->GetSubsystem<UDominonlineTournamentOperationsSubsystem>();Operations->OnOperationsChanged.AddUniqueDynamic(this,&UDominonlineTournamentWidget::Refresh);Refresh();if(Operations&&!Operations->IsBusy())Operations->FetchNotifications();}
+void UDominonlineTournamentWidget::NativeDestruct(){if(Routing)Routing->OnRoutingChanged.RemoveDynamic(this,&UDominonlineTournamentWidget::Refresh);if(Tournaments)Tournaments->OnTournamentChanged.RemoveDynamic(this,&UDominonlineTournamentWidget::Refresh);if(Operations)Operations->OnOperationsChanged.RemoveDynamic(this,&UDominonlineTournamentWidget::Refresh);Operations=nullptr;Tournaments=nullptr;Super::NativeDestruct();}
 void UDominonlineTournamentWidget::Configure(bool Admin){bAdmin=Admin;View=TEXT("list");Selected.Empty();Filter.Empty();if(Rows&&Tournaments)Refresh();}
 void UDominonlineTournamentWidget::Build()
 {
@@ -50,7 +51,7 @@ void UDominonlineTournamentWidget::Build()
 }
 void UDominonlineTournamentWidget::Text(const FString& S,int32 Size){Rows->AddChildToVerticalBox(DominonlineTournamentUI::Label(WidgetTree,S,Size))->SetPadding(FMargin(0,5));}
 void UDominonlineTournamentWidget::Button(const FString& Label,const FString& Action,const FString& Val,bool Enabled)
-{auto* B=WidgetTree->ConstructWidget<UDominonlineTournamentActionButton>();B->Configure(this,Action,Val);auto S=B->GetStyle();S.SetNormalPadding(FMargin(12)).SetPressedPadding(FMargin(12));B->SetStyle(S);B->SetBackgroundColor(FLinearColor(.12f,.09f,.035f,1));auto* L=DominonlineTournamentUI::Label(WidgetTree,Label,19);L->SetAutoWrapText(false);L->SetColorAndOpacity(DominonlineTournamentUI::Gold);B->SetContent(L);B->SetIsEnabled(Enabled&&!Tournaments->IsBusy()&&(!Operations||!Operations->IsBusy()));Rows->AddChildToVerticalBox(B)->SetPadding(FMargin(0,4));}
+{auto* B=WidgetTree->ConstructWidget<UDominonlineTournamentActionButton>();B->Configure(this,Action,Val);auto S=B->GetStyle();S.SetNormalPadding(FMargin(12)).SetPressedPadding(FMargin(12));B->SetStyle(S);B->SetBackgroundColor(FLinearColor(.12f,.09f,.035f,1));auto* L=DominonlineTournamentUI::Label(WidgetTree,Label,19);L->SetAutoWrapText(false);L->SetColorAndOpacity(DominonlineTournamentUI::Gold);B->SetContent(L);const bool Busy=View==TEXT("routing")?(!Routing||Routing->Busy()):(Tournaments->IsBusy()||(Operations&&Operations->IsBusy()));B->SetIsEnabled(Enabled&&!Busy);Rows->AddChildToVerticalBox(B)->SetPadding(FMargin(0,4));}
 void UDominonlineTournamentWidget::Field(const FString& Key,const FString& Label,const FString& Initial)
 {Text(Label,17);auto* E=WidgetTree->ConstructWidget<UEditableTextBox>();auto Style=E->GetWidgetStyle();auto* Sample=DominonlineTournamentUI::Label(WidgetTree,FString(),19);Style.SetFont(Sample->GetFont());const FSlateColor Ink(FLinearColor(.008f,.025f,.015f,1));Style.SetForegroundColor(Ink).SetFocusedForegroundColor(Ink);Style.TextStyle.SetColorAndOpacity(Ink);E->SetWidgetStyle(Style);E->SetText(FText::FromString(Initial));auto* Box=WidgetTree->ConstructWidget<USizeBox>();Box->SetHeightOverride(48);Box->AddChild(E);Rows->AddChildToVerticalBox(Box)->SetPadding(FMargin(0,0,0,8));Inputs.Add(Key,E);}
 void UDominonlineTournamentWidget::Choice(const FString& Key,const FString& Label,const TArray<FString>& Options,const FString& Initial)
@@ -58,6 +59,7 @@ void UDominonlineTournamentWidget::Choice(const FString& Key,const FString& Labe
 FString UDominonlineTournamentWidget::Value(const FString& K) const{if(const auto* E=Inputs.Find(K))return (*E)->GetText().ToString();if(const auto* C=Choices.Find(K)){const auto* V=ChoiceValues.Find(K+TEXT("|")+(*C)->GetSelectedOption());return V?*V:FString();}return FString();}
 void UDominonlineTournamentWidget::Refresh()
 {
+ if(View==TEXT("routing")&&Routing&&Rows){Rows->ClearChildren();auto* A=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();if(!A->IsReady()||(bAdmin&&!A->CanOpenAdminPanel())){Text(TEXT("Hesab və rol təsdiqlənməlidir."));return;}Status->SetText(FText::GetEmpty());Rows->SetIsEnabled(!Routing->Busy());Text(bAdmin?TEXT("MATÇ SERVERİ"):TEXT("MATÇA QOŞULMA"),26);Text(Routing->Label(),24);Text(Routing->Summary(),18);if(!bAdmin&&Routing->CanJoin())Button(Routing->Label(),TEXT("routing_join"));Button(TEXT("YENİLƏ"),TEXT("routing_refresh"));Button(TEXT("TURNİRƏ QAYIT"),TEXT("routing_back"));return;}
  using namespace DominonlineTournamentUI;if(!Rows||!Tournaments)return;auto* Account=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();const bool Busy=Tournaments->IsBusy()||(Operations&&Operations->IsBusy())||!Account->IsReady();Status->SetText(FText::FromString(Busy?TEXT("Məlumatlar yoxlanılır…"):(Operations&&!Operations->Message().IsEmpty()?Operations->Message():Tournaments->GetMessage())));
  if(bSaving&&!Busy){bSaving=false;if(Tournaments->GetMessage().IsEmpty()){Selected=Tournaments->GetDetails().Tournament.Id;View=Selected.IsEmpty()?TEXT("list"):TEXT("details");Inputs.Empty();Choices.Empty();}}
  if(bAdmin&&!Account->CanOpenAdminPanel()){Rows->ClearChildren();Text(TEXT("Admin rolu təsdiqlənməlidir."));return;}
@@ -176,9 +178,14 @@ void UDominonlineTournamentWidget::Submit()
 }
 void UDominonlineTournamentWidget::Act(const FString& Action,const FString& Val)
 {
+ if(Action==TEXT("routing")){RoutingMatch=Val;View=TEXT("routing");Routing->Fetch(Val);Refresh();return;}
+ if(Action==TEXT("routing_back")){View=Selected.IsEmpty()?TEXT("list"):TEXT("op_operations");Refresh();return;}
+ if(Action==TEXT("routing_refresh")){Routing->Fetch(RoutingMatch);return;}
+ if(Action==TEXT("routing_join")){Routing->JoinMatch();return;}
+
  if(!Tournaments)return;if(Action==TEXT("back")){if(View==TEXT("list")){Tournaments->Hide();return;}View=TEXT("list");Inputs.Empty();Choices.Empty();if(!Tournaments->IsBusy())Tournaments->FetchList(bAdmin);Refresh();return;}
  if(Tournaments->IsBusy()||(Operations&&Operations->IsBusy()))return;
- RefreshSeconds=0;if(OperationsAction(Action,Val)){Refresh();return;}
+ RefreshSeconds=0;if(View==TEXT("routing")&&Routing){Routing->Fetch(RoutingMatch);return;}if(OperationsAction(Action,Val)){Refresh();return;}
  if(Action==TEXT("filter")){Filter=Val;View=TEXT("list");}
  else if(Action==TEXT("details")){Selected=Val;View=TEXT("details");Tournaments->FetchDetails(Val);if(Operations&&!Operations->IsBusy())Operations->Fetch(Val);}
  else if(Action==TEXT("details_local")){View=TEXT("details");}
@@ -210,4 +217,8 @@ void UDominonlineTournamentWidget::ScrollForTest(float Offset){RefreshSeconds=0;
 #endif
 
 void UDominonlineTournamentWidget::NativeTick(const FGeometry& Geometry,float Delta)
-{Super::NativeTick(Geometry,Delta);RefreshSeconds+=Delta;if(RefreshSeconds<5)return;RefreshSeconds=0;if(Operations&&!Operations->IsBusy()){if(View==TEXT("op_notifications"))Operations->FetchNotifications(Operations->NotificationOffset());else if(!Selected.IsEmpty()&&(View==TEXT("op_operations")||View==TEXT("op_admin_teams")||View==TEXT("details")))Operations->Fetch(Selected);}if(Tournaments&&!Tournaments->IsBusy()&&!Selected.IsEmpty()&&(View==TEXT("bracket")||View==TEXT("details")||View==TEXT("op_operations")||View==TEXT("op_admin_teams")||View==TEXT("op_notifications"))&&Tournaments->GetDetails().Tournament.BracketVersion==2)Tournaments->FetchDetails(Selected);}
+{Super::NativeTick(Geometry,Delta);RefreshSeconds+=Delta;if(RefreshSeconds<5)return;RefreshSeconds=0;if(View==TEXT("routing")&&Routing){Routing->Fetch(RoutingMatch);return;}if(Operations&&!Operations->IsBusy()){if(View==TEXT("op_notifications"))Operations->FetchNotifications(Operations->NotificationOffset());else if(!Selected.IsEmpty()&&(View==TEXT("op_operations")||View==TEXT("op_admin_teams")||View==TEXT("details")))Operations->Fetch(Selected);}if(Tournaments&&!Tournaments->IsBusy()&&!Selected.IsEmpty()&&(View==TEXT("bracket")||View==TEXT("details")||View==TEXT("op_operations")||View==TEXT("op_admin_teams")||View==TEXT("op_notifications"))&&Tournaments->GetDetails().Tournament.BracketVersion==2)Tournaments->FetchDetails(Selected);}
+
+#if WITH_DEV_AUTOMATION_TESTS
+bool UDominonlineTournamentWidget::RoutingInputsEnabledForTest()const{if(!Rows||!Rows->GetIsEnabled())return false;for(int32 I=0;I<Rows->GetChildrenCount();++I)if(auto* B=Cast<UButton>(Rows->GetChildAt(I)))if(!B->GetIsEnabled())return false;return true;}
+#endif

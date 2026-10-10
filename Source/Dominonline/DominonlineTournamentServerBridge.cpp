@@ -1,5 +1,6 @@
 #include "DominonlineTournamentServerBridge.h"
 #include "DominoGameMode.h"
+#include "DominonlineMatchServerRuntime.h"
 #include "DominonlineRewardTypes.h"
 #include "Dom/JsonObject.h"
 #include "HttpModule.h"
@@ -88,6 +89,9 @@ void UDominonlineTournamentServerBridge::RetryPendingResult()
 void UDominonlineTournamentServerBridge::Send(const FString& Endpoint,const FString& Body,FDominonlineHttpCompletion Completion)
 {
  if(!TrustedRuntime()){Completion({false,0,FString()});return;}
+ if(auto* Mode=Cast<ADominoGameMode>(GetOwner()))if(auto* Runtime=Mode->GetMatchServerRuntime())if(Runtime->IsManaged()){
+  if(Endpoint==TEXT("record_tournament_match_result"))Runtime->SendResult(Body,MoveTemp(Completion));else Completion({false,0,FString()});return;
+ }
 #if WITH_DEV_AUTOMATION_TESTS
  if(bTrustedFixture&&FixtureSender){FixtureSender(Endpoint,Body,MoveTemp(Completion));return;}
 #endif

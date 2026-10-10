@@ -1,0 +1,160 @@
+{
+  "project": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline",
+  "remote_project": "cgrwidizrbruqaturueb",
+  "baseline_head": "595727de05339f8c63db771344d02214725ef53e",
+  "baseline_files": 1454,
+  "existing_files_changed": 13,
+  "new_files": 16,
+  "missing_baseline_files": [],
+  "unchanged_baseline_files": 1441,
+  "files": [
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominoGameMode.cpp",
+      "change": "modified",
+      "sha256": "D6A9E87DC2384CE4D78CF9112A225C047D56BEE70249C775B86EA7C562A2D83E"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominoGameMode.h",
+      "change": "modified",
+      "sha256": "ACC096B2D61905EF1AE676CA0BBA17611AE8B9856967B5A67AC9ACB76F09347F"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineAccountServices.cpp",
+      "change": "modified",
+      "sha256": "DF600BF1F36BB965C64EBB3D16800D5E8C51F610CEBCA39A0643E46B896E9DC1"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineAccountServices.h",
+      "change": "modified",
+      "sha256": "A605A44F164EC970059C86BCF5D830456E3E35E5E505A4904237306BA2543616"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineAccountSubsystem.cpp",
+      "change": "modified",
+      "sha256": "44D9E0415B3284E8BD8076A06AEACABA6B23EE57FC127DB3FF81A6A8753552AA"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineTournamentOperationsTest.cpp",
+      "change": "modified",
+      "sha256": "609428C03BAC7399CF3F49909D8FE80D4DFDD97287FFFEED5BB03CB56760159E"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineTournamentOperationsTypes.cpp",
+      "change": "modified",
+      "sha256": "D97ED82367421718CF1A0E9A596A591C75AEC2A9151499D368765B5EAA634F75"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineTournamentOperationsTypes.h",
+      "change": "modified",
+      "sha256": "6E0E9AF607EB2996ACD67AFD8A5E4DF3354C5A17F3776EDE9DE4D4B10CB1A5E4"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineTournamentOperationsWidget.cpp",
+      "change": "modified",
+      "sha256": "140AC219D76B4E48FAFE4577B8F00CD1483E06DC504065D4C62C12E5FDDDD772"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineTournamentServerBridge.cpp",
+      "change": "modified",
+      "sha256": "4E0D8230AE5DD75DACA8809CA5173D4561B848BB3471F4C542EB4173E31A8853"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineTournamentWidget.cpp",
+      "change": "modified",
+      "sha256": "4EC8F30BEA06863C2D13F83F692383F9E2EA820E957D22F377C7BF8A238B9768"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineTournamentWidget.h",
+      "change": "modified",
+      "sha256": "40EBFAB1EACE636E1A48797CD4FEBAAF19858995865557D95401FB0F7C538ED0"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominoPlayerState.h",
+      "change": "modified",
+      "sha256": "E62A5C75623F8068698623F373B9A56A1AD78D87A04B59C597F640F2F77F3C62"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\DEDICATED_SERVER_DEPLOYMENT.md",
+      "change": "new",
+      "sha256": "C868D6179A4913B2EB44090B3E10441D66BC2BCDFDB174ABBA32CE02C098086A"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\DEDICATED_SERVER_FILES.json",
+      "change": "new",
+      "sha256": null
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineMatchRoutingSubsystem.cpp",
+      "change": "new",
+      "sha256": "99A6BF0D57B639EE9728ACFAF17C777052A5033AB3EDF30C14A1E70AE7854458"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineMatchRoutingSubsystem.h",
+      "change": "new",
+      "sha256": "EFE0AD662A540FEE225D3E3162D82B8349AA0CF49721238E9EBB6EC2A5A4DF8E"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineMatchRoutingVisualTest.cpp",
+      "change": "new",
+      "sha256": "9260C7D4A45E0A853119DF4056236C256DDE337C19DEB88E74EE8948865A55B1"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineMatchServerRuntime.cpp",
+      "change": "new",
+      "sha256": "FE584B8E05FFB62D09768367DA53D48BA48E34E6966DE4D44EC103EA362B2BE2"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineMatchServerRuntime.h",
+      "change": "new",
+      "sha256": "3BFD951B04B0A144FA7A7F04E3BD00C5493F2FECC46B51A7B23863DE7E4C1432"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineMatchSessionTest.cpp",
+      "change": "new",
+      "sha256": "DF02A1917BF1660209635284082B1C10A625AD55463C16F998F8DDF32EA9B249"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineMatchSessionTypes.cpp",
+      "change": "new",
+      "sha256": "6A49E56B6B4C0271327617AF19D03009A50E53C56E895B6F1A6A2DAA00949400"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\Dominonline\\DominonlineMatchSessionTypes.h",
+      "change": "new",
+      "sha256": "593883B8C3D1047A879B8CE770B7EEBE47DCCEFBBEF73973DAA1D80DB0743332"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Source\\DominonlineServer.Target.cs",
+      "change": "new",
+      "sha256": "C87347BF3CF0078D9DC865919A6DA333D0ABEC52BD274A60402C41A3B23FB366"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\supabase\\migrations\\20261009163208_dedicated_match_sessions.sql",
+      "change": "new",
+      "sha256": "E05CE0F03D36ABA10B88EC1586E1B368D3591092821973BB447B708025F85D0D"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\supabase\\migrations\\20261009170503_dedicated_server_roster_envelope.sql",
+      "change": "new",
+      "sha256": "C3AF02B8D57CE4F3A12742878068BB19A34D70F6E8A61405BD2E73AB7158FB54"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\supabase\\tests\\dedicated_match_sessions.sql",
+      "change": "new",
+      "sha256": "FDCFF7FDA2034433EC04CCEFB372AF935C9B74F86C361EBBFE161AAE5AF3F0AD"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\supabase\\tests\\test_dedicated_server_live.ps1",
+      "change": "new",
+      "sha256": "647AB8592506FD31C6DFC598586D7F3F96836ADCCEF870150D8700FFE19532BC"
+    },
+    {
+      "path": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\tools\\server_allocator.py",
+      "change": "new",
+      "sha256": "15C5A146C85D612112DFCCA4B2DCB868D8A4357D8B45A7DF1AE02EB14919DDBE"
+    }
+  ],
+  "evidence_directory": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Saved\\DedicatedServerValidation",
+  "production_server_artifact": null,
+  "local_development_module": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\Binaries\\Win64\\UnrealEditor-Dominonline.dll"
+}

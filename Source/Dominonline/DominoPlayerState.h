@@ -15,6 +15,7 @@ class DOMINONLINE_API ADominoPlayerState : public APlayerState
 	GENERATED_BODY()
 
 public:
+	FString BackendUserId; // Server-only; assigned after verified PreLogin, never client-selected.
 	static constexpr ELifetimeCondition PrivateHandReplicationCondition = COND_OwnerOnly;
 
 	ADominoPlayerState();

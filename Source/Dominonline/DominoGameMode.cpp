@@ -2,6 +2,7 @@
 
 #include "DominoGameMode.h"
 #include "DominonlineTournamentServerBridge.h"
+#include "DominonlineMatchServerRuntime.h"
 #include "DominoPresentationTiming.h"
 
 #include "DominoDealer.h"
@@ -16,6 +17,7 @@
 ADominoGameMode::ADominoGameMode()
 {
 	TournamentServerBridge = CreateDefaultSubobject<UDominonlineTournamentServerBridge>(TEXT("TournamentServerBridge"));
+	MatchServerRuntime = CreateDefaultSubobject<UDominonlineMatchServerRuntime>(TEXT("MatchServerRuntime"));
 	GameStateClass = ADominoGameState::StaticClass();
 	PlayerControllerClass = ADominoPlayerController::StaticClass();
 	PlayerStateClass = ADominoPlayerState::StaticClass();
@@ -23,16 +25,38 @@ ADominoGameMode::ADominoGameMode()
 	DefaultPawnClass = nullptr;
 }
 
+void ADominoGameMode::PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& Id,FString& Error)
+{
+ Super::PreLogin(Options,Address,Id,Error);
+ if(MatchServerRuntime->IsManaged())Error=TEXT("MATCH_ASYNC_ADMISSION_REQUIRED");
+}
+void ADominoGameMode::PreLoginAsync(const FString& Options,const FString& Address,const FUniqueNetIdRepl& Id,const FOnPreLoginCompleteDelegate& Complete)
+{
+ if(!MatchServerRuntime->IsManaged()){Super::PreLoginAsync(Options,Address,Id,Complete);return;}
+ FString Error;Super::PreLogin(Options,Address,Id,Error);
+ if(!Error.IsEmpty()){Complete.ExecuteIfBound(Error);return;}
+ MatchServerRuntime->Validate(Options,[Complete](const FString& Result){Complete.ExecuteIfBound(Result);});
+}
+APlayerController* ADominoGameMode::Login(UPlayer* Player,ENetRole InRemoteRole,const FString& Portal,const FString& Options,const FUniqueNetIdRepl& Id,FString& Error)
+{
+ auto* Controller=Super::Login(Player,InRemoteRole,Portal,Options,Id,Error);
+ if(Controller&&MatchServerRuntime->IsManaged()&&!MatchServerRuntime->Reserve(Options,Controller))
+ {Error=TEXT("MATCH_ADMISSION_DENIED");Controller->Destroy();return nullptr;}
+ return Controller;
+}
+
 void ADominoGameMode::PostLogin(APlayerController* NewPlayer)
 {
 	Super::PostLogin(NewPlayer);
 	HandleControllerJoined(NewPlayer);
+	if(MatchServerRuntime->IsManaged())MatchServerRuntime->Connected(NewPlayer);
 }
 
 void ADominoGameMode::Logout(AController* Exiting)
 {
 	APlayerController* ExitingPlayer = Cast<APlayerController>(Exiting);
 	HandleControllerLeaving(ExitingPlayer);
+	if(MatchServerRuntime->IsManaged())MatchServerRuntime->Disconnected(ExitingPlayer);
 	Super::Logout(Exiting);
 	RefreshPublicGameState();
 }
@@ -96,6 +120,7 @@ FDominoGameFlowResult ADominoGameMode::StartDominoMatch(
 	int32 InitialMatchTarget,
 	const FRandomStream& RandomStream)
 {
+	if(MatchServerRuntime->IsManaged()&&!MatchServerRuntime->CanStart())return MakeFailure(EDominoGameFlowFailure::LobbyNotFull);
 	if (!HasAuthority())
 	{
 		return MakeFailure(EDominoGameFlowFailure::NotAuthority);
@@ -1099,6 +1124,16 @@ int32 ADominoGameMode::HandleControllerJoined(APlayerController* Controller)
 	if (!Controller)
 	{
 		return INDEX_NONE;
+	}
+	if(MatchServerRuntime->IsManaged())
+	{
+		const int32 Seat=MatchServerRuntime->Seat(Controller);
+		if(Seat<0||Seat>3||IsSeatOwnedByConnectedController(Seat))return INDEX_NONE;
+		if(auto* State=ResolveDominoPlayerState(Controller))State->BackendUserId=MatchServerRuntime->User(Controller);
+		if(GameplayPhase!=EDominoGameplayPhase::WaitingForPlayers)return TryRestoreDisconnectedSeat(Controller,Seat)?Seat:INDEX_NONE;
+		ControllerSeats.Add(Controller,Seat);
+		if(auto* State=ResolveDominoPlayerState(Controller)){State->BackendUserId=MatchServerRuntime->User(Controller);State->SeatIndex=Seat;SyncPlayerStateFromServerHands(*State);}
+		HandlePlayerReconnected(Seat);RefreshPublicGameState();return Seat;
 	}
 
 	if (GameplayPhase == EDominoGameplayPhase::WaitingForPlayers)
