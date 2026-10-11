@@ -1,5 +1,8 @@
 # DOMİNO ONLİNE UNREAL — PROJECT RECOVERY / ROADMAP
 
+> **2026-10-11 — Phase B / Sprint 1: CafeGameplay_V2 audit completed; implementation remains proposed.**
+> Current verified HEAD is `168463d` (`feat: complete global visual palette overhaul v2`). The existing working tree has substantial unrelated dirty/untracked work. `PHASE_B_CAFE_VISUAL_AUDIT.md` records the current scene/asset inventory, native Unreal evidence, Android measurement limits and a narrowly scoped hero-walnut material sprint. Original art, felt, approved dominoes and gameplay are preserved. Android production readiness has not been established. Older dated readiness/checkpoint statements below remain historical records.
+
 > **2026-10-06 — Final Max Visual pass, uncommitted: NOT READY FOR CHECKPOINT.**
 > Four seated background patrons now use independent lightweight skeletal animation; main hand poses/tile alignment, glass geometry/material, pip contrast/dense-six separation and cafe fill lighting were refined. Build and the 69-test suite pass; final native evidence and the 37-point critique are in `FINAL_MAX_VISUAL_PASS.md`. Character expressions/hair, opaque tea appearance and low-resolution pip sampling remain visual quality blockers. Safe HEAD stays `20a9c70`; no staging or commit was performed. Exact project/art/source lists are in `FINAL_MAX_VISUAL_FILES.json`.
 
@@ -221,7 +224,9 @@ Validation:
 - Visual Roadmap 8 / 8 COMPLETE
 
 Current Safe Baseline:
-`2bc5c79 - docs: complete v2 hero table material foundation`
+`168463d - feat: complete global visual palette overhaul v2`
+
+Verified on 2026-10-11. Audit applies to the existing dirty working tree on this HEAD; no new commit was created. Earlier baseline entries remain in the historical sections.
 
 ---
 
@@ -1065,3 +1070,28 @@ Handoff: `FINAL_P0_VISUAL_CLOSURE.md` (43 requested items), `FINAL_P0_VISUAL_FIL
 ### V2 — FINAL P0 CLOSURE FOLLOW-UP (2026-10-06)
 
 Status: **NOT READY FOR CHECKPOINT**. The three main opponents received new face/neck, opaque hair and driver-cap derivatives. Amber/glass materials and adaptive far sixes were integrated. Validation: Win64 build PASS; automation 69 PASSED / 0 FAILED / 0 WARNINGS; separate rendered V1 1 PASSED / 0 FAILED / 0 WARNINGS; 4 genuine completed hands, 22 accepted placements, maximum 23 board tiles and 0 runtime failures. All 19 fresh native primary captures, forced LOD1, Shuffle and nine look-sweep images were reviewed. Remaining P0: Character naturalism: Young rounded cap-like hair/stern template face and Mature abrupt temple-hair paint boundary remain; Robust far-side pip readability across real phone angles/resolutions remains unproven and borderline in the tiny native seated view; Android packaging/performance validation blocked by missing UE5.8 Android platform files and no connected ADB device. The exact 43-item report is `FINAL_P0_VISUAL_CLOSURE2.md`; the file manifest is `FINAL_P0_VISUAL_FILES2.json`; evidence is under `Saved/Validation/FinalP0Closure2/`. Previous reports, art and Saved history are preserved. No stage, commit or clean was performed.
+
+---
+
+### [x] PHASE B / SPRINT 1 — CafeGameplay_V2 3D visual audit (2026-10-11)
+
+Scope: audit and implementation blueprint only. Scene/native code, Unreal metadata and five Blender sources were inspected without asset saves or exports. Hero table is 1,296 triangles/two slots; its material response is a stronger immediate improvement candidate than geometry. Existing warm café palette, chairs, props, green felt and approved Domino Pack Rev 1 remain the foundation.
+
+Handoff: `PHASE_B_CAFE_VISUAL_AUDIT.md`; raw evidence under `Saved/PhaseBCafeAudit/` (ignored by Git). Native Windows D3D11/SM5 scene screenshots at 1280×720 and 854×480 are desktop evidence, including a constructed 18-tile visual fixture. They do not certify legal gameplay or physical Android performance. Build/full gameplay suite were not rerun for documentation-only changes.
+
+### [x] PHASE B / SPRINT 2 — Hero-only walnut material (2026-10-11)
+
+Status: implemented and desktop-validated; physical Android and full close-up photorealism remain unproven.
+
+- New `M_B_HeroWalnut` / `MI_B_HeroWalnut` under `Content/Art/V2/PhaseB/HeroTable/`; one existing 512px walnut sample, no added texture. Shader U/V swap follows verified longitudinal rail/apron/leg UV direction. Dark neutral brown, non-metallic, restrained roughness about 0.508–0.646.
+- Only the named hero `M_V2_TableWood` binding changed in `DominoCafeEnvironmentV2.cpp`; original material fallback retained. Mesh, UVs, transforms, green felt/gold border, Domino Pack Rev 1, shared wood, map, cameras, lights, gameplay/backend and animation bytes preserved.
+- Win64 Development Game and Editor builds PASS. Offline regression/presentation report: 111 PASS / 0 FAILED / 0 test warnings. Final rendered scene fixture: 1 PASS / 0 FAILED / 0 test warnings. Twenty genuine final PNGs / ten same-scene A/B pairs were inspected: Classic, seated, close-up and left/right at 1280x720 and 854x480. Grain/color improvement is visible at gameplay distance.
+- All 1,489 protected existing files SHA-256 match; no original file missing. Scoped whitespace checks PASS; whole-tree `git diff --check` retains the existing `Config/DefaultEditor.ini:6` warning. HEAD `168463d`; six task files; all prior work retained; no stage or commit.
+- Final Android Vulkan/OpenGL ES3.1 shader maps compiled (4/4 jobs, no shader errors). Overall commandlet process exit 1 reflects existing GameFeatureData startup errors; Android instruction stats/offline compiler and physical-device performance remain unavailable. No APK or device claim.
+- Remaining art limit: broad straight grain, little pore relief and no separately authored end-grain regions. No UV rebuild is needed for the reviewed major faces. Native regression report is complete; actual editor exit was unavailable when its initial PowerShell wrapper waited for Zen, as documented.
+
+Handoff: `PHASE_B_CAFE_VISUAL_AUDIT.md` Sprint 2 appendix, exact file/hash inventory and full status under ignored `Saved/PhaseBHeroWalnut/`, final images under `FinalScreens/`. Keep that evidence separately when moving machines.
+
+### [ ] PHASE B / SPRINT 3 — Physical Android hero-material validation (recommended)
+
+Choose the renderer/device profile and run fixed-view A/B on a representative Android phone. Measure grain stability/readability, CPU/GPU timing, submissions, cooked texture residency and thermals. Resolve project startup/platform configuration in a separate authorized scope. Broader character, chair, room, tea or lighting work remains separate.

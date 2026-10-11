@@ -382,7 +382,14 @@ void ADominoCafeEnvironmentV2::ApplyPresentationAssets()
 	{
 		BlenderHeroTable->SetStaticMesh(V2HeroTableAsset);
 		BlenderHeroTable->SetRelativeScale3D(DominoTablePresentation::TableScale);
-		BlenderHeroTable->SetMaterial(0, V2TableWoodMaterial);
+		// Bind only the verified wood slot; keep the original shared instance as fallback.
+		const int32 WoodSlot = BlenderHeroTable->GetMaterialIndex(TEXT("M_V2_TableWood"));
+		if (WoodSlot != INDEX_NONE)
+		{
+			UMaterialInterface* HeroWalnut = LoadObject<UMaterialInterface>(nullptr,
+				TEXT("/Game/Art/V2/PhaseB/HeroTable/MI_B_HeroWalnut.MI_B_HeroWalnut"));
+			BlenderHeroTable->SetMaterial(WoodSlot, HeroWalnut ? HeroWalnut : V2TableWoodMaterial.Get());
+		}
 		BlenderHeroTable->SetMaterial(1, V2TableFeltMaterial);
 		BlenderHeroTable->SetVisibility(true);
 	}
