@@ -395,12 +395,28 @@ void ADominoCafeEnvironmentV2::ApplyPresentationAssets()
 	}
 	if (bHasCafeChair)
 	{
+		// Only the four hero seats use the Phase B derivative. Keep the original
+		// chair and its materials as the complete load/slot-failure fallback.
+		UStaticMesh* ArmrestChair = LoadObject<UStaticMesh>(nullptr,
+			TEXT("/Game/Art/V2/PhaseB/HeroChairs/SM_B_HeroArmrestChair.SM_B_HeroArmrestChair"));
+		const int32 WalnutSlot = ArmrestChair ? ArmrestChair->GetMaterialIndex(TEXT("M_B_ChairWalnut")) : INDEX_NONE;
+		const int32 UpholsterySlot = ArmrestChair ? ArmrestChair->GetMaterialIndex(TEXT("M_B_ChairUpholstery")) : INDEX_NONE;
+		const bool bUseArmrestChair = WalnutSlot != INDEX_NONE && UpholsterySlot != INDEX_NONE
+			&& ArmrestChair->GetMaterial(WalnutSlot) && ArmrestChair->GetMaterial(UpholsterySlot);
 		for (UStaticMeshComponent* Chair : BlenderHeroChairs)
 		{
 			if (!Chair) continue;
-			Chair->SetStaticMesh(V2CafeChairAsset);
-			Chair->SetMaterial(0, V2ChairWoodMaterial);
-			Chair->SetMaterial(1, V2ChairCushionMaterial);
+			Chair->SetStaticMesh(bUseArmrestChair ? ArmrestChair : V2CafeChairAsset.Get());
+			if (bUseArmrestChair)
+			{
+				Chair->SetMaterial(WalnutSlot, ArmrestChair->GetMaterial(WalnutSlot));
+				Chair->SetMaterial(UpholsterySlot, ArmrestChair->GetMaterial(UpholsterySlot));
+			}
+			else
+			{
+				Chair->SetMaterial(0, V2ChairWoodMaterial);
+				Chair->SetMaterial(1, V2ChairCushionMaterial);
+			}
 			Chair->SetVisibility(true);
 		}
 	}

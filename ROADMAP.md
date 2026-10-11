@@ -1092,6 +1092,19 @@ Status: implemented and desktop-validated; physical Android and full close-up ph
 
 Handoff: `PHASE_B_CAFE_VISUAL_AUDIT.md` Sprint 2 appendix, exact file/hash inventory and full status under ignored `Saved/PhaseBHeroWalnut/`, final images under `FinalScreens/`. Keep that evidence separately when moving machines.
 
-### [ ] PHASE B / SPRINT 3 — Physical Android hero-material validation (recommended)
+### [x] PHASE B / SPRINT 3 — Hero armrest chairs and static seated compatibility (2026-10-11)
 
-Choose the renderer/device profile and run fixed-view A/B on a representative Android phone. Measure grain stability/readability, CPU/GPU timing, submissions, cooked texture residency and thermals. Resolve project startup/platform configuration in a separate authorized scope. Broader character, chair, room, tea or lighting work remains separate.
+Status: implemented and desktop-validated. Natural forearm-rest animation and physical Android performance remain unvalidated.
+
+- New isolated `SM_B_HeroArmrestChair` Blender source, LOD0/LOD1 exports and reproducible generator/importer under PhaseB/HeroChairs. Original chair source/mesh preserved. Four hero seats only; named material slots and original-chair fallback. Secondary furniture and existing transforms unchanged.
+- Dark walnut structure, rounded armrests and restrained brown seat/back upholstery. Cushion top remains 48.6 cm; arm tops 66 cm; same 43 cm depth / 80.5 cm back height. Two opaque sections, no new textures: existing 512px walnut and 128px weave. Hero table walnut/felt assets are unchanged.
+- 2,248 / 988 triangles per chair (56.05% reduction), authored LOD1 at 0.18 screen size. Actual rendered LOD export verifies geometry, normals, UVs and section counts. Forced and automatic LOD images at both resolutions retain the arm/back silhouette.
+- Independent Across/Mature, Left/Young and Right/Elder contact checks cover 951 approved animation frames and three neutral poses; owner-only arms cover 67 shuffle frames plus neutral. No sampled vertices enter the added arm/post/back volumes. All four chairs retain at least 16.4 cm arm/post-to-table horizontal clearance. Local has no persistent full-body avatar; correctly placed arm-only probe and static chair clearance were inspected. Current idles hold forearms above the caps; Phase C resting/reach animations remain separate.
+- Win64 Development Game and Editor builds PASS; regression/presentation 111 PASS / 0 FAILED / 0 test warnings. Genuine same-process Classic/seated/left/right and four-seat A/B images at 1280x720 and 854x480 were inspected. Protected SHA-256: 1,493/1,493 matches; original clips, skeletons, Pack Rev 1, gameplay/backend and prior work retained.
+- Scoped whitespace PASS; existing `Config/DefaultEditor.ini:6` whole-tree warning preserved. HEAD remains `3ed2dd6`; exact task delta is 13 files, no stage/commit. Android material compilation completed 4/4 jobs without shader errors, but overall process exit 1 reflects existing GameFeatureData startup errors. No device connected; no Android performance or packaging claim.
+
+Handoff: `PHASE_B_SPRINT3_HERO_ARMREST_CHAIRS.md`; exact hashes/status and genuine evidence under ignored `Saved/PhaseBHeroChairs/`. Keep that evidence separately when moving machines. Regular wood grain, modest upholstery detail and inherited rug-foot contact remain art limits.
+
+### [ ] PHASE B / SPRINT 4 — Physical Android table/chair validation (recommended)
+
+Choose a representative device and renderer/profile. Measure material readability/grain stability, LOD transition behavior, CPU/GPU timing, submissions, cooked texture residency, memory and thermals. Resolve project platform/startup issues within a separate authorized scope. Phase C should separately add natural armrest-rest/table-reach idles and contact/IK review; no animation work was added in Sprint 3.

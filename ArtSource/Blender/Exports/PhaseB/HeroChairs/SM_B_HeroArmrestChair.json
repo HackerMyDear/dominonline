@@ -1,0 +1,546 @@
+{
+  "name": "SM_B_HeroArmrestChair",
+  "source_reference": "ArtSource/Blender/Working/Furniture/SM_V2_CafeChair_A.blend (read-only)",
+  "blender_version": "5.2.1 LTS",
+  "pivot": "floor_center",
+  "dimensions_m": [
+    0.554,
+    0.43,
+    0.805
+  ],
+  "axis_convention": "Blender rear +Y, front -Y; FBX forward -Y, up Z; units meters",
+  "material_slots": [
+    "M_B_ChairWalnut",
+    "M_B_ChairUpholstery"
+  ],
+  "seat_cushion_top_m": 0.486,
+  "arm_contact_top_m": 0.66,
+  "arm_interior_width_m": 0.426,
+  "arm_cap_front_back_m": [
+    -0.155,
+    0.18
+  ],
+  "static_contact_scope": "Approved idle/play/shuffle and source reference poses; no new resting animation",
+  "uv0": "Per-member longitudinal direction in V, cross-member U; 2 meters per UV unit",
+  "wood_shader_contract": "M_B_HeroWalnut sample coordinates (UV.V*3, UV.U*12)",
+  "end_grain_limitation": "Small member caps project the same walnut; no dedicated end-grain texture",
+  "collisions": "Visual-only derivative; no added gameplay collision",
+  "animation_scope": "No animation assets, rigs, IK or state machines read/write by generator",
+  "lods": [
+    {
+      "lod": 0,
+      "triangles": 2248,
+      "vertices": 1162,
+      "triangles_by_slot": {
+        "M_B_ChairWalnut": 2032,
+        "M_B_ChairUpholstery": 216
+      },
+      "bounds": {
+        "min_m": [
+          -0.277,
+          -0.215,
+          0.0
+        ],
+        "max_m": [
+          0.277,
+          0.215,
+          0.805
+        ]
+      },
+      "pieces": {
+        "SeatFrame": {
+          "min_m": [
+            -0.22,
+            -0.215,
+            0.4225
+          ],
+          "max_m": [
+            0.22,
+            0.215,
+            0.4675
+          ]
+        },
+        "SeatCushion": {
+          "min_m": [
+            -0.1925,
+            -0.185,
+            0.468
+          ],
+          "max_m": [
+            0.1925,
+            0.175,
+            0.486
+          ]
+        },
+        "Leg_-0.19_-0.18": {
+          "min_m": [
+            -0.2115,
+            -0.2015,
+            0.0
+          ],
+          "max_m": [
+            -0.168599,
+            -0.158599,
+            0.426
+          ]
+        },
+        "Leg_-0.19_0.18": {
+          "min_m": [
+            -0.2115,
+            0.158599,
+            0.0
+          ],
+          "max_m": [
+            -0.168599,
+            0.2015,
+            0.426
+          ]
+        },
+        "Leg_0.19_-0.18": {
+          "min_m": [
+            0.168599,
+            -0.2015,
+            0.0
+          ],
+          "max_m": [
+            0.2115,
+            -0.158599,
+            0.426
+          ]
+        },
+        "Leg_0.19_0.18": {
+          "min_m": [
+            0.168599,
+            0.158599,
+            0.0
+          ],
+          "max_m": [
+            0.2115,
+            0.2015,
+            0.426
+          ]
+        },
+        "BackPost_-0.198": {
+          "min_m": [
+            -0.22,
+            0.161,
+            0.445
+          ],
+          "max_m": [
+            -0.176,
+            0.199,
+            0.795
+          ]
+        },
+        "BackPost_0.198": {
+          "min_m": [
+            0.176,
+            0.161,
+            0.445
+          ],
+          "max_m": [
+            0.22,
+            0.199,
+            0.795
+          ]
+        },
+        "BackCrest": {
+          "min_m": [
+            -0.212,
+            0.161,
+            0.735
+          ],
+          "max_m": [
+            0.212,
+            0.199,
+            0.805
+          ]
+        },
+        "BackLowerRail": {
+          "min_m": [
+            -0.186,
+            0.163,
+            0.528
+          ],
+          "max_m": [
+            0.186,
+            0.199,
+            0.56
+          ]
+        },
+        "BackUpholstery": {
+          "min_m": [
+            -0.1725,
+            0.165,
+            0.545
+          ],
+          "max_m": [
+            0.1725,
+            0.195,
+            0.74
+          ]
+        },
+        "FrontStretcher": {
+          "min_m": [
+            -0.175,
+            -0.1925,
+            0.207
+          ],
+          "max_m": [
+            0.175,
+            -0.1675,
+            0.233
+          ]
+        },
+        "RearStretcher": {
+          "min_m": [
+            -0.175,
+            0.1675,
+            0.207
+          ],
+          "max_m": [
+            0.175,
+            0.1925,
+            0.233
+          ]
+        },
+        "SideStretcher_-0.19": {
+          "min_m": [
+            -0.202,
+            -0.1675,
+            0.217
+          ],
+          "max_m": [
+            -0.178,
+            0.1675,
+            0.243
+          ]
+        },
+        "SideStretcher_0.19": {
+          "min_m": [
+            0.178,
+            -0.1675,
+            0.217
+          ],
+          "max_m": [
+            0.202,
+            0.1675,
+            0.243
+          ]
+        },
+        "ArmCap_-0.245": {
+          "min_m": [
+            -0.277,
+            -0.155,
+            0.626
+          ],
+          "max_m": [
+            -0.213,
+            0.18,
+            0.66
+          ]
+        },
+        "ArmCap_0.245": {
+          "min_m": [
+            0.213,
+            -0.155,
+            0.626
+          ],
+          "max_m": [
+            0.277,
+            0.18,
+            0.66
+          ]
+        },
+        "ArmFrontPost_-0.228": {
+          "min_m": [
+            -0.244,
+            -0.156,
+            0.448
+          ],
+          "max_m": [
+            -0.212,
+            -0.124,
+            0.628
+          ]
+        },
+        "ArmFrontPost_0.228": {
+          "min_m": [
+            0.212,
+            -0.156,
+            0.448
+          ],
+          "max_m": [
+            0.244,
+            -0.124,
+            0.628
+          ]
+        }
+      },
+      "bevel_segments": 2,
+      "uv_channels": [
+        "UV0"
+      ]
+    },
+    {
+      "lod": 1,
+      "triangles": 988,
+      "vertices": 532,
+      "triangles_by_slot": {
+        "M_B_ChairWalnut": 900,
+        "M_B_ChairUpholstery": 88
+      },
+      "bounds": {
+        "min_m": [
+          -0.277,
+          -0.215,
+          0.0
+        ],
+        "max_m": [
+          0.277,
+          0.215,
+          0.805
+        ]
+      },
+      "pieces": {
+        "SeatFrame": {
+          "min_m": [
+            -0.22,
+            -0.215,
+            0.4225
+          ],
+          "max_m": [
+            0.22,
+            0.215,
+            0.4675
+          ]
+        },
+        "SeatCushion": {
+          "min_m": [
+            -0.1925,
+            -0.185,
+            0.468
+          ],
+          "max_m": [
+            0.1925,
+            0.175,
+            0.486
+          ]
+        },
+        "Leg_-0.19_-0.18": {
+          "min_m": [
+            -0.2115,
+            -0.2015,
+            0.0
+          ],
+          "max_m": [
+            -0.168599,
+            -0.158599,
+            0.426
+          ]
+        },
+        "Leg_-0.19_0.18": {
+          "min_m": [
+            -0.2115,
+            0.158599,
+            0.0
+          ],
+          "max_m": [
+            -0.168599,
+            0.2015,
+            0.426
+          ]
+        },
+        "Leg_0.19_-0.18": {
+          "min_m": [
+            0.168599,
+            -0.2015,
+            0.0
+          ],
+          "max_m": [
+            0.2115,
+            -0.158599,
+            0.426
+          ]
+        },
+        "Leg_0.19_0.18": {
+          "min_m": [
+            0.168599,
+            0.158599,
+            0.0
+          ],
+          "max_m": [
+            0.2115,
+            0.2015,
+            0.426
+          ]
+        },
+        "BackPost_-0.198": {
+          "min_m": [
+            -0.22,
+            0.161,
+            0.445
+          ],
+          "max_m": [
+            -0.176,
+            0.199,
+            0.795
+          ]
+        },
+        "BackPost_0.198": {
+          "min_m": [
+            0.176,
+            0.161,
+            0.445
+          ],
+          "max_m": [
+            0.22,
+            0.199,
+            0.795
+          ]
+        },
+        "BackCrest": {
+          "min_m": [
+            -0.212,
+            0.161,
+            0.735
+          ],
+          "max_m": [
+            0.212,
+            0.199,
+            0.805
+          ]
+        },
+        "BackLowerRail": {
+          "min_m": [
+            -0.186,
+            0.163,
+            0.528
+          ],
+          "max_m": [
+            0.186,
+            0.199,
+            0.56
+          ]
+        },
+        "BackUpholstery": {
+          "min_m": [
+            -0.1725,
+            0.165,
+            0.545
+          ],
+          "max_m": [
+            0.1725,
+            0.195,
+            0.74
+          ]
+        },
+        "FrontStretcher": {
+          "min_m": [
+            -0.175,
+            -0.1925,
+            0.207
+          ],
+          "max_m": [
+            0.175,
+            -0.1675,
+            0.233
+          ]
+        },
+        "RearStretcher": {
+          "min_m": [
+            -0.175,
+            0.1675,
+            0.207
+          ],
+          "max_m": [
+            0.175,
+            0.1925,
+            0.233
+          ]
+        },
+        "SideStretcher_-0.19": {
+          "min_m": [
+            -0.202,
+            -0.1675,
+            0.217
+          ],
+          "max_m": [
+            -0.178,
+            0.1675,
+            0.243
+          ]
+        },
+        "SideStretcher_0.19": {
+          "min_m": [
+            0.178,
+            -0.1675,
+            0.217
+          ],
+          "max_m": [
+            0.202,
+            0.1675,
+            0.243
+          ]
+        },
+        "ArmCap_-0.245": {
+          "min_m": [
+            -0.277,
+            -0.155,
+            0.626
+          ],
+          "max_m": [
+            -0.213,
+            0.18,
+            0.66
+          ]
+        },
+        "ArmCap_0.245": {
+          "min_m": [
+            0.213,
+            -0.155,
+            0.626
+          ],
+          "max_m": [
+            0.277,
+            0.18,
+            0.66
+          ]
+        },
+        "ArmFrontPost_-0.228": {
+          "min_m": [
+            -0.244,
+            -0.156,
+            0.448
+          ],
+          "max_m": [
+            -0.212,
+            -0.124,
+            0.628
+          ]
+        },
+        "ArmFrontPost_0.228": {
+          "min_m": [
+            0.212,
+            -0.156,
+            0.448
+          ],
+          "max_m": [
+            0.244,
+            -0.124,
+            0.628
+          ]
+        }
+      },
+      "bevel_segments": 1,
+      "uv_channels": [
+        "UV0"
+      ]
+    }
+  ],
+  "files": {
+    "ArtSource/Blender/Working/PhaseB/HeroChairs/SM_B_HeroArmrestChair.blend": "a842d477be74bd0d9efa048dc3633ded5f5e16f405181b76361c72288de9584a",
+    "ArtSource/Blender/Exports/PhaseB/HeroChairs/SM_B_HeroArmrestChair.fbx": "06f56a1effe7a5c89be7fe03d28c952f4ee84d4f84d833dfe00655cead530ba8",
+    "ArtSource/Blender/Exports/PhaseB/HeroChairs/SM_B_HeroArmrestChair_LOD1.fbx": "926afa188c9d84765124f2a38bd832f5a0d74f4c5cac9cbeaeeaf66b98b60478"
+  }
+}
