@@ -152,6 +152,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Domino|Presentation")
 	void ResetImmersiveLook();
 
+	/** Back key reaching the viewport (no widget focused) is routed to the in-game menu. */
+	void HandleBackKey();
+
 	UFUNCTION(BlueprintCallable, Category = "Domino|Presentation")
 	void SetImmersiveLookYaw(float Yaw);
 

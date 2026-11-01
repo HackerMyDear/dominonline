@@ -191,6 +191,12 @@ private:
 	TObjectPtr<UTextBlock> SoundToggleLabel;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> MasterVolumeLabel;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> SoundExtraControls;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> AmbienceLabel;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> HapticsLabel;
+	/** Settings footer: game version and third-party credits (CC BY attribution lives here). */
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> AboutControls;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> AboutText;
 	UPROPERTY(Transient) TObjectPtr<USizeBox> CafeDesignSize;
 	UPROPERTY(Transient) TObjectPtr<UCanvasPanel> CafeCanvas;
 	UPROPERTY(Transient) TObjectPtr<UWrapBox> CafeActionWrap;
@@ -294,6 +300,8 @@ private:
 	void HandleVolumeDownClicked();
 	UFUNCTION()
 	void HandleVolumeUpClicked();
+	UFUNCTION() void HandleAmbienceClicked();
+	UFUNCTION() void HandleHapticsClicked();
 	UFUNCTION() void HandlePortraitClicked();
 	UFUNCTION() void HandleLandscapeClicked();
 	UFUNCTION() void HandleOrientationStartClicked();

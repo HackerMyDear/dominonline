@@ -1206,3 +1206,8 @@
 {TEXT("on"),TEXT("açıq")},
 {TEXT("Vibration"),TEXT("Vibrasiya")},
 {TEXT("Vibration: %s"),TEXT("Vibrasiya: %s")},
+{TEXT("ABOUT"),TEXT("HAQQINDA")},
+{TEXT("Dominonline version %s"),TEXT("Dominonline versiya %s")},
+{TEXT("Cafe ambience: \"Turkish Cafe Breakfast Ambience\" by TheFieldRecordist (freesound.org/s/789044), CC BY 4.0, modified."),TEXT("Çayxana fonu: TheFieldRecordist, \"Turkish Cafe Breakfast Ambience\" (freesound.org/s/789044), CC BY 4.0, dəyişdirilib.")},
+{TEXT("Wood, panel, parquet, chair and sconce assets: Poly Haven (CC0)."),TEXT("Ağac, panel, parket, kreslo və divar lampası: Poly Haven (CC0).")},
+{TEXT("Fonts: Epilogue and Plus Jakarta Sans, SIL Open Font License 1.1."),TEXT("Şriftlər: Epilogue və Plus Jakarta Sans, SIL Open Font License 1.1.")},

@@ -536,7 +536,7 @@ void UDominoPrototypeHUDWidget::HandleSoundToggleClicked()
 
 FReply UDominoPrototypeHUDWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
-    if (Event.GetKey() == EKeys::Escape && bCafeLayout) { SetSettingsVisible(!bSettingsVisible); return FReply::Handled(); }
+    if ((Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::Android_Back) && HandleBackRequest()) return FReply::Handled();
     return Super::NativeOnPreviewKeyDown(Geometry, Event);
 }
 
@@ -574,6 +574,14 @@ void UDominoPrototypeHUDWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     // Open ends and the 13-point note need a third line that portrait cannot spare.
     if (BoardTextBlock) BoardTextBlock->SetVisibility(bPortraitLayout ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
     RefreshOrientationSettings();
+}
+
+bool UDominoPrototypeHUDWidget::HandleBackRequest()
+{
+    if (!bCafeLayout) return false;
+    UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
+    SetSettingsVisible(!bSettingsVisible);
+    return true;
 }
 
 void UDominoPrototypeHUDWidget::BuildInGameSettings(UCanvasPanel* Canvas)
@@ -633,6 +641,27 @@ void UDominoPrototypeHUDWidget::BuildInGameSettings(UCanvasPanel* Canvas)
     UButton* SettingsSound = Action(TEXT("InGameSound"), TEXT("Sound"));
     SettingsSoundText = Cast<UTextBlock>(SettingsSound->GetContent());
     SettingsSound->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSoundToggleClicked);
+    {
+        // Volume row: the same - / level / + control as the main menu settings.
+        UHorizontalBox* VolumeRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InGameVolumeRow"));
+        Content->AddChildToVerticalBox(VolumeRow)->SetPadding(FMargin(0, 3));
+        auto Step = [&](FName Name, const TCHAR* Caption)
+        {
+            UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name); Button(Control);
+            UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 22);
+            Label->SetColorAndOpacity(FSlateColor::UseForeground()); Label->SetText(FText::FromString(Caption));
+            Label->SetJustification(ETextJustify::Center); Control->SetContent(Label);
+            USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>(); Size->SetWidthOverride(96.f); Size->SetHeightOverride(68.f); Size->SetContent(Control);
+            VolumeRow->AddChildToHorizontalBox(Size);
+            return Control;
+        };
+        Step(TEXT("InGameVolumeDown"), TEXT("-"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsVolumeDownClicked);
+        SettingsVolumeText = WidgetTree->ConstructWidget<UTextBlock>(); Text(SettingsVolumeText, 17);
+        SettingsVolumeText->SetJustification(ETextJustify::Center);
+        UHorizontalBoxSlot* LabelSlot = VolumeRow->AddChildToHorizontalBox(SettingsVolumeText);
+        LabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); LabelSlot->SetVerticalAlignment(VAlign_Center);
+        Step(TEXT("InGameVolumeUp"), TEXT("+"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsVolumeUpClicked);
+    }
     UButton* SettingsAmbience = Action(TEXT("InGameAmbience"), TEXT("Cafe ambience"));
     SettingsAmbienceText = Cast<UTextBlock>(SettingsAmbience->GetContent());
     SettingsAmbience->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsAmbienceClicked);
@@ -677,12 +706,10 @@ void UDominoPrototypeHUDWidget::RefreshOrientationSettings()
     if (SettingsOrientationLabel) SettingsOrientationLabel->SetText(DominoText::Text(TEXT("The timer keeps running while this menu is open.")));
 #endif
     if (SettingsSoundText) SettingsSoundText->SetText(DominoText::Text(UDominoPresentationAudio::IsSoundEnabled(this) ? TEXT("Sound on") : TEXT("Sound off")));
-    if (SettingsAmbienceText)
-    {
-        const float Ambience = UDominoPresentationAudio::GetAmbienceVolume(this);
-        SettingsAmbienceText->SetText(DominoText::Text(DominoText::Format(TEXT("Cafe ambience: %s"),
-            *DominoText::String(Ambience <= 0.f ? TEXT("off") : Ambience < .18f ? TEXT("quiet") : TEXT("lively")))));
-    }
+    if (SettingsAmbienceText) SettingsAmbienceText->SetText(DominoText::Text(DominoText::Format(TEXT("Cafe ambience: %s"),
+        *DominoText::String(UDominoPresentationAudio::AmbienceLevelName(UDominoPresentationAudio::GetAmbienceVolume(this))))));
+    if (SettingsVolumeText) SettingsVolumeText->SetText(DominoText::Text(DominoText::Format(TEXT("Volume  %d%%"),
+        FMath::RoundToInt(UDominoPresentationAudio::GetMasterVolume(this) * 100.f))));
     if (SettingsHapticsText) SettingsHapticsText->SetText(DominoText::Text(DominoText::Format(TEXT("Vibration: %s"),
         *DominoText::String(UDominoPresentationAudio::IsHapticsEnabled(this) ? TEXT("on") : TEXT("off")))));
     if (auto* AzBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageAz")))) DominoPresentationStyle::Button(AzBtn, SettingsLanguage == TEXT("az"));
@@ -740,9 +767,19 @@ void UDominoPrototypeHUDWidget::HandleSettingsFitTableClicked()
 }
 void UDominoPrototypeHUDWidget::HandleSettingsAmbienceClicked()
 {
-    // Off, quiet, lively, then off again; quiet is the default mix level.
-    const float Current = UDominoPresentationAudio::GetAmbienceVolume(this);
-    UDominoPresentationAudio::SetAmbienceVolume(this, Current <= 0.f ? .12f : Current < .18f ? .24f : 0.f);
+    UDominoPresentationAudio::CycleAmbienceLevel(this);
+    UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
+    RefreshOrientationSettings();
+}
+void UDominoPrototypeHUDWidget::HandleSettingsVolumeDownClicked()
+{
+    UDominoPresentationAudio::SetMasterVolume(this, UDominoPresentationAudio::GetMasterVolume(this) - 0.1f);
+    UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
+    RefreshOrientationSettings();
+}
+void UDominoPrototypeHUDWidget::HandleSettingsVolumeUpClicked()
+{
+    UDominoPresentationAudio::SetMasterVolume(this, UDominoPresentationAudio::GetMasterVolume(this) + 0.1f);
     UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
     RefreshOrientationSettings();
 }

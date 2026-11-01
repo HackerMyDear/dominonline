@@ -151,3 +151,13 @@ Claude UI (HUD, menyular, ayarlar, DominoMobilePresentation, TextCatalog) üzər
 A4: Sprint 2-dəki A0 "bütöv zəncir viewport-da" uyğunlaşdırması yalnız üstdən (Table) görünüşü əhatə edir. Dar portrait oturaq görünüşdə uzun zəncirin sol ucu ekrandan çıxır (Saved/Master10_2/Rendered-20261101T124322Z-120262d7589b4f60ae0c6c24ed6e3173/Screens/Gameplay_540x960_Seated.png); 720x1070 oturaqda problem yoxdur. Əvvəlcə WholeChainSafeViewport testini oturaq portrait (540x960, 540x1070, 720x1070) üçün genişləndir və RED göstər, sonra ViewRig-də oturaq portrait kameranı zəncirin AABB-sinə görə uyğunlaşdır (HUD üst ~230, alt ~200 design px). Landscape oturaq kompozisiyası (A2) dəyişməməlidir.
 Hesabatı VISUAL3D_SPRINT3_REPORT.md-yə yaz: əvvəl/sonra şəkilləri, test logları, "HƏLƏ YOXLANMAYIB".
 ```
+
+### 6.4 P1 statusu (Claude, commit a85a8e0-dan sonra)
+
+| # | Status | Edilən |
+|---|---|---|
+| U6 | Edildi | Oyunda Android "geri" və Escape açıq oyun menyusunu bağlayır, menyu bağlıdırsa onu açır. Oyun menyusunda "Ana menyuya qayıt" var. HUD fokusda olanda `NativeOnPreviewKeyDown` işləyir. Fokus viewport-da olanda `ADominoPlayerController::HandleBackKey` ehtiyat binding-i işləyir. |
+| U5 | Edildi | Hər iki ayarlar ekranı eyni səs seçimlərini verir: səs açıq/bağlı, səviyyə − / +, çayxana fonu (bağlı/sakit/canlı), vibrasiya (yalnız Android) və dil. Oyundaxili menyuda bunlardan əlavə kamera bölməsi var. Fonun keçid məntiqi və adı bir yerdədir: `UDominoPresentationAudio::CycleAmbienceLevel` və `AmbienceLevelName`. |
+| U7 | Edildi | Əsas menyu → Ayarlar → **HAQQINDA** bölməsində versiya və kreditlər var: Freesound CC BY attribution, Poly Haven CC0 və OFL şriftləri. Versiya `GeneralProjectSettings.ProjectVersion`-dan oxunur. Config-də versiya təyin olunmayıb, ona görə engine-in standart dəyəri `1.0.0.0` göstərilir. Buraxılışdan əvvəl real versiya təyin edilməlidir (Config, istifadəçinin qərarı). |
+| U11 | Qismən | Əsas ayarlarda "SƏS", "DİL" başlıqları 15→18, "Səs 80%" yazısı 16→18. |
+| U4 | **Dəyişdirilmədi, telefonda yoxlanmalı** | 854×480 renderdəki kiçik yazı piksel ölçüsüdür, fiziki ölçü deyil. Əvvəl istifadəçi real telefonda HUD ikonlarını "böyük" adlandırmışdı. Ona görə geniş telefonda HUD bilərəkdən 800 hündürlüklü canvas ilə kiçik göstərilir. Bu qərarı dəyişmədim. Telefonda yalnız ən kiçik yazılar yoxlanmalıdır: "Açıq uclar", seat panelləri, "ƏLİNİZDƏ / 7 DAŞ". |

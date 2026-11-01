@@ -349,7 +349,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         if (Name == TEXT("VolumeDown") || Name == TEXT("VolumeUp")) Slot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
         return Control;
     };
-    auto* SoundHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(SoundHeading, 15, LoungeGold);
+    auto* SoundHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(SoundHeading, 18, LoungeGold);
     SoundHeading->SetText(DominoText::Text(TEXT("SƏS")));
     auto* SoundHeadingSlot=SoundControls->AddChildToHorizontalBox(SoundHeading);
     SoundHeadingSlot->SetVerticalAlignment(VAlign_Center); SoundHeadingSlot->SetPadding(FMargin(0,0,10,0));
@@ -357,11 +357,30 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     SoundToggleLabel = Cast<UTextBlock>(Sound->GetContent());
     Sound->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleSoundToggleClicked);
     UButton* Down = SoundButton(TEXT("VolumeDown"), TEXT("-")); Down->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleVolumeDownClicked);
-    MasterVolumeLabel = WidgetTree->ConstructWidget<UTextBlock>(); Text(MasterVolumeLabel, 16, LoungeIvory);
+    MasterVolumeLabel = WidgetTree->ConstructWidget<UTextBlock>(); Text(MasterVolumeLabel, 18, LoungeIvory);
     MasterVolumeLabel->SetJustification(ETextJustify::Center);
     SoundControls->AddChildToHorizontalBox(MasterVolumeLabel)->SetVerticalAlignment(VAlign_Center);
     UButton* Up = SoundButton(TEXT("VolumeUp"), TEXT("+")); Up->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleVolumeUpClicked);
     SoundControls->SetVisibility(ESlateVisibility::Collapsed);
+    // Ambience and vibration mirror the in-game menu so both settings screens offer the same choices.
+    SoundExtraControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SoundExtraControls"));
+    ScrollContent->AddChildToVerticalBox(SoundExtraControls)->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));
+    auto ExtraButton = [&](FName Name, TObjectPtr<UTextBlock>& Label)
+    {
+        UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name); LoungeButton(Control);
+        Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 22, LoungeIvory);
+        Label->SetJustification(ETextJustify::Center); Control->SetContent(Label);
+        USizeBox* TouchSize = WidgetTree->ConstructWidget<USizeBox>(); TouchSize->SetMinDesiredHeight(96.f); TouchSize->SetContent(Control);
+        SoundExtraControls->AddChildToVerticalBox(TouchSize)->SetPadding(FMargin(3.f, 4.f));
+        return Control;
+    };
+    ExtraButton(TEXT("AmbienceToggle"), AmbienceLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleAmbienceClicked);
+    UButton* Haptics = ExtraButton(TEXT("HapticsToggle"), HapticsLabel);
+    Haptics->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleHapticsClicked);
+#if !PLATFORM_ANDROID
+    Haptics->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
+#endif
+    SoundExtraControls->SetVisibility(ESlateVisibility::Collapsed);
 
     // Language choices share the existing settings controls and their visibility.
 
@@ -386,7 +405,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
 #endif
     PortraitChoice->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePortraitClicked);
     LandscapeChoice->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleLandscapeClicked);
-    auto* LanguageHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(LanguageHeading, 15, LoungeGold);
+    auto* LanguageHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(LanguageHeading, 18, LoungeGold);
     LanguageHeading->SetText(DominoText::Text(TEXT("DİL"))); OrientationControls->AddChildToVerticalBox(LanguageHeading)->SetPadding(FMargin(0,10,0,6));
     OrientationButton(TEXT("LanguageAz"),TEXT("Azərbaycanca"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleLanguageAz);
     OrientationButton(TEXT("LanguageEn"),TEXT("English"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleLanguageEn);
@@ -396,6 +415,15 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     OrientationStart->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
     OrientationStart->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleOrientationStartClicked);
     OrientationControls->SetVisibility(ESlateVisibility::Collapsed);
+
+    AboutControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("AboutControls"));
+    ScrollContent->AddChildToVerticalBox(AboutControls)->SetPadding(FMargin(0.f, 14.f, 0.f, 6.f));
+    auto* AboutHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(AboutHeading, 18, LoungeGold);
+    AboutHeading->SetText(DominoText::Text(TEXT("ABOUT"))); AboutControls->AddChildToVerticalBox(AboutHeading)->SetPadding(FMargin(0, 0, 0, 6));
+    AboutText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("AboutCredits")); Text(AboutText, 15, LoungeIvory);
+    AboutText->SetAutoWrapText(true);
+    AboutControls->AddChildToVerticalBox(AboutText);
+    AboutControls->SetVisibility(ESlateVisibility::Collapsed);
 
     UButton* Back = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("MenuModalBack")); LoungeButton(Back, false, true);
     PanelBackButton = Back;

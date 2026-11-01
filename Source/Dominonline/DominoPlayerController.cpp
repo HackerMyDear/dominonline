@@ -78,6 +78,8 @@ void ADominoPlayerController::SetupInputComponent()
 	if (InputComponent)
 	{
 		InputComponent->BindKey(EKeys::V, IE_Pressed, this, &ADominoPlayerController::ToggleViewMode);
+		InputComponent->BindKey(EKeys::Android_Back, IE_Pressed, this, &ADominoPlayerController::HandleBackKey);
+		InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ADominoPlayerController::HandleBackKey);
 		InputComponent->BindKey(EKeys::R, IE_Pressed, this, &ADominoPlayerController::ResetImmersiveLook);
 		InputComponent->BindKey(EKeys::MiddleMouseButton, IE_Pressed, this, &ADominoPlayerController::ResetImmersiveLook);
 		InputComponent->BindKey(EKeys::A, IE_Pressed, this, &ADominoPlayerController::LookLeft);
@@ -577,6 +579,11 @@ void ADominoPlayerController::CaptureGyroscopeNeutral()
 	bGyroscopeNeedsNeutral = true;
 	CurrentGyroscopeYaw = 0.f;
 	ApplyCombinedCameraOrbit();
+}
+
+void ADominoPlayerController::HandleBackKey()
+{
+	if (UDominoPrototypeHUDWidget* HUD = GetPrototypeHUDWidget()) HUD->HandleBackRequest();
 }
 
 void ADominoPlayerController::HandleApplicationEnteredForeground()

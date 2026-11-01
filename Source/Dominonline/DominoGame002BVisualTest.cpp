@@ -79,7 +79,7 @@ class FReview final : public IAutomationLatentCommand
     TWeakObjectPtr<UDominonlineQAControlCenter> QA;
     TSharedRef<FStore> Store = MakeShared<FStore>();
     TSharedRef<FTransport> Http = MakeShared<FTransport>();
-    double Deadline = FPlatformTime::Seconds()+240, Next = 0;
+    double Deadline = FPlatformTime::Seconds()+300, Next = 0;
     int32 Stage=0, Step=0, AfterScrollStage=0;
     FString Output, LastScreenshot, Manifest;
     FDominonlinePlayerProfile Profile;
@@ -251,14 +251,19 @@ public:
             FScreenshotRequest::RequestScreenshot(LastScreenshot,true,false);
             Manifest+=FString::Printf(TEXT("- %dx%d: %s — `%s`\n"),W,H,Names[Screen],*LastScreenshot);
             ++Step; AfterScrollStage=Stage==2?1:4;
-            Stage=(Screen==1 || Screen==5 || Screen==6)?12:AfterScrollStage;
+            // Main settings scrolls too, so the About / credits footer is captured.
+            Stage=(Screen==1 || Screen==2 || Screen==5 || Screen==6)?12:AfterScrollStage;
             Next=Now+.7;return false;
         }
         if(Stage==12)
         {
-            UScrollBox* Scroll=Screen==1?AccountUI->GetUtilityScrollForTest():Screen==6
+            UScrollBox* Scroll=Screen==1?AccountUI->GetUtilityScrollForTest():Screen==2
+                ?Cast<UScrollBox>(Menu->GetWidgetFromName(TEXT("MainMenuPanelScroll"))):Screen==6
                 ?Cast<UScrollBox>(HandEnd->GetWidgetFromName(TEXT("HandEndScroll")))
                 :Cast<UScrollBox>(Controller->GetPrototypeHUDWidget()->GetWidgetFromName(TEXT("SettingsScroll")));
+            if(Screen==2)
+                if(const auto* About=Cast<UTextBlock>(Menu->GetWidgetFromName(TEXT("AboutCredits"))))
+                    Test->TestTrue(TEXT("Settings footer credits the CC BY cafe ambience"),About->GetText().ToString().Contains(TEXT("TheFieldRecordist")));
             if(Scroll)Scroll->ScrollToEnd(); Stage=13;Next=Now+1.;return false;
         }
         if(Stage==13)

@@ -90,6 +90,8 @@ public:
 	bool RequestToggleView();
 	void SetSettingsVisible(bool bVisible);
 	bool IsSettingsVisible() const { return bSettingsVisible; }
+	/** Android back or Escape: closes the in-game menu when open, otherwise opens it. */
+	bool HandleBackRequest();
 	bool IsCameraOrbitStartAllowed(const FVector2D& ScreenPosition, FIntPoint Viewport) const;
 	int32 GetPresentationSlotForHandIndex(int32 HandIndex) const;
 	bool ReorderHandLocally(int32 HandIndex, int32 TargetHandIndex, bool bAfterTarget = false);
@@ -273,6 +275,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsSoundText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsAmbienceText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsHapticsText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsVolumeText;
 	FIntPoint LastLayoutViewport = FIntPoint::ZeroValue;
 	float StateRefreshAccumulator = 0.f;
 	/** Seat whose panel pulses because it is on turn. */
@@ -434,6 +437,8 @@ private:
 	void HandleSoundToggleClicked();
 	UFUNCTION() void HandleSettingsAmbienceClicked();
 	UFUNCTION() void HandleSettingsHapticsClicked();
+	UFUNCTION() void HandleSettingsVolumeDownClicked();
+	UFUNCTION() void HandleSettingsVolumeUpClicked();
 	UFUNCTION() void HandleSettingsPortraitClicked();
 	UFUNCTION() void HandleSettingsLandscapeClicked();
 	UFUNCTION() void HandleSettingsGyroscopeClicked();

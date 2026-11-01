@@ -121,6 +121,10 @@ public:
     static bool HasAmbienceAsset(const UObject* WorldContextObject);
     UFUNCTION(BlueprintPure, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
     static bool IsAmbiencePlaying(const UObject* WorldContextObject);
+    /** Off, quiet (default 0.12), lively (0.24), then off again. */
+    static void CycleAmbienceLevel(const UObject* WorldContextObject);
+    /** Catalog key for the menu label: "off", "quiet" or "lively". */
+    static const TCHAR* AmbienceLevelName(float Volume);
 
     /** Vibrates the phone briefly. Respects the haptics preference; harmless where no vibrator exists. */
     UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))

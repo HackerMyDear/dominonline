@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoMainMenuWidget.h"
+#include "Misc/ConfigCacheIni.h"
 #include "DominoTransportSubsystem.h"
 #include "DominoTransportProtocol.h"
 #include "DominoText.h"
@@ -643,6 +644,8 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 	if (bCafeLayout && CafeActionsBorder) CafeActionsBorder->SetVisibility(ESlateVisibility::Collapsed);
 	if (bCafeLayout && CafePrimaryBorder) CafePrimaryBorder->SetVisibility(ESlateVisibility::Collapsed);
 	if (SoundControls) SoundControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (SoundExtraControls) SoundExtraControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (AboutControls) AboutControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (PlayModeControls) PlayModeControls->SetVisibility(Title == TEXT("PLAY MODES") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (ComputerLevelControls) ComputerLevelControls->SetVisibility(Title == TEXT("COMPUTER LEVELS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (OrientationControls) OrientationControls->SetVisibility(Title == TEXT("ORIENTATION") || Title == TEXT("SETTINGS")
@@ -1126,6 +1129,33 @@ void UDominoMainMenuWidget::RefreshAudioControls()
 	if (!bCafeLayout) return;
 	if (SoundToggleLabel) SoundToggleLabel->SetText(DominoText::Text(UDominoPresentationAudio::IsSoundEnabled(this) ? TEXT("Sound on") : TEXT("Sound off")));
 	if (MasterVolumeLabel) MasterVolumeLabel->SetText(DominoText::Text(DominoText::Format(TEXT("Volume  %d%%"), FMath::RoundToInt(UDominoPresentationAudio::GetMasterVolume(this) * 100.f))));
+	if (AmbienceLabel) AmbienceLabel->SetText(DominoText::Text(DominoText::Format(TEXT("Cafe ambience: %s"),
+		*DominoText::String(UDominoPresentationAudio::AmbienceLevelName(UDominoPresentationAudio::GetAmbienceVolume(this))))));
+	if (HapticsLabel) HapticsLabel->SetText(DominoText::Text(DominoText::Format(TEXT("Vibration: %s"),
+		*DominoText::String(UDominoPresentationAudio::IsHapticsEnabled(this) ? TEXT("on") : TEXT("off")))));
+	if (AboutText)
+	{
+		// Unset in config means the engine default, so the label never shows an empty version.
+		FString Version;
+		if (!GConfig || !GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Version, GGameIni) || Version.IsEmpty())
+			Version = TEXT("1.0.0.0");
+		AboutText->SetText(DominoText::Text(DominoText::Format(TEXT("Dominonline version %s"), *Version) + TEXT("\n\n")
+			+ DominoText::String(TEXT("Cafe ambience: \"Turkish Cafe Breakfast Ambience\" by TheFieldRecordist (freesound.org/s/789044), CC BY 4.0, modified.")) + TEXT("\n")
+			+ DominoText::String(TEXT("Wood, panel, parquet, chair and sconce assets: Poly Haven (CC0).")) + TEXT("\n")
+			+ DominoText::String(TEXT("Fonts: Epilogue and Plus Jakarta Sans, SIL Open Font License 1.1."))));
+	}
+}
+
+void UDominoMainMenuWidget::HandleAmbienceClicked()
+{
+	UDominoPresentationAudio::CycleAmbienceLevel(this);
+	PlayClick(); RefreshAudioControls();
+}
+
+void UDominoMainMenuWidget::HandleHapticsClicked()
+{
+	UDominoPresentationAudio::SetHapticsEnabled(this, !UDominoPresentationAudio::IsHapticsEnabled(this));
+	PlayClick(); RefreshAudioControls();
 }
 
 void UDominoMainMenuWidget::HandleSoundToggleClicked()

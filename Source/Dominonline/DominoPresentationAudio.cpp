@@ -278,6 +278,17 @@ bool UDominoPresentationAudio::HasAmbienceAsset(const UObject* Context)
     return Audio && IsValid(Audio->AmbienceAsset);
 }
 
+void UDominoPresentationAudio::CycleAmbienceLevel(const UObject* Context)
+{
+    const float Current = GetAmbienceVolume(Context);
+    SetAmbienceVolume(Context, Current <= 0.f ? .12f : Current < .18f ? .24f : 0.f);
+}
+
+const TCHAR* UDominoPresentationAudio::AmbienceLevelName(float Volume)
+{
+    return Volume <= 0.f ? TEXT("off") : Volume < .18f ? TEXT("quiet") : TEXT("lively");
+}
+
 bool UDominoPresentationAudio::IsAmbiencePlaying(const UObject* Context)
 {
     const UDominoPresentationAudioState* Audio = State(Context);
