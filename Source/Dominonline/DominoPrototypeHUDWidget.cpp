@@ -294,6 +294,27 @@ void UDominoPrototypeHUDWidget::NativeTick(
 		ScorePanelTextBlock->SetRenderTransformPivot(FVector2D(.5f, .5f));
 		ScorePanelTextBlock->SetRenderScale(FVector2D(1.f + .18f * FMath::Sin(Pop * PI)));
 	}
+	const double Now = FPlatformTime::Seconds();
+	auto PopWidget = [Now](UWidget* Target, double Start, float Length, float Amount)
+	{
+		if (!Target) return;
+		const float Alpha = FMath::Clamp(static_cast<float>(Now - Start) / Length, 0.f, 1.f);
+		Target->SetRenderTransformPivot(FVector2D(.5f, .5f));
+		Target->SetRenderScale(FVector2D(1.f + Amount * FMath::Sin(Alpha * PI)));
+	};
+	PopWidget(TurnIndicatorTextBlock, TurnPopStart, .5f, .22f);
+	PopWidget(TimerTextBlock, TimerPopStart, .25f, .12f);
+	if (ShakeHandIndex != INDEX_NONE && HandButtonBox)
+	{
+		const float Elapsed = static_cast<float>(Now - ShakeStart);
+		const int32 ShakeSlot = HandPresentationOrder.Find(ShakeHandIndex);
+		if (UWidget* Tile = ShakeSlot != INDEX_NONE ? HandButtonBox->GetChildAt(ShakeSlot) : nullptr)
+		{
+			const float Offset = Elapsed < .32f ? 7.f * (1.f - Elapsed / .32f) * FMath::Sin(Elapsed * 55.f) : 0.f;
+			Tile->SetRenderTranslation(FVector2D(Offset, Tile->GetRenderTransform().Translation.Y));
+		}
+		if (Elapsed >= .32f) ShakeHandIndex = INDEX_NONE;
+	}
 	StateRefreshAccumulator += FMath::Max(0.f, InDeltaTime);
 	if (StateRefreshAccumulator >= 0.1f)
 	{
@@ -1369,6 +1390,14 @@ bool UDominoPrototypeHUDWidget::TrySelectHandIndex(int32 HandIndex)
 		return false;
 	}
 
+	if (bCafeLayout && bLocalPlayerTurn && !bPassRequired && SelectedHandIndex != HandIndex && !IsHandTilePlayable(HandIndex))
+	{
+		// A dimmed tile cannot join either end: shake it and say why instead of selecting it.
+		ShakeHandIndex = HandIndex;
+		ShakeStart = FPlatformTime::Seconds();
+		SetFeedbackText(TEXT("This tile does not match either end"));
+		return false;
+	}
 	SelectedHandIndex = bCafeLayout && SelectedHandIndex == HandIndex ? INDEX_NONE : HandIndex;
 	if (bCafeLayout) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::TileSelect);
 	// Recompute legal directions for the newly selected tile.
@@ -1479,7 +1508,11 @@ void UDominoPrototypeHUDWidget::SetFeedbackText(
 		: DominoText::String(Message);
 	bFeedbackWasSuccessful = bSuccess;
 	FeedbackUntil = GetWorld() ? GetWorld()->GetTimeSeconds() + 2.5f : 0.f;
-	if (bCafeLayout && !bSuccess && !Message.IsEmpty()) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::InvalidAction);
+	if (bCafeLayout && !bSuccess && !Message.IsEmpty())
+	{
+		UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::InvalidAction);
+		UDominoPresentationAudio::PlayHaptic(this, EDominoHaptic::Invalid);
+	}
 	if (FeedbackTextBlock)
 	{
 		FeedbackTextBlock->SetText(DominoText::Text(FeedbackText));

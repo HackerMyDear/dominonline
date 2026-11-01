@@ -33,3 +33,22 @@ remain in `ArtSource/ThirdParty/PolyHaven/dark_wood` for provenance; no final
 - Sources, original variable fonts, static runtime instances and licenses: `ArtSource/Fonts/Stitch/`.
 - Inline Unreal FontFace assets: `Content/UI/V2/Fonts/Stitch/`.
 - The Stitch home background, carpet edge and menu symbols are resolution-independent project-native vector artwork; the existing Dominonline logo is reused.
+
+## Cafe ambience — Freesound (CC BY 4.0, attribution required)
+
+| Asset | Creator | Source | License | Used as |
+| --- | --- | --- | --- | --- |
+| AMBRest_Turkish Cafe Breakfast Ambience_R Najmeddine_TheFieldRecordist | TheFieldRecordist | [Freesound #789044](https://freesound.org/people/TheFieldRecordist/sounds/789044/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `/Game/Audio/V2/SW_V2_CafeAmbience` (gameplay ambience loop) |
+
+Downloaded 2026-11-01 to `ArtSource/ThirdParty/Freesound/` (96 kHz 24-bit stereo WAV, 224 s). The 123 MB original is not committed (it is in `.gitignore`); re-download it from the link above. SHA-256: `cbbfc23b35d55f3d1455c9a17d1fa71efbf69c5e7f364ad56316319732297da1`.
+`ArtSource/Audio/V2/prepare_cafe_ambience.py` made these changes:
+- folded the stereo source to mono;
+- resampled it to 32 kHz;
+- cut seconds 96–159;
+- crossfaded the cut into a 60 s loop;
+- normalised its level.
+
+The exact window and hashes are recorded in `ArtSource/Audio/V2/turn_ambience_manifest.json`.
+
+**Required attribution text:** "Turkish Cafe Breakfast Ambience" by TheFieldRecordist (freesound.org/s/789044), licensed under CC BY 4.0, modified.
+This line must appear in the shipped game's credits or store description before release. The game has no credits screen yet.

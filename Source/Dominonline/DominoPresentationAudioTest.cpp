@@ -55,7 +55,34 @@ bool FDominoV2AudioAssetsTest::RunTest(const FString& Parameters)
         }
     }
     TestEqual(TEXT("Nine short clips preserve the expected total source PCM budget"), TotalPCMBytes, 85680);
-    AddInfo(FString::Printf(TEXT("V2 authored audio: 9 mono clips; %d bytes original PCM; no ambience loop."), TotalPCMBytes));
+    AddInfo(FString::Printf(TEXT("V2 authored audio: 9 mono clips; %d bytes original PCM."), TotalPCMBytes));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoV2TurnAmbienceAudioTest, "Dominonline.CafeV2.TurnAndAmbienceAudio",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FDominoV2TurnAmbienceAudioTest::RunTest(const FString& Parameters)
+{
+    auto Load = [](const TCHAR* Name) { return LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Audio/V2/%s.%s"), Name, Name)); };
+    for (const TCHAR* Name : { TEXT("SW_V2_YourTurn"), TEXT("SW_V2_TimerTick") })
+    {
+        USoundWave* Wave = Load(Name);
+        if (!TestNotNull(Name, Wave)) continue;
+        TestFalse(FString::Printf(TEXT("%s is a one-shot"), Name), Wave->bLooping);
+        TestEqual(FString::Printf(TEXT("%s is mono"), Name), Wave->NumChannels, 1);
+        TestTrue(FString::Printf(TEXT("%s is brief"), Name), Wave->GetDuration() > .04f && Wave->GetDuration() <= .45f);
+        TestTrue(FString::Printf(TEXT("%s stays inline"), Name), Wave->GetLoadingBehavior() == ESoundWaveLoadingBehavior::ForceInline);
+        TestTrue(FString::Printf(TEXT("%s mixes as an effect"), Name), Wave->SoundClassObject && Wave->SoundClassObject->GetName() == TEXT("SC_V2_Effects"));
+    }
+    USoundWave* Ambience = Load(TEXT("SW_V2_CafeAmbience"));
+    if (TestNotNull(TEXT("Cafe ambience loop exists"), Ambience))
+    {
+        TestTrue(TEXT("Cafe ambience loops"), Ambience->bLooping);
+        TestEqual(TEXT("Cafe ambience is mono"), Ambience->NumChannels, 1);
+        // GetDuration() reports looping waves as indefinite; the stored length is the authored loop.
+        TestTrue(TEXT("Cafe ambience is a long seamless bed"), FMath::IsNearlyEqual(Ambience->Duration, 60.f, .05f));
+        TestTrue(TEXT("Cafe ambience uses the ambience group"), Ambience->SoundClassObject && Ambience->SoundClassObject->GetName() == TEXT("SC_V2_Ambience"));
+    }
     return true;
 }
 #endif

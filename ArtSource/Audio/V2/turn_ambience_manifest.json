@@ -1,0 +1,74 @@
+{
+  "origin": "Turn cues: original procedural synthesis authored for Dominonline. Ambience: see its own origin block.",
+  "generator": "generate_turn_ambience.py",
+  "random_seed": 11012026,
+  "rights": "Original project-owned generated sounds; no third-party audio license required.",
+  "sounds": [
+    {
+      "name": "SW_V2_YourTurn",
+      "source": "SW_V2_YourTurn.wav",
+      "asset": "/Game/Audio/V2/SW_V2_YourTurn",
+      "category": "Effects",
+      "description": "Soft rising two-note glass tone when the move passes to the local player.",
+      "frames": 8160,
+      "duration_seconds": 0.34,
+      "channels": 1,
+      "bits": 16,
+      "sample_rate": 24000,
+      "peak_dbfs": -10.46,
+      "rms_dbfs": -24.95,
+      "pcm_bytes": 16320,
+      "file_bytes": 16364,
+      "sha256": "85d5b2f061cc6f77895c4f486ad5e559fe4ec66b221b9eac362c89f0e0ff819c"
+    },
+    {
+      "name": "SW_V2_TimerTick",
+      "source": "SW_V2_TimerTick.wav",
+      "asset": "/Game/Audio/V2/SW_V2_TimerTick",
+      "category": "Effects",
+      "description": "Quiet wooden tick for each of the last five seconds of the local turn.",
+      "frames": 1680,
+      "duration_seconds": 0.07,
+      "channels": 1,
+      "bits": 16,
+      "sample_rate": 24000,
+      "peak_dbfs": -13.98,
+      "rms_dbfs": -29.21,
+      "pcm_bytes": 3360,
+      "file_bytes": 3404,
+      "sha256": "db2294a8e74177c088e6b00f27db166055b40bc7fa040d70ac679141e33a28a2"
+    },
+    {
+      "name": "SW_V2_CafeAmbience",
+      "source": "SW_V2_CafeAmbience.wav",
+      "asset": "/Game/Audio/V2/SW_V2_CafeAmbience",
+      "category": "Ambience",
+      "looping": true,
+      "description": "Real Turkish cafe breakfast ambience, 60 s mono loop cut from Freesound 789044.",
+      "origin": {
+        "title": "AMBRest_Turkish Cafe Breakfast Ambience_R Najmeddine_TheFieldRecordist",
+        "author": "TheFieldRecordist",
+        "url": "https://freesound.org/people/TheFieldRecordist/sounds/789044/",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
+        "source_window_seconds": [
+          96.0,
+          159.0
+        ],
+        "changes": "Stereo to mono, 96 kHz to 32 kHz, trimmed, crossfaded into a loop, level normalised."
+      },
+      "frames": 1920000,
+      "duration_seconds": 60.0,
+      "channels": 1,
+      "bits": 16,
+      "sample_rate": 32000,
+      "peak_dbfs": -6.63,
+      "rms_dbfs": -25.0,
+      "loop_seam_step": 0.00027,
+      "pcm_bytes": 3840000,
+      "file_bytes": 3840044,
+      "sha256": "048bf2e257e6c0d9ec3cda22d6b48644e04c4addf4b5e9f453951b61890ffbbe"
+    }
+  ],
+  "ambience_source": "prepare_cafe_ambience.py (CC BY 4.0 recording, see THIRD_PARTY_ASSET_CREDITS.md)"
+}

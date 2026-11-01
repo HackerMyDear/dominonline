@@ -271,6 +271,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsGyroscopeSensitivityText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsTouchSensitivityText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsSoundText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsAmbienceText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsHapticsText;
 	FIntPoint LastLayoutViewport = FIntPoint::ZeroValue;
 	float StateRefreshAccumulator = 0.f;
 	/** Seat whose panel pulses because it is on turn. */
@@ -278,6 +280,18 @@ private:
 	/** Last score pair shown, and when it last changed, for the score pop. */
 	FIntPoint LastShownScore = FIntPoint(INDEX_NONE, INDEX_NONE);
 	double ScorePopStart = -10.0;
+	/** Turn arrival and countdown feedback: each fires once per turn or per second. */
+	double TurnPopStart = -10.0;
+	double TimerPopStart = -10.0;
+	bool bTurnSignalled = false;
+	int32 LastTickSecond = INDEX_NONE;
+	int32 LastObservedPlayedCount = INDEX_NONE;
+	bool bLastTurnWasLocal = false;
+	/** Hand tile that shakes after a tap it cannot join the chain with. */
+	int32 ShakeHandIndex = INDEX_NONE;
+	double ShakeStart = -10.0;
+	bool IsHandTilePlayable(int32 HandIndex) const;
+	void UpdateTurnFeedback(float Remaining, bool bPlaying);
 	bool bPortraitLayout = false;
 	bool bSettingsVisible = false;
 	FString SettingsLanguage;
@@ -418,6 +432,8 @@ private:
 	UFUNCTION() void HandleCopyRoomInviteCodeClicked();
 	UFUNCTION()
 	void HandleSoundToggleClicked();
+	UFUNCTION() void HandleSettingsAmbienceClicked();
+	UFUNCTION() void HandleSettingsHapticsClicked();
 	UFUNCTION() void HandleSettingsPortraitClicked();
 	UFUNCTION() void HandleSettingsLandscapeClicked();
 	UFUNCTION() void HandleSettingsGyroscopeClicked();

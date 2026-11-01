@@ -21,7 +21,18 @@ enum class EDominoPresentationCue : uint8
     HandWin,
     HandLoss,
     ShuffleScrape,
-    ShuffleSettle
+    ShuffleSettle,
+    YourTurn,
+    TimerTick
+};
+
+/** Short phone vibrations. Presentation only; never tied to authoritative state changes. */
+UENUM(BlueprintType)
+enum class EDominoHaptic : uint8
+{
+    Tap,
+    Turn,
+    Invalid
 };
 
 /** Local presentation preferences and short sound ownership. No gameplay or replicated state. */
@@ -44,12 +55,15 @@ private:
     UPROPERTY(Config) float UIVolume = 0.32f;
     UPROPERTY(Config) float EffectsVolume = 0.7f;
     UPROPERTY(Config) float AmbienceVolume = 0.12f;
+    UPROPERTY(Config) bool bHapticsEnabled = true;
     UPROPERTY() TMap<FName, TObjectPtr<USoundBase>> LoadedSounds;
     UPROPERTY() TObjectPtr<USoundBase> AmbienceAsset;
     UPROPERTY() TObjectPtr<UAudioComponent> AmbienceComponent;
     TArray<TWeakObjectPtr<UAudioComponent>> ActiveCues;
     TMap<EDominoPresentationCue, double> LastCueTimes;
     TWeakObjectPtr<UWorld> LastCueWorld;
+    double LastHapticTime = -1.0;
+    bool bDefaultAmbienceLoaded = false;
     int32 PlacementVariant = 0;
     bool bInitialized = false;
     float ObservationAccumulator = 0.f;
@@ -65,6 +79,8 @@ private:
     void SavePreferences();
     void StopAll();
     void UpdateActiveMix();
+    /** Keeps the cafe loop running in the V2 gameplay world; travel destroys the old component. */
+    void EnsureAmbience(UWorld* World);
 };
 
 /** V2-only sound hooks. Play confirmed gameplay events, never speculative server requests. */
@@ -98,11 +114,21 @@ public:
     UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
     static void SetAmbienceVolume(const UObject* WorldContextObject, float Volume);
 
-    /** Optional authored/cleared ambience. No asset is fabricated or started by default. Null stops it. */
+    /** Replaces the cafe loop (SW_V2_CafeAmbience by default). Null stops it until another sound is set. */
     UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
     static void SetAmbience(const UObject* WorldContextObject, USoundBase* Sound);
     UFUNCTION(BlueprintPure, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
     static bool HasAmbienceAsset(const UObject* WorldContextObject);
+    UFUNCTION(BlueprintPure, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static bool IsAmbiencePlaying(const UObject* WorldContextObject);
+
+    /** Vibrates the phone briefly. Respects the haptics preference; harmless where no vibrator exists. */
+    UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static void PlayHaptic(const UObject* WorldContextObject, EDominoHaptic Haptic);
+    UFUNCTION(BlueprintPure, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static bool IsHapticsEnabled(const UObject* WorldContextObject);
+    UFUNCTION(BlueprintCallable, Category="Domino|Presentation|Audio", meta=(WorldContext="WorldContextObject"))
+    static void SetHapticsEnabled(const UObject* WorldContextObject, bool bEnabled);
 
 private:
     static UDominoPresentationAudioState* State(const UObject* WorldContextObject);

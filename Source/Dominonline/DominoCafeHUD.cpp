@@ -278,6 +278,7 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
     const bool bBusyPresentation = ActiveShuffle && ActiveShuffle->IsPresenting();
     const bool bHoldingResult = ActiveShuffle && ActiveShuffle->GetStage() == EDominoShuffleStage::ResultHold;
     const bool bPlaying = State.bHandActive && !State.bMatchComplete && !bBusyPresentation;
+    UpdateTurnFeedback(Remaining, bPlaying);
     if (auto* Actions = GetWidgetFromName(TEXT("CafeActions")))
         Actions->SetVisibility(!bBusyPresentation && (bPlaying || State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers)
             ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -418,19 +419,49 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
         for (int32 SlotIndex = 0; SlotIndex < HandButtonBox->GetChildrenCount(); ++SlotIndex)
         {
             const int32 HandIndex = HandPresentationOrder.IsValidIndex(SlotIndex) ? HandPresentationOrder[SlotIndex] : INDEX_NONE;
-            bool bPlayable = true;
-            if (bGuide && DisplayedPrivateHand.IsValidIndex(HandIndex))
-            {
-                const FDominoTile& Tile = DisplayedPrivateHand[HandIndex];
-                bPlayable = State.PlayedTileCount > 0
-                    ? Tile.Left == State.LeftOpenPip || Tile.Right == State.LeftOpenPip || Tile.Left == State.RightOpenPip || Tile.Right == State.RightOpenPip
-                    : State.RequiredStartingDoublePip < 0 || (Tile.Left == State.RequiredStartingDoublePip && Tile.Right == State.RequiredStartingDoublePip);
-            }
+            const bool bPlayable = !bGuide || IsHandTilePlayable(HandIndex);
             if (UWidget* TileWidget = HandButtonBox->GetChildAt(SlotIndex)) TileWidget->SetRenderOpacity(bPlayable ? 1.f : .42f);
         }
     }
     UpdateTablePlacementTargets();
     UpdateSeatSelectionLobby();
+}
+
+bool UDominoPrototypeHUDWidget::IsHandTilePlayable(int32 HandIndex) const
+{
+    if (!DominoGameState || !DisplayedPrivateHand.IsValidIndex(HandIndex)) return true;
+    const FDominoPresentationState& State = *DominoGameState;
+    const FDominoTile& Tile = DisplayedPrivateHand[HandIndex];
+    return State.PlayedTileCount > 0
+        ? Tile.Left == State.LeftOpenPip || Tile.Right == State.LeftOpenPip || Tile.Left == State.RightOpenPip || Tile.Right == State.RightOpenPip
+        : State.RequiredStartingDoublePip < 0 || (Tile.Left == State.RequiredStartingDoublePip && Tile.Right == State.RequiredStartingDoublePip);
+}
+
+void UDominoPrototypeHUDWidget::UpdateTurnFeedback(float Remaining, bool bPlaying)
+{
+    const FDominoPresentationState& State = *DominoGameState;
+    const bool bMyMove = bPlaying && bLocalPlayerTurn && !bPassRequired;
+    // A tile landing while it was our move is our own placement: give it a small tap.
+    if (LastObservedPlayedCount != INDEX_NONE && State.PlayedTileCount > LastObservedPlayedCount && bLastTurnWasLocal)
+        UDominoPresentationAudio::PlayHaptic(this, EDominoHaptic::Tap);
+    LastObservedPlayedCount = State.PlayedTileCount;
+    bLastTurnWasLocal = bMyMove;
+    if (bMyMove && !bTurnSignalled)
+    {
+        UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::YourTurn);
+        UDominoPresentationAudio::PlayHaptic(this, EDominoHaptic::Turn);
+        TurnPopStart = FPlatformTime::Seconds();
+    }
+    bTurnSignalled = bMyMove;
+    // The last five seconds tick once per second so a player looking away hears the clock.
+    const int32 Second = bMyMove && State.CurrentTimerMode != EDominoPublicTimerMode::None && Remaining > 0.f && Remaining < 5.f
+        ? FMath::CeilToInt(Remaining) : INDEX_NONE;
+    if (Second != INDEX_NONE && Second != LastTickSecond)
+    {
+        UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::TimerTick);
+        TimerPopStart = FPlatformTime::Seconds();
+    }
+    LastTickSecond = Second;
 }
 
 void UDominoPrototypeHUDWidget::UpdateTablePlacementTargets()
@@ -602,6 +633,12 @@ void UDominoPrototypeHUDWidget::BuildInGameSettings(UCanvasPanel* Canvas)
     UButton* SettingsSound = Action(TEXT("InGameSound"), TEXT("Sound"));
     SettingsSoundText = Cast<UTextBlock>(SettingsSound->GetContent());
     SettingsSound->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSoundToggleClicked);
+    UButton* SettingsAmbience = Action(TEXT("InGameAmbience"), TEXT("Cafe ambience"));
+    SettingsAmbienceText = Cast<UTextBlock>(SettingsAmbience->GetContent());
+    SettingsAmbience->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsAmbienceClicked);
+    UButton* SettingsHaptics = Action(TEXT("InGameHaptics"), TEXT("Vibration"));
+    SettingsHapticsText = Cast<UTextBlock>(SettingsHaptics->GetContent());
+    SettingsHaptics->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsHapticsClicked);
     Category(TEXT("DİL"));
     Action(TEXT("LanguageAz"), TEXT("Azərbaycanca"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageAz);
     Action(TEXT("LanguageEn"), TEXT("English"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageEn);
@@ -611,7 +648,7 @@ void UDominoPrototypeHUDWidget::BuildInGameSettings(UCanvasPanel* Canvas)
     Resume->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsResumeClicked);
     Action(TEXT("SettingsReturnToMainMenu"), TEXT("ANA MENYUYA QAYIT"), Footer)->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsMainMenuClicked);
 #if !PLATFORM_ANDROID
-    for (UButton* Mobile : {SettingsPortrait.Get(), SettingsLandscape.Get(), SettingsGyroscope.Get(), SettingsGyroscopeSensitivity.Get(), SettingsTouchSensitivity.Get()})
+    for (UButton* Mobile : {SettingsPortrait.Get(), SettingsLandscape.Get(), SettingsGyroscope.Get(), SettingsGyroscopeSensitivity.Get(), SettingsTouchSensitivity.Get(), SettingsHaptics})
         Mobile->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
 #endif
     SettingsShade->SetVisibility(ESlateVisibility::Collapsed); SettingsBorder->SetVisibility(ESlateVisibility::Collapsed);
@@ -640,6 +677,14 @@ void UDominoPrototypeHUDWidget::RefreshOrientationSettings()
     if (SettingsOrientationLabel) SettingsOrientationLabel->SetText(DominoText::Text(TEXT("The timer keeps running while this menu is open.")));
 #endif
     if (SettingsSoundText) SettingsSoundText->SetText(DominoText::Text(UDominoPresentationAudio::IsSoundEnabled(this) ? TEXT("Sound on") : TEXT("Sound off")));
+    if (SettingsAmbienceText)
+    {
+        const float Ambience = UDominoPresentationAudio::GetAmbienceVolume(this);
+        SettingsAmbienceText->SetText(DominoText::Text(DominoText::Format(TEXT("Cafe ambience: %s"),
+            *DominoText::String(Ambience <= 0.f ? TEXT("off") : Ambience < .18f ? TEXT("quiet") : TEXT("lively")))));
+    }
+    if (SettingsHapticsText) SettingsHapticsText->SetText(DominoText::Text(DominoText::Format(TEXT("Vibration: %s"),
+        *DominoText::String(UDominoPresentationAudio::IsHapticsEnabled(this) ? TEXT("on") : TEXT("off")))));
     if (auto* AzBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageAz")))) DominoPresentationStyle::Button(AzBtn, SettingsLanguage == TEXT("az"));
     if (auto* EnBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageEn")))) DominoPresentationStyle::Button(EnBtn, SettingsLanguage != TEXT("az"));
     if (!OwningDominoController) return;
@@ -692,6 +737,20 @@ void UDominoPrototypeHUDWidget::HandleSettingsFitTableClicked()
 {
     if(OwningDominoController) OwningDominoController->FitTableCamera();
     SetSettingsVisible(false);
+}
+void UDominoPrototypeHUDWidget::HandleSettingsAmbienceClicked()
+{
+    // Off, quiet, lively, then off again; quiet is the default mix level.
+    const float Current = UDominoPresentationAudio::GetAmbienceVolume(this);
+    UDominoPresentationAudio::SetAmbienceVolume(this, Current <= 0.f ? .12f : Current < .18f ? .24f : 0.f);
+    UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
+    RefreshOrientationSettings();
+}
+void UDominoPrototypeHUDWidget::HandleSettingsHapticsClicked()
+{
+    UDominoPresentationAudio::SetHapticsEnabled(this, !UDominoPresentationAudio::IsHapticsEnabled(this));
+    UDominoPresentationAudio::PlayHaptic(this, EDominoHaptic::Tap);
+    RefreshOrientationSettings();
 }
 void UDominoPrototypeHUDWidget::HandleSettingsResumeClicked() { SetSettingsVisible(false); }
 void UDominoPrototypeHUDWidget::HandleLanguageAz(){DominoText::SetLanguage(TEXT("az"),GGameUserSettingsIni); RefreshFromReplicatedState(); RefreshOrientationSettings();}

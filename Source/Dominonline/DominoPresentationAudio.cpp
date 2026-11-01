@@ -51,6 +51,8 @@ namespace
         case EDominoPresentationCue::HandLoss: return TEXT("SW_V2_HandLoss");
         case EDominoPresentationCue::ShuffleScrape: return TEXT("SW_V2_ShuffleScrape");
         case EDominoPresentationCue::ShuffleSettle: return TEXT("SW_V2_ShuffleSettle");
+        case EDominoPresentationCue::YourTurn: return TEXT("SW_V2_YourTurn");
+        case EDominoPresentationCue::TimerTick: return TEXT("SW_V2_TimerTick");
         default: return nullptr;
         }
     }
@@ -85,6 +87,7 @@ void UDominoPresentationAudioState::Tick(float DeltaTime)
     UWorld* World = GetWorld();
     if (!World || !World->IsGameWorld() || World->GetNetMode() == NM_DedicatedServer
         || !World->GetMapName().Contains(TEXT("CafeGameplay_V2"))) return;
+    EnsureAmbience(World);
     const APlayerController* Player = World->GetFirstPlayerController();
     if (!Player || !Player->IsLocalController()) return;
     ADominoGameState* Public = World->GetGameState<ADominoGameState>();
@@ -119,6 +122,18 @@ void UDominoPresentationAudioState::Tick(float DeltaTime)
     LastPassSeat = Public->CurrentPlayerIndex; LastPassEndTime = Public->ServerTimerEndTime;
     LastConfirmedPassSerial = Public->ConfirmedPassSerial;
     bLastPassing = bPassing; bLastMatchComplete = Public->bMatchComplete;
+}
+
+void UDominoPresentationAudioState::EnsureAmbience(UWorld* World)
+{
+    if (!bDefaultAmbienceLoaded)
+    {
+        bDefaultAmbienceLoaded = true;
+        AmbienceAsset = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/V2/SW_V2_CafeAmbience.SW_V2_CafeAmbience"));
+    }
+    // Components do not survive travel, so a dead one in a fresh world means start again.
+    if (AmbienceAsset && !IsValid(AmbienceComponent) && CanPlayV2Audio(World) && bSoundEnabled && MasterVolume * AmbienceVolume > 0.f)
+        UDominoPresentationAudio::SetAmbience(World, AmbienceAsset);
 }
 
 void UDominoPresentationAudioState::SavePreferences()
@@ -250,11 +265,48 @@ void UDominoPresentationAudio::SetAmbience(const UObject* Context, USoundBase* S
     Audio->AmbienceComponent = nullptr;
     UWorld* World = AudioWorld(Context);
     if (Sound && CanPlayV2Audio(World) && Audio->bSoundEnabled && Audio->MasterVolume * Audio->AmbienceVolume > 0.f)
+    {
         Audio->AmbienceComponent = UGameplayStatics::SpawnSound2D(World, Sound, Audio->MasterVolume * Audio->AmbienceVolume);
+        UE_LOG(LogTemp, Log, TEXT("V2_AMBIENCE_STARTED Sound=%s Gain=%.3f Playing=%d"), *Sound->GetName(),
+            Audio->MasterVolume * Audio->AmbienceVolume, IsValid(Audio->AmbienceComponent) && Audio->AmbienceComponent->IsPlaying());
+    }
 }
 
 bool UDominoPresentationAudio::HasAmbienceAsset(const UObject* Context)
 {
     const UDominoPresentationAudioState* Audio = State(Context);
     return Audio && IsValid(Audio->AmbienceAsset);
+}
+
+bool UDominoPresentationAudio::IsAmbiencePlaying(const UObject* Context)
+{
+    const UDominoPresentationAudioState* Audio = State(Context);
+    return Audio && IsValid(Audio->AmbienceComponent) && Audio->AmbienceComponent->IsPlaying();
+}
+
+void UDominoPresentationAudio::PlayHaptic(const UObject* Context, EDominoHaptic Haptic)
+{
+    UWorld* World = AudioWorld(Context);
+    UDominoPresentationAudioState* Audio = State(Context);
+    if (!Audio || !Audio->bHapticsEnabled || !World || !World->IsGameWorld() || World->GetNetMode() == NM_DedicatedServer
+        || !World->GetMapName().Contains(TEXT("CafeGameplay_V2"))) return;
+    APlayerController* Player = World->GetFirstPlayerController();
+    if (!Player || !Player->IsLocalController()) return;
+    const double Now = World->GetRealTimeSeconds();
+    if (Now - Audio->LastHapticTime < .06) return;
+    Audio->LastHapticTime = Now;
+    // Android rounds any request above its 0.3 threshold to full strength, so length is the only dial.
+    const float Duration = Haptic == EDominoHaptic::Tap ? .03f : Haptic == EDominoHaptic::Turn ? .07f : .11f;
+    Player->PlayDynamicForceFeedback(1.f, Duration, true, true, true, true);
+}
+
+bool UDominoPresentationAudio::IsHapticsEnabled(const UObject* Context)
+{
+    const UDominoPresentationAudioState* Audio = State(Context);
+    return Audio ? Audio->bHapticsEnabled : true;
+}
+
+void UDominoPresentationAudio::SetHapticsEnabled(const UObject* Context, bool bEnabled)
+{
+    if (UDominoPresentationAudioState* Audio = State(Context)) { Audio->bHapticsEnabled = bEnabled; Audio->SavePreferences(); }
 }

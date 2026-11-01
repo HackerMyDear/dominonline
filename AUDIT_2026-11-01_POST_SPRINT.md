@@ -32,7 +32,7 @@ Prioritet: **P0** — oyunun hissinə ən çox təsir edən, **P1** — keyfiyy�
 | S1 | **Çayxana fon səsi və musiqi** | `SetAmbience()` heç yerdən çağırılmır və ambience səs faylı yoxdur. Yalnız `SC_V2_Ambience` sound class-ı var. Oyunda fon səsi tamamilə yoxdur: nə çayxana uğultusu, nə stəkan-nəlbəki səsi, nə uzaq söhbət, nə musiqi. Ambience səs səviyyəsi üçün API var (`SetAmbienceVolume`), amma ayarlarda onun düyməsi yoxdur. | Claude (audio subsystem + menyu) + səs faylları (lisenziyalı və ya sintez) |
 | S2 | **Növbə siqnalı** | Növbə oyunçuya keçəndə nə səs, nə vibrasiya olur. Taymerin son 5 saniyəsində yalnız mətnin rəngi dəyişir. Telefonda oyunçu növbəsini qaçırır. Lazımdır: "sənin növbəndir" səsi, son 5 saniyədə tıqqıltı, taymer halqası. | Claude |
 | S3 | **Vibrasiya (haptics) yoxdur** | Kodda heç bir force feedback/vibrasiya çağırışı yoxdur. Daş qoyanda, səhv hərəkətdə və növbə gələndə qısa vibrasiya olmalıdır. Ayarlarda söndürmək mümkün olmalıdır. | Claude (+ Android icazəsi Config-də) |
-| S4 | **Səhv hərəkət cue-su istifadə olunmur** | `EDominoPresentationCue::InvalidAction` və `SW_V2_InvalidAction` var, amma heç yerdən çağırılmır. Uyğun olmayan daşa toxunanda səssiz heç nə baş vermir. Daş titrəməli, səs çıxmalı və qısa ipucu görünməlidir. | Claude |
+| S4 | **Uyğun olmayan daşa toxunanda əks-əlaqə yoxdur** | *Düzəliş:* `InvalidAction` cue-su əslində `SetFeedbackText` xətasında çalınır (DominoPrototypeHUDWidget.cpp). Əsl boşluq başqa yerdədir: öz növbəndə solğun (uyğun olmayan) daşa toxunanda daş sadəcə seçilir və yalnız "seçim" səsi çıxır. Daş titrəməli, səs çıxmalı və qısa ipucu görünməlidir. | Claude |
 | A0 | **Portrait-da zəncir ekrandan çıxır (Codex sprintindən reqressiya)** | Daşlar 25% böyüdü, amma portrait üstdən kamera əvvəlki hündürlükdə qaldı. 720×1070 Table çəkilişində uzun zəncirin sol ucundakı daş ekranın kənarında kəsilir və DEV düyməsinin altına düşür. Sprintdən əvvəlki çəkilişdə zəncir sığırdı. Kamera hündürlüyü/FOV zəncirin AABB-sinə görə uyğunlaşmalıdır (portrait və landscape). Bunun üçün test lazımdır: 28 daşlıq zəncir viewport-un içində qalmalıdır. | Codex (ViewRig) |
 | A1 | **Personajların görünüşü** | Ortağın saç geometriyası yoxdur (saç rəngi təyin olunub, amma keçəl görünür). Qaş, saç kölgəsi və dəri detalı (normal map, məsamə) yoxdur. Üz mobil close-up-da manekenə bənzəyir. Material düzəlişi kifayət etmir, model işi lazımdır: saç/papaq kartları, qaş, bığ kartı və 2–3 ifadə morph-u (düşünür, sevinir, narazı). | Codex (Content/Art, ArtSource) |
 
@@ -60,13 +60,30 @@ Prioritet: **P0** — oyunun hissinə ən çox təsir edən, **P1** — keyfiyy�
 ## 4. Növbəti sprint üçün Codex prompt-u (A0 → A2 → A1)
 
 ```
-Dominonline (UE 5.8, C++), D:\Games\Unreal Projects\Dominonline. PARALLEL_VISUAL_SPRINT.md-dəki fayl sərhədləri və ortaq qaydalar eynən qüvvədədir (render build ilə eyni vaxtda işləmir, git reset/clean/stash yoxdur, commit yoxdur).
+Dominonline (UE 5.8, C++), D:\Games\Unreal Projects\Dominonline. PARALLEL_VISUAL_SPRINT.md-dəki fayl sərhədləri və ortaq qaydalar eynən qüvvədədir (render build ilə eyni vaxtda işləmir, git reset/clean/stash yoxdur, commit yoxdur). Baza commit: f228c54.
+Claude paralel olaraq S1–S4 (səs, növbə siqnalı, vibrasiya) üzərində işləyir: DominoPresentationAudio.*, DominoCafeHUD.*, DominoPrototypeHUDWidget.*, DominoCafeMenu.*, DominoPlayerController.*, DominoTextCatalog.inl, Content/Audio və Config/ — bu fayllara toxunma.
 
 1. A0 (reqressiya, ən birinci): 25% böyüdülmüş daşlarla portrait 720x1070 üstdən görünüşdə uzun zəncir ekrandan çıxır və sol uc kəsilir (Saved/Master10_2/Rendered-20261101T082927Z-*/Screens/Gameplay_720x1070_Table.png). Üstdən kamera hündürlüyünü zəncirin bütöv AABB-sinə görə uyğunlaşdır (portrait + landscape), HUD-un tutduğu üst ~160 və alt ~200 design px-i nəzərə al. Əvvəlcə test yaz: sintetik 28 daşlıq zəncir 720x1070, 1280x720 və 2000x920 ölçülərində viewport-un təhlükəsiz sahəsində qalmalıdır.
 2. A2: oturaq görünüşdə zəncir kiçikdir. Kadrın altdakı ~25%-ni oyunçunun öz kreslosu tutur. Kameranı bir az irəli/aşağı əy ki, zəncir kadrın mərkəzində daha böyük görünsün. 16:9 və geniş telefonda test et.
 3. A1: personajlar. Ortağın (Across) saç geometriyası yoxdur. Hər üç rəqibə saç/papaq kartları, qaş, dəri üçün normal/detail map və 2-3 ifadə morph-u (düşünür / sevinir / narazı) əlavə et. ES3.1-də üz close-up-ları (Saved/Visual3D_Sprint/MobileLightingFixed testi) PASS qalmalıdır.
 Hesabatı VISUAL3D_SPRINT2_REPORT.md faylına yaz: əvvəl/sonra şəkilləri, test logları və "HƏLƏ YOXLANMAYIB" bölməsi.
 ```
+
+## 4a. S1–S4 statusu (Claude, 2026-11-01, commit f228c54-dən sonra)
+
+| # | Edilən | Sübut |
+|---|---|---|
+| S1 | `SW_V2_CafeAmbience`: real yazı. Freesound #789044, TheFieldRecordist-in "Turkish Cafe Breakfast Ambience" yazısı, CC BY 4.0. Səs mono, 32 kHz, 60 s-lik loop-dur. 96–159-cu saniyələrdən kəsilib, səviyyəsi -25 dBFS RMS-ə gətirilib. Sintez variant dəniz səsinə bənzədiyi üçün əvəz olundu. Attribution `THIRD_PARTY_ASSET_CREDITS.md`-dədir, buraxılışdan əvvəl oyunda kreditlərdə göstərilməlidir. V2 oyun dünyasında özü başlayır və səviyyə dəyişəndə yenidən başlayır. Menyuda "Çayxana fonu: bağlı / sakit / canlı" seçimi var. | `V2_AMBIENCE_STARTED Sound=SW_V2_CafeAmbience Gain=0.096 Playing=1` (GAME002B run), `TurnAndAmbienceAudio` PASS |
+| S2 | Növbə sənə keçəndə `SW_V2_YourTurn` səsi çalınır, vibrasiya olur və "SƏNİN NÖVBƏN" yazısı böyüyüb-kiçilir. Son 5 saniyədə hər saniyə `SW_V2_TimerTick` səsi çalınır və taymer yazısı böyüyüb-kiçilir. | Build, Regression 55/55, UX 39/39 |
+| S3 | `PlayHaptic` (Tap/Turn/Invalid) `PlayDynamicForceFeedback` vasitəsilə işləyir. Vibrasiya növbə gələndə, öz daşın düşəndə və səhv hərəkətdə olur. Menyuda "Vibrasiya: açıq/bağlı" seçimi var (yalnız Android). `VIBRATE` icazəsini engine özü əlavə edir. | Kod; telefonda **HƏLƏ YOXLANMAYIB** |
+| S4 | Öz növbəndə solğun daşa toxunanda daş seçilmir. Daş titrəyir, "Bu daş heç bir uca uyğun gəlmir" ipucu görünür, InvalidAction səsi çalınır və vibrasiya olur. | Build, UX 39/39 |
+| — | Musiqi əlavə olunmayıb. Lisenziyalı və ya xüsusi yazılmış trek lazımdır, bu istifadəçinin qərarıdır. | — |
+
+Yan düzəliş: commit-dən sonra adaptive unity build `DominonlineQAControlCenter.cpp`-ni başqa blob-a saldı və `Ivory` birmənalı olmadı. `DominoPresentationStyle::Ivory` kimi tam adla yazıldı.
+
+## 4b. Gözləmədə olan plan
+
+- **A3, rəqiblərin daş oynama animasiyası:** telefon videosu ilə mocap. **S5, öz səslərimiz:** istifadəçi yazacaq. Tam plan [MOCAP_AND_CUSTOM_AUDIO_PLAN.md](MOCAP_AND_CUSTOM_AUDIO_PLAN.md) faylındadır. Video və səs faylları gəlməyincə bu işlər başlamır.
 
 ## 5. Yoxlanmayanlar
 
@@ -81,3 +98,56 @@ Düzəlişlərdən sonra (2026-11-01 08:2x–08:5x, testlər ardıcıl işlədi)
 - GAME002B rendered review: PASS, 4 ölçü (2000×920 daxil). `Saved/GAME002B/Rendered_20261101_084027`. 2000×920 MatchEnd-də kölgə artıq ekranın enini tam örtür.
 - Capture 50/50 PASS. `Saved/Master10_2/Rendered-20261101T084424Z-b5cf3ee1b46845989eb9c5e57307e7f1`. Portrait-da yan panellər yuxarıdadır. A0 (zəncirin kəsilməsi) Codex-ə aid olduğu üçün hələ açıqdır.
 - Birləşmiş unit/flow: 27/27 PASS (`Saved/CombinedCheck/unreal.log`). Bu, düzəlişlərdən əvvəlki binary üzərində işlədi. Düzəlişlər yalnız UI fayllarına aiddir.
+
+---
+
+## 6. Codex Sprint 2-nin qəbulu və növbəti mərhələ: UI və detallar (2026-11-01, axşam)
+
+### 6.1 Codex Sprint 2: qəbul olundu
+
+| Yoxlama | Nəticə |
+|---|---|
+| Fayl sərhədləri | Codex yalnız `Domino3DPrototype.*`, `DominoViewRig.cpp`, `DominoCharacterPresentation.cpp`, `DominoVisual3DTest.cpp`, 2 yeni test faylı və öz art/Blender fayllarına yazıb. HUD/audio fayllarımda yalnız mənim dəyişikliklərim var. |
+| Birləşmiş ağac (Claude S1–S4 + Codex Sprint 2) | Build PASS. 29/29 test PASS: Visual3D + Sprint2 5, BoardLayout 13, audio 2, OfflineBot 3, GameFlow, VsComputer və s. |
+| A0 | Portrait 720×1070 üstdən görünüşdə uzun zəncir tam sığır, sol uc kəsilmir. |
+| A2 | Oturaq görünüşdə zəncirin ekran payı 2000×920-də 27→37%. Renderdə təsdiqlənir. |
+| A1 | Ortağın saçı, üç personajda qaş və bığ, 3 ifadə morph-u var. Üzlər yaxından hələ sadə görünür, amma əvvəlkindən yaxşıdır. |
+
+### 6.2 Yeni tapıntılar (əvvəlki auditlərdə yoxlanmayan sahələr)
+
+Mənbə: Codex-in son Capture çəkilişi (`Rendered-20261101T124322Z-…`), GAME002B `Rendered_20261101_124649` və kod.
+
+#### P1
+
+| # | Tapşırıq | Nə gördüm | Sahib |
+|---|---|---|---|
+| U4 | **Kiçik landscape telefonda (854×480) HUD yazıları oxunmur** | HUD 1280×720 dizayndan 0.67 miqyasla kiçilir. 13 px-lik yazılar ~9 px olur: "SOL OYNAYIR", "Qalan vaxt", seat panelləri, "ƏLİNİZDƏ / 7 DAŞ". Hesab ekranının düymələri də çox kiçikdir. Kiçik viewport üçün dizayn ölçüsü azaldılmalıdır (məsələn, hündürlük 600) və ya minimum font qoyulmalıdır. | Claude (`DominoMobilePresentation`, HUD) |
+| U5 | **Ayarlar iki yerdə fərqlidir** | Əsas menyuda: Səs açıq/bağlı, səviyyə − / + ("Səs 80%"), dil. Oyundaxili menyuda: Səs, Çayxana fonu, Vibrasiya, dil, kamera; ümumi səs səviyyəsi yoxdur. Bir ayarlar bloku olmalıdır: səs, səviyyə, fon, vibrasiya, dil. Oyundaxili menyuya əlavə olaraq kamera bölməsi. | Claude |
+| U6 | **Android "geri" düyməsi oyunda heç nə etmir** | Menyu widget-ləri `Android_Back`-i tutur. Oyun HUD-u isə yalnız `Escape`-i tutur (`DominoCafeHUD.cpp:539`). "Geri" açıq pəncərəni (ayarlar, əl sonu) bağlamalı, heç nə açıq deyilsə oyun menyusunu açmalıdır. | Claude |
+| U7 | **Kreditlər ekranı yoxdur** | Çayxana fonu CC BY 4.0-dır, müəllif adı oyunda və ya mağazada göstərilməlidir. Poly Haven və şriftlər (OFL) üçün də yaxşı olar. Ayarlarda "Haqqında / Kreditlər" bölməsi, orada versiya nömrəsi. | Claude |
+| A4 | **540×960 portrait oturaq görünüşdə zəncirin sol ucu ekrandan çıxır** | A0 düzəlişi üstdən görünüşü əhatə edir. Dar portrait oturaq kadrda (`Gameplay_540x960_Seated.png`) uzun zəncir sol kənardan kəsilir. 720×1070-də problem yoxdur. A0 testi oturaq portrait üçün də genişləndirilməlidir. | Codex (ViewRig) |
+
+#### P2
+
+| # | Tapşırıq | Nə gördüm | Sahib |
+|---|---|---|---|
+| U8 | "Keç" düyməsi demək olar ki, həmişə söndürülmüş görünür | Keç yalnız `bPassRequired` olanda aktivdir. Bu halda oyun özü keçir ("Passing automatically"). Növbə sırasında ən görünən yeri boz, işləməyən düymə tutur. Lazım olmayanda gizlədilməli və ya auto-pass geri sayımı ilə birləşdirilməlidir. | Claude |
+| U9 | Oyun növləri (portrait): ikonlar boş, enli çərçivələrin içindədir | `Menu_540x960_PlayModes.png`: hər kartda ikon üçün ayrıca enli kənarlı qutu var, yarımçıq görünür. | Claude |
+| U10 | "GERİ" düymələri ekrandan ekrana fərqli ölçüdədir | Hesab ekranında böyük, Onlayn/Oyun növləri/Ayarlar ekranlarında kiçik. Eyni komponent olmalıdır. | Claude |
+| U11 | Kateqoriya başlıqları ("SƏS", "DİL") və "Səs 80%" yazısı çox kiçikdir | Əsas ayarlarda 854×480-də ~9 px olur. | Claude |
+| U12 | Onlayn otaq siyahısı adi mətn sətirləridir | "Otaq 2 · 4/4 oyunçu · QAYIT" iki sətrə bölünür. Doluluq və status üçün chip, düymə ayrıca olmalıdır. | Claude |
+| U13 | Portrait-da seat panelləri asimmetrikdir | Sol və Sağ yuxarıda, Ortaq isə Sol-un altındadır. Ortaq yuxarıda, ortada (rəqib rəfinin üstündə) daha məntiqli olardı. | Claude |
+
+#### Yoxlanıb, problem yoxdur
+- DEV düyməsi/paneli: plugin yalnız `Development` konfiqurasiyasında yüklənir. Kod `!UE_BUILD_SHIPPING` ilə qorunur, Shipping-də görünmür.
+- Tətbiq arxa plana keçəndə Android oyun dövrünü dayandırır. Oflayn taymer world time ilə işləyir və dayanır. Ön plana qayıdanda toxunma və giroskop sıfırlanır.
+- 854×480 hesab kartındakı boz qutu xəta deyil: render zamanı siçan üstündə qalıb və tooltip açılıb. Telefonda hover yoxdur.
+
+### 6.3 Codex üçün prompt (A4)
+
+```
+Dominonline (UE 5.8, C++). PARALLEL_VISUAL_SPRINT.md fayl sərhədləri və ortaq qaydalar qüvvədədir (render build ilə eyni vaxtda işləmir, git reset/clean/stash yoxdur, commit yoxdur).
+Claude UI (HUD, menyular, ayarlar, DominoMobilePresentation, TextCatalog) üzərində işləyir — o fayllara toxunma.
+A4: Sprint 2-dəki A0 "bütöv zəncir viewport-da" uyğunlaşdırması yalnız üstdən (Table) görünüşü əhatə edir. Dar portrait oturaq görünüşdə uzun zəncirin sol ucu ekrandan çıxır (Saved/Master10_2/Rendered-20261101T124322Z-120262d7589b4f60ae0c6c24ed6e3173/Screens/Gameplay_540x960_Seated.png); 720x1070 oturaqda problem yoxdur. Əvvəlcə WholeChainSafeViewport testini oturaq portrait (540x960, 540x1070, 720x1070) üçün genişləndir və RED göstər, sonra ViewRig-də oturaq portrait kameranı zəncirin AABB-sinə görə uyğunlaşdır (HUD üst ~230, alt ~200 design px). Landscape oturaq kompozisiyası (A2) dəyişməməlidir.
+Hesabatı VISUAL3D_SPRINT3_REPORT.md-yə yaz: əvvəl/sonra şəkilləri, test logları, "HƏLƏ YOXLANMAYIB".
+```

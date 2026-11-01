@@ -228,7 +228,7 @@ void UDominonlineQAControlCenter::Build()
 	Text(ProfileStatus, 14, AntiqueGold);
 	Root->AddChildToVerticalBox(ProfileStatus)->SetPadding(FMargin(2.f, 1.f));
 	MatchStatus = WidgetTree->ConstructWidget<UTextBlock>();
-	Text(MatchStatus, 12, Ivory); MatchStatus->SetAutoWrapText(true);
+	Text(MatchStatus, 12, DominoPresentationStyle::Ivory); MatchStatus->SetAutoWrapText(true);
 	Root->AddChildToVerticalBox(MatchStatus)->SetPadding(FMargin(2.f, 1.f, 2.f, 7.f));
 
 	UOverlay* LayoutOverlay = WidgetTree->ConstructWidget<UOverlay>();
