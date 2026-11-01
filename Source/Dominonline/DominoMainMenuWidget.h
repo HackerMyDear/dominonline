@@ -4,6 +4,8 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/Button.h"
+#include "DominonlineAccountTypes.h"
 #include "DominoMainMenuWidget.generated.h"
 
 class ADominoPlayerController;
@@ -12,6 +14,31 @@ class UTextBlock;
 class UVerticalBox;
 class UHorizontalBox;
 class UButton;
+class UEditableTextBox;
+class USizeBox;
+class UWrapBox;
+class UCanvasPanel;
+class UScrollBox;
+class UDominonlineAccountSubsystem;
+class UDominonlineAccountWidget;
+class UDominonlineFriendRoomSubsystem;
+struct FPlatformRect;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDominoFriendRoomChosen, const FString&, Code);
+
+/** Carries a public room code, or a computer level number, through a native button. */
+UCLASS()
+class DOMINONLINE_API UDominoFriendRoomButton : public UButton
+{
+	GENERATED_BODY()
+public:
+	void InitializeRoom(const FString& InCode);
+	UPROPERTY(Transient)
+	FDominoFriendRoomChosen OnRoomChosen;
+private:
+	FString RoomCode;
+	UFUNCTION() void HandleChosen();
+};
 
 /** Native front-end surface kept separate from the in-match HUD. */
 UCLASS()
@@ -21,16 +48,83 @@ class DOMINONLINE_API UDominoMainMenuWidget : public UUserWidget
 
 public:
 	void InitializeForPlayer(ADominoPlayerController* InController);
+    void SuspendForExternalSheet();
+    void ResumeFromExternalSheet();
 
-	int32 GetPrimaryActionCount() const { return 6; }
+	int32 GetPrimaryActionCount() const { return bCafeLayout ? 8 : 6; }
 	bool IsShowingSubPanel() const { return bShowingSubPanel; }
 	FString GetLastPanelName() const { return LastPanelName; }
+	bool IsAccountModalBlocking() const;
+	bool IsAccountLayerPassThrough() const;
+	FString GetPresentationTransitionStateForQA() const
+	{
+		if (!bCafeLayout) return TEXT("KÖHNƏ MENYU");
+		if (bPanelClosing) return TEXT("PANEL BAĞLANIR");
+		if (bShowingSubPanel && PanelRevealTime < 0.18f) return TEXT("PANEL AÇILIR");
+		if (EntranceTime < 0.24f) return TEXT("GİRİŞ ANİMASİYASI");
+		return TEXT("SABİT");
+	}
+	bool HasPlayModeNavigation() const { return PlayModeControls != nullptr; }
+	bool HasSettingsShortcut() const;
+#if WITH_DEV_AUTOMATION_TESTS
+	bool IsMenuSurfaceVisibleForTest() const;
+	void ShowGameplayOrientationForTest();
+	bool IsOrientationChooserVisibleForTest() const;
+	bool AreGuestOnlineActionsDisabledForTest() const;
+	bool IsOnlineInviteCodeValidForTest(const FString& InviteCode) const;
+	void ShowSettingsForTest() { HandleSettingsClicked(); }
+	void ShowPlayModesForTest() { HandlePlayClicked(); }
+	void ShowComputerLevelsForTest() { ShowComputerLevels(); }
+	bool IsComputerLevelEnabledForTest(int32 Level) const
+	{ return ComputerLevelButtons.IsValidIndex(Level - 1) && ComputerLevelButtons[Level - 1]->GetIsEnabled(); }
+	void ClosePanelForTest() { ReturnToMainPanel(); }
+    void ShowOnlineBrowserForTest();
+	friend struct FDominoMasterFixTestAccessor;
+    friend struct FDominoMaster105GuestAccessor;
+    friend struct FDominoAutonomousPerfectionAccessor;
+#endif
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 
 private:
+    int32 ExternalSheetDepth = 0;
+    ESlateVisibility VisibilityBeforeSheet = ESlateVisibility::Visible;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> OnlineControls;
+	UPROPERTY(Transient) TObjectPtr<UEditableTextBox> OnlineMatchInput;
+	UPROPERTY(Transient) TObjectPtr<UButton> OnlineCreateButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> OnlineJoinButton;
+    UPROPERTY(Transient) TObjectPtr<UButton> OnlineRetryButton;
+    UPROPERTY(Transient) TObjectPtr<UVerticalBox> OnlineRoomList;
+    UPROPERTY(Transient) TArray<TObjectPtr<UDominoFriendRoomButton>> OnlineRoomButtons;
+    FString OnlineRoomSignature;
+    UFUNCTION() void HandleOnlineRefresh();
+    UFUNCTION() void HandleOnlineRetry();
+    UFUNCTION() void HandleOnlineRoomSelected(const FString& Id);
+    void RefreshOnlineRoomControls();
+	UFUNCTION() void HandleOnlineClicked();
+	UFUNCTION() void HandleOnlineCreate();
+	UFUNCTION() void HandleOnlineJoin();
+	UFUNCTION() void HandleLanClicked();
+
+	UPROPERTY(Transient) TObjectPtr<UDominonlineAccountSubsystem> AccountSubsystem;
+	UPROPERTY(Transient) TObjectPtr<UDominonlineAccountWidget> AccountWidget;
+	UPROPERTY(Transient) TObjectPtr<UWidget> MainMenuSurface;
+	UPROPERTY(Transient) TObjectPtr<UButton> ComputerActionButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> OnlineActionButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> LanActionButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> HostActionButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> JoinActionButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> HostModeButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> JoinModeButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> OnlineModeButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> TournamentActionButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> CosmeticsActionButton;
+	UFUNCTION() void HandleAccountState(EDominonlineAuthState NewState);
 	UPROPERTY(Transient)
 	TObjectPtr<ADominoPlayerController> OwningDominoController;
 
@@ -42,40 +136,146 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> PanelBorder;
+	UPROPERTY(Transient)
+	TObjectPtr<UVerticalBox> NetworkControls;
+	UPROPERTY(Transient)
+	TObjectPtr<UEditableTextBox> RoomCodeInput;
+	UPROPERTY(Transient) TObjectPtr<UDominonlineFriendRoomSubsystem> FriendRoomSubsystem;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> HostRoomControls;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> JoinRoomControls;
+	UPROPERTY(Transient) TObjectPtr<UEditableTextBox> RoomNameInput;
+	UPROPERTY(Transient) TObjectPtr<UEditableTextBox> HostRoomPasswordInput;
+	UPROPERTY(Transient) TObjectPtr<UEditableTextBox> JoinRoomPasswordInput;
+	UPROPERTY(Transient) TObjectPtr<UEditableTextBox> RoomSearchInput;
+	UPROPERTY(Transient) TObjectPtr<UEditableTextBox> RoomHostAddressInput;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> HostConnectionControls;
+	UPROPERTY(Transient) TObjectPtr<UScrollBox> RoomList;
+	UPROPERTY(Transient) TObjectPtr<UScrollBox> PanelScroll;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SelectedRoomText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> JoinRoomFeedbackText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> HostPasswordVisibilityText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> JoinPasswordVisibilityText;
+	UPROPERTY(Transient) TObjectPtr<UButton> CreateRoomButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> JoinRoomButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> RefreshRoomsButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> PanelBackButton;
+	UPROPERTY(Transient) TArray<TObjectPtr<UDominoFriendRoomButton>> RoomSelectionButtons;
+	FString RoomListSignature;
+	FString SelectedRoomCode;
+	FString SelectedRoomName;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UVerticalBox> ActionList;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> PlayModeControls;
+    UPROPERTY(Transient) TObjectPtr<UBorder> StitchNavigation;
+    UPROPERTY(Transient) TObjectPtr<UVerticalBox> StitchFriendsControls;
+    UPROPERTY(Transient) TObjectPtr<UWrapBox> StitchModeWrap;
+    UPROPERTY(Transient) TArray<TObjectPtr<USizeBox>> StitchModeSizes;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> LanModeControls;
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> CafeLogoBorder;
+	UPROPERTY(Transient) TObjectPtr<UBorder> CafeModalDimmer;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> CafeWordmark;
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> CafeActionsBorder;
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> CafePrimaryBorder;
+	UPROPERTY(Transient)
+	TObjectPtr<USizeBox> CafePrimaryActionSize;
+	UPROPERTY(Transient) TObjectPtr<UButton> CafePrimaryButton;
+	UPROPERTY(Transient)
+	TObjectPtr<USizeBox> CafeActionLeadSpacer;
 	UPROPERTY(Transient)
 	TObjectPtr<UHorizontalBox> SoundControls;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> SoundToggleLabel;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> MasterVolumeLabel;
+	UPROPERTY(Transient) TObjectPtr<USizeBox> CafeDesignSize;
+	UPROPERTY(Transient) TObjectPtr<UCanvasPanel> CafeCanvas;
+	UPROPERTY(Transient) TObjectPtr<UWrapBox> CafeActionWrap;
+	UPROPERTY(Transient) TArray<TObjectPtr<USizeBox>> CafeActionSizes;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> ComputerLevelControls;
+	UPROPERTY(Transient) TObjectPtr<UWrapBox> ComputerLevelWrap;
+	UPROPERTY(Transient) TArray<TObjectPtr<UDominoFriendRoomButton>> ComputerLevelButtons;
+	UPROPERTY(Transient) TArray<TObjectPtr<USizeBox>> ComputerLevelSizes;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> OrientationControls;
+	UPROPERTY(Transient) TObjectPtr<UButton> PortraitChoice;
+	UPROPERTY(Transient) TObjectPtr<UButton> LandscapeChoice;
+	UPROPERTY(Transient) TObjectPtr<UButton> OrientationStart;
+	FIntPoint LastLayoutViewport = FIntPoint::ZeroValue;
+	FIntPoint KeyboardLayoutViewport = FIntPoint::ZeroValue;
+	FDelegateHandle KeyboardShownHandle, KeyboardHiddenHandle;
+	bool bMenuKeyboardVisible = false;
+	bool bAwaitingKeyboardViewportRestore = false;
+	int32 MenuKeyboardLeft = 0, MenuKeyboardTop = 0, MenuKeyboardRight = 0, MenuKeyboardBottom = 0;
+	bool bPendingGameplayChoice = false;
 	bool bCafeLayout = false;
+	float LastProfileBottom = -1.f;
+	bool bLastAccountModalOpen = false;
+	bool bActionLayoutInitialized = false;
+	bool bActionLayoutPortrait = false;
 	float EntranceTime = 0.f;
+	float PanelRevealTime = 0.f;
+	float PanelExitTime = 0.f;
+	float PrimaryPressScale = 1.f;
+	bool bPanelClosing = false;
 
 	bool bShowingSubPanel = false;
 	FString LastPanelName;
+	FString LastPanelTitleSource;
+	FString LastPanelBodySource;
 
+	void RefreshLocalizedPanelText();
 	void BuildWidgetTree();
 	void BuildCafeWidgetTree();
+	void BuildFriendRoomControls(UVerticalBox* Parent);
+	void RefreshFriendRoomControls();
+	void ClearRoomPasswords();
+	void HandleMenuKeyboardShown(FPlatformRect Rect);
+	void HandleMenuKeyboardHidden();
+	void ScrollFocusedRoomInputIntoView();
 	void ShowPanel(const FString& Title, const FString& Body);
+    bool ShowGuestFeaturePrompt(const FString& FeatureTitle);
+	void SetNetworkPanelMessage(const FString& Message);
+	void SetJoinRoomFeedback(const FString& Message);
+	void ClearJoinRoomFeedback();
+	void ClearJoinRoomSelection();
 	void ReturnToMainPanel();
 	void RefreshAudioControls();
 	void PlayClick();
+	void UpdateResponsiveLayout(FIntPoint Viewport);
+	void ShowGameplayOrientation();
+	void RefreshOrientationControls();
+	void ShowComputerLevels();
+	void RefreshComputerLevels();
+	void StartChosenComputerLevel();
 
 	UFUNCTION()
 	void HandlePlayVsComputerClicked();
+	UFUNCTION() void HandlePlayClicked();
+    UFUNCTION() void HandleFriendsClicked();
+    UFUNCTION() void HandleProfileClicked();
+	UFUNCTION() void HandleTournamentsClicked();
+	UFUNCTION() void HandleCosmeticsClicked();
 
 	UFUNCTION()
 	void HandleHostClicked();
 
 	UFUNCTION()
 	void HandleJoinClicked();
+	UFUNCTION()
+	void HandleRoomConnectClicked();
+	UFUNCTION() void HandleCreateRoomClicked();
+	UFUNCTION() void HandleLanguageAz();
+	UFUNCTION() void HandleLanguageEn();
+	UFUNCTION() void HandleRefreshRoomsClicked();
+	UFUNCTION() void HandleRoomSelected(const FString& Code);
+	UFUNCTION() void HandleRoomCodeChanged(const FText& Text);
+	UFUNCTION() void HandleFriendRoomsChanged();
+	UFUNCTION() void HandleHostPasswordVisibilityClicked();
+	UFUNCTION() void HandleJoinPasswordVisibilityClicked();
+	UFUNCTION() void HandleHostConnectionClicked();
 
 	UFUNCTION()
 	void HandleHowToPlayClicked();
@@ -94,4 +294,13 @@ private:
 	void HandleVolumeDownClicked();
 	UFUNCTION()
 	void HandleVolumeUpClicked();
+	UFUNCTION() void HandlePortraitClicked();
+	UFUNCTION() void HandleLandscapeClicked();
+	UFUNCTION() void HandleOrientationStartClicked();
+	UFUNCTION() void HandleComputerLevelChosen(const FString& Level);
+#if WITH_DEV_AUTOMATION_TESTS
+	friend struct FDominoMobilePresentationTestAccessor;
+	friend struct FDominoFriendRoomVisualTestAccessor;
+	friend struct FDominoPremiumMenuTestAccessor;
+#endif
 };

@@ -1,0 +1,12 @@
+{
+  "source": "ArtSource\\Blender\\Exports\\Characters\\Stage5\\SK_V2_CartoonGameMan_Seated.fbx",
+  "mesh": "SK_V2_Seated_Detailed",
+  "bones": 101,
+  "skin_atlas": [
+    1024,
+    1024
+  ],
+  "skin_uv_channel": 1,
+  "removed_opaque_lash_faces": 520,
+  "triangles": 50279
+}

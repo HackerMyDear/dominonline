@@ -1,0 +1,341 @@
+{
+  "bone_count": 16,
+  "units": "metres",
+  "forward": "-Y in Blender; +Y after UE FBX conversion",
+  "weights": "authored CC deformation weights collapsed by anatomy; normalized, maximum four influences",
+  "leg_animation": "fixed seated pose; no foot sliding",
+  "meshes": [
+    {
+      "name": "SK_FMV_CafePatron_Mature",
+      "triangles": 9039,
+      "vertices": 4967,
+      "slots": [
+        "M_Stage5_Skin",
+        "M_Stage5_Hair",
+        "M_Stage5_Lower",
+        "M_Stage5_Eyes",
+        "M_Stage5_Upper"
+      ],
+      "source": "ArtSource\\Blender\\Working\\Characters\\HeavyVisualPass\\SK_V2_Seated_Mature.blend",
+      "bounds_m": [
+        [
+          -0.30360835790634155,
+          0.3042200207710266
+        ],
+        [
+          -0.6819467544555664,
+          0.16717427968978882
+        ],
+        [
+          0.0007458029431290925,
+          1.1809557676315308
+        ]
+      ],
+      "unweighted_vertices": 0,
+      "maximum_influences_after_cleanup": 4,
+      "reducer_weight_error_before_cleanup": 9.119510650634766e-06
+    },
+    {
+      "name": "SK_FMV_CafePatron_Young",
+      "triangles": 9368,
+      "vertices": 5133,
+      "slots": [
+        "M_Stage5_Skin",
+        "M_Stage5_Hair",
+        "M_Stage5_Eyes",
+        "M_Stage5_Lower",
+        "M_Stage5_Upper"
+      ],
+      "source": "ArtSource\\Blender\\Working\\Characters\\HeavyVisualPass\\SK_V2_Seated_Young.blend",
+      "bounds_m": [
+        [
+          -0.30360835790634155,
+          0.3042200207710266
+        ],
+        [
+          -0.6819467544555664,
+          0.16717427968978882
+        ],
+        [
+          0.0007458029431290925,
+          1.19517982006073
+        ]
+      ],
+      "unweighted_vertices": 0,
+      "maximum_influences_after_cleanup": 4,
+      "reducer_weight_error_before_cleanup": 9.119510650634766e-06
+    },
+    {
+      "name": "SK_FMV_CafePatron_Elder",
+      "triangles": 9489,
+      "vertices": 5265,
+      "slots": [
+        "M_Stage5_Lower",
+        "M_Stage5_Skin",
+        "M_Stage5_Hair",
+        "M_Stage5_Eyes",
+        "M_Stage5_Upper"
+      ],
+      "source": "ArtSource\\Blender\\Working\\Characters\\HeavyVisualPass\\SK_V2_Seated_Elder.blend",
+      "bounds_m": [
+        [
+          -0.30360835790634155,
+          0.3042200207710266
+        ],
+        [
+          -0.6819467544555664,
+          0.16717427968978882
+        ],
+        [
+          0.0007458029431290925,
+          1.1910041570663452
+        ]
+      ],
+      "unweighted_vertices": 0,
+      "maximum_influences_after_cleanup": 4,
+      "reducer_weight_error_before_cleanup": 9.119510650634766e-06
+    }
+  ],
+  "clips": [
+    {
+      "name": "A_FMV_Cafe_Breath",
+      "duration_s": 7.4,
+      "sample_rate": 30,
+      "root_motion": false,
+      "leg_keys": "stationary",
+      "samples": [
+        {
+          "frame": 0,
+          "head_m": [
+            1.468211121391505e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001311302185,
+            -0.37000030279159546,
+            0.8080002069473267
+          ]
+        },
+        {
+          "frame": 111,
+          "head_m": [
+            1.4682063920190558e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001311302185,
+            -0.37000030279159546,
+            0.8080002069473267
+          ]
+        },
+        {
+          "frame": 222,
+          "head_m": [
+            1.468211121391505e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001311302185,
+            -0.37000030279159546,
+            0.8080002069473267
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A_FMV_Cafe_Look",
+      "duration_s": 4.0,
+      "sample_rate": 30,
+      "root_motion": false,
+      "leg_keys": "stationary",
+      "samples": [
+        {
+          "frame": 0,
+          "head_m": [
+            1.468211121391505e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001311302185,
+            -0.37000030279159546,
+            0.8080002069473267
+          ]
+        },
+        {
+          "frame": 60,
+          "head_m": [
+            1.4682091205031611e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001311302185,
+            -0.37000030279159546,
+            0.8080002069473267
+          ]
+        },
+        {
+          "frame": 120,
+          "head_m": [
+            1.468211121391505e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001311302185,
+            -0.37000030279159546,
+            0.8080002069473267
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A_FMV_Cafe_Conversation",
+      "duration_s": 3.6,
+      "sample_rate": 30,
+      "root_motion": false,
+      "leg_keys": "stationary",
+      "samples": [
+        {
+          "frame": 0,
+          "head_m": [
+            1.468211121391505e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001758337021,
+            -0.37000033259391785,
+            0.8080002069473267
+          ]
+        },
+        {
+          "frame": 54,
+          "head_m": [
+            1.4682063920190558e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.23000019788742065,
+            -0.3950003683567047,
+            0.8830001950263977
+          ]
+        },
+        {
+          "frame": 108,
+          "head_m": [
+            1.468211121391505e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001758337021,
+            -0.37000033259391785,
+            0.8080002069473267
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A_FMV_Cafe_TeaReach",
+      "duration_s": 4.8,
+      "sample_rate": 30,
+      "root_motion": false,
+      "leg_keys": "stationary",
+      "samples": [
+        {
+          "frame": 0,
+          "head_m": [
+            1.468211121391505e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001758337021,
+            -0.37000033259391785,
+            0.8080002069473267
+          ]
+        },
+        {
+          "frame": 72,
+          "head_m": [
+            1.4682063920190558e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.14168784022331238,
+            -0.4182177782058716,
+            0.835807740688324
+          ]
+        },
+        {
+          "frame": 144,
+          "head_m": [
+            1.468211121391505e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001758337021,
+            -0.37000033259391785,
+            0.8080002069473267
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A_FMV_Cafe_DominoTouch",
+      "duration_s": 3.8,
+      "sample_rate": 30,
+      "root_motion": false,
+      "leg_keys": "stationary",
+      "samples": [
+        {
+          "frame": 0,
+          "head_m": [
+            1.468211121391505e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001758337021,
+            -0.37000033259391785,
+            0.8080002069473267
+          ]
+        },
+        {
+          "frame": 57,
+          "head_m": [
+            1.4682063920190558e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.10838576406240463,
+            -0.4164115786552429,
+            0.8357545733451843
+          ]
+        },
+        {
+          "frame": 114,
+          "head_m": [
+            1.468211121391505e-05,
+            0.0636761337518692,
+            0.9978059530258179
+          ],
+          "right_wrist_m": [
+            -0.1750001758337021,
+            -0.37000033259391785,
+            0.8080002069473267
+          ]
+        }
+      ]
+    }
+  ]
+}

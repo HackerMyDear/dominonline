@@ -2,14 +2,18 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
+#include "DominoMenuLayerGuard.h"
 #include "DominonlineInventoryWidget.generated.h"
 class UDominonlineInventorySubsystem;
+class UDominonlineAccountSubsystem;
 class UDominonlineGiftSubsystem;
 class UDominonlineInventoryWidget;
 class UEditableTextBox;
 class UHorizontalBox;
 class UTextBlock;
 class UVerticalBox;
+class USizeBox;
+class UBorder;
 UCLASS()
 class DOMINONLINE_API UDominonlineCosmeticActionButton : public UButton
 {
@@ -31,11 +35,17 @@ public:
  void BeginBuy(const FString& Key);
  void BeginGift(const FString& Key);
  void ReadGift(const FString& Id);
+ bool EnsureSessionReady();
+ bool IsPortraitPresentation() const{return bPortraitLayout;}
 protected:
  TSharedRef<SWidget> RebuildWidget() override;
  void NativeConstruct() override;
  void NativeDestruct() override;
+ void NativeTick(const FGeometry& Geometry,float Delta) override;
+ FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
 private:
+ FDominoMenuLayerGuard MenuLayerGuard;
+ UPROPERTY(Transient) TObjectPtr<UDominonlineAccountSubsystem> AccountSession;
  UPROPERTY(Transient) TObjectPtr<UDominonlineInventorySubsystem> Inventory;
  UPROPERTY(Transient) TObjectPtr<UDominonlineGiftSubsystem> Gifts;
  UPROPERTY(Transient) TObjectPtr<UEditableTextBox> UsernameEdit;
@@ -44,8 +54,18 @@ private:
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Status;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Balance;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Preview;
- UPROPERTY(Transient) TObjectPtr<UHorizontalBox> ShopNavigation;
- UPROPERTY(Transient) TObjectPtr<UHorizontalBox> CategoryFilters;
+ UPROPERTY(Transient) TObjectPtr<UVerticalBox> ShopNavigation;
+ UPROPERTY(Transient) TArray<TObjectPtr<UButton>> ShopTabButtons;
+ UPROPERTY(Transient) TObjectPtr<UVerticalBox> CategoryFilters;
+ UPROPERTY(Transient) TArray<TObjectPtr<UButton>> CategoryFilterButtons;
+ UPROPERTY(Transient) TObjectPtr<USizeBox> DesignSize;
+ UPROPERTY(Transient) TObjectPtr<UBorder> LayoutPanel;
+ TMap<TWeakObjectPtr<UWidget>,int32> BaseFontSizes;
+ FIntPoint LastLayoutViewport=FIntPoint::ZeroValue;
+ bool bPortraitLayout=false;
+ void UpdateResponsiveLayout(FIntPoint Viewport);
+ void LayoutShopNavigation();
+ void LayoutCategoryFilters();
  FString Filter=TEXT("name_style");
  FString SelectedKey,SelectedRecipient,SearchText,GiftMessage,PreviousReceipt;
  int32 View=0,Modal=0;
@@ -71,6 +91,8 @@ private:
  UFUNCTION() void CancelModal();
 #if WITH_DEV_AUTOMATION_TESTS
 public:
+ friend struct FDominoMaster105GuestAccessor;
+ friend struct FDominoAutonomousPerfectionAccessor;
  void FilterForTest(const FString& Category){Filter=Category;Refresh();}
  FString PreviewForTest() const;
  int32 CardCountForTest() const;

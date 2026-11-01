@@ -16,6 +16,12 @@
 		}
 	],
 	"Plugins": [
+        {
+            "Name": "DominoDevQA",
+            "Enabled": true,
+            "TargetConfigurationAllowList": [ "Development" ],
+            "TargetAllowList": [ "Game", "Editor" ]
+        },
 		{
 			"Name": "AESGCMHandlerComponent",
 			"Enabled": true

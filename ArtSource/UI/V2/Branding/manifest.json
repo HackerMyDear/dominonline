@@ -1,0 +1,35 @@
+{
+  "canonical_sha256": "5e18ad619cebf19c7141bf2409d36bf44ea11359e9192d365a834a37817e11f2",
+  "source_dimensions": [
+    1254,
+    1254
+  ],
+  "source_mode": "RGB",
+  "source_has_alpha": false,
+  "checkerboard_baked_into_source": true,
+  "mask_method": "border-connected low-chroma checker removal; subpixel edge soften; observed steam curve retention",
+  "steam_limitation": "Flattened faint steam cannot have its original alpha recovered exactly; its original RGB is retained with an estimated soft alpha.",
+  "opaque_pixels": 1093175,
+  "transparent_pixels": 452343,
+  "soft_pixels": 26998,
+  "artwork_rgb_unchanged_at_source_resolution": true,
+  "ui_dimensions": [
+    1024,
+    1024
+  ],
+  "icon_crop": [
+    435,
+    441,
+    952,
+    805
+  ],
+  "windows_icon_sizes": [
+    16,
+    24,
+    32,
+    48,
+    64,
+    128,
+    256
+  ]
+}

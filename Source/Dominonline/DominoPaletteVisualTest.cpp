@@ -1,5 +1,8 @@
 #include "Misc/AutomationTest.h"
 #include "DominoMainMenuWidget.h"
+#include "DominoPrototypeHUDWidget.h"
+#include "DominoPlayerState.h"
+#include "DominoGameState.h"
 #include "DominoPlayerController.h"
 #include "DominoPresentationStyle.h"
 #include "DominonlineAccountSubsystem.h"
@@ -24,6 +27,13 @@
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/SOverlay.h"
+#include "Components/Overlay.h"
+#include "DominoViewRig.h"
+#include "Engine/GameViewportClient.h"
+#include "UnrealClient.h"
+#include "Misc/FileHelper.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 namespace DominoPaletteVisual
@@ -38,9 +48,10 @@ namespace DominoPaletteVisual
     class FMemorySession final : public IDominonlineSessionStore
     {
     public:
+        bool bCanClear = true;
         bool Load(FString&) override { return false; }
         bool Save(const FString&) override { return true; }
-        bool Clear() override { return true; }
+        bool Clear() override { return bCanClear; }
     };
     class FMemoryGiftIntent final : public IDominonlineGiftIntentStore
     {
@@ -56,9 +67,10 @@ namespace DominoPaletteVisual
         struct FPending { EDominonlineAccountRequest Kind; FDominonlineHttpCompletion Complete; };
         TArray<FPending> Pending;
     public:
+        int32 Sent = 0;
         TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Send(EDominonlineAccountRequest Kind,
             const FString&, const FString&, const FString&, FDominonlineHttpCompletion Complete) override
-        { Pending.Add({Kind, MoveTemp(Complete)}); return nullptr; }
+        { ++Sent; Pending.Add({Kind, MoveTemp(Complete)}); return nullptr; }
         bool Reply(EDominonlineAccountRequest Kind, const FString& Json)
         {
             const int32 Index = Pending.IndexOfByPredicate([&](const auto& P) { return P.Kind == Kind; });
@@ -99,6 +111,7 @@ namespace DominoPaletteVisual
     {
         TStrongObjectPtr<UGameInstance> Instance{NewObject<UGameInstance>(GEngine)};
         TSharedRef<FTransport> Transport = MakeShared<FTransport>();
+        TSharedRef<FMemorySession> Session = MakeShared<FMemorySession>();
         FString User = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens);
         UWorld* World = nullptr;
         ADominoPlayerController* Controller = nullptr;
@@ -106,16 +119,24 @@ namespace DominoPaletteVisual
         UDominonlineInventorySubsystem* Inventory = nullptr;
         UDominonlineTournamentSubsystem* Tournaments = nullptr;
         UDominonlineTournamentOperationsSubsystem* Operations = nullptr;
-        FFixture()
+        bool bOwnWorld = true;
+        explicit FFixture(UGameInstance* LiveInstance = nullptr)
         {
-            Instance->InitializeForMinimalNetRPC(FName(TEXT("/Temp/DominoPalette_V2")));
+            bOwnWorld = LiveInstance == nullptr;
+            if (LiveInstance) Instance.Reset(LiveInstance);
+            if (bOwnWorld) Instance->InitializeForMinimalNetRPC(FName(*(TEXT("/Temp/DominoPalette_V2_")+FGuid::NewGuid().ToString(EGuidFormats::Digits))));
             World = Instance->GetWorld();
             Account = Instance->GetSubsystem<UDominonlineAccountSubsystem>();
-            Account->InstallTestServices(Transport, MakeShared<FMemorySession>());
+            Account->InstallTestServices(Transport, Session);
             Inventory = Instance->GetSubsystem<UDominonlineInventorySubsystem>();
             Tournaments = Instance->GetSubsystem<UDominonlineTournamentSubsystem>();
             Operations = Instance->GetSubsystem<UDominonlineTournamentOperationsSubsystem>();
             Instance->GetSubsystem<UDominonlineGiftSubsystem>()->InstallForTest(Account, Inventory, MakeShared<FMemoryGiftIntent>());
+            if (!bOwnWorld)
+            {
+                Controller = Cast<ADominoPlayerController>(World->GetFirstPlayerController());
+                return;
+            }
             auto* Player = NewObject<ULocalPlayer>(GEngine);
             Instance->AddLocalPlayer(Player, FPlatformUserId::CreateFromInternalId(0));
             Controller = World->SpawnActor<ADominoPlayerController>();
@@ -126,6 +147,7 @@ namespace DominoPaletteVisual
         {
             Account->Logout();
             FlushRenderingCommands();
+            if (!bOwnWorld) return;
             Instance->Shutdown();
             GEngine->DestroyWorldContext(World);
             World->DestroyWorld(false);
@@ -144,6 +166,42 @@ namespace DominoPaletteVisual
     };
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoOfflineGuestVisualTest, "Dominonline.Account.Visual.OfflineGuestNavigation",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoOfflineGuestVisualTest::RunTest(const FString&)
+{
+    DominoPaletteVisual::FFixture Fixture;
+    auto* Menu = CreateWidget<UDominoMainMenuWidget>(Fixture.Controller);
+    auto* AccountUI = CreateWidget<UDominonlineAccountWidget>(Fixture.Controller);
+    if (!TestNotNull(TEXT("Menu widget created"), Menu) || !TestNotNull(TEXT("Account widget created"), AccountUI)) return false;
+    const TSharedRef<SWidget> MenuSlate = Menu->TakeWidget();
+    const TSharedRef<SWidget> AccountSlate = AccountUI->TakeWidget();
+    TestFalse(TEXT("Unauthenticated menu stays gated"), Menu->IsMenuSurfaceVisibleForTest());
+    const int32 RequestsBeforeGuest = Fixture.Transport->Sent;
+    AccountUI->ClickGuestForTest();
+    TestTrue(TEXT("Guest click reaches explicit offline state"), Fixture.Account->IsOfflineGuest());
+    TestTrue(TEXT("Guest sees the main menu"), Menu->IsMenuSurfaceVisibleForTest());
+    TestTrue(TEXT("Guest sees a route back to account sign-in"), AccountUI->IsGuestExitVisibleForTest());
+    TestTrue(TEXT("Guest online and account features remain disabled"), Menu->AreGuestOnlineActionsDisabledForTest());
+    TestFalse(TEXT("Guest has no authenticated multiplayer readiness"), Fixture.Account->IsReady());
+    TestEqual(TEXT("Guest click creates no Auth or online request"), Fixture.Transport->Sent, RequestsBeforeGuest);
+    Menu->ShowPlayModesForTest();
+    TestEqual(TEXT("Guest can navigate to local play choices"), Menu->GetLastPanelName(), FString(TEXT("PLAY MODES")));
+    AccountUI->ExitGuestForTest();
+    TestEqual(TEXT("Guest exit returns to account sign-in"), Fixture.Account->GetAuthState(), EDominonlineAuthState::Unauthenticated);
+    TestFalse(TEXT("Account gate returns after guest exit"), Menu->IsMenuSurfaceVisibleForTest());
+
+    Fixture.Session->bCanClear = false;
+    AccountUI->ClickGuestForTest();
+    TestFalse(TEXT("Cleanup failure cannot open the menu"), Menu->IsMenuSurfaceVisibleForTest());
+    TestTrue(TEXT("Guest cleanup failure has nearby visible feedback"), AccountUI->IsGuestFeedbackVisibleForTest());
+    TestTrue(TEXT("Feedback identifies guest mode without private data"), AccountUI->GetGuestFeedbackForTest().Contains(TEXT("Qonaq rejimi")));
+    TestEqual(TEXT("Failed guest entry still sends no request"), Fixture.Transport->Sent, RequestsBeforeGuest);
+    Menu->ReleaseSlateResources(true);
+    AccountUI->ReleaseSlateResources(true);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoPaletteVisualTest, "Dominonline.Palette.Visual.Surfaces",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FDominoPaletteVisualTest::RunTest(const FString&)
@@ -153,7 +211,7 @@ bool FDominoPaletteVisualTest::RunTest(const FString&)
     Fixture.Ready();
     if (!TestTrue(TEXT("Isolated account fixture ready"), Fixture.Account->IsReady())) return false;
     TestEqual(TEXT("Authoritative shop fixture contains three items"), Fixture.Inventory->GetSnapshot().Catalog.Num(), 3);
-    const FString Directory = FPaths::ProjectSavedDir() / TEXT("PaletteValidation/Screens");
+    const FString Directory = FPaths::ProjectSavedDir() / TEXT("StitchUI/Screens");
     IFileManager::Get().MakeDirectory(*Directory, true);
     FWidgetRenderer Renderer(true);
     // NativeConstruct/NativeDestruct follow the Slate wrapper lifetime. Retain wrappers
@@ -168,25 +226,50 @@ bool FDominoPaletteVisualTest::RunTest(const FString&)
             + SOverlay::Slot()[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
                 .BorderBackgroundColor(DominoPresentationStyle::Charcoal)]
             + SOverlay::Slot()[Widget];
-        for (const FVector2D Size : {FVector2D(1280, 720), FVector2D(854, 480)})
+        for (const FVector2D Size : {FVector2D(1280, 720), FVector2D(360, 800), FVector2D(720, 1280)})
         {
             auto* Target = FWidgetRenderer::CreateTargetFor(Size, TF_Bilinear, false);
-            Renderer.DrawWidget(Target, Surface, Size, 0.3f); FlushRenderingCommands();
-            Renderer.DrawWidget(Target, Surface, Size, 0.f); FlushRenderingCommands();
+            for(int32 Frame=0;Frame<4;++Frame)
+            { Renderer.DrawWidget(Target, Surface, Size, 0.1f); FlushRenderingCommands(); }
             const FString Path = Directory / FString::Printf(TEXT("%s-%d.png"), *Name, int32(Size.X));
             TUniquePtr<FArchive> File(IFileManager::Get().CreateFileWriter(*Path));
             TestTrue(*Path, File && FImageUtils::ExportRenderTarget2DAsPNG(Target, *File));
         }
     };
     auto* Menu = CreateWidget<UDominoMainMenuWidget>(Fixture.Controller);
+    Menu->InitializeForPlayer(Fixture.Controller);
     Capture(Menu, TEXT("MainMenu"));
+    auto* GateOverlay=Cast<UOverlay>(Menu->GetRootWidget());
+    UDominonlineAccountWidget* EmbeddedAccount=nullptr;
+    if (GateOverlay)
+        for (UWidget* Child : GateOverlay->GetAllChildren())
+            if ((EmbeddedAccount=Cast<UDominonlineAccountWidget>(Child))) break;
+    TestNotNull(TEXT("Main menu embeds account welcome"),EmbeddedAccount);
+    if(EmbeddedAccount){TestEqual(TEXT("Embedded account uses live fixture name"),EmbeddedAccount->GetCompactProfileNameForTest(),FString(TEXT("Rəşad")));TestFalse(TEXT("Ready embedded account leaves home unblocked"),EmbeddedAccount->IsBlockingModalActive());TestTrue(TEXT("Embedded welcome reserves a visible profile region"),EmbeddedAccount->GetProfileBottomInDesign(FVector2D(720,1280))>0.f);}
+
     TestTrue(TEXT("Menu auth gate opens with the genuine ready fixture"), Menu->IsMenuSurfaceVisibleForTest());
+    Menu->ShowPlayModesForTest(); Capture(Menu, TEXT("PlayModes"));
+    Menu->ClosePanelForTest();
+    if (UFunction* Friends=Menu->FindFunction(TEXT("HandleFriendsClicked"))) Menu->ProcessEvent(Friends,nullptr);
+    Capture(Menu,TEXT("Friends")); Menu->ClosePanelForTest();
     if (UFunction* Settings = Menu->FindFunction(TEXT("HandleSettingsClicked"))) Menu->ProcessEvent(Settings, nullptr);
     Capture(Menu, TEXT("Settings"));
     TestEqual(TEXT("Settings navigation unchanged"), Menu->GetLastPanelName(), FString(TEXT("SETTINGS")));
 
+    auto* LobbyState=Fixture.World->SpawnActor<ADominoGameState>();
+    auto* LobbyPlayer=Fixture.World->SpawnActor<ADominoPlayerState>();
+    LobbyState->bSeatSelectionLobby=true;
+    LobbyState->GameplayPhase=EDominoGameplayPhase::WaitingForPlayers;
+    LobbyState->PublicSeatOccupied={true,true,false,false}; LobbyState->LobbySeatReady={true,false,false,false};
+    LobbyState->LobbySeatNames={TEXT("Rəşad"),TEXT("Elnur"),TEXT(""),TEXT("")};
+    LobbyState->LobbyPlayerCount=2; LobbyPlayer->SeatIndex=0;
+    auto* Lobby=CreateWidget<UDominoPrototypeHUDWidget>(Fixture.Controller);
+    LiveWidgets.AddUnique(Lobby->TakeWidget());
+    Lobby->InitializeWithState(Fixture.Controller,LobbyState,LobbyPlayer);
+    Capture(Lobby,TEXT("OnlineLobby"));
+
     auto* Account = CreateWidget<UDominonlineAccountWidget>(Fixture.Controller);
-    Capture(Account, TEXT("Profile")); Account->OpenPasswordForTest();
+    Capture(Account, TEXT("Profile")); Account->ShowProfileForTest(); Capture(Account,TEXT("ProfileDetails")); Account->CloseUtilityForTest(); Account->OpenPasswordForTest();
     Capture(Account, TEXT("ProfilePassword")); Account->CloseUtilityForTest();
 
     auto* Shop = CreateWidget<UDominonlineInventoryWidget>(Fixture.Controller);
@@ -215,10 +298,156 @@ bool FDominoPaletteVisualTest::RunTest(const FString&)
     TestEqual(TEXT("Unread notification fixture accepted"), Fixture.Operations->UnreadCount(), 1);
     TestEqual(TEXT("Notifications navigation unchanged"), Tournament->ViewForTest(), FString(TEXT("op_notifications")));
     FlushRenderingCommands();
-    const TArray<UUserWidget*> Widgets{Menu, Account, Shop, Tournament};
+    const TArray<UUserWidget*> Widgets{Menu, Account, Shop, Tournament, Lobby};
     for (UUserWidget* UI : Widgets) UI->ReleaseSlateResources(true);
     LiveWidgets.Empty();
     AddInfo(TEXT("Mock-only native UMG screenshots exported. Inspect them separately for palette, contrast and clipping; export success is not visual approval."));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoUnifiedMenuLeaseTest, "Dominonline.Master10_8.UnifiedTheme.LayerRestoration",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoUnifiedMenuLeaseTest::RunTest(const FString&)
+{
+    DominoPaletteVisual::FFixture Fixture;
+    Fixture.Ready();
+    auto* Menu = CreateWidget<UDominoMainMenuWidget>(Fixture.Controller);
+    const auto Slate = Menu->TakeWidget();
+    Menu->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    Menu->SuspendForExternalSheet(); Menu->SuspendForExternalSheet();
+    TestEqual(TEXT("Both sheets suppress home controls"),Menu->GetVisibility(),ESlateVisibility::Collapsed);
+    Menu->ResumeFromExternalSheet();
+    TestEqual(TEXT("Closing one nested sheet cannot expose home"),Menu->GetVisibility(),ESlateVisibility::Collapsed);
+    Menu->ResumeFromExternalSheet();
+    TestEqual(TEXT("Last close restores exact prior visibility"),Menu->GetVisibility(),ESlateVisibility::SelfHitTestInvisible);
+    Menu->SetVisibility(ESlateVisibility::Collapsed);
+    Menu->SuspendForExternalSheet(); Menu->ResumeFromExternalSheet(); Menu->ResumeFromExternalSheet();
+    TestEqual(TEXT("Preexisting hidden menu stays hidden; extra teardown is harmless"),Menu->GetVisibility(),ESlateVisibility::Collapsed);
+    Menu->ReleaseSlateResources(true);
+    return true;
+}
+
+// Real ES3.1 viewport capture: no static cafe image and no production RPCs.
+namespace DominoPaletteVisual
+{
+class FUnifiedThemePreview final : public IAutomationLatentCommand
+{
+    FAutomationTestBase* Test;
+    TUniquePtr<FFixture> Fixture;
+    TStrongObjectPtr<UUserWidget> Sheet;
+    UDominoMainMenuWidget* Menu = nullptr;
+    UDominonlineAccountWidget* AccountUI = nullptr;
+    FDelegateHandle ScreenshotHandle;
+    double Deadline = FPlatformTime::Seconds() + 180.;
+    double Next = 0.;
+    int32 Step = 0;
+    bool bWaiting = false;
+    bool bSaved = false;
+    FString Name;
+    const FString Output = FPaths::ProjectSavedDir() / (FParse::Param(FCommandLine::Get(),TEXT("UnifiedThemePortrait")) ? TEXT("Master10_8_UnifiedTheme/ES31Portrait/Screens") : TEXT("Master10_8_UnifiedTheme/ES31/Screens"));
+    void Received(int32 Width, int32 Height, const TArray<FColor>& Pixels)
+    {
+        if (!bWaiting) return;
+        if (Name == TEXT("01_MainMenu") && Width == 1280 && Height == 720)
+        {
+            const FColor Top=Pixels[145*Width+1000], Bottom=Pixels[230*Width+1000];
+            Test->TestTrue(TEXT("Hero renders amber pixels, not an opaque white bevel"),Top.R>Top.G && Top.G>Top.B && Top.B<150);
+            Test->TestTrue(TEXT("Amber hero has a visible bright-to-honey gradient"),int32(Top.R)+Top.G > int32(Bottom.R)+Bottom.G+15);
+        }
+        TArray64<uint8> Png;
+        FImageUtils::PNGCompressImageArray(Width, Height, Pixels, Png);
+        Test->TestTrue(*Name, FFileHelper::SaveArrayToFile(Png, *(Output / (Name + TEXT(".png")))));
+        bSaved = true;
+    }
+    void CloseSheet()
+    {
+        if (Sheet.IsValid()) { Sheet->RemoveFromParent(); Sheet.Reset(); }
+    }
+public:
+    explicit FUnifiedThemePreview(FAutomationTestBase* InTest) : Test(InTest) {}
+    ~FUnifiedThemePreview()
+    {
+        if (ScreenshotHandle.IsValid()) UGameViewportClient::OnScreenshotCaptured().Remove(ScreenshotHandle);
+        CloseSheet();
+    }
+    bool Update() override
+    {
+        const double Now = FPlatformTime::Seconds();
+        if (Now > Deadline) { Test->AddError(TEXT("Unified theme ES3.1 capture timed out")); return true; }
+        if (Now < Next) return false;
+        if (!Fixture)
+        {
+            ADominoPlayerController* Controller = nullptr;
+            for (const auto& Context : GEngine->GetWorldContexts())
+                if (Context.WorldType == EWorldType::Game && Context.World())
+                    Controller = Cast<ADominoPlayerController>(Context.World()->GetFirstPlayerController());
+            if (!Controller || !Controller->GetMainMenuWidget() || !Controller->GetViewRig()) return false;
+            if (!Test->TestTrue(TEXT("Live world is ES3.1, not desktop fallback"), Controller->GetWorld()->GetFeatureLevel() == ERHIFeatureLevel::ES3_1)) return true;
+            Fixture = MakeUnique<FFixture>(Controller->GetGameInstance());
+            Fixture->Ready();
+            if (!Test->TestTrue(TEXT("In-memory account ready without live credentials"), Fixture->Account->IsReady())) return true;
+            Menu = Controller->GetMainMenuWidget();
+            if (auto* Root = Cast<UOverlay>(Menu->GetRootWidget()))
+                for (auto* Child : Root->GetAllChildren())
+                    if (auto* Account = Cast<UDominonlineAccountWidget>(Child)) AccountUI = Account;
+            if (!Test->TestNotNull(TEXT("Embedded account"), AccountUI)) return true;
+            Controller->GetViewRig()->SkipMenuIntro();
+            IFileManager::Get().MakeDirectory(*Output, true);
+            ScreenshotHandle = UGameViewportClient::OnScreenshotCaptured().AddRaw(this, &FUnifiedThemePreview::Received);
+            Next = Now + 6.; return false;
+        }
+        if (bWaiting)
+        {
+            if (!bSaved) return false;
+            bWaiting = false; ++Step;
+        }
+        // Even steps navigate; odd steps capture after animations and layout settle.
+        if (Step % 2 == 1)
+        {
+            bSaved = false; bWaiting = true;
+            FScreenshotRequest::RequestScreenshot(Output / (Name + TEXT(".png")), true, false);
+            return false;
+        }
+        switch (Step / 2)
+        {
+        case 0: Name=TEXT("01_MainMenu"); break;
+        case 1: Menu->ShowPlayModesForTest(); Name=TEXT("02_PlayModes"); break;
+        case 2:
+            Menu->ClosePanelForTest();
+            if (auto* Fn=Menu->FindFunction(TEXT("HandleFriendsClicked"))) Menu->ProcessEvent(Fn,nullptr);
+            Name=TEXT("03_Friends"); break;
+        case 3: Menu->ClosePanelForTest(); Menu->ShowSettingsForTest(); Name=TEXT("04_Settings"); break;
+        case 4: Menu->ClosePanelForTest(); if(auto* Fn=AccountUI->FindFunction(TEXT("HandleProfileMenu"))) AccountUI->ProcessEvent(Fn,nullptr); Name=TEXT("05_Account"); break;
+        case 5:
+            AccountUI->CloseUtilityForTest();
+            Sheet.Reset(CreateWidget<UDominonlineInventoryWidget>(Fixture->Controller)); Sheet->AddToViewport(160);
+            Test->TestEqual(TEXT("Inventory hides underlying home controls"),Menu->GetVisibility(),ESlateVisibility::Collapsed);
+            Name=TEXT("06_Shop"); break;
+        case 6: Cast<UDominonlineInventoryWidget>(Sheet.Get())->ViewForTest(1); Name=TEXT("07_Inventory"); break;
+        case 7:
+            CloseSheet(); Test->TestTrue(TEXT("Inventory close restores home"),Menu->IsVisible());
+            Sheet.Reset(CreateWidget<UDominonlineTournamentWidget>(Fixture->Controller)); Sheet->AddToViewport(180);
+            Fixture->Transport->Reply(EDominonlineAccountRequest::TournamentNotifications,Notifications(Fixture->User));
+            Fixture->Tournaments->FetchList(); Fixture->Transport->Reply(EDominonlineAccountRequest::TournamentList,List());
+            Test->TestEqual(TEXT("Tournament hides underlying home controls"),Menu->GetVisibility(),ESlateVisibility::Collapsed);
+            Name=TEXT("08_Tournaments"); break;
+        case 8:
+            Fixture->Tournaments->FetchDetails(TournamentId); Fixture->Transport->Reply(EDominonlineAccountRequest::TournamentDetails,Details());
+            Cast<UDominonlineTournamentWidget>(Sheet.Get())->Act(TEXT("bracket")); Name=TEXT("09_Bracket"); break;
+        case 9:
+            CloseSheet(); Test->TestTrue(TEXT("Tournament close restores home"),Menu->IsVisible());
+            Name=TEXT("10_ReturnToMain"); break;
+        default: Test->AddInfo(TEXT("Ten live ES3.1 scene+UMG captures exported with in-memory services.")); return true;
+        }
+        ++Step; Next = Now + 1.0; return false;
+    }
+};
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoUnifiedThemePreviewTest, "Dominonline.Master10_8.UnifiedTheme.LiveES31",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoUnifiedThemePreviewTest::RunTest(const FString&)
+{
+    ADD_LATENT_AUTOMATION_COMMAND(DominoPaletteVisual::FUnifiedThemePreview(this));
     return true;
 }
 #endif

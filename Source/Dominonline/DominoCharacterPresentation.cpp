@@ -130,6 +130,12 @@ void ADominoCharacterPresentation::BeginPlay()
 			PublicTileBacks->SetMaterial(0, BackMaterial);
 			PublicTileBacks->SetMaterial(1, BackMaterial);
 		}
+		if (UMaterialInterface* Back = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Art/V2/Visual3DSprint/M_V3D_TileBack.M_V3D_TileBack"), nullptr, LOAD_NoWarn))
+		{
+			for (int32 Slot=0; Slot<PublicTileBacks->GetNumMaterials(); ++Slot)
+				PublicTileBacks->SetMaterial(Slot, Back);
+		}
 		CharacterMesh->PrimaryComponentTick.TickInterval = 1.f / 30.f;
 		CharacterMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 		AddTickPrerequisiteComponent(CharacterMesh);
@@ -453,9 +459,12 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 		const TCHAR* Identity = Role == EDominoCharacterRole::Right ? TEXT("Elder")
 			: Role == EDominoCharacterRole::Across ? TEXT("Mature") : TEXT("Young");
 		const FString MeshPath = bOwnerShuffleArmsOnly
-			? TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_Ref_ShuffleArms.SK_Ref_ShuffleArms")
+			? TEXT("/Game/Art/V2/AndroidHotfix/Sleeve/SK_AH_OwnerArms.SK_AH_OwnerArms")
 			: FString::Printf(TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_%s.SK_V2_Seated_%s"), Identity, Identity);
-		if (USkeletalMesh* Variant = LoadObject<USkeletalMesh>(nullptr, *MeshPath))
+		USkeletalMesh* Variant = LoadObject<USkeletalMesh>(nullptr, *MeshPath);
+		if (!Variant && bOwnerShuffleArmsOnly)
+			Variant = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_Ref_ShuffleArms.SK_Ref_ShuffleArms"));
+		if (Variant)
 		{
 			if (CharacterMesh->GetSkeletalMeshAsset() != Variant)
 			{
@@ -513,12 +522,23 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 	const bool bIdentity = HasAuthoredIdentity();
 	if (bIdentity)
 	{
-		Skin = Role == EDominoCharacterRole::Across ? FLinearColor(.93f, .90f, .86f)
-			: Role == EDominoCharacterRole::Right ? FLinearColor(.97f, .96f, .92f) : FLinearColor(.95f, .96f, .95f);
-		Hair = Role == EDominoCharacterRole::Right ? FLinearColor(.88f, .88f, .83f)
+		const bool bMobileRenderer = PLATFORM_ANDROID
+			|| (GetWorld() && GetWorld()->GetFeatureLevel() <= ERHIFeatureLevel::ES3_1);
+		// Mobile DefaultLit lacks desktop subsurface scattering; slightly restrained warm skin
+		// and linen albedos prevent chalky highlight clipping while preserving natural warmth.
+		Skin = bMobileRenderer
+			? (Role == EDominoCharacterRole::Across ? FLinearColor(.73f, .61f, .50f)
+				: Role == EDominoCharacterRole::Right ? FLinearColor(.80f, .69f, .56f) : FLinearColor(.78f, .64f, .52f))
+			: (Role == EDominoCharacterRole::Across ? FLinearColor(.80f, .66f, .53f)
+				: Role == EDominoCharacterRole::Right ? FLinearColor(.86f, .73f, .59f) : FLinearColor(.84f, .68f, .54f));
+		Hair = Role == EDominoCharacterRole::Right
+			? (bMobileRenderer ? FLinearColor(.74f, .71f, .65f) : FLinearColor(.88f, .88f, .83f))
 			: Role == EDominoCharacterRole::Across ? FLinearColor(.055f, .047f, .038f) : FLinearColor(.035f, .024f, .016f);
-		Upper = Role == EDominoCharacterRole::Right ? FLinearColor(.47f, .38f, .28f)
-			: Role == EDominoCharacterRole::Across ? FLinearColor(.69f, .65f, .53f) : FLinearColor(.35f, .095f, .08f);
+		Upper = Role == EDominoCharacterRole::Right
+			? (bMobileRenderer ? FLinearColor(.34f, .27f, .20f) : FLinearColor(.47f, .38f, .28f))
+			: Role == EDominoCharacterRole::Across
+				? (bMobileRenderer ? FLinearColor(.38f, .35f, .28f) : FLinearColor(.69f, .65f, .53f))
+				: (bMobileRenderer ? FLinearColor(.28f, .08f, .065f) : FLinearColor(.35f, .095f, .08f));
 		Lower = Role == EDominoCharacterRole::Right ? FLinearColor(.058f, .062f, .052f)
 			: Role == EDominoCharacterRole::Across ? FLinearColor(.045f, .045f, .043f) : FLinearColor(.035f, .055f, .07f);
 		// Mesh silhouettes carry identity. Keep all chair/foot anchors at the
@@ -545,7 +565,14 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 	{
 		const int32 Index = CharacterMesh->GetMaterialIndex(FName(Name));
 		if (CharacterMaterials.IsValidIndex(Index) && CharacterMaterials[Index])
+		{
 			CharacterMaterials[Index]->SetVectorParameterValue(TEXT("Color"), Color);
+			if (FCString::Strcmp(Name, TEXT("M_Stage5_Skin")) == 0)
+			{
+				CharacterMaterials[Index]->SetScalarParameterValue(TEXT("Roughness"), 0.86f);
+				CharacterMaterials[Index]->SetScalarParameterValue(TEXT("Specular"), 0.10f);
+			}
+		}
 	};
 	TintSlot(TEXT("M_Stage5_Skin"), Skin);
 	TintSlot(TEXT("M_Stage5_Hair"), Hair);
@@ -559,7 +586,7 @@ bool ADominoCharacterPresentation::HasAuthoredIdentity() const
 	if (!CharacterMesh || !CharacterMesh->GetSkeletalMeshAsset()) return false;
 	const FName Name = CharacterMesh->GetSkeletalMeshAsset()->GetFName();
 	return Name == TEXT("SK_V2_Seated_Elder") || Name == TEXT("SK_V2_Seated_Mature") || Name == TEXT("SK_V2_Seated_Young")
-		|| Name == TEXT("SK_Ref_ShuffleArms");
+		|| Name == TEXT("SK_Ref_ShuffleArms") || Name == TEXT("SK_AH_OwnerArms");
 }
 
 void ADominoCharacterPresentation::StartIdentityIdle()

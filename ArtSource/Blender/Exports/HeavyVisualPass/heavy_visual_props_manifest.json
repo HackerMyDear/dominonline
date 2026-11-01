@@ -1,0 +1,143 @@
+{
+  "source": "ReferencePolish derivatives; original libraries untouched",
+  "new_bones": 0,
+  "two_sided_fallback": false,
+  "parts": [
+    {
+      "before": {
+        "object": "CC_Base_Body",
+        "vertices": 2234,
+        "faces": 4373,
+        "boundary_edges": 95,
+        "non_manifold_edges": 95,
+        "zero_area_faces": 0,
+        "signed_volume_object_units_cubed": 6523.942066463353
+      },
+      "after": {
+        "object": "CC_Base_Body",
+        "vertices": 2238,
+        "faces": 4468,
+        "boundary_edges": 0,
+        "non_manifold_edges": 0,
+        "zero_area_faces": 0,
+        "signed_volume_object_units_cubed": 4670.97753953271
+      },
+      "cap_regions": 4,
+      "new_vertices": 4,
+      "weight_transfer": "boundary vertices unchanged; cap center averages their bone weights"
+    },
+    {
+      "before": {
+        "object": "TrendyLongSleevesShirt_v01_7902_Shape",
+        "vertices": 1134,
+        "faces": 2070,
+        "boundary_edges": 266,
+        "non_manifold_edges": 266,
+        "zero_area_faces": 0,
+        "signed_volume_object_units_cubed": 6473.556276748897
+      },
+      "after": {
+        "object": "TrendyLongSleevesShirt_v01_7902_Shape",
+        "vertices": 1160,
+        "faces": 2336,
+        "boundary_edges": 0,
+        "non_manifold_edges": 0,
+        "zero_area_faces": 0,
+        "signed_volume_object_units_cubed": 5068.897933710569
+      },
+      "cap_regions": 26,
+      "new_vertices": 26,
+      "weight_transfer": "boundary vertices unchanged; cap center averages their bone weights"
+    },
+    {
+      "before": {
+        "object": "UnderarmCloth",
+        "vertices": 510,
+        "faces": 886,
+        "boundary_edges": 134,
+        "non_manifold_edges": 134,
+        "zero_area_faces": 0,
+        "signed_volume_object_units_cubed": 10242.021907013486
+      },
+      "after": {
+        "object": "UnderarmCloth",
+        "vertices": 514,
+        "faces": 1020,
+        "boundary_edges": 0,
+        "non_manifold_edges": 0,
+        "zero_area_faces": 0,
+        "signed_volume_object_units_cubed": 3967.2922118865076
+      },
+      "cap_regions": 4,
+      "new_vertices": 4,
+      "weight_transfer": "boundary vertices unchanged; cap center averages their bone weights"
+    }
+  ],
+  "chair": [
+    {
+      "object": "SM_V2_CafeChair_A",
+      "vertices": 616,
+      "faces": 594,
+      "boundary_edges": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "signed_volume_object_units_cubed": 0.017268682751748587
+    }
+  ],
+  "armrest_root_cause": "The active hero chair is closed and has no armrests. The exposed edges in the local shuffle are upper-sleeve/body cuts created by arm-weight filtering without a closure step.",
+  "owner_bones": 101,
+  "tea_parts": [
+    {
+      "object": "Saucer",
+      "vertices": 258,
+      "faces": 288,
+      "boundary_edges": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "signed_volume_object_units_cubed": 1.5674361084841778e-05
+    },
+    {
+      "object": "GlassShell",
+      "vertices": 1250,
+      "faces": 1280,
+      "boundary_edges": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "signed_volume_object_units_cubed": 6.949969716401092e-06
+    },
+    {
+      "object": "AmberTea",
+      "vertices": 546,
+      "faces": 576,
+      "boundary_edges": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "signed_volume_object_units_cubed": 5.1112138306008174e-05
+    }
+  ],
+  "tea_combined": {
+    "object": "SM_Ref_ArmuduTea",
+    "vertices": 2054,
+    "faces": 2144,
+    "boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0,
+    "signed_volume_object_units_cubed": 7.373646910725082e-05,
+    "triangles": 4096,
+    "dimensions_m": [
+      0.07999999821186066,
+      0.07999999821186066,
+      0.07199999690055847
+    ],
+    "material_slots": [
+      "M_Ref_Brass",
+      "M_Ref_Glass",
+      "M_Ref_Tea"
+    ],
+    "radial_segments": 32,
+    "glass_wall_m": 0.00075,
+    "liquid_height_m": 0.0548,
+    "refraction": false,
+    "translucent_slots": 1
+  }
+}

@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "DominoGameState.h"
+#include "DominoPresentationState.h"
 #include "DominoShufflePresentation.generated.h"
 
 UENUM(BlueprintType)
@@ -19,6 +20,7 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void StartInitial(int32 Seat);
     void Observe(const ADominoGameState& State);
+    void Observe(const FDominoPresentationState& State);
     void Cancel();
     static int32 ChooseLoserSeat(int32 WinningTeam, const TArray<bool>& Available, int32 PreviousSeat);
     UFUNCTION(BlueprintPure) EDominoShuffleStage GetStage() const { return Stage; }

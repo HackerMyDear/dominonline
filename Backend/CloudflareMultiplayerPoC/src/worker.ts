@@ -1,0 +1,182 @@
+import {
+  verifyToken,
+  bearer,
+  type AuthEnv,
+} from "./auth/SupabaseTokenVerifier";
+import {
+  readLimited,
+  parseEnvelope,
+  validateCreateRequest,
+} from "./protocol/validation";
+import {
+  authorize,
+  guard,
+  ipBucket,
+  policy,
+  PilotError,
+  type PilotEnv,
+} from "./pilot/policy";
+export { MatchDurableObject } from "./match/MatchDurableObject";
+export { PilotGuard } from "./pilot/PilotGuard";
+export interface Env extends AuthEnv, PilotEnv {
+  MATCHES: DurableObjectNamespace;
+}
+const json = (x: unknown, status = 200, retry = 0) =>
+  new Response(JSON.stringify(x), {
+    status,
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      ...(retry ? { "retry-after": String(retry) } : {}),
+    },
+  });
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url),
+      parts = url.pathname.split("/").filter(Boolean);
+    // Reject cleartext before reading credentials, contacting auth/DOs or
+    // allocating room state. Never redirect an authenticated HTTP request.
+    if (url.protocol !== "https:")
+      return json({ error: "https_required" }, 403);
+    if (url.pathname === "/health" && request.method === "GET")
+      return json({ ok: true, protocol: 1 });
+    if (parts[0] !== "matches") return json({ error: "not_found" }, 404);
+    try {
+      policy(env);
+      if (url.search)
+        return json({ error: "query_credentials_forbidden" }, 400);
+      const bucket = await ipBucket(request, env);
+      await guard(env, { op: "preauth", bucket });
+      let auth;
+      try {
+        auth = await verifyToken(bearer(request), env);
+      } catch (e) {
+        const code = e instanceof Error ? e.message : "invalid_token";
+        if (!["auth_unavailable", "invalid_auth_config"].includes(code))
+          await guard(env, { op: "auth_failure", bucket });
+        throw new Error(
+          ["auth_unavailable", "invalid_auth_config"].includes(code)
+            ? code
+            : code === "unauthenticated"
+              ? code
+              : "invalid_token",
+        );
+      }
+      authorize(env, auth.userId);
+      await guard(env, { op: "http", user: auth.userId });
+      if (request.method === "GET" && parts.length === 1) {
+        const listing = await guard(env, { op: "list", user: auth.userId });
+        const rooms = [];
+        for (const id of listing.matches as string[]) {
+          const preview = await env.MATCHES.getByName(id).fetch("https://internal/lobby-preview", {
+            headers: { "x-user": auth.userId, "x-match": id, "x-exp": String(auth.expiresAt) }
+          });
+          if (!preview.ok) throw new PilotError("pilot_unavailable", 503);
+          const lobby = await preview.json() as { joinable: boolean; players: number; resume: boolean };
+          if (lobby.joinable) rooms.push({ matchId: id, players: lobby.players, capacity: 4, resume: lobby.resume });
+        }
+        return json({ v: 1, type: "rooms", rooms });
+      }
+      if (request.method === "POST" && parts.length === 1) {
+        await validateCreateRequest(request);
+        const id = crypto.randomUUID().replaceAll("-", "");
+        await guard(env, { op: "reserve", user: auth.userId, matchId: id });
+        const r = await env.MATCHES.getByName(id).fetch(
+          "https://internal/create",
+          {
+            method: "POST",
+            headers: {
+              "x-user": auth.userId,
+              "x-match": id,
+              "x-exp": String(auth.expiresAt),
+              "x-display-name": encodeURIComponent(auth.displayName??""),
+            },
+          },
+        );
+        if (r.status !== 200)
+          await guard(env, { op: "cancel", user: auth.userId, matchId: id });
+        return r;
+      }
+      if (parts.length !== 3 || !/^[0-9a-f]{32}$/.test(parts[1]))
+        return json({ error: "not_found" }, 404);
+      const id = parts[1],
+        endpoint = parts[2],
+        headers: Record<string, string> = {
+          "x-user": auth.userId,
+          "x-match": id,
+          "x-exp": String(auth.expiresAt),
+          "x-display-name": encodeURIComponent(auth.displayName??""),
+        };
+      let body: string | undefined;
+      if (["action", "join"].includes(endpoint) && request.method === "POST") {
+        body = await readLimited(request);
+        let data: unknown;
+        try {
+          data = JSON.parse(body);
+        } catch {
+          throw Error("malformed_message");
+        }
+        const envelope = parseEnvelope(data);
+        if (endpoint === "join" && envelope.action.type !== "join_match")
+          throw Error("malformed_message");
+        if (envelope.action.type === "join_match")
+          await guard(env, { op: "join", user: auth.userId });
+      }
+      if (endpoint === "ticket" && request.method === "POST")
+        await guard(env, { op: "ticket", user: auth.userId });
+      if (
+        endpoint === "ws" &&
+        request.method === "GET" &&
+        request.headers.get("Upgrade") === "websocket"
+      )
+        await guard(env, { op: "upgrade", user: auth.userId });
+      await guard(env, {
+        op: "access",
+        user: auth.userId,
+        matchId: id,
+        touch: request.method === "POST" || endpoint === "ws",
+      });
+      if (
+        endpoint === "ws" &&
+        request.method === "GET" &&
+        request.headers.get("Upgrade") === "websocket"
+      ) {
+        const ticket = request.headers.get("X-WebSocket-Ticket");
+        if (!ticket || !/^[0-9a-f]{64}$/.test(ticket))
+          return json({ error: "invalid_ticket" }, 401);
+        headers.Upgrade = "websocket";
+        headers["x-websocket-ticket"] = ticket;
+      } else if (
+        !(
+          ["snapshot", "result"].includes(endpoint) && request.method === "GET"
+        ) &&
+        !(request.method === "POST" && ["action", "join", "ticket"].includes(endpoint))
+      )
+        return json({ error: "not_found" }, 404);
+      return env.MATCHES.getByName(id).fetch(`https://internal/${endpoint}`, {
+        method: request.method,
+        headers,
+        body,
+      });
+    } catch (e) {
+      if (e instanceof PilotError)
+        return json({ error: e.code }, e.status, e.retryAfter);
+      const code = e instanceof Error ? e.message : "";
+      if (code === "pilot_forbidden") return json({ error: code }, 403);
+      if (
+        [
+          "pilot_disabled",
+          "pilot_config_invalid",
+          "invalid_auth_config",
+          "auth_unavailable",
+        ].includes(code)
+      )
+        return json({ error: code }, 503);
+      if (code === "message_too_large") return json({ error: code }, 413);
+      if (code === "malformed_message") return json({ error: code }, 400);
+      if (["unauthenticated", "invalid_token"].includes(code))
+        return json({ error: code }, 401);
+      return json({ error: "internal_error" }, 500);
+    }
+  },
+} satisfies ExportedHandler<Env>;

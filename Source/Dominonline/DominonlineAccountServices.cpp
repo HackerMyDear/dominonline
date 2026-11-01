@@ -6,8 +6,12 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
 #include "Misc/ConfigCacheIni.h"
 #include "HAL/PlatformMisc.h"
+#include "DominoOnlineEndpoint.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 #if PLATFORM_WINDOWS
 #include "Windows/WindowsHWrapper.h"
@@ -17,29 +21,125 @@
 #include "Android/AndroidJNI.h"
 #endif
 
+#if UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
+DEFINE_LOG_CATEGORY_STATIC(LogDominonlineAccountReadiness, Log, All);
+#endif
+
+namespace
+{
+    bool IsStagingAccountRequested()
+    {
+#if UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
+        // Android Development always uses its compiled, isolated staging pins.
+        return true;
+#else
+        FString Environment;
+        GConfig->GetString(TEXT("Dominonline.Online"),TEXT("Environment"),Environment,GGameIni);
+#if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS
+        if (FParse::Param(FCommandLine::Get(),TEXT("DominonlineStaging"))) return true;
+        return Environment == TEXT("Staging");
+#else
+        return Environment == TEXT("Staging");
+#endif
+#endif
+    }
+}
+
 const UDominonlineAccountSettings& UDominonlineAccountSettings::Get()
 {
     static bool bLoaded = false;
     auto* Settings = GetMutableDefault<UDominonlineAccountSettings>();
     if (!bLoaded)
     {
+#if UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
+        // Packaged Android Development must never depend on raw project INI
+        // availability or platform INI merge order for account readiness.
+        // These are client-safe, reviewed staging values, not private secrets.
+        Settings->SupabaseUrl = DominoOnlineEndpoint::CompiledStagingSupabaseUrl;
+        Settings->PublishableKey = DominoOnlineEndpoint::CompiledStagingSupabasePublishableKey;
+        Settings->GoogleOAuthRedirect = DominoOnlineEndpoint::CompiledStagingGoogleOAuthRedirect;
+        Settings->MinimumPasswordLength = DominoOnlineEndpoint::CompiledStagingMinimumPasswordLength;
+#else
         // Read the client-safe file explicitly. It is staged as project config,
         // including in a packaged build; no generated INI contains session data.
         FConfigFile AccountIni;
         AccountIni.Read(FPaths::Combine(FPaths::ProjectConfigDir(),TEXT("DefaultAccount.ini")));
         const TCHAR* Section = TEXT("/Script/Dominonline.DominonlineAccountSettings");
-        AccountIni.GetString(Section,TEXT("SupabaseUrl"),Settings->SupabaseUrl);
-        AccountIni.GetString(Section,TEXT("PublishableKey"),Settings->PublishableKey);
+        AccountIni.GetString(Section,TEXT("GoogleOAuthRedirect"),Settings->GoogleOAuthRedirect);
         AccountIni.GetInt(Section,TEXT("MinimumPasswordLength"),Settings->MinimumPasswordLength);
+        if (IsStagingAccountRequested())
+        {
+            FString WorkerUrl;
+            GConfig->GetString(TEXT("Dominonline.Online"),TEXT("BaseUrl"),WorkerUrl,GGameIni);
+#if UE_BUILD_DEVELOPMENT && (PLATFORM_WINDOWS || PLATFORM_ANDROID)
+#if PLATFORM_WINDOWS
+            if (FParse::Param(FCommandLine::Get(),TEXT("DominonlineStaging")))
+                WorkerUrl = DominoOnlineEndpoint::CompiledStagingBaseUrl;
+#endif
+            if (DominoOnlineEndpoint::IsAllowedByCurrentBuild(WorkerUrl))
+            {
+                Settings->SupabaseUrl = DominoOnlineEndpoint::CompiledStagingSupabaseUrl;
+                Settings->PublishableKey = DominoOnlineEndpoint::CompiledStagingSupabasePublishableKey;
+            }
+            else
+            {
+                Settings->SupabaseUrl.Empty();
+                Settings->PublishableKey.Empty();
+            }
+#else
+            // Never let a Staging config fall back to the production provider
+            // in Shipping/Test builds.
+            Settings->SupabaseUrl.Empty();
+            Settings->PublishableKey.Empty();
+#endif
+        }
+        else
+        {
+            AccountIni.GetString(Section,TEXT("SupabaseUrl"),Settings->SupabaseUrl);
+            AccountIni.GetString(Section,TEXT("PublishableKey"),Settings->PublishableKey);
+        }
+#endif
         bLoaded = true;
     }
     return *Settings;
 }
 bool UDominonlineAccountSettings::IsValid() const
 {
+#if UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
+    const bool bWorkerPinned = DominoOnlineEndpoint::IsAllowedByCurrentBuild(
+        DominoOnlineEndpoint::CompiledStagingBaseUrl);
+    const bool bProviderPinned = DominoOnlineEndpoint::HasExactStagingProvider(SupabaseUrl,PublishableKey);
+    const bool bRedirectPinned = GoogleOAuthRedirect == DominoOnlineEndpoint::CompiledStagingGoogleOAuthRedirect;
+    const bool bPasswordPolicyValid = MinimumPasswordLength >= 6 && MinimumPasswordLength <= 128;
+    UE_LOG(LogDominonlineAccountReadiness, Display,
+        TEXT("Android Development account readiness: staging_worker_pin=%d staging_provider_pin=%d oauth_redirect_pin=%d password_policy_valid=%d"),
+        bWorkerPinned, bProviderPinned, bRedirectPinned, bPasswordPolicyValid);
+    return bWorkerPinned && DominoOnlineEndpoint::HasValidStagingAccountConfiguration(
+        SupabaseUrl,PublishableKey,GoogleOAuthRedirect,MinimumPasswordLength);
+#else
+    if (IsStagingAccountRequested())
+    {
+#if UE_BUILD_DEVELOPMENT && (PLATFORM_WINDOWS || PLATFORM_ANDROID)
+        FString WorkerUrl;
+        GConfig->GetString(TEXT("Dominonline.Online"),TEXT("BaseUrl"),WorkerUrl,GGameIni);
+#if PLATFORM_WINDOWS
+        if (FParse::Param(FCommandLine::Get(),TEXT("DominonlineStaging")))
+            WorkerUrl = DominoOnlineEndpoint::CompiledStagingBaseUrl;
+#endif
+        return DominoOnlineEndpoint::IsAllowedByCurrentBuild(WorkerUrl)
+            && DominoOnlineEndpoint::HasExactStagingProvider(SupabaseUrl,PublishableKey)
+            && GoogleOAuthRedirect == TEXT("com.yourcompany.dominonline.auth://oauth/callback")
+            && MinimumPasswordLength >= 6 && MinimumPasswordLength <= 128;
+#else
+        return false;
+#endif
+    }
     return SupabaseUrl == TEXT("https://cgrwidizrbruqaturueb.supabase.co")
         && PublishableKey.StartsWith(TEXT("sb_publishable_")) && !PublishableKey.Contains(TEXT("\n"))
-        && !PublishableKey.Contains(TEXT("\r")) && MinimumPasswordLength >= 6 && MinimumPasswordLength <= 128;
+        && !PublishableKey.Contains(TEXT("\r"))
+        && GoogleOAuthRedirect == TEXT("com.yourcompany.dominonline.auth://oauth/callback")
+        && MinimumPasswordLength >= 6 && MinimumPasswordLength <= 128;
+#endif
 }
 
 FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, const FString& AuthUserId)
@@ -47,12 +147,21 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     switch (Kind)
     {
     case EDominonlineAccountRequest::Signup: return TEXT("/auth/v1/signup");
+    case EDominonlineAccountRequest::GuestSignup: return TEXT("/auth/v1/signup");
+    case EDominonlineAccountRequest::VerifySignup: return TEXT("/auth/v1/verify");
+    case EDominonlineAccountRequest::ResendSignup: return TEXT("/auth/v1/resend");
     case EDominonlineAccountRequest::Login: return TEXT("/auth/v1/token?grant_type=password");
     case EDominonlineAccountRequest::Refresh: return TEXT("/auth/v1/token?grant_type=refresh_token");
+    case EDominonlineAccountRequest::GoogleCodeExchange: return TEXT("/auth/v1/token?grant_type=pkce");
     case EDominonlineAccountRequest::Logout: return TEXT("/auth/v1/logout?scope=local");
     case EDominonlineAccountRequest::Role: return TEXT("/rest/v1/rpc/get_my_role");
     case EDominonlineAccountRequest::Progression: return TEXT("/rest/v1/rpc/get_my_progression");
     case EDominonlineAccountRequest::ChangePassword: return TEXT("/auth/v1/user");
+    case EDominonlineAccountRequest::FriendRoomCreate: return TEXT("/rest/v1/rpc/create_friend_room");
+    case EDominonlineAccountRequest::FriendRoomList: return TEXT("/rest/v1/rpc/list_friend_rooms");
+    case EDominonlineAccountRequest::FriendRoomJoin: return TEXT("/rest/v1/rpc/join_friend_room");
+    case EDominonlineAccountRequest::FriendRoomUpdate: return TEXT("/rest/v1/rpc/update_friend_room");
+    case EDominonlineAccountRequest::FriendRoomClose: return TEXT("/rest/v1/rpc/close_friend_room");
     case EDominonlineAccountRequest::RewardLookup: return TEXT("/rest/v1/rpc/get_my_match_reward");
     case EDominonlineAccountRequest::RewardClaim: return TEXT("/rest/v1/rpc/claim_my_match_reward");
     case EDominonlineAccountRequest::CosmeticsSnapshot: return TEXT("/rest/v1/rpc/get_my_cosmetics");
@@ -117,7 +226,11 @@ namespace
             {
                 FDominonlineHttpResult Result;
                 Result.bConnected = bSuccess && Response.IsValid();
-                if (Result.bConnected) { Result.Status = Response->GetResponseCode(); Result.Json = Response->GetContentAsString(); }
+                if (Result.bConnected)
+                {
+                    Result.Status = Response->GetResponseCode(); Result.Json = Response->GetContentAsString();
+                    Result.RetryAfterSeconds = FMath::Clamp(FCString::Atoi(*Response->GetHeader(TEXT("Retry-After"))),0,3600);
+                }
                 // No body, headers, credentials, or backend errors are logged here.
                 Req->SetContent(TArray<uint8>());
                 Completion(Result);
@@ -137,10 +250,17 @@ namespace
 #if PLATFORM_WINDOWS
         FString SlotName = TEXT("Session");
         FString Path() const { return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Accounts"), SlotName + TEXT(".dpapi")); }
+#elif PLATFORM_ANDROID
+        bool bStaging = false;
 #endif
     public:
 #if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
         explicit FProtectedSessionStore(const FGuid& Slot) : SlotName(TEXT("Test-") + Slot.ToString(EGuidFormats::Digits)) {}
+#endif
+#if PLATFORM_WINDOWS
+        explicit FProtectedSessionStore(const FString& InSlotName) : SlotName(InSlotName) {}
+#elif PLATFORM_ANDROID
+        explicit FProtectedSessionStore(bool bInStaging) : bStaging(bInStaging) {}
 #endif
         FProtectedSessionStore() = default;
         virtual bool Load(FString& RefreshToken) override
@@ -157,7 +277,9 @@ namespace
             return !RefreshToken.IsEmpty() && RefreshToken.Len() <= 32768;
 #elif PLATFORM_ANDROID
             JNIEnv* Env = FAndroidApplication::GetJavaEnv();
-            jmethodID Method = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID, "AndroidThunkJava_DominonlineLoadSession", "()Ljava/lang/String;", false);
+            const char* MethodName = bStaging ? "AndroidThunkJava_DominonlineLoadStagingSession" : "AndroidThunkJava_DominonlineLoadSession";
+            jmethodID Method = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID, MethodName, "()Ljava/lang/String;", false);
+            if (!Method) return false;
             jstring Result = static_cast<jstring>(FJavaWrapper::CallObjectMethod(Env, FJavaWrapper::GameActivityThis, Method));
             if (!Result) return false;
             const char* Chars = Env->GetStringUTFChars(Result, nullptr);
@@ -184,7 +306,9 @@ namespace
             return bSaved;
 #elif PLATFORM_ANDROID
             JNIEnv* Env = FAndroidApplication::GetJavaEnv();
-            jmethodID Method = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID, "AndroidThunkJava_DominonlineSaveSession", "(Ljava/lang/String;)Z", false);
+            const char* MethodName = bStaging ? "AndroidThunkJava_DominonlineSaveStagingSession" : "AndroidThunkJava_DominonlineSaveSession";
+            jmethodID Method = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID, MethodName, "(Ljava/lang/String;)Z", false);
+            if (!Method) return false;
             jstring Text = Env->NewStringUTF(TCHAR_TO_UTF8(*RefreshToken));
             const bool bSaved = FJavaWrapper::CallBooleanMethod(Env, FJavaWrapper::GameActivityThis, Method, Text);
             Env->DeleteLocalRef(Text); return bSaved;
@@ -202,11 +326,119 @@ namespace
             return FFileHelper::SaveArrayToFile(TArray<uint8>(),*Path());
 #elif PLATFORM_ANDROID
             JNIEnv* Env = FAndroidApplication::GetJavaEnv();
-            jmethodID Method = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID, "AndroidThunkJava_DominonlineClearSession", "()Z", false);
+            const char* MethodName = bStaging ? "AndroidThunkJava_DominonlineClearStagingSession" : "AndroidThunkJava_DominonlineClearSession";
+            jmethodID Method = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID, MethodName, "()Z", false);
+            if (!Method) return false;
             return FJavaWrapper::CallBooleanMethod(Env, FJavaWrapper::GameActivityThis, Method);
 #else
             return true;
 #endif
+        }
+    };
+
+    class FProtectedOAuthFlowStore final : public IDominonlineOAuthFlowStore
+    {
+#if PLATFORM_WINDOWS
+        FString SlotName = TEXT("GoogleOAuth");
+        FString Path() const { return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Accounts"), SlotName + TEXT(".dpapi")); }
+#elif PLATFORM_ANDROID
+        bool bStaging = false;
+#endif
+    public:
+#if PLATFORM_WINDOWS
+        explicit FProtectedOAuthFlowStore(const FString& InSlotName) : SlotName(InSlotName) {}
+#elif PLATFORM_ANDROID
+        explicit FProtectedOAuthFlowStore(bool bInStaging) : bStaging(bInStaging) {}
+#endif
+        FProtectedOAuthFlowStore() = default;
+        virtual bool Load(FString& Record) override
+        {
+            Record.Empty();
+#if PLATFORM_WINDOWS
+            TArray<uint8> Encrypted;
+            if (!IFileManager::Get().FileExists(*Path()) || !FFileHelper::LoadFileToArray(Encrypted, *Path())
+                || Encrypted.Num() == 0 || Encrypted.Num() > 65536) return false;
+            DATA_BLOB Input{ static_cast<DWORD>(Encrypted.Num()), Encrypted.GetData() }, Output{};
+            if (!CryptUnprotectData(&Input, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &Output)) return false;
+            const auto Convert = FUTF8ToTCHAR(reinterpret_cast<const ANSICHAR*>(Output.pbData), Output.cbData);
+            Record = FString(Convert.Length(), Convert.Get());
+            SecureZeroMemory(Output.pbData, Output.cbData); LocalFree(Output.pbData);
+            return !Record.IsEmpty() && Record.Len() <= 8192;
+#elif PLATFORM_ANDROID
+            JNIEnv* Env = FAndroidApplication::GetJavaEnv();
+            const char* MethodName = bStaging ? "AndroidThunkJava_DominonlineLoadStagingOAuthFlow" : "AndroidThunkJava_DominonlineLoadOAuthFlow";
+            jmethodID Method = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID,
+                MethodName, "()Ljava/lang/String;", false);
+            if (!Method) return false;
+            jstring Result = static_cast<jstring>(FJavaWrapper::CallObjectMethod(Env, FJavaWrapper::GameActivityThis, Method));
+            if (!Result) return false;
+            const char* Chars = Env->GetStringUTFChars(Result, nullptr); Record = UTF8_TO_TCHAR(Chars);
+            Env->ReleaseStringUTFChars(Result, Chars); Env->DeleteLocalRef(Result);
+            return !Record.IsEmpty() && Record.Len() <= 8192;
+#else
+            return false;
+#endif
+        }
+        virtual bool Save(const FString& Record) override
+        {
+            if (Record.IsEmpty() || Record.Len() > 8192) return false;
+#if PLATFORM_WINDOWS
+            const FTCHARToUTF8 Utf8(*Record);
+            DATA_BLOB Input{ static_cast<DWORD>(Utf8.Length()), reinterpret_cast<BYTE*>(const_cast<ANSICHAR*>(Utf8.Get())) }, Output{};
+            if (!CryptProtectData(&Input, L"Dominonline Google OAuth flow", nullptr, nullptr, nullptr,
+                CRYPTPROTECT_UI_FORBIDDEN, &Output)) return false;
+            TArray<uint8> Encrypted; Encrypted.Append(Output.pbData, Output.cbData);
+            SecureZeroMemory(Output.pbData, Output.cbData); LocalFree(Output.pbData);
+            IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path()), true);
+            const FString Temp = Path() + TEXT(".tmp");
+            const bool bSaved = FFileHelper::SaveArrayToFile(Encrypted, *Temp)
+                && IFileManager::Get().Move(*Path(), *Temp, true, true, false, true);
+            if (!bSaved) IFileManager::Get().Delete(*Temp, false, true);
+            return bSaved;
+#elif PLATFORM_ANDROID
+            JNIEnv* Env = FAndroidApplication::GetJavaEnv();
+            const char* MethodName = bStaging ? "AndroidThunkJava_DominonlineSaveStagingOAuthFlow" : "AndroidThunkJava_DominonlineSaveOAuthFlow";
+            jmethodID Method = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID,
+                MethodName, "(Ljava/lang/String;)Z", false);
+            if (!Method) return false;
+            jstring Text = Env->NewStringUTF(TCHAR_TO_UTF8(*Record));
+            const bool bSaved = FJavaWrapper::CallBooleanMethod(Env, FJavaWrapper::GameActivityThis, Method, Text);
+            Env->DeleteLocalRef(Text); return bSaved;
+#else
+            return false;
+#endif
+        }
+        virtual bool Clear() override
+        {
+#if PLATFORM_WINDOWS
+            IFileManager::Get().Delete(*(Path() + TEXT(".tmp")), false, true);
+            return !IFileManager::Get().FileExists(*Path()) || IFileManager::Get().Delete(*Path(), false, true)
+                || FFileHelper::SaveArrayToFile(TArray<uint8>(), *Path());
+#elif PLATFORM_ANDROID
+            JNIEnv* Env = FAndroidApplication::GetJavaEnv();
+            const char* MethodName = bStaging ? "AndroidThunkJava_DominonlineClearStagingOAuthFlow" : "AndroidThunkJava_DominonlineClearOAuthFlow";
+            jmethodID Method = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID,
+                MethodName, "()Z", false);
+            if (!Method) return false;
+            return FJavaWrapper::CallBooleanMethod(Env, FJavaWrapper::GameActivityThis, Method);
+#else
+            return true;
+#endif
+        }
+    };
+
+    class FSystemOAuthBrowser final : public IDominonlineOAuthBrowser
+    {
+        FString ExpectedPrefix;
+    public:
+        explicit FSystemOAuthBrowser(const FString& SupabaseUrl)
+            : ExpectedPrefix(SupabaseUrl + TEXT("/auth/v1/authorize?")) {}
+        virtual bool Open(const FString& AuthorizationUrl) override
+        {
+            if (!AuthorizationUrl.StartsWith(ExpectedPrefix, ESearchCase::CaseSensitive)) return false;
+            FString Error;
+            FPlatformProcess::LaunchURL(*AuthorizationUrl, nullptr, &Error);
+            return Error.IsEmpty();
         }
     };
 }
@@ -224,7 +456,26 @@ TSharedRef<IDominonlineSessionStore> DominonlineAccountServices::ProtectedStore(
         return MakeShared<FProtectedSessionStore>(Slot);
     }
 #endif
+#if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS
+    if (IsStagingAccountRequested())
+        return MakeShared<FProtectedSessionStore>(TEXT("Session-Staging"));
+#elif UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
+    if (IsStagingAccountRequested()) return MakeShared<FProtectedSessionStore>(true);
+#endif
     return MakeShared<FProtectedSessionStore>();
+}
+TSharedRef<IDominonlineOAuthFlowStore> DominonlineAccountServices::ProtectedOAuthStore()
+{
+#if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS
+    if (IsStagingAccountRequested()) return MakeShared<FProtectedOAuthFlowStore>(TEXT("GoogleOAuth-Staging"));
+#elif UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
+    if (IsStagingAccountRequested()) return MakeShared<FProtectedOAuthFlowStore>(true);
+#endif
+    return MakeShared<FProtectedOAuthFlowStore>();
+}
+TSharedRef<IDominonlineOAuthBrowser> DominonlineAccountServices::SystemBrowser(const UDominonlineAccountSettings& Settings)
+{
+    return MakeShared<FSystemOAuthBrowser>(Settings.SupabaseUrl);
 }
 #if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
 TSharedRef<IDominonlineSessionStore> DominonlineAccountServices::ProtectedTestStore(const FGuid& Slot) { return MakeShared<FProtectedSessionStore>(Slot); }

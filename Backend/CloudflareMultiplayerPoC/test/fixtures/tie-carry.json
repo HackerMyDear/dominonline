@@ -1,0 +1,127 @@
+{
+  "board": [
+    [
+      8,
+      "left"
+    ],
+    [
+      1,
+      "right"
+    ],
+    [
+      2,
+      "right"
+    ],
+    [
+      16,
+      "right"
+    ],
+    [
+      17,
+      "right"
+    ],
+    [
+      3,
+      "right"
+    ],
+    [
+      4,
+      "right"
+    ],
+    [
+      18,
+      "right"
+    ],
+    [
+      19,
+      "right"
+    ],
+    [
+      5,
+      "right"
+    ],
+    [
+      6,
+      "right"
+    ],
+    [
+      13,
+      "right"
+    ],
+    [
+      12,
+      "right"
+    ],
+    [
+      26,
+      "right"
+    ],
+    [
+      24,
+      "right"
+    ],
+    [
+      27,
+      "right"
+    ],
+    [
+      34,
+      "right"
+    ],
+    [
+      32,
+      "right"
+    ],
+    [
+      33,
+      "right"
+    ],
+    [
+      40,
+      "right"
+    ],
+    [
+      41,
+      "right"
+    ],
+    [
+      48,
+      "right"
+    ],
+    [
+      20,
+      "right"
+    ]
+  ],
+  "hands": [
+    [
+      9,
+      10
+    ],
+    [
+      25
+    ],
+    [
+      11
+    ],
+    [
+      0
+    ]
+  ],
+  "carry": 12,
+  "actor": 0,
+  "turn": 0,
+  "first": false,
+  "required": 1,
+  "scores": [
+    0,
+    0
+  ],
+  "wins": [
+    0,
+    0
+  ],
+  "target": 3,
+  "action": "timeout",
+  "choice": 0
+}

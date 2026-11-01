@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "DominoReconnect.h"
 #include "GameFramework/GameModeBase.h"
 #include "DominoAutoMoveRules.h"
 #include "DominoAutoPassRules.h"
@@ -12,7 +13,9 @@
 #include "DominoHandStartRules.h"
 #include "DominoHandOutcomeRules.h"
 #include "DominoMatchState.h"
+#include "DominoOfflineBotRules.h"
 #include "DominoSetScoreState.h"
+#include "DominoInitial13PointRule.h"
 #include "DominoTurnTimerRules.h"
 #include "DominoGameMode.generated.h"
 
@@ -70,6 +73,11 @@ class DOMINONLINE_API ADominoGameMode : public AGameModeBase
 	GENERATED_BODY()
 
 public:
+	FDominoReconnectRegistry ReconnectRegistry;
+	bool UsesUdpReconnect() const;
+	FString UdpAdmissionError(const FString& Options) const;
+	void EnrollUdpController(class ADominoPlayerController* Controller,const FString& PublicKey);
+	void CompleteUdpReconnect(class ADominoPlayerController* Controller,const FString& Signature);
 	ADominoGameMode();
 	/** Native server observation of the existing winner; never a client result RPC. */
 	FDominoAuthoritativeMatchCompleted OnAuthoritativeMatchCompleted;
@@ -108,6 +116,10 @@ public:
 	FDominoConnectionResult HandlePlayerDisconnected(int32 PlayerIndex);
 	FDominoConnectionResult HandlePlayerReconnected(int32 PlayerIndex);
 	bool ShouldBotActForCurrentTurn(int32 PlayerIndex) const;
+	void SetOfflineBotDifficulty(EDominoOfflineBotDifficulty Difficulty);
+	/** Computer ladder level 1-7 for the opponents; the player's partner never drops below level 4. */
+	void SetOfflineBotLevel(int32 Level);
+	int32 GetOfflineBotLevel() const { return OfflineBotLevel; }
 
 	FDominoTurnTimerResult GetCurrentTurnTimerDecision() const;
 	FDominoGameFlowResult ResolvePassTimeout(
@@ -136,6 +148,7 @@ public:
 	int32 GetTotalServerTileCount() const;
 	const FDominoBoard& GetAuthoritativeBoard() const;
 	const FDominoSetScoreState& GetAuthoritativeSetScore() const;
+	const FDominoInitial13PointRule& GetInitial13PointRule() const { return Initial13PointRule; }
 	const FDominoMatchState& GetAuthoritativeMatchState() const;
 	const FDominoTieCarryState& GetAuthoritativeTieCarry() const;
 	const FDominoHandStartResult& GetActiveHandStart() const;
@@ -144,6 +157,11 @@ public:
 	bool IsLobbySeatOccupied(int32 SeatIndex) const;
 	bool CanStartMatchFromLobby() const;
 	bool CanStartVsComputerFromLobby() const;
+	bool UsesSeatSelectionLobby() const;
+	bool RequestLobbySeat(APlayerController* Controller, int32 SeatIndex);
+	bool SetLobbyReady(APlayerController* Controller, bool bReady);
+	bool IsLobbyHost(const APlayerController* Controller) const;
+	FDominoGameFlowResult TryStartMatchForController(APlayerController* Controller, int32 Target, const FRandomStream& Random);
 	/** Server-only hook for a trusted prototype reconnect association; not a client RPC. */
 	bool TryRestoreDisconnectedSeat(
 		APlayerController* Controller,
@@ -154,12 +172,18 @@ public:
 	static int32 GetTeammatePlayer(int32 PlayerIndex);
 
 private:
+#if !UE_BUILD_SHIPPING
+    // TEMP MASTER 10.3: remove with Plugins/DominoDevQA. Native only, no RPC.
+    friend class FDominoDevActions;
+#endif
 	UPROPERTY(Transient) TObjectPtr<class UDominonlineTournamentServerBridge> TournamentServerBridge;
 	UPROPERTY(Transient) TObjectPtr<class UDominonlineMatchServerRuntime> MatchServerRuntime;
 	EDominoGameplayPhase GameplayPhase = EDominoGameplayPhase::WaitingForPlayers;
 	FDominoBoard Board;
 	FDominoTurnState TurnState;
 	FDominoSetScoreState SetScoreState;
+	FDominoInitial13PointRule Initial13PointRule;
+	int64 ScoringHandId = 1;
 	FDominoMatchState MatchState;
 	FDominoTieCarryState TieCarryState;
 	FDominoHandStartState HandStartState;
@@ -170,7 +194,15 @@ private:
 	FRandomStream DealRandomStream;
 	int32 CompletedPhysicalSetCount = 0;
 	TMap<TWeakObjectPtr<APlayerController>, int32> ControllerSeats;
+	TSet<TWeakObjectPtr<APlayerController>> ConnectedLobbyControllers;
+	TWeakObjectPtr<APlayerController> LobbyHost;
 	bool bIntentionalBotSeats[FDominoConnectionRules::PlayerCount] = {};
+	FDominoOfflineBotProfile OpponentBotProfile = FDominoOfflineBotProfile::ForDifficulty(EDominoOfflineBotDifficulty::Medium);
+	FDominoOfflineBotProfile PartnerBotProfile = OpponentBotProfile;
+	int32 OfflineBotLevel = 0;
+	/** Per seat, the open pips it has publicly passed on during the current hand. */
+	uint8 PassedPipMasks[FDominoConnectionRules::PlayerCount] = {};
+	void RememberPublicPass(int32 PlayerIndex);
 
 	FTimerHandle TurnTimerHandle;
 	FTimerHandle BotActionTimerHandle;
@@ -229,13 +261,19 @@ private:
 
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDominoHandEndTestAccessor;
+	friend struct FDominoInitial13TestAccessor;
 	bool bHandEndPanelTestOverride = false;
 	friend struct FDominoGameFlowTestAccessor;
+	friend struct FDominoPreviewTestAccessor;
+	friend struct FDominoDragTestAccessor;
 	friend struct FDominoIntegrationTestAccessor;
 	friend struct FDominoPrototypeRuntimeTestAccessor;
 	friend struct FDominoReplicationTestAccessor;
 	friend struct FDominoLobbyTestAccessor;
+	friend struct FDominoSeatSelectionTestAccessor;
+	bool bSeatSelectionTestOverride = false;
 	friend struct FDominoVsComputerTestAccessor;
+	friend struct FDominoFullMatchSimulationTestAccessor;
 	friend struct FDominonlineTournamentCompletionTestAccessor;
 	TObjectPtr<ADominoGameState> TestGameStateOverride;
 #endif

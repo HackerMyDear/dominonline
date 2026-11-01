@@ -1,0 +1,37 @@
+{
+  "original_sources_preserved": true,
+  "new_bones": 0,
+  "animations_changed": false,
+  "hair_blend_mode": "opaque",
+  "grooms": 0,
+  "skin_subsurface": false,
+  "variants": [
+    {
+      "identity": "Young",
+      "bones": 101,
+      "triangles_lod0_dcc": 34721,
+      "hair_triangles": 1984,
+      "skin_response": "packed 512px roughness/pore XY/complexion, restrained specular",
+      "expression": "relaxed medial brow, quieter upper eyelid, relaxed mouth corners",
+      "identity_preserved": "existing head proportions, clothes, cap/recession/sidepart and idle clips"
+    },
+    {
+      "identity": "Mature",
+      "bones": 101,
+      "triangles_lod0_dcc": 33505,
+      "hair_triangles": 768,
+      "skin_response": "packed 512px roughness/pore XY/complexion, restrained specular",
+      "expression": "relaxed medial brow, quieter upper eyelid, relaxed mouth corners",
+      "identity_preserved": "existing head proportions, clothes, cap/recession/sidepart and idle clips"
+    },
+    {
+      "identity": "Elder",
+      "bones": 101,
+      "triangles_lod0_dcc": 34657,
+      "hair_triangles": 768,
+      "skin_response": "packed 512px roughness/pore XY/complexion, restrained specular",
+      "expression": "relaxed medial brow, quieter upper eyelid, relaxed mouth corners",
+      "identity_preserved": "existing head proportions, clothes, cap/recession/sidepart and idle clips"
+    }
+  ]
+}

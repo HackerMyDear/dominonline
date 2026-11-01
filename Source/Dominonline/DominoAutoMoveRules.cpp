@@ -2,6 +2,7 @@
 
 #include "DominoAutoMoveRules.h"
 #include "DominoTurnTimerRules.h"
+#include "DominoImmediateLockRules.h"
 
 FDominoAutoMoveResult FDominoAutoMoveRules::Execute(
 	FDominoTurnState& TurnState,
@@ -10,6 +11,19 @@ FDominoAutoMoveResult FDominoAutoMoveRules::Execute(
 	int32 ActingPlayerIndex,
 	bool bNormalTimeoutExpired,
 	const FRandomStream& RandomStream)
+{
+	const FDominoTieCarryState InactiveCarry;
+	return Execute(TurnState, Board, AllHands, ActingPlayerIndex, bNormalTimeoutExpired, RandomStream, InactiveCarry);
+}
+
+FDominoAutoMoveResult FDominoAutoMoveRules::Execute(
+	FDominoTurnState& TurnState,
+	FDominoBoard& Board,
+	TArray<TArray<FDominoTile>>& AllHands,
+	int32 ActingPlayerIndex,
+	bool bNormalTimeoutExpired,
+	const FRandomStream& RandomStream,
+	const FDominoTieCarryState& TieCarryState)
 {
 	FDominoAutoMoveResult Result;
 
@@ -90,6 +104,24 @@ FDominoAutoMoveResult FDominoAutoMoveRules::Execute(
 				Options.Add({i, EDominoBoardSide::Right});
 			}
 		}
+	}
+
+	// A timeout is a one-shot server callback. Select only candidates permitted
+	// by the same carry rule used for player-submitted moves, avoiding a random
+	// forbidden lock that would otherwise leave the turn without a retry timer.
+	if (!Board.IsEmpty() && TieCarryState.IsCarryActive())
+	{
+		TArray<FMoveOption> AllowedOptions;
+		for (const FMoveOption& Option : Options)
+		{
+			FDominoImmediateLockCandidate Candidate;
+			Candidate.HandTileIndex = Option.TileIndex;
+			Candidate.Side = Option.Side;
+			const FDominoImmediateLockMoveResult Gate = FDominoImmediateLockRules::Evaluate(
+				Board, AllHands, ActingPlayerIndex, Candidate, TieCarryState);
+			if (Gate.IsSuccess() && Gate.bCandidateAllowed) AllowedOptions.Add(Option);
+		}
+		Options = MoveTemp(AllowedOptions);
 	}
 
 	Result.LegalMoveOptionCount = Options.Num();

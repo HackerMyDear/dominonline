@@ -1,0 +1,11 @@
+node_modules/
+.verification/
+.wrangler/
+.local-state/
+.dev.vars
+.dev.vars.*
+!.dev.vars.pilot.example
+config/*.local.json
+wrangler.pilot.local.jsonc
+.pilot-dist/
+*.log

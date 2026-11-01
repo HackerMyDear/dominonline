@@ -50,6 +50,13 @@ struct FDominoGameFlowTestAccessor
 
 	static void ApplySetPoints(ADominoGameMode& Mode, EDominoTeam Team, int32 Points)
 	{
+		// This legacy flow suite injects completed physical-set scores directly.
+		// Mark that synthetic fixture as already beyond the new match's first
+		// official score so these assertions continue testing the normal set loop.
+		if (Points > 0 && Mode.Initial13PointRule.IsActive())
+		{
+			Mode.Initial13PointRule.ResetForNewMatch(1, 0);
+		}
 		FDominoHandOutcome Outcome;
 		Outcome.Type = EDominoHandOutcomeType::NormalWin;
 		Outcome.WinningTeam = Team;
@@ -181,6 +188,8 @@ bool FDominoGameFlowTest::RunTest(const FString& Parameters)
 	{
 		const FDominoGameFlowResult Start = Mode->StartDominoMatch(3, FRandomStream(1337));
 		TestTrue(TEXT("1 Match initializes authoritatively"), Start.IsSuccess());
+		TestTrue(TEXT("1 New 0:0 match activates initial-13 phase"), Mode->GetInitial13PointRule().IsActive());
+		TestTrue(TEXT("1 Initial-13 diagnostic is replicated to public state"), PublicState->Initial13.bAvailable && PublicState->Initial13.bActive);
 		TestEqual(TEXT("2 Exactly four server-only hands exist"), Mode->GetServerHandCount(), 4);
 		for (int32 PlayerIndex = 0; PlayerIndex < 4; ++PlayerIndex)
 		{
@@ -299,6 +308,8 @@ bool FDominoGameFlowTest::RunTest(const FString& Parameters)
 			Mode->GetActiveHandStart().bMandatoryStartingDouble);
 		TestEqual(TEXT("Completed-hand projection increments once after a real resolved move"), PublicState->LastHandResult.Serial, ResultSerialBefore + 1);
 		TestEqual(TEXT("Completed-hand projection records authoritative winning team"), PublicState->LastHandResult.WinningTeam, 0);
+		TestFalse(TEXT("First qualifying official hand ends initial-13 phase"), Mode->GetInitial13PointRule().IsActive());
+		TestTrue(TEXT("Public diagnostic records first committed score"), PublicState->Initial13.bFirstOfficialScoreCommitted && !PublicState->Initial13.bActive);
 		TestEqual(TEXT("Completed-hand projection retains winning tile before redeal"), PublicState->LastHandResult.FinalBoard.Num(), 2);
 		TestEqual(TEXT("Completed-hand points match authoritative award"), PublicState->LastHandResult.Points, Mode->GetAuthoritativeSetScore().GetTeamAScore());
 		TestEqual(TEXT("Authoritative next hand still immediately clears live board"), PublicState->PlayedTileCount, 0);

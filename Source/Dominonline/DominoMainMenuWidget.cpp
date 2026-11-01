@@ -1,24 +1,41 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoMainMenuWidget.h"
+#include "DominoTransportSubsystem.h"
+#include "DominoTransportProtocol.h"
+#include "DominoText.h"
+#include "DominoGuestFeature.h"
+#include "DominoComputerLevels.h"
+#include "DominoTileFaceWidget.h"
+#include "Internationalization/Internationalization.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominonlineAccountWidget.h"
+#include "DominonlineFriendRoomSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "Components/Image.h"
+#include "Components/ScaleBox.h"
+#include "Engine/Texture2D.h"
 
 #include "DominoPlayerController.h"
+#include "DominoViewRig.h"
 #include "DominoPresentationAudio.h"
 #include "DominoPresentationStyle.h"
 #include "Blueprint/WidgetTree.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GenericPlatform/GenericApplication.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/EditableTextBox.h"
 #include "Components/ScrollBox.h"
 #include "Components/Spacer.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -33,6 +50,28 @@ namespace DominoMenuVisuals
 	const FLinearColor Muted = DominoPresentationStyle::Muted;
 }
 
+namespace
+{
+	bool IsValidOnlineInviteCode(const FString& InviteCode)
+	{
+		// The Worker uses its opaque, lowercase 32-character match id as the
+		// invite code. Validate it before a request is made so a LAN code cannot
+		// accidentally enter the authenticated online path.
+		return DominoTransportProtocol::IsValidMatchId(InviteCode);
+	}
+}
+
+void UDominoFriendRoomButton::InitializeRoom(const FString& InCode)
+{
+	RoomCode = InCode;
+	OnClicked.AddUniqueDynamic(this, &UDominoFriendRoomButton::HandleChosen);
+}
+
+void UDominoFriendRoomButton::HandleChosen()
+{
+	OnRoomChosen.Broadcast(RoomCode);
+}
+
 void UDominoMainMenuWidget::InitializeForPlayer(ADominoPlayerController* InController)
 {
 	OwningDominoController = InController;
@@ -40,6 +79,8 @@ void UDominoMainMenuWidget::InitializeForPlayer(ADominoPlayerController* InContr
 
 TSharedRef<SWidget> UDominoMainMenuWidget::RebuildWidget()
 {
+	// The controller restores UIOnly focus to this root after gameplay and QA.
+	SetIsFocusable(true);
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
 		if (GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2"))) BuildCafeWidgetTree();
@@ -50,9 +91,11 @@ TSharedRef<SWidget> UDominoMainMenuWidget::RebuildWidget()
 		WidgetTree->RootWidget = GateRoot;
 		auto* MenuSlot = GateRoot->AddChildToOverlay(MainMenuSurface);
 		MenuSlot->SetHorizontalAlignment(HAlign_Fill); MenuSlot->SetVerticalAlignment(VAlign_Fill);
-		AccountWidget = CreateWidget<UDominonlineAccountWidget>(GetOwningPlayer(), UDominonlineAccountWidget::StaticClass());
+		AccountWidget = CreateWidget<UDominonlineAccountWidget>(this, UDominonlineAccountWidget::StaticClass());
 		if (AccountWidget)
 		{
+			AccountWidget->OnSettingsRequested.AddUObject(this, &UDominoMainMenuWidget::HandleSettingsClicked);
+			AccountWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 			auto* AccountSlot = GateRoot->AddChildToOverlay(AccountWidget);
 			AccountSlot->SetHorizontalAlignment(HAlign_Fill); AccountSlot->SetVerticalAlignment(VAlign_Fill);
 		}
@@ -63,24 +106,111 @@ TSharedRef<SWidget> UDominoMainMenuWidget::RebuildWidget()
 void UDominoMainMenuWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	FInternationalization::Get().OnCultureChanged().AddWeakLambda(this, [this]()
+	{
+		RefreshLocalizedPanelText();
+		RefreshAudioControls();
+		RefreshOrientationControls();
+		RefreshFriendRoomControls();
+		RefreshOnlineRoomControls();
+	});
 	AccountSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>() : nullptr;
 	if (AccountSubsystem) AccountSubsystem->OnAuthStateChanged.AddUniqueDynamic(this, &UDominoMainMenuWidget::HandleAccountState);
+	FriendRoomSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineFriendRoomSubsystem>() : nullptr;
+	if (FriendRoomSubsystem) FriendRoomSubsystem->OnChanged.AddUniqueDynamic(this, &UDominoMainMenuWidget::HandleFriendRoomsChanged);
+	if (FSlateApplication::IsInitialized())
+		if (auto Application = FSlateApplication::Get().GetPlatformApplication())
+		{
+			KeyboardShownHandle = Application->OnVirtualKeyboardShown().AddUObject(this, &UDominoMainMenuWidget::HandleMenuKeyboardShown);
+			KeyboardHiddenHandle = Application->OnVirtualKeyboardHidden().AddUObject(this, &UDominoMainMenuWidget::HandleMenuKeyboardHidden);
+		}
 	HandleAccountState(AccountSubsystem ? AccountSubsystem->GetAuthState() : EDominonlineAuthState::Unauthenticated);
+	const FString PendingError = FriendRoomSubsystem ? FriendRoomSubsystem->ConsumeMenuError() : FString();
+	if (!PendingError.IsEmpty())
+	{
+		ShowPanel(TEXT("FRIEND ROOMS"), PendingError);
+		LastPanelTitleSource = TEXT("Dosta qoşul");
+		if (PanelTitleText) PanelTitleText->SetText(DominoText::Text(LastPanelTitleSource));
+	}
 }
 void UDominoMainMenuWidget::NativeDestruct()
 {
+	FInternationalization::Get().OnCultureChanged().RemoveAll(this);
+	if (OwningDominoController && OwningDominoController->GetViewRig())
+		OwningDominoController->GetViewRig()->SetMenuPanelOpen(false);
+	ClearRoomPasswords();
+	if (FSlateApplication::IsInitialized())
+		if (auto Application = FSlateApplication::Get().GetPlatformApplication())
+		{
+			Application->OnVirtualKeyboardShown().Remove(KeyboardShownHandle);
+			Application->OnVirtualKeyboardHidden().Remove(KeyboardHiddenHandle);
+		}
+	if (FriendRoomSubsystem) FriendRoomSubsystem->OnChanged.RemoveDynamic(this, &UDominoMainMenuWidget::HandleFriendRoomsChanged);
+	FriendRoomSubsystem = nullptr;
 	if (AccountSubsystem) AccountSubsystem->OnAuthStateChanged.RemoveDynamic(this, &UDominoMainMenuWidget::HandleAccountState);
 	AccountSubsystem = nullptr;
 	Super::NativeDestruct();
 }
 void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
 {
-	if (MainMenuSurface) MainMenuSurface->SetVisibility(AccountSubsystem && AccountSubsystem->IsReady() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	const bool bWasVisible = MainMenuSurface && MainMenuSurface->GetVisibility() == ESlateVisibility::Visible;
+	const bool bReady = AccountSubsystem && AccountSubsystem->IsReady();
+	const bool bOfflineGuest = AccountSubsystem && AccountSubsystem->IsOfflineGuest();
+	if (MainMenuSurface) MainMenuSurface->SetVisibility(bReady || bOfflineGuest ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (ComputerActionButton) ComputerActionButton->SetIsEnabled(bReady || bOfflineGuest);
+	for (UButton* Button : { OnlineActionButton.Get(), LanActionButton.Get(), HostActionButton.Get(),
+		JoinActionButton.Get(), HostModeButton.Get(), JoinModeButton.Get(), OnlineModeButton.Get(),
+		OnlineCreateButton.Get(), OnlineJoinButton.Get() })
+		if (Button) Button->SetIsEnabled(bReady);
+    // Account-only features stay reachable in Guest mode so a tap explains the restriction.
+    for (UButton* Button : { TournamentActionButton.Get(), CosmeticsActionButton.Get() })
+        if (Button) Button->SetIsEnabled(bReady || bOfflineGuest);
+    for(const TCHAR* Name:{TEXT("NavTournaments"),TEXT("NavInventory"),TEXT("NavFriends")})
+        if(auto* Control=Cast<UButton>(GetWidgetFromName(Name)))Control->SetIsEnabled(bReady || bOfflineGuest);
+    for(const TCHAR* Name:{TEXT("HeaderProfile"),TEXT("SocialOnline"),TEXT("SocialLan")})
+        if(auto* Control=Cast<UButton>(GetWidgetFromName(Name)))Control->SetIsEnabled(bReady);
+	if ((bReady || bOfflineGuest) && !bWasVisible && OwningDominoController && OwningDominoController->GetViewRig())
+		OwningDominoController->GetViewRig()->StartMenuIntro();
+	if (!AccountSubsystem || !AccountSubsystem->IsReady()) ClearRoomPasswords();
+	RefreshFriendRoomControls();
+}
+bool UDominoMainMenuWidget::IsAccountModalBlocking() const
+{
+	return AccountWidget && AccountWidget->IsBlockingModalActive();
+}
+bool UDominoMainMenuWidget::HasSettingsShortcut() const
+{
+	return AccountWidget && AccountWidget->HasMenuSettingsShortcut();
+}
+bool UDominoMainMenuWidget::IsAccountLayerPassThrough() const
+{
+	return AccountWidget && (AccountWidget->GetVisibility() == ESlateVisibility::SelfHitTestInvisible
+		|| AccountWidget->GetVisibility() == ESlateVisibility::Collapsed);
 }
 #if WITH_DEV_AUTOMATION_TESTS
 bool UDominoMainMenuWidget::IsMenuSurfaceVisibleForTest() const
 {
 	return MainMenuSurface && MainMenuSurface->GetVisibility() == ESlateVisibility::Visible;
+}
+bool UDominoMainMenuWidget::AreGuestOnlineActionsDisabledForTest() const
+{
+	if (!AccountSubsystem || !AccountSubsystem->IsOfflineGuest()) return false;
+	for (const UButton* Button : { OnlineActionButton.Get(), OnlineModeButton.Get(), OnlineCreateButton.Get(), OnlineJoinButton.Get() })
+		if (Button && Button->GetIsEnabled()) return false;
+	return OnlineActionButton && OnlineCreateButton && OnlineJoinButton
+		&& (!bCafeLayout || OnlineModeButton);
+}
+
+#if WITH_DEV_AUTOMATION_TESTS
+bool UDominoMainMenuWidget::IsOnlineInviteCodeValidForTest(const FString& InviteCode) const
+{
+	return IsValidOnlineInviteCode(InviteCode);
+}
+#endif
+void UDominoMainMenuWidget::ShowGameplayOrientationForTest() { ShowGameplayOrientation(); }
+bool UDominoMainMenuWidget::IsOrientationChooserVisibleForTest() const
+{
+	return OrientationControls && OrientationControls->GetVisibility() == ESlateVisibility::Visible;
 }
 #endif
 
@@ -119,7 +249,7 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 		int32 Size, const FLinearColor& Color, ETextJustify::Type Justification = ETextJustify::Center)
 	{
 		UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
-		Label->SetText(FText::FromString(Text));
+		Label->SetText(DominoText::Text(Text));
 		Label->SetColorAndOpacity(FSlateColor(Color));
 		Label->SetJustification(Justification);
 		Label->SetAutoWrapText(true);
@@ -130,7 +260,11 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 		return Label;
 	};
 
-	AddText(Content, TEXT("MenuBrand"), TEXT("DOMINONLINE"), 46, Ivory);
+	auto* LogoSize=WidgetTree->ConstructWidget<USizeBox>();LogoSize->SetHeightOverride(160);
+	auto* Fit=WidgetTree->ConstructWidget<UScaleBox>();Fit->SetStretch(EStretch::ScaleToFit);LogoSize->SetContent(Fit);
+	auto* Logo=WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("MenuBrand"));
+	Logo->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT("/Game/UI/V2/Branding/T_Official_Dominonline.T_Official_Dominonline")),true);Logo->SetDesiredSizeOverride(FVector2D(1024,1024));Fit->SetContent(Logo);
+	Content->AddChildToVerticalBox(LogoSize);
 	AddText(Content, TEXT("MenuSubtitle"), TEXT("AZERBAIJANI TEA-HOUSE DOMINO"), 13, Gold);
 	AddText(Content, TEXT("MenuHint"), TEXT("Choose your table"), 18, Muted);
 
@@ -142,7 +276,7 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 		UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
 		DominoPresentationStyle::Button(Button);
 		UTextBlock* ButtonLabel = WidgetTree->ConstructWidget<UTextBlock>();
-		ButtonLabel->SetText(FText::FromString(Label));
+		ButtonLabel->SetText(DominoText::Text(Label));
 		ButtonLabel->SetColorAndOpacity(FSlateColor(Ivory));
 		ButtonLabel->SetJustification(ETextJustify::Center);
 		FSlateFontInfo Font = ButtonLabel->GetFont();
@@ -153,17 +287,17 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 		return Button;
 	};
 
-	UButton* PlayButton = AddButton(TEXT("PlayVsComputer"), TEXT("PLAY VS COMPUTER"));
-	UButton* HostButton = AddButton(TEXT("HostGame"), TEXT("HOST GAME"));
-	UButton* JoinButton = AddButton(TEXT("JoinGame"), TEXT("JOIN GAME"));
+	UButton* PlayButton = AddButton(TEXT("PlayVsComputer"), TEXT("KOMPÜTERƏ QARŞI")); ComputerActionButton = PlayButton;
+	UButton* OnlineButton = AddButton(TEXT("OnlineGame"), TEXT("ONLAYN OYUN")); OnlineActionButton = OnlineButton;
+	UButton* LanButton = AddButton(TEXT("LocalNetwork"), TEXT("YERLİ ŞƏBƏKƏ (LAN)")); LanActionButton = LanButton;
 	UButton* HowToPlayButton = AddButton(TEXT("HowToPlay"), TEXT("HOW TO PLAY"));
 	UButton* SettingsButton = AddButton(TEXT("Settings"), TEXT("SETTINGS"));
 	UButton* ExitButton = AddButton(TEXT("Exit"), TEXT("EXIT"));
 	// Make the only immediately playable route the visual primary action.
 	DominoPresentationStyle::Button(PlayButton, true);
 	PlayButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePlayVsComputerClicked);
-	HostButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleHostClicked);
-	JoinButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleJoinClicked);
+	OnlineButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleOnlineClicked);
+	LanButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleLanClicked);
 	HowToPlayButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleHowToPlayClicked);
 	SettingsButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleSettingsClicked);
 	ExitButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleExitClicked);
@@ -172,7 +306,9 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	DominoPresentationStyle::Panel(PanelBorder, DominoPresentationStyle::Charcoal.CopyWithNewOpacity(0.98f));
 	PanelBorder->SetPadding(FMargin(18.f));
 	PanelBorder->SetVisibility(ESlateVisibility::Collapsed);
-	Content->AddChildToVerticalBox(PanelBorder)->SetPadding(FMargin(34.f, 14.f));
+	UVerticalBoxSlot* PanelSlot = Content->AddChildToVerticalBox(PanelBorder);
+	PanelSlot->SetPadding(FMargin(12.f, 14.f));
+	PanelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	UVerticalBox* PanelContent = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("InfoPanelContent"));
 	PanelBorder->SetContent(PanelContent);
 	PanelTitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("InfoTitle"));
@@ -180,6 +316,9 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	PanelTitleText->SetJustification(ETextJustify::Center);
 	PanelContent->AddChildToVerticalBox(PanelTitleText);
 	UScrollBox* InfoScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("InfoScroll"));
+	PanelScroll = InfoScroll;
+	InfoScroll->SetScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll);
+	InfoScroll->SetNavigationDestination(EDescendantScrollDestination::Center);
 	PanelContent->AddChildToVerticalBox(InfoScroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	PanelBodyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("InfoBody"));
 	PanelBodyText->SetColorAndOpacity(FSlateColor(Ivory));
@@ -188,11 +327,15 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	FSlateFontInfo BodyFont = PanelBodyText->GetFont();
 	BodyFont.Size = 16;
 	PanelBodyText->SetFont(BodyFont);
-	InfoScroll->AddChild(PanelBodyText);
+	UVerticalBox* ScrollContent = WidgetTree->ConstructWidget<UVerticalBox>();
+	InfoScroll->AddChild(ScrollContent);
+	ScrollContent->AddChildToVerticalBox(PanelBodyText)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+	BuildFriendRoomControls(ScrollContent);
 	UButton* BackButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("Back"));
+	PanelBackButton = BackButton;
 	DominoPresentationStyle::Button(BackButton);
 	UTextBlock* BackLabel = WidgetTree->ConstructWidget<UTextBlock>();
-	BackLabel->SetText(FText::FromString(TEXT("BACK TO MENU")));
+	BackLabel->SetText(DominoText::Text(TEXT("GERİ")));
 	BackLabel->SetColorAndOpacity(FSlateColor(Ivory));
 	BackLabel->SetJustification(ETextJustify::Center);
 	BackButton->SetContent(BackLabel);
@@ -200,58 +343,756 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	BackButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleBackClicked);
 }
 
+void UDominoMainMenuWidget::BuildFriendRoomControls(UVerticalBox* Parent)
+{
+	using namespace DominoPresentationStyle;
+	NetworkControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("NetworkControls"));
+	Parent->AddChildToVerticalBox(NetworkControls);
+	HostRoomControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HostRoomControls"));
+	JoinRoomControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("JoinRoomControls"));
+	NetworkControls->AddChildToVerticalBox(HostRoomControls);
+	NetworkControls->AddChildToVerticalBox(JoinRoomControls);
+	auto Label = [this](UVerticalBox* Box, const TCHAR* Caption)
+	{
+		UTextBlock* Result = WidgetTree->ConstructWidget<UTextBlock>();
+		DominoPresentationStyle::Text(Result, 17, DominoPresentationStyle::Ivory);
+		Result->SetText(DominoText::Text(Caption));
+		Result->SetAutoWrapText(true);
+		Box->AddChildToVerticalBox(Result)->SetPadding(FMargin(0.f, 7.f, 0.f, 4.f));
+		return Result;
+	};
+	auto Field = [this](const FName Name, const TCHAR* Hint, bool bPassword = false)
+	{
+		UEditableTextBox* Result = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), Name);
+		Result->SetHintText(DominoText::Text(Hint));
+		Result->SetIsPassword(bPassword);
+		auto Style = Result->GetWidgetStyle();
+		FSlateFontInfo Font = Style.TextStyle.Font;
+		Font.Size = 18;
+		Style.SetFont(Font);
+		const FSlateColor InputTextColor(DominoPresentationStyle::InputInk);
+		Style.SetForegroundColor(InputTextColor).SetFocusedForegroundColor(InputTextColor);
+		Style.TextStyle.SetColorAndOpacity(InputTextColor);
+		Result->SetWidgetStyle(Style);
+		DominoPresentationStyle::Input(Result);
+        Result->SetSelectAllTextWhenFocused(true);
+		return Result;
+	};
+	auto Control = [this](const FName Name, const TCHAR* Caption, bool bPrimary = false)
+	{
+		UButton* Result = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+		DominoPresentationStyle::Button(Result, bPrimary);
+		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>();
+		DominoPresentationStyle::Text(Text, 22, DominoPresentationStyle::Ivory);
+        Text->SetColorAndOpacity(FSlateColor::UseForeground());
+		Text->SetText(DominoText::Text(Caption));
+		Text->SetJustification(ETextJustify::Center);
+		Result->SetContent(Text);
+		return Result;
+	};
+	auto AddField = [this](UVerticalBox* Box, UWidget* FieldWidget)
+	{
+		USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>();
+		Size->SetMinDesiredHeight(bCafeLayout?96.f:48.f);
+		Size->SetContent(FieldWidget);
+		Box->AddChildToVerticalBox(Size)->SetPadding(FMargin(0.f, 2.f));
+	};
+	OnlineControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("OnlineControls"));
+	Parent->AddChildToVerticalBox(OnlineControls);
+	OnlineCreateButton = Control(TEXT("OnlineCreate"), TEXT("ONLAYN OTAQ YARAT"), true);
+	AddField(OnlineControls, OnlineCreateButton);
+	OnlineCreateButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleOnlineCreate);
+	OnlineJoinButton = Control(TEXT("OnlineJoin"), TEXT("REFRESH ROOMS"));
+	AddField(OnlineControls, OnlineJoinButton);
+    OnlineJoinButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleOnlineRefresh);
+    OnlineRetryButton = Control(TEXT("OnlineRetry"), TEXT("YENİDƏN CƏHD ET"), true);
+    AddField(OnlineControls, OnlineRetryButton);
+    OnlineRetryButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleOnlineRetry);
+    OnlineRetryButton->SetVisibility(ESlateVisibility::Collapsed);
+    OnlineRoomList=WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("OnlineRoomList"));
+    OnlineControls->AddChildToVerticalBox(OnlineRoomList);
+	OnlineControls->SetVisibility(ESlateVisibility::Collapsed);
+
+	LanModeControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LanModeControls"));
+	Parent->AddChildToVerticalBox(LanModeControls);
+	Label(LanModeControls, TEXT("Eyni Wi-Fi və ya yerli şəbəkədə oynamaq üçün otaq yarat və ya otağa qoşul."));
+	HostActionButton = Control(TEXT("HostGame"), TEXT("OTAQ YARAT (LAN)"), true);
+	AddField(LanModeControls, HostActionButton);
+	HostActionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleHostClicked);
+	JoinActionButton = Control(TEXT("JoinGame"), TEXT("OTAĞA QOŞUL (LAN)"));
+	AddField(LanModeControls, JoinActionButton);
+	JoinActionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleJoinClicked);
+	LanModeControls->SetVisibility(ESlateVisibility::Collapsed);
+	auto PasswordRow = [this, &Control](UEditableTextBox* Input, const FName Name, UTextBlock*& ToggleLabel, UButton*& OutToggle)
+	{
+		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+		UHorizontalBoxSlot* InputSlot = Row->AddChildToHorizontalBox(Input);
+		InputSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		InputSlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+		UButton* Toggle = Control(Name, TEXT("Göstər"));
+		ToggleLabel = Cast<UTextBlock>(Toggle->GetContent());
+		OutToggle = Toggle;
+		USizeBox* ToggleSize = WidgetTree->ConstructWidget<USizeBox>();
+		ToggleSize->SetMinDesiredWidth(96.f);
+		ToggleSize->SetMinDesiredHeight(bCafeLayout ? 96.f : 48.f);
+		ToggleSize->SetContent(Toggle);
+		Row->AddChildToHorizontalBox(ToggleSize);
+		return Row;
+	};
+
+	Label(HostRoomControls, TEXT("Otağın adı"));
+	RoomNameInput = Field(TEXT("RoomNameInput"), TEXT("Məsələn: Dostların masası"));
+	AddField(HostRoomControls, RoomNameInput);
+	Label(HostRoomControls, TEXT("Otaq parolu · 4–32 simvol"));
+	HostRoomPasswordInput = Field(TEXT("HostRoomPasswordInput"), TEXT("Məsələn: 1234"), true);
+	UTextBlock* HostToggleLabel = nullptr;
+	UButton* HostToggleButton = nullptr;
+	UHorizontalBox* HostPasswordRow = PasswordRow(HostRoomPasswordInput, TEXT("HostPasswordVisibility"), HostToggleLabel, HostToggleButton);
+	HostPasswordVisibilityText = HostToggleLabel;
+	HostToggleButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleHostPasswordVisibilityClicked);
+	AddField(HostRoomControls, HostPasswordRow);
+	CreateRoomButton = Control(TEXT("CreateFriendRoom"), TEXT("OTAĞI AÇ"), true);
+	AddField(HostRoomControls, CreateRoomButton);
+	CreateRoomButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleCreateRoomClicked);
+	UButton* ConnectionButton = Control(TEXT("HostRoomConnectionOptions"), TEXT("Bağlantı ayarları"));
+	AddField(HostRoomControls, ConnectionButton);
+	ConnectionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleHostConnectionClicked);
+	HostConnectionControls = WidgetTree->ConstructWidget<UVerticalBox>();
+	HostRoomControls->AddChildToVerticalBox(HostConnectionControls);
+	Label(HostConnectionControls, TEXT("Eyni Wi-Fi üçün boş saxla. Başqa şəbəkə üçün public IP və routerdə UDP 7777 yönləndirməsi lazımdır."));
+	RoomHostAddressInput = Field(TEXT("RoomHostAddressInput"), TEXT("Public IP və ya ünvan (istəyə görə)"));
+	AddField(HostConnectionControls, RoomHostAddressInput);
+	HostConnectionControls->SetVisibility(ESlateVisibility::Collapsed);
+	Label(HostRoomControls, TEXT("Otaq açıldıqdan sonra dəvətini kopyalayıb dostlarına göndər."));
+
+	Label(JoinRoomControls, TEXT("Dostunun otağını tap"));
+	UHorizontalBox* SearchRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+	RoomSearchInput = Field(TEXT("RoomSearchInput"), TEXT("Otaq adı və ya dəvət kodu"));
+	UHorizontalBoxSlot* SearchSlot = SearchRow->AddChildToHorizontalBox(RoomSearchInput);
+	SearchSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	SearchSlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+	RefreshRoomsButton = Control(TEXT("RefreshFriendRooms"), TEXT("Axtar / yenilə"));
+	SearchRow->AddChildToHorizontalBox(RefreshRoomsButton);
+	RefreshRoomsButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleRefreshRoomsClicked);
+	AddField(JoinRoomControls, SearchRow);
+	SelectedRoomText = Label(JoinRoomControls, TEXT("Dəvət kodunu yaz və ya aşağıdakı siyahıdan otaq seç."));
+	SelectedRoomText->SetVisibility(ESlateVisibility::Collapsed);
+	RoomCodeInput = Field(TEXT("RoomCodeInput"), TEXT("6 simvolluq dəvət kodu"));
+	RoomCodeInput->OnTextChanged.AddDynamic(this, &UDominoMainMenuWidget::HandleRoomCodeChanged);
+	AddField(JoinRoomControls, RoomCodeInput);
+	JoinRoomFeedbackText = Label(JoinRoomControls, TEXT(""));
+	JoinRoomFeedbackText->SetColorAndOpacity(FSlateColor(AntiqueGold));
+	JoinRoomFeedbackText->SetVisibility(ESlateVisibility::Collapsed);
+	Label(JoinRoomControls, TEXT("Otaq parolu"));
+	JoinRoomPasswordInput = Field(TEXT("JoinRoomPasswordInput"), TEXT("Dostunun verdiyi parol"), true);
+	UTextBlock* JoinToggleLabel = nullptr;
+	UButton* JoinToggleButton = nullptr;
+	UHorizontalBox* JoinPasswordRow = PasswordRow(JoinRoomPasswordInput, TEXT("JoinPasswordVisibility"), JoinToggleLabel, JoinToggleButton);
+	JoinPasswordVisibilityText = JoinToggleLabel;
+	JoinToggleButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleJoinPasswordVisibilityClicked);
+	AddField(JoinRoomControls, JoinPasswordRow);
+	JoinRoomButton = Control(TEXT("ConnectRoom"), TEXT("QOŞUL"), true);
+	AddField(JoinRoomControls, JoinRoomButton);
+	JoinRoomButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleRoomConnectClicked);
+	UTextBlock* PublicRoomsLabel = Label(JoinRoomControls, TEXT("Açıq otaqlar"));
+	if (UVerticalBoxSlot* PublicRoomsSlot = Cast<UVerticalBoxSlot>(PublicRoomsLabel->Slot))
+		PublicRoomsSlot->SetPadding(FMargin(0.f, 16.f, 0.f, 4.f));
+	RoomList = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("FriendRoomList"));
+	USizeBox* RoomListSize = WidgetTree->ConstructWidget<USizeBox>();
+	RoomListSize->SetHeightOverride(168.f);
+	RoomListSize->SetContent(RoomList);
+	JoinRoomControls->AddChildToVerticalBox(RoomListSize)->SetPadding(FMargin(0.f, 2.f, 0.f, 8.f));
+	NetworkControls->SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void UDominoMainMenuWidget::ClearRoomPasswords()
+{
+	for (UEditableTextBox* Input : { HostRoomPasswordInput.Get(), JoinRoomPasswordInput.Get() })
+	{
+		if (!Input) continue;
+		Input->SetText(FText::GetEmpty());
+		Input->SetIsPassword(true);
+	}
+	if (HostPasswordVisibilityText) HostPasswordVisibilityText->SetText(DominoText::Text(TEXT("Göstər")));
+	if (JoinPasswordVisibilityText) JoinPasswordVisibilityText->SetText(DominoText::Text(TEXT("Göstər")));
+}
+
+void UDominoMainMenuWidget::HandleMenuKeyboardShown(FPlatformRect Rect)
+{
+	if (!bMenuKeyboardVisible && !bAwaitingKeyboardViewportRestore)
+		KeyboardLayoutViewport = LastLayoutViewport.X > 0 && LastLayoutViewport.Y > 0
+			? LastLayoutViewport : OwningDominoController ? OwningDominoController->GetPresentationViewport() : FIntPoint(1280, 720);
+	bMenuKeyboardVisible = true;
+	bAwaitingKeyboardViewportRestore = false;
+	MenuKeyboardLeft = Rect.Left; MenuKeyboardTop = Rect.Top;
+	MenuKeyboardRight = Rect.Right; MenuKeyboardBottom = Rect.Bottom;
+	const FIntPoint Viewport = LastLayoutViewport;
+	LastLayoutViewport = FIntPoint::ZeroValue;
+	UpdateResponsiveLayout(Viewport.X > 0 && Viewport.Y > 0 ? Viewport : KeyboardLayoutViewport);
+	ForceLayoutPrepass();
+	ScrollFocusedRoomInputIntoView();
+}
+
+void UDominoMainMenuWidget::HandleMenuKeyboardHidden()
+{
+	bMenuKeyboardVisible = false;
+	bAwaitingKeyboardViewportRestore = KeyboardLayoutViewport.X > 0 && KeyboardLayoutViewport.Y > 0;
+	const FIntPoint Viewport = LastLayoutViewport;
+	LastLayoutViewport = FIntPoint::ZeroValue;
+	UpdateResponsiveLayout(Viewport);
+}
+
+void UDominoMainMenuWidget::ScrollFocusedRoomInputIntoView()
+{
+	if (!PanelScroll || (LastPanelName != TEXT("CREATE ROOM") && LastPanelName != TEXT("FRIEND ROOMS")
+		&& LastPanelName != TEXT("ONLAYN OYUN"))) return;
+	for (UEditableTextBox* Input : { OnlineMatchInput.Get(), RoomNameInput.Get(), HostRoomPasswordInput.Get(),
+		JoinRoomPasswordInput.Get(), RoomSearchInput.Get(), RoomCodeInput.Get(), RoomHostAddressInput.Get() })
+		if (Input && (Input->HasKeyboardFocus() || Input->HasFocusedDescendants()))
+		{
+			PanelScroll->ScrollWidgetIntoView(Input, false, EDescendantScrollDestination::Center, 16.f);
+			return;
+		}
+}
+
+void UDominoMainMenuWidget::RefreshFriendRoomControls()
+{
+	const bool bBusy = FriendRoomSubsystem && FriendRoomSubsystem->IsBusy();
+	const bool bAvailable = FriendRoomSubsystem && AccountSubsystem && AccountSubsystem->IsReady();
+	if (HostRoomControls) HostRoomControls->SetIsEnabled(bAvailable && !bBusy);
+	if (JoinRoomControls) JoinRoomControls->SetIsEnabled(bAvailable && !bBusy);
+	if (PanelBackButton) PanelBackButton->SetIsEnabled(!bBusy || FriendRoomSubsystem->CanCancelRoomListRequest());
+	if (!RoomList || !FriendRoomSubsystem) return;
+	FString Signature = DominoText::GetLanguage()+TEXT(";")+SelectedRoomCode + TEXT(";");
+	for (const FDominonlineFriendRoom& Room : FriendRoomSubsystem->GetRooms())
+		Signature += FString::Printf(TEXT("%s|%s|%s|%s|%d|%d;"), *Room.Id, *Room.Code, *Room.Name, *Room.HostDisplayName, Room.Players, Room.bInProgress ? 1 : 0);
+	// Preserve scroll position and keyboard focus during status-only updates.
+	if (Signature == RoomListSignature && RoomList->GetChildrenCount() > 0) return;
+	RoomListSignature = Signature;
+	RoomList->ClearChildren();
+	RoomSelectionButtons.Reset();
+	for (const FDominonlineFriendRoom& Room : FriendRoomSubsystem->GetRooms())
+	{
+		UDominoFriendRoomButton* Row = WidgetTree->ConstructWidget<UDominoFriendRoomButton>();
+		Row->InitializeRoom(Room.Code);
+		Row->OnRoomChosen.AddDynamic(this, &UDominoMainMenuWidget::HandleRoomSelected);
+		DominoPresentationStyle::Button(Row, Room.Code == SelectedRoomCode);
+		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>();
+		DominoPresentationStyle::Text(Text, 22, DominoPresentationStyle::Ivory);
+        Text->SetColorAndOpacity(FSlateColor::UseForeground());
+		Text->SetAutoWrapText(true);
+		Text->SetJustification(ETextJustify::Left);
+		const FString Name = Room.Name.Replace(TEXT("\r"), TEXT(" ")).Replace(TEXT("\n"), TEXT(" ")).Left(40);
+		const FString Host = Room.HostDisplayName.Replace(TEXT("\r"), TEXT(" ")).Replace(TEXT("\n"), TEXT(" ")).Left(32);
+		Text->SetText(DominoText::Text(DominoText::Format(TEXT("%s\n%s  ·  %d/4 oyunçu%s"), *Name, *Host,
+			FMath::Clamp(Room.Players, 0, 4), Room.bInProgress ? *DominoText::String(TEXT("  ·  Oyun gedir")) : Room.Players >= 4 ? *DominoText::String(TEXT("  ·  Doludur")) : TEXT(""))));
+		Row->SetContent(Text);
+		if (UButtonSlot* ContentSlot = Cast<UButtonSlot>(Text->Slot))
+		{
+			ContentSlot->SetHorizontalAlignment(HAlign_Fill);
+			ContentSlot->SetVerticalAlignment(VAlign_Center);
+		}
+		Row->SetIsEnabled(!Room.bInProgress && Room.Players < 4);
+		RoomList->AddChild(Row);
+		RoomSelectionButtons.Add(Row);
+	}
+	if (RoomSelectionButtons.IsEmpty())
+	{
+		UTextBlock* EmptyText = WidgetTree->ConstructWidget<UTextBlock>();
+		DominoPresentationStyle::Text(EmptyText, 16, DominoPresentationStyle::Muted);
+		EmptyText->SetText(DominoText::Text(TEXT("Açıq otaq tapılmadı. Dostundan dəvət kodunu al və ya öz otağını aç.")));
+		EmptyText->SetAutoWrapText(true);
+		RoomList->AddChild(EmptyText);
+	}
+}
+
 void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 {
+    if (OwningDominoController && OwningDominoController->GetViewRig())
+    {
+        OwningDominoController->GetViewRig()->SkipMenuIntro();
+        OwningDominoController->GetViewRig()->SetMenuModeSelection(Title == TEXT("PLAY MODES"));
+    }
+    if (PanelScroll) PanelScroll->SetScrollOffset(0.f);
+	if (AccountWidget && AccountSubsystem && (AccountSubsystem->IsReady() || AccountSubsystem->IsOfflineGuest())) AccountWidget->SetVisibility(ESlateVisibility::Collapsed);
 	bShowingSubPanel = true;
 	LastPanelName = Title;
+	LastPanelTitleSource = Title;
+	LastPanelBodySource = Body;
 	if (ActionList) ActionList->SetVisibility(ESlateVisibility::Collapsed);
-	if (PanelTitleText) PanelTitleText->SetText(FText::FromString(Title));
-	if (PanelBodyText) PanelBodyText->SetText(FText::FromString(Body));
+	if (PanelTitleText) PanelTitleText->SetText(DominoText::Text(Title));
+	if (PanelBodyText) PanelBodyText->SetText(DominoText::Text(Body));
+	if (PanelBodyText) PanelBodyText->SetVisibility(Title == TEXT("COMPUTER LEVELS") ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	if (PanelBorder) PanelBorder->SetVisibility(ESlateVisibility::Visible);
+	bPanelClosing = false;
+	PanelRevealTime = 0.f;
+	if (bCafeLayout && PanelBorder)
+	{
+		PanelBorder->SetRenderOpacity(0.f);
+		PanelBorder->SetRenderTranslation(FVector2D(0.f, 8.f));
+	}
+	if(StitchFriendsControls) StitchFriendsControls->SetVisibility(Title==TEXT("FRIENDS")?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+	if (OnlineControls) OnlineControls->SetVisibility(Title == TEXT("ONLAYN OYUN") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (LanModeControls) LanModeControls->SetVisibility(Title == TEXT("YERLİ ŞƏBƏKƏ (LAN)") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	const bool bRoomPanel = Title == TEXT("CREATE ROOM") || Title == TEXT("FRIEND ROOMS");
+	if (!bRoomPanel) ClearRoomPasswords();
+	if (Title == TEXT("FRIEND ROOMS")) ClearJoinRoomFeedback();
+	if (NetworkControls) NetworkControls->SetVisibility(bRoomPanel ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (HostRoomControls) HostRoomControls->SetVisibility(Title == TEXT("CREATE ROOM") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (JoinRoomControls) JoinRoomControls->SetVisibility(Title == TEXT("FRIEND ROOMS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (bCafeLayout && CafeActionsBorder) CafeActionsBorder->SetVisibility(ESlateVisibility::Collapsed);
+	if (bCafeLayout && CafePrimaryBorder) CafePrimaryBorder->SetVisibility(ESlateVisibility::Collapsed);
 	if (SoundControls) SoundControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (PlayModeControls) PlayModeControls->SetVisibility(Title == TEXT("PLAY MODES") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (ComputerLevelControls) ComputerLevelControls->SetVisibility(Title == TEXT("COMPUTER LEVELS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (OrientationControls) OrientationControls->SetVisibility(Title == TEXT("ORIENTATION") || Title == TEXT("SETTINGS")
+		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (OrientationStart && OrientationStart->GetParent()) OrientationStart->GetParent()->SetVisibility(
+		Title == TEXT("ORIENTATION") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	RefreshAudioControls();
+	RefreshOrientationControls();
+	RefreshFriendRoomControls();
+	LastLayoutViewport = FIntPoint::ZeroValue;
+	if (OwningDominoController) UpdateResponsiveLayout(OwningDominoController->GetPresentationViewport());
+	if (PanelBackButton) PanelBackButton->SetKeyboardFocus();
+}
+
+void UDominoMainMenuWidget::SetNetworkPanelMessage(const FString& Message)
+{
+	LastPanelBodySource = Message;
+	if (PanelBodyText) PanelBodyText->SetText(DominoText::Text(Message));
+	if (PanelScroll && PanelBodyText && (!FriendRoomSubsystem || !FriendRoomSubsystem->IsBusy()))
+	{
+		ForceLayoutPrepass();
+		PanelScroll->ScrollWidgetIntoView(PanelBodyText, false, EDescendantScrollDestination::IntoView, 8.f);
+	}
+}
+
+void UDominoMainMenuWidget::SetJoinRoomFeedback(const FString& Message)
+{
+	if (JoinRoomFeedbackText)
+	{
+		JoinRoomFeedbackText->SetText(DominoText::Text(Message));
+		JoinRoomFeedbackText->SetVisibility(Message.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	}
+	if (PanelScroll && JoinRoomFeedbackText && !Message.IsEmpty() && (!FriendRoomSubsystem || !FriendRoomSubsystem->IsBusy()))
+	{
+		ForceLayoutPrepass();
+		PanelScroll->ScrollWidgetIntoView(JoinRoomFeedbackText, false, EDescendantScrollDestination::Center, 8.f);
+	}
+}
+
+void UDominoMainMenuWidget::ClearJoinRoomFeedback()
+{
+	if (!JoinRoomFeedbackText) return;
+	JoinRoomFeedbackText->SetText(FText::GetEmpty());
+	JoinRoomFeedbackText->SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void UDominoMainMenuWidget::ClearJoinRoomSelection()
+{
+	SelectedRoomCode.Reset();
+	SelectedRoomName.Reset();
+	RoomListSignature.Reset();
+	if (RoomCodeInput) RoomCodeInput->SetText(FText::GetEmpty());
+	if (SelectedRoomText)
+	{
+		SelectedRoomText->SetText(FText::GetEmpty());
+		SelectedRoomText->SetVisibility(ESlateVisibility::Collapsed);
+	}
 }
 
 void UDominoMainMenuWidget::ReturnToMainPanel()
 {
+	if (OwningDominoController && OwningDominoController->GetViewRig())
+		OwningDominoController->GetViewRig()->SetMenuModeSelection(false);
+	if (AccountWidget) AccountWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	bShowingSubPanel = false;
+	if (CafeModalDimmer) CafeModalDimmer->SetVisibility(ESlateVisibility::Collapsed);
 	LastPanelName.Reset();
+	LastPanelTitleSource.Reset();
+	LastPanelBodySource.Reset();
+	bPendingGameplayChoice = false;
+	ClearRoomPasswords();
+	ClearJoinRoomFeedback();
+	ClearJoinRoomSelection();
 	if (ActionList) ActionList->SetVisibility(ESlateVisibility::Visible);
-	if (PanelBorder) PanelBorder->SetVisibility(ESlateVisibility::Collapsed);
+	if (bCafeLayout && CafeActionsBorder) CafeActionsBorder->SetVisibility(ESlateVisibility::Visible);
+	if (bCafeLayout && PanelBorder)
+	{
+		bPanelClosing = true; PanelExitTime = 0.f;
+		PanelBorder->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	else if (PanelBorder) PanelBorder->SetVisibility(ESlateVisibility::Collapsed);
+	LastLayoutViewport=FIntPoint::ZeroValue;
+	if(OwningDominoController)UpdateResponsiveLayout(OwningDominoController->GetPresentationViewport());
+	if (auto* Primary = GetWidgetFromName(bCafeLayout ? TEXT("Play") : TEXT("PlayVsComputer"))) Primary->SetKeyboardFocus();
+}
+
+FReply UDominoMainMenuWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
+{
+	if ((Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::Android_Back) && bShowingSubPanel) { HandleBackClicked(); return FReply::Handled(); }
+	return Super::NativeOnPreviewKeyDown(Geometry, Event);
 }
 
 void UDominoMainMenuWidget::HandlePlayVsComputerClicked()
 {
+	if (!AccountSubsystem || (!AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest())) return;
+	PlayClick();
+	if (ComputerLevelControls) { ShowComputerLevels(); return; }
+	StartChosenComputerLevel();
+}
+
+void UDominoMainMenuWidget::StartChosenComputerLevel()
+{
+#if PLATFORM_ANDROID
+	ShowGameplayOrientation();
+#else
+	if (OwningDominoController) OwningDominoController->StartVsComputerFromMainMenu();
+#endif
+}
+
+void UDominoMainMenuWidget::ShowComputerLevels()
+{
+	ShowPanel(TEXT("COMPUTER LEVELS"), FString());
+	RefreshComputerLevels();
+	const int32 Focus = DominoComputerLevels::LoadUnlocked(GGameUserSettingsIni);
+	if (ComputerLevelButtons.IsValidIndex(Focus - 1)) ComputerLevelButtons[Focus - 1]->SetKeyboardFocus();
+}
+
+void UDominoMainMenuWidget::RefreshComputerLevels()
+{
+	using namespace DominoPresentationStyle;
+	const int32 Unlocked = DominoComputerLevels::LoadUnlocked(GGameUserSettingsIni);
+	const int32 Beaten = DominoComputerLevels::LoadBeaten(GGameUserSettingsIni);
+	for (int32 Index = 0; Index < ComputerLevelButtons.Num(); ++Index)
+	{
+		const int32 Level = Index + 1;
+		const bool bLocked = Level > Unlocked, bBeaten = Level <= Beaten;
+		// The newest open level is the gold call to action.
+		const bool bChallenge = Level == Unlocked && !bBeaten;
+		UButton* Card = ComputerLevelButtons[Index];
+		Button(Card, bChallenge);
+		// Two lines of text share a short row, so the shared button inset is trimmed.
+		FButtonStyle Compact = Card->GetStyle();
+		Compact.SetNormalPadding(FMargin(0.f)); Compact.SetPressedPadding(FMargin(0.f, 1.f, 0.f, 0.f));
+		Card->SetStyle(Compact);
+		Card->SetIsEnabled(!bLocked);
+		Card->SetRenderOpacity(bLocked ? .55f : 1.f);
+		const FLinearColor Body = bChallenge ? OnGold : (bLocked ? Muted : Ivory);
+		auto Paint = [&](const TCHAR* Part, const FLinearColor& Color)
+		{
+			if (auto* T = Cast<UTextBlock>(GetWidgetFromName(*FString::Printf(TEXT("ComputerLevel%s%d"), Part, Level)))) T->SetColorAndOpacity(Color);
+		};
+		Paint(TEXT("Number"), bChallenge ? OnGold : (bLocked ? Muted : AntiqueGold));
+		Paint(TEXT("Name"), Body);
+		Paint(TEXT("Hint"), bChallenge ? OnGold : Muted);
+		Paint(TEXT("Status"), bChallenge ? OnGold : (bBeaten ? Secondary : Muted));
+		if (auto* Status = Cast<UTextBlock>(GetWidgetFromName(*FString::Printf(TEXT("ComputerLevelStatus%d"), Level))))
+			Status->SetText(DominoText::Text(bLocked ? TEXT("LOCKED") : (bBeaten ? TEXT("BEATEN") : TEXT("NEW CHALLENGE"))));
+		if (auto* Lock = GetWidgetFromName(*FString::Printf(TEXT("ComputerLevelLock%d"), Level)))
+			Lock->SetVisibility(bLocked ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+}
+
+void UDominoMainMenuWidget::HandleComputerLevelChosen(const FString& Level)
+{
+	if (!AccountSubsystem || (!AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest())) return;
+	if (!DominoComputerLevels::Select(FCString::Atoi(*Level), GGameUserSettingsIni)) return;
+	PlayClick();
+	StartChosenComputerLevel();
+}
+
+void UDominoMainMenuWidget::HandlePlayClicked()
+{
+	PlayClick();
+	ShowPanel(TEXT("PLAY MODES"), TEXT("Oyun növünü seç və kluba qoşul."));
+}
+
+void UDominoMainMenuWidget::HandleFriendsClicked()
+{
+    PlayClick();
+    if (ShowGuestFeaturePrompt(TEXT("Dostlar"))) return;
+    ShowPanel(TEXT("FRIENDS"),TEXT("Dostlarınla çayxanada görüş."));
+    LastPanelTitleSource=TEXT("Dostlar");
+    if(PanelTitleText)PanelTitleText->SetText(DominoText::Text(LastPanelTitleSource));
+}
+void UDominoMainMenuWidget::HandleProfileClicked()
+{
+    PlayClick(); if(AccountWidget)AccountWidget->OpenProfileFromMenu();
+}
+
+void UDominoMainMenuWidget::HandleLanClicked()
+{
 	if (!AccountSubsystem || !AccountSubsystem->IsReady()) return;
+	PlayClick();
+	ShowPanel(TEXT("YERLİ ŞƏBƏKƏ (LAN)"), TEXT("Eyni Wi-Fi və ya yerli şəbəkə üçün otaq yarat və ya otağa qoşul."));
+}
+
+void UDominoMainMenuWidget::HandleTournamentsClicked()
+{
+	PlayClick();
+    if (ShowGuestFeaturePrompt(TEXT("TURNİR ARENASI"))) return;
+	if (AccountWidget) AccountWidget->OpenTournamentsFromMenu();
+}
+
+void UDominoMainMenuWidget::HandleCosmeticsClicked()
+{
+	PlayClick();
+    if (ShowGuestFeaturePrompt(TEXT("MAĞAZA VƏ HƏDİYYƏLƏR"))) return;
+	if (AccountWidget) AccountWidget->OpenCosmeticsFromMenu();
+}
+
+bool UDominoMainMenuWidget::ShowGuestFeaturePrompt(const FString& FeatureTitle)
+{
+    if (AccountSubsystem && AccountSubsystem->IsReady()) return false;
+    // A plain panel has only Back. No room, login, or account RPC controls are exposed.
+    ShowPanel(TEXT("GUEST FEATURE"), DominoGuestFeature::Message());
+    LastPanelTitleSource = FeatureTitle;
+    if (PanelTitleText) PanelTitleText->SetText(DominoText::Text(FeatureTitle));
+    return true;
+}
+
+void UDominoMainMenuWidget::RefreshLocalizedPanelText()
+{
+	if (bShowingSubPanel)
+	{
+		if (PanelTitleText && !LastPanelTitleSource.IsEmpty())
+			PanelTitleText->SetText(DominoText::Text(LastPanelTitleSource));
+		if (PanelBodyText && !LastPanelBodySource.IsEmpty() && LastPanelName != TEXT("ONLAYN OYUN"))
+			PanelBodyText->SetText(DominoText::Text(LastPanelBodySource));
+	}
+	if (SelectedRoomText && !SelectedRoomName.IsEmpty())
+		SelectedRoomText->SetText(DominoText::Text(DominoText::Format(TEXT("Seçildi: %s"), *SelectedRoomName)));
+}
+
+void UDominoMainMenuWidget::ShowGameplayOrientation()
+{
+	bPendingGameplayChoice = true;
+	ShowPanel(TEXT("ORIENTATION"), TEXT("Oyuna başlamazdan əvvəl ekran istiqamətini seçin. Seçiminiz bu cihazda saxlanacaq. Oyun zamanı Menyu bölməsindən dəyişə bilərsiniz."));
+	LastPanelTitleSource = TEXT("Oyunun istiqaməti");
+	if (PanelTitleText) PanelTitleText->SetText(DominoText::Text(LastPanelTitleSource));
+}
+
+void UDominoMainMenuWidget::RefreshOrientationControls()
+{
+	const bool bPortrait = OwningDominoController && OwningDominoController->GetGameplayOrientation() == EDominoGameplayOrientation::Portrait;
+	if (bCafeLayout)
+	{
+		if (PortraitChoice) if (auto* Label=Cast<UTextBlock>(PortraitChoice->GetContent()))
+			Label->SetColorAndOpacity(bPortrait ? DominoPresentationStyle::AntiqueGold : DominoPresentationStyle::Ivory);
+		if (LandscapeChoice) if (auto* Label=Cast<UTextBlock>(LandscapeChoice->GetContent()))
+			Label->SetColorAndOpacity(!bPortrait ? DominoPresentationStyle::AntiqueGold : DominoPresentationStyle::Ivory);
+	}
+	else
+	{
+		if (PortraitChoice) DominoPresentationStyle::Button(PortraitChoice, bPortrait);
+		if (LandscapeChoice) DominoPresentationStyle::Button(LandscapeChoice, !bPortrait);
+	}
+	const bool bAz = DominoText::GetLanguage() == TEXT("az");
+	if (auto* AzBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageAz"))))
+	{
+		DominoPresentationStyle::Button(AzBtn, bAz);
+		if (auto* L = Cast<UTextBlock>(AzBtn->GetContent())) L->SetColorAndOpacity(FSlateColor::UseForeground());
+	}
+	if (auto* EnBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageEn"))))
+	{
+		DominoPresentationStyle::Button(EnBtn, !bAz);
+		if (auto* L = Cast<UTextBlock>(EnBtn->GetContent())) L->SetColorAndOpacity(FSlateColor::UseForeground());
+	}
+}
+
+void UDominoMainMenuWidget::HandlePortraitClicked()
+{
+	PlayClick();
+	if (OwningDominoController) OwningDominoController->SetGameplayOrientation(EDominoGameplayOrientation::Portrait);
+	RefreshOrientationControls();
+}
+
+void UDominoMainMenuWidget::HandleLandscapeClicked()
+{
+	PlayClick();
+	if (OwningDominoController) OwningDominoController->SetGameplayOrientation(EDominoGameplayOrientation::Landscape);
+	RefreshOrientationControls();
+}
+
+void UDominoMainMenuWidget::HandleOrientationStartClicked()
+{
+	if (!bPendingGameplayChoice || !AccountSubsystem
+		|| (!AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest())) return;
 	PlayClick();
 	if (OwningDominoController) OwningDominoController->StartVsComputerFromMainMenu();
 }
 
 void UDominoMainMenuWidget::HandleHostClicked()
 {
+	if (!AccountSubsystem || !AccountSubsystem->IsReady() || (FriendRoomSubsystem && FriendRoomSubsystem->IsBusy())) return;
 	PlayClick();
-	ShowPanel(TEXT("PRIVATE ROOM"), TEXT("Private tables are coming soon.\n\nFor now, take a seat with three computer players."));
+	ClearRoomPasswords();
+	ShowPanel(TEXT("CREATE ROOM"), TEXT("Yerli şəbəkə otağı üçün ad və parol yaz."));
+	LastPanelTitleSource = TEXT("YERLİ ŞƏBƏKƏ — OTAQ YARAT");
+	if (PanelTitleText) PanelTitleText->SetText(DominoText::Text(LastPanelTitleSource));
+	if (RoomNameInput) RoomNameInput->SetKeyboardFocus();
 }
 
 void UDominoMainMenuWidget::HandleJoinClicked()
 {
+	if (!AccountSubsystem || !AccountSubsystem->IsReady() || (FriendRoomSubsystem && FriendRoomSubsystem->IsBusy())) return;
 	PlayClick();
-	ShowPanel(TEXT("ONLINE MATCH"), TEXT("Online tables are coming soon.\n\nPlay vs Computer is available now."));
+	ClearRoomPasswords();
+	ClearJoinRoomSelection();
+	ShowPanel(TEXT("FRIEND ROOMS"), TEXT("Yerli şəbəkə otağının kodunu yaz və ya siyahıdan otaq seç."));
+	LastPanelTitleSource = TEXT("YERLİ ŞƏBƏKƏ — OTAĞA QOŞUL");
+	if (PanelTitleText) PanelTitleText->SetText(DominoText::Text(LastPanelTitleSource));
+	HandleRefreshRoomsClicked();
+}
+
+void UDominoMainMenuWidget::HandleRoomConnectClicked()
+{
+	if (!AccountSubsystem || !AccountSubsystem->IsReady() || !FriendRoomSubsystem
+		|| FriendRoomSubsystem->IsBusy() || !RoomCodeInput || !JoinRoomPasswordInput) return;
+	PlayClick();
+	ClearJoinRoomFeedback();
+	const FString Code = RoomCodeInput->GetText().ToString().TrimStartAndEnd().ToUpper();
+	const FString Password = JoinRoomPasswordInput->GetText().ToString();
+	if (Code.Len() != 6)
+	{
+		SetJoinRoomFeedback(TEXT("Siyahıdan otaq seç və ya 6 simvolluq dəvət kodunu yaz."));
+		return;
+	}
+	if (Password.Len() < 4 || Password.Len() > 32)
+	{
+		SetJoinRoomFeedback(TEXT("Dostunun verdiyi otaq parolunu yaz (4–32 simvol)."));
+		return;
+	}
+	ClearRoomPasswords();
+	FriendRoomSubsystem->JoinRoom(Code, Password);
+	RefreshFriendRoomControls();
+}
+
+void UDominoMainMenuWidget::HandleCreateRoomClicked()
+{
+	if (!AccountSubsystem || !AccountSubsystem->IsReady() || !FriendRoomSubsystem
+		|| FriendRoomSubsystem->IsBusy() || !RoomNameInput || !HostRoomPasswordInput) return;
+	PlayClick();
+	const FString Name = RoomNameInput->GetText().ToString().TrimStartAndEnd();
+	const FString Password = HostRoomPasswordInput->GetText().ToString();
+	const FString Address = RoomHostAddressInput ? RoomHostAddressInput->GetText().ToString().TrimStartAndEnd() : FString();
+	if (Name.Len() < 1 || Name.Len() > 40)
+	{
+		SetNetworkPanelMessage(TEXT("Otağın adını yaz (1–40 simvol)."));
+		return;
+	}
+	if (Password.Len() < 4 || Password.Len() > 32)
+	{
+		SetNetworkPanelMessage(TEXT("Otaq üçün 4–32 simvolluq parol yaz. Məsələn: 1234."));
+		return;
+	}
+	ClearRoomPasswords();
+	FriendRoomSubsystem->CreateRoom(Name, Password, Address);
+	RefreshFriendRoomControls();
+}
+
+void UDominoMainMenuWidget::HandleRefreshRoomsClicked()
+{
+	if (!AccountSubsystem || !AccountSubsystem->IsReady() || !FriendRoomSubsystem || FriendRoomSubsystem->IsBusy()) return;
+	ClearJoinRoomFeedback();
+	FriendRoomSubsystem->FetchRooms(RoomSearchInput ? RoomSearchInput->GetText().ToString().TrimStartAndEnd() : FString());
+	RefreshFriendRoomControls();
+}
+
+void UDominoMainMenuWidget::HandleRoomSelected(const FString& Code)
+{
+	if (!AccountSubsystem || !AccountSubsystem->IsReady() || !FriendRoomSubsystem || FriendRoomSubsystem->IsBusy()) return;
+	PlayClick();
+	ClearRoomPasswords();
+	ClearJoinRoomFeedback();
+	for (const FDominonlineFriendRoom& Room : FriendRoomSubsystem->GetRooms())
+	{
+		if (Room.Code != Code || Room.bInProgress || Room.Players >= 4) continue;
+		SelectedRoomCode = Room.Code;
+		SelectedRoomName = Room.Name.Replace(TEXT("\r"), TEXT(" ")).Replace(TEXT("\n"), TEXT(" ")).Left(40);
+		if (RoomCodeInput) RoomCodeInput->SetText(FText::FromString(Room.Code));
+		if (SelectedRoomText)
+		{
+			SelectedRoomText->SetText(DominoText::Text(DominoText::Format(TEXT("Seçildi: %s"), *SelectedRoomName)));
+			SelectedRoomText->SetVisibility(ESlateVisibility::Visible);
+		}
+		RefreshFriendRoomControls();
+		if (JoinRoomPasswordInput) JoinRoomPasswordInput->SetKeyboardFocus();
+		if (PanelScroll && JoinRoomPasswordInput)
+		{
+			ForceLayoutPrepass();
+			PanelScroll->ScrollWidgetIntoView(JoinRoomPasswordInput, false, EDescendantScrollDestination::Center, 8.f);
+		}
+		return;
+	}
+}
+
+void UDominoMainMenuWidget::HandleRoomCodeChanged(const FText& Text)
+{
+	if (!SelectedRoomCode.IsEmpty() && Text.ToString().TrimStartAndEnd().ToUpper() == SelectedRoomCode) return;
+	SelectedRoomCode.Reset();
+	SelectedRoomName.Reset();
+	ClearJoinRoomFeedback();
+	if (SelectedRoomText)
+	{
+		SelectedRoomText->SetText(FText::GetEmpty());
+		SelectedRoomText->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	RefreshFriendRoomControls();
+}
+
+void UDominoMainMenuWidget::HandleFriendRoomsChanged()
+{
+	if (!FriendRoomSubsystem) return;
+	if (LastPanelName == TEXT("CREATE ROOM") || LastPanelName == TEXT("FRIEND ROOMS"))
+	{
+		const FString Status = FriendRoomSubsystem->GetStatusMessage();
+		if (!Status.IsEmpty())
+		{
+			const bool bRoutineListStatus = Status == TEXT("Otaqlar yüklənir…") || Status == TEXT("Dostunun otağını seç və parolu yaz.");
+			if (LastPanelName == TEXT("FRIEND ROOMS") && !bRoutineListStatus) SetJoinRoomFeedback(Status);
+			else if (LastPanelName == TEXT("CREATE ROOM")) SetNetworkPanelMessage(Status);
+		}
+	}
+	RefreshFriendRoomControls();
+}
+
+void UDominoMainMenuWidget::HandleHostPasswordVisibilityClicked()
+{
+	if (!HostRoomPasswordInput) return;
+	HostRoomPasswordInput->SetIsPassword(!HostRoomPasswordInput->GetIsPassword());
+	if (HostPasswordVisibilityText) HostPasswordVisibilityText->SetText(DominoText::Text(HostRoomPasswordInput->GetIsPassword() ? TEXT("Göstər") : TEXT("Gizlət")));
+}
+
+void UDominoMainMenuWidget::HandleJoinPasswordVisibilityClicked()
+{
+	if (!JoinRoomPasswordInput) return;
+	JoinRoomPasswordInput->SetIsPassword(!JoinRoomPasswordInput->GetIsPassword());
+	if (JoinPasswordVisibilityText) JoinPasswordVisibilityText->SetText(DominoText::Text(JoinRoomPasswordInput->GetIsPassword() ? TEXT("Göstər") : TEXT("Gizlət")));
+}
+
+void UDominoMainMenuWidget::HandleHostConnectionClicked()
+{
+	if (!HostConnectionControls) return;
+	HostConnectionControls->SetVisibility(HostConnectionControls->GetVisibility() == ESlateVisibility::Collapsed
+		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }
 
 void UDominoMainMenuWidget::HandleHowToPlayClicked()
 {
 	PlayClick();
-	ShowPanel(TEXT("HOW TO PLAY"), TEXT("YOUR TABLE\nFour players in two teams. The player across the table is your partner.\n\nYOUR TURN\nTap a tile in your hand, then tap a highlighted place on the table. Match an open pip. You must play when a legal move exists; otherwise your turn passes automatically. The required opening double is shown above the table.\n\nWINNING\nEmpty your hand, or win a blocked hand. Your team scores the opponents' remaining pips. Reach 101 points to win a set; win the target number of sets to win the match.\n\nVIEWS\nUse Table view for a clear board. Seated view lets you look around with the on-screen arrows."));
+	ShowPanel(TEXT("HOW TO PLAY"), TEXT("HOW TO PLAY GUIDE"));
 }
 
 void UDominoMainMenuWidget::HandleSettingsClicked()
 {
 	PlayClick();
-	ShowPanel(TEXT("SETTINGS"), bCafeLayout
-		? TEXT("SOUND\nSwitch sound on or off and adjust the overall volume below. Your choice stays with you when you return to the menu.\n\nVIEWS & CONTROLS\nTap a domino, then tap its highlighted place on the table. Table view keeps the board in focus; Seated view lets you look around. On desktop, V changes views, A / D look around and R returns to center.")
-		: TEXT("TABLE VIEW\nThe match opens in Classic Table view. Tap Seated view at the table for an eye-level view; use the arrows to look left, center and right.\n\nCONTROLS\nTap a domino, then tap Play left or Play right. On desktop, V switches views, A / D look around and R recenters.\n\nSOUND\nThe cafe soundscape and volume controls are coming soon."));
+	ShowPanel(TEXT("SETTINGS"), TEXT("Səs və dil seçimləri dərhal tətbiq olunur."));
 }
+void UDominoMainMenuWidget::HandleLanguageAz(){DominoText::SetLanguage(TEXT("az"),GGameUserSettingsIni); RefreshLocalizedPanelText(); RefreshAudioControls(); RefreshOrientationControls();}
+void UDominoMainMenuWidget::HandleLanguageEn(){DominoText::SetLanguage(TEXT("en"),GGameUserSettingsIni); RefreshLocalizedPanelText(); RefreshAudioControls(); RefreshOrientationControls();}
 
 void UDominoMainMenuWidget::HandleExitClicked()
 {
@@ -266,6 +1107,9 @@ void UDominoMainMenuWidget::HandleExitClicked()
 
 void UDominoMainMenuWidget::HandleBackClicked()
 {
+    if(LastPanelName==TEXT("ONLAYN OYUN") && OwningDominoController)
+        if(auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>())T->DisconnectTransport();
+	if (FriendRoomSubsystem && FriendRoomSubsystem->IsBusy() && !FriendRoomSubsystem->CancelRoomListRequest()) return;
 	PlayClick();
 	ReturnToMainPanel();
 }
@@ -273,13 +1117,15 @@ void UDominoMainMenuWidget::HandleBackClicked()
 void UDominoMainMenuWidget::PlayClick()
 {
 	if (bCafeLayout) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
+	if (OwningDominoController && OwningDominoController->GetViewRig())
+		OwningDominoController->GetViewRig()->SkipMenuIntro();
 }
 
 void UDominoMainMenuWidget::RefreshAudioControls()
 {
 	if (!bCafeLayout) return;
-	if (SoundToggleLabel) SoundToggleLabel->SetText(FText::FromString(UDominoPresentationAudio::IsSoundEnabled(this) ? TEXT("Sound on") : TEXT("Sound off")));
-	if (MasterVolumeLabel) MasterVolumeLabel->SetText(FText::FromString(FString::Printf(TEXT("Volume  %d%%"), FMath::RoundToInt(UDominoPresentationAudio::GetMasterVolume(this) * 100.f))));
+	if (SoundToggleLabel) SoundToggleLabel->SetText(DominoText::Text(UDominoPresentationAudio::IsSoundEnabled(this) ? TEXT("Sound on") : TEXT("Sound off")));
+	if (MasterVolumeLabel) MasterVolumeLabel->SetText(DominoText::Text(DominoText::Format(TEXT("Volume  %d%%"), FMath::RoundToInt(UDominoPresentationAudio::GetMasterVolume(this) * 100.f))));
 }
 
 void UDominoMainMenuWidget::HandleSoundToggleClicked()
@@ -306,13 +1152,178 @@ void UDominoMainMenuWidget::HandleVolumeUpClicked()
 void UDominoMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	if (!bCafeLayout || EntranceTime >= 0.24f) return;
-	EntranceTime = FMath::Min(0.24f, EntranceTime + InDeltaTime);
-	const float Alpha = FMath::SmoothStep(0.f, 1.f, EntranceTime / 0.24f);
-	for (UBorder* Border : { CafeLogoBorder.Get(), CafeActionsBorder.Get() })
+    // The account layer is a sibling: keep its live 3D backdrop free of home controls.
+    if (MainMenuSurface && AccountSubsystem)
+        MainMenuSurface->SetVisibility((AccountSubsystem->IsReady() || AccountSubsystem->IsOfflineGuest()) && !IsAccountModalBlocking()
+            ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    if(LastPanelName==TEXT("ONLAYN OYUN") && OwningDominoController)
+    {
+        if(auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>())
+        {
+            const bool Idle=T->GetTransportMode()==EDominoTransportMode::Udp;
+            const bool bAccountReady=AccountSubsystem && AccountSubsystem->IsReady();
+            if(OnlineCreateButton)OnlineCreateButton->SetIsEnabled(Idle && bAccountReady);
+            if(OnlineJoinButton)OnlineJoinButton->SetIsEnabled(Idle && bAccountReady && !T->IsOnlineRoomListBusy());
+            if(OnlineRetryButton)
+            {
+                const bool Retryable=bAccountReady && T->CanRetryOnlineConnection();
+                OnlineRetryButton->SetVisibility(Retryable?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+                OnlineRetryButton->SetIsEnabled(Retryable);
+            }
+            RefreshOnlineRoomControls();
+            if(!Idle && PanelBodyText)PanelBodyText->SetText(T->GetTransportStatusText());
+        }
+    }
+	const FVector2D Size = MyGeometry.GetLocalSize();
+	UpdateResponsiveLayout(FIntPoint(FMath::RoundToInt(Size.X), FMath::RoundToInt(Size.Y)));
+	if (!bCafeLayout) return;
+	if (OwningDominoController && OwningDominoController->GetViewRig())
+		OwningDominoController->GetViewRig()->SetMenuPanelOpen(bShowingSubPanel || IsAccountModalBlocking());
+	if (EntranceTime < 0.24f)
 	{
-		if (!Border) continue;
-		Border->SetRenderOpacity(Alpha);
-		Border->SetRenderTranslation(FVector2D(0.f, 6.f * (1.f - Alpha)));
+		EntranceTime = FMath::Min(0.24f, EntranceTime + InDeltaTime);
+		const float Alpha = FMath::SmoothStep(0.f, 1.f, EntranceTime / 0.24f);
+		for (UBorder* Border : { CafeLogoBorder.Get(), CafeActionsBorder.Get(), CafePrimaryBorder.Get() })
+		{
+			if (!Border) continue;
+			Border->SetRenderOpacity(Alpha);
+			Border->SetRenderTranslation(FVector2D(0.f, 6.f * (1.f - Alpha)));
+		}
+		if (CafeWordmark) CafeWordmark->SetRenderScale(FVector2D(FMath::Lerp(0.97f,1.f,Alpha)));
 	}
+	if (CafePrimaryButton && CafePrimaryActionSize)
+	{
+		PrimaryPressScale=FMath::FInterpTo(PrimaryPressScale,CafePrimaryButton->IsPressed()?0.975f:1.f,InDeltaTime,18.f);
+		CafePrimaryActionSize->SetRenderScale(FVector2D(PrimaryPressScale));
+	}
+	if (bShowingSubPanel && PanelBorder && PanelRevealTime < 0.18f)
+	{
+		PanelRevealTime = FMath::Min(0.18f, PanelRevealTime + InDeltaTime);
+		const float Alpha = FMath::SmoothStep(0.f, 1.f, PanelRevealTime / 0.18f);
+		PanelBorder->SetRenderOpacity(Alpha);
+		PanelBorder->SetRenderTranslation(FVector2D(0.f, 8.f * (1.f - Alpha)));
+	}
+	if (bPanelClosing && PanelBorder)
+	{
+		PanelExitTime=FMath::Min(0.16f,PanelExitTime+InDeltaTime);
+		const float Alpha=1.f-FMath::SmoothStep(0.f,1.f,PanelExitTime/0.16f);
+		PanelBorder->SetRenderOpacity(Alpha);
+		PanelBorder->SetRenderTranslation(FVector2D(0.f,6.f*(1.f-Alpha)));
+		if (PanelExitTime>=0.16f)
+		{
+			PanelBorder->SetVisibility(ESlateVisibility::Collapsed);
+			bPanelClosing=false;
+		}
+	}
+}
+
+void UDominoMainMenuWidget::HandleOnlineClicked()
+{
+    if (!AccountSubsystem || !AccountSubsystem->IsReady()) return;
+    PlayClick(); ShowPanel(TEXT("ONLAYN OYUN"),TEXT("Choose a room and tap Join. No invite code needed."));
+    HandleOnlineRefresh();
+}
+void UDominoMainMenuWidget::HandleOnlineRefresh()
+{
+    if (!AccountSubsystem || !AccountSubsystem->IsReady()) return;
+    if(!OwningDominoController)return;
+    if(auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>())
+    {
+        if(!T->RefreshOnlineRooms()&&T->GetConfiguredOnlineBaseUrl().IsEmpty())SetNetworkPanelMessage(TEXT("Onlayn server ünvanı hələ konfiqurasiya edilməyib."));
+        RefreshOnlineRoomControls();
+    }
+}
+void UDominoMainMenuWidget::HandleOnlineRetry()
+{
+    if (!OwningDominoController || !AccountSubsystem || !AccountSubsystem->IsReady()) return;
+    if (auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>())
+    {
+        if (!T->CanRetryOnlineConnection()) return;
+        PlayClick();
+        T->RetryOnlineConnection();
+        if (PanelBodyText) PanelBodyText->SetText(T->GetTransportStatusText());
+        if (OnlineRetryButton) OnlineRetryButton->SetVisibility(ESlateVisibility::Collapsed);
+    }
+}
+#if WITH_DEV_AUTOMATION_TESTS
+void UDominoMainMenuWidget::ShowOnlineBrowserForTest()
+{
+    ShowPanel(TEXT("ONLAYN OYUN"),TEXT("Choose a room and tap Join. No invite code needed."));
+    if(OwningDominoController)if(auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>())T->PreviewOnlineRoomsForTest();
+    RefreshOnlineRoomControls();
+}
+#endif
+void UDominoMainMenuWidget::HandleOnlineRoomSelected(const FString& Id)
+{
+    if(!OwningDominoController||!AccountSubsystem||!AccountSubsystem->IsReady())return;
+    auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
+    if(!T||!T->GetOnlineRooms().ContainsByPredicate([&](const FDominoOnlineRoom& Room){return Room.MatchId==Id;}))return;
+    if(!AccountSubsystem->BeginCloudflareOnline(T->GetConfiguredOnlineBaseUrl(),Id,false))SetNetworkPanelMessage(TEXT("Could not join the room. Refresh the list and try again."));
+}
+void UDominoMainMenuWidget::RefreshOnlineRoomControls()
+{
+    if(!OnlineRoomList||!OwningDominoController)return;
+    auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();if(!T)return;
+    const bool Ready=AccountSubsystem&&AccountSubsystem->IsReady();
+    if(!Ready){T->CancelOnlineRoomList();OnlineRoomList->ClearChildren();OnlineRoomButtons.Reset();OnlineRoomSignature.Reset();return;}
+    const FString Signature=DominoText::GetLanguage()+FString::FromInt(T->GetOnlineRoomListRevision());
+    if(Signature==OnlineRoomSignature)return;OnlineRoomSignature=Signature;
+    OnlineRoomList->ClearChildren();OnlineRoomButtons.Reset();
+    if(T->GetTransportMode()==EDominoTransportMode::Udp&&PanelBodyText&&!T->GetOnlineRoomListStatus().IsEmpty())PanelBodyText->SetText(T->GetOnlineRoomListStatus());
+    int32 Index=0;
+    for(const auto& Room:T->GetOnlineRooms())
+    {
+        auto* Row=WidgetTree->ConstructWidget<UDominoFriendRoomButton>();Row->InitializeRoom(Room.MatchId);
+        Row->OnRoomChosen.AddDynamic(this,&UDominoMainMenuWidget::HandleOnlineRoomSelected);
+        DominoPresentationStyle::Button(Row);auto* Label=WidgetTree->ConstructWidget<UTextBlock>();DominoPresentationStyle::Text(Label,18);
+        Label->SetAutoWrapText(true);Label->SetText(DominoText::Text(DominoText::Format(Room.bResume?TEXT("Room %d · %d/4 players · RETURN"):TEXT("Room %d · %d/4 players · JOIN"),++Index,Room.Players)));
+        Row->SetContent(Label);auto* Size=WidgetTree->ConstructWidget<USizeBox>();Size->SetMinDesiredHeight(96.f);Size->SetContent(Row);
+        OnlineRoomList->AddChildToVerticalBox(Size)->SetPadding(FMargin(0,6));OnlineRoomButtons.Add(Row);
+        Row->SetIsEnabled(T->GetTransportMode()==EDominoTransportMode::Udp);
+    }
+}
+void UDominoMainMenuWidget::HandleOnlineCreate()
+{
+    if(AccountSubsystem && AccountSubsystem->IsOfflineGuest()){SetNetworkPanelMessage(DominoGuestFeature::Message());return;}
+    if(!OwningDominoController)return;
+    auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
+    const FString Url=T?T->GetConfiguredOnlineBaseUrl():FString();
+    if(!AccountSubsystem || !AccountSubsystem->IsReady()){SetNetworkPanelMessage(TEXT("Əvvəlcə hesabınıza daxil olun."));return;}
+    if(Url.IsEmpty()){SetNetworkPanelMessage(TEXT("Onlayn server ünvanı hələ konfiqurasiya edilməyib."));return;}
+    if(!AccountSubsystem->BeginCloudflareOnline(Url,FString(),true))SetNetworkPanelMessage(TEXT("Otaq açıla bilmədi. Yenidən cəhd edin."));
+}
+void UDominoMainMenuWidget::HandleOnlineJoin()
+{
+    if(AccountSubsystem && AccountSubsystem->IsOfflineGuest()){SetNetworkPanelMessage(DominoGuestFeature::Message());return;}
+    if(!OwningDominoController || !OnlineMatchInput)return;
+    auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
+    const FString Url=T?T->GetConfiguredOnlineBaseUrl():FString();
+    if(!AccountSubsystem || !AccountSubsystem->IsReady()){SetNetworkPanelMessage(TEXT("Əvvəlcə hesabınıza daxil olun."));return;}
+    if(Url.IsEmpty()){SetNetworkPanelMessage(TEXT("Onlayn server ünvanı hələ konfiqurasiya edilməyib."));return;}
+	const FString InviteCode = OnlineMatchInput->GetText().ToString().TrimStartAndEnd();
+	if (!IsValidOnlineInviteCode(InviteCode))
+	{
+		SetNetworkPanelMessage(TEXT("Dəvət kodu 32 kiçik hərfli onaltılıq simvoldan ibarət olmalıdır."));
+		OnlineMatchInput->SetKeyboardFocus();
+		return;
+	}
+    if(!AccountSubsystem->BeginCloudflareOnline(Url,InviteCode,false))
+        SetNetworkPanelMessage(TEXT("Dəvət kodunu və bağlantını yoxlayın."));
+}
+
+void UDominoMainMenuWidget::SuspendForExternalSheet()
+{
+    if (ExternalSheetDepth++ == 0)
+    {
+        VisibilityBeforeSheet = GetVisibility();
+        SetVisibility(ESlateVisibility::Collapsed);
+    }
+}
+void UDominoMainMenuWidget::ResumeFromExternalSheet()
+{
+    if (ExternalSheetDepth > 0 && --ExternalSheetDepth == 0)
+    {
+        SetVisibility(VisibilityBeforeSheet);
+        if (IsVisible()) SetKeyboardFocus();
+    }
 }

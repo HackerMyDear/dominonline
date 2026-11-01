@@ -1,0 +1,18 @@
+{
+  "name": "SM_Ref_ArmuduTea",
+  "dimensions_m": [
+    0.08,
+    0.08,
+    0.072
+  ],
+  "pivot": "floor_center",
+  "material_slots": [
+    "M_Ref_Brass",
+    "M_Ref_Glass",
+    "M_Ref_Tea"
+  ],
+  "uv_channels": [
+    "UV0"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

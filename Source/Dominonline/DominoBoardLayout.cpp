@@ -51,7 +51,23 @@ bool FDominoBoardLayout::Calculate(const TArray<FDominoPublicBoardTile>& History
 	};
 	auto Fits = [&](const FDominoBoardTileLayout& Tile)
 	{
-		if (FMath::Abs(Tile.Position.X) + Tile.HalfExtent.X > S.SafeXExtent - S.TurnMargin ||
+		if (S.bCenterFootprint)
+		{
+			// Test the centered footprint, not a one-sided branch's distance from
+			// the opening. The latter rejects usable rows before recentering.
+			FVector2D Min(Tile.Position.X - Tile.HalfExtent.X, Tile.Position.Y - Tile.HalfExtent.Y);
+			FVector2D Max(Tile.Position.X + Tile.HalfExtent.X, Tile.Position.Y + Tile.HalfExtent.Y);
+			for (const auto& Existing : Out)
+			{
+				Min.X = FMath::Min(Min.X, Existing.Position.X - Existing.HalfExtent.X);
+				Min.Y = FMath::Min(Min.Y, Existing.Position.Y - Existing.HalfExtent.Y);
+				Max.X = FMath::Max(Max.X, Existing.Position.X + Existing.HalfExtent.X);
+				Max.Y = FMath::Max(Max.Y, Existing.Position.Y + Existing.HalfExtent.Y);
+			}
+			if (Max.X-Min.X > 2.f*(S.SafeXExtent-S.TurnMargin) + KINDA_SMALL_NUMBER ||
+				Max.Y-Min.Y > 2.f*(S.SafeYExtent-S.TurnMargin) + KINDA_SMALL_NUMBER) return false;
+		}
+		else if (FMath::Abs(Tile.Position.X) + Tile.HalfExtent.X > S.SafeXExtent - S.TurnMargin ||
 			FMath::Abs(Tile.Position.Y) + Tile.HalfExtent.Y > S.SafeYExtent - S.TurnMargin) return false;
 		for (const auto& Existing : Out) if (Overlaps(Tile, Existing)) return false;
 		return true;
@@ -103,6 +119,18 @@ bool FDominoBoardLayout::Calculate(const TArray<FDominoPublicBoardTile>& History
 		else if (Fits(Straight)) Next = Straight;
 		else { Out.Reset(); return false; }
 		End.Tile = Out.Add(Next);
+	}
+	if (S.bCenterFootprint)
+	{
+		FBox Bounds(ForceInit);
+		for (const auto& Tile : Out)
+		{
+			const FVector Extent(Tile.HalfExtent.X, Tile.HalfExtent.Y, 0.f);
+			Bounds += Tile.Position - Extent;
+			Bounds += Tile.Position + Extent;
+		}
+		const FVector Center(Bounds.GetCenter().X, Bounds.GetCenter().Y, 0.f);
+		for (auto& Tile : Out) Tile.Position -= Center;
 	}
 	return true;
 }

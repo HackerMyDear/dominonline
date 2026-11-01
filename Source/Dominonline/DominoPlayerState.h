@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "DominoTile.h"
+#include "DominoReconnect.h"
 #include "GameFramework/PlayerState.h"
 #include "UObject/CoreNetTypes.h"
 #include "DominoPlayerState.generated.h"
@@ -15,6 +16,7 @@ class DOMINONLINE_API ADominoPlayerState : public APlayerState
 	GENERATED_BODY()
 
 public:
+	UPROPERTY(Replicated) FDominoOwnerRevision OwnerRevision;
 	FString BackendUserId; // Server-only; assigned after verified PreLogin, never client-selected.
 	static constexpr ELifetimeCondition PrivateHandReplicationCondition = COND_OwnerOnly;
 
@@ -28,6 +30,8 @@ public:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Seat")
 	int32 SeatIndex = INDEX_NONE;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Domino|Lobby") bool bLobbyReady = false;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Domino|Lobby") bool bLobbyHost = false;
 
 	/** Team A = 0, Team B = 1, INDEX_NONE while unseated. */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Seat")

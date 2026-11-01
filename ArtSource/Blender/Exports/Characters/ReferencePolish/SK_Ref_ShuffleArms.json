@@ -1,0 +1,21 @@
+{
+  "parts": [
+    {
+      "object": "CC_Base_Body",
+      "vertices": 2234,
+      "polygons": 4373
+    },
+    {
+      "object": "TrendyLongSleevesShirt_v01_7902_Shape",
+      "vertices": 1134,
+      "polygons": 2070
+    },
+    {
+      "object": "UnderarmCloth",
+      "vertices": 510,
+      "polygons": 886
+    }
+  ],
+  "bone_count": 101,
+  "purpose": "Owner-only arms for shuffle; no head, neck or chest geometry"
+}

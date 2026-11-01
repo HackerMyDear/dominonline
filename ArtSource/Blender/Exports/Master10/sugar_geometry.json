@@ -1,0 +1,14 @@
+{
+  "triangles": 3428,
+  "dish_segments": 96,
+  "cube_bevel_cm": 0.065,
+  "dimensions_m": [
+    0.1340000033378601,
+    0.1340000033378601,
+    0.035999998450279236
+  ],
+  "material_slots": [
+    "M100_Brass",
+    "M100_Sugar"
+  ]
+}

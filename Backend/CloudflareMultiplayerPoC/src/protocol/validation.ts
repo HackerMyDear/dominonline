@@ -1,0 +1,136 @@
+import type { Action } from "../match/MatchEngine";
+import { validTile } from "../match/DominoRules";
+const actionTypes = new Set([
+  "join_match",
+  "select_seat",
+  "set_ready",
+  "start_match",
+  "play_tile",
+  "pass_turn",
+  "start_next_round",
+  "vote_extension",
+  "leave_match",
+]);
+export function parseAction(value: unknown): Action {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("malformed_message");
+  const a = value as Record<string, unknown>;
+  if (typeof a.type !== "string" || !actionTypes.has(a.type))
+    throw Error("malformed_message");
+  const keys: Record<string, string[]> = {
+    join_match: [],
+    select_seat: ["seat"],
+    set_ready: ["ready"],
+    start_match: ["target"],
+    play_tile: ["tileId", "side"],
+    pass_turn: [],
+    start_next_round: [],
+    vote_extension: ["vote"],
+    leave_match: [],
+  };
+  if (
+    Object.keys(a).some(
+      (k) => k !== "type" && !keys[a.type as string].includes(k),
+    )
+  )
+    throw Error("malformed_message");
+  if (
+    a.type === "select_seat" &&
+    (!Number.isInteger(a.seat) || !([0, 1, 2, 3] as unknown[]).includes(a.seat))
+  )
+    throw Error("malformed_message");
+  if (a.type === "set_ready" && typeof a.ready !== "boolean")
+    throw Error("malformed_message");
+  if (
+    a.type === "start_match" &&
+    a.target !== undefined &&
+    ![3, 5, 6].includes(a.target as number)
+  )
+    throw Error("malformed_message");
+  if (
+    a.type === "play_tile" &&
+    (!validTile(a.tileId) || !["left", "right"].includes(a.side as string))
+  )
+    throw Error("malformed_message");
+  if (a.type === "vote_extension" && typeof a.vote !== "boolean")
+    throw Error("malformed_message");
+  return a as Action;
+}
+export function parseEnvelope(value: unknown): {
+  moveId: string;
+  expectedVersion: number;
+  action: Action;
+} {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("malformed_message");
+  const e = value as Record<string, unknown>;
+  if (
+    Object.keys(e).some(
+      (k) => !["v", "type", "moveId", "expectedVersion", "action"].includes(k),
+    )
+  )
+    throw Error("malformed_message");
+  if (
+    e.v !== 1 ||
+    e.type !== "action" ||
+    typeof e.moveId !== "string" ||
+    !/^[-\w]{8,80}$/.test(e.moveId) ||
+    !Number.isSafeInteger(e.expectedVersion) ||
+    Number(e.expectedVersion) < 0
+  )
+    throw Error("malformed_message");
+  return {
+    moveId: e.moveId,
+    expectedVersion: e.expectedVersion as number,
+    action: parseAction(e.action),
+  };
+}
+export async function readLimited(
+  request: Request,
+  maxBytes = 4096,
+): Promise<string> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw Error("message_too_large");
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    all.set(chunk, offset);
+    offset += chunk.length;
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(all);
+  } catch {
+    throw Error("malformed_message");
+  }
+}
+
+/** Create has no client-selected authority fields. Permit only no body or {}. */
+export async function validateCreateRequest(request: Request): Promise<void> {
+  const body = await readLimited(request);
+  if (!body.trim()) return;
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch {
+    throw Error("malformed_message");
+  }
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.keys(value).length !== 0
+  )
+    throw Error("malformed_message");
+}

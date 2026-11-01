@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+  <!-- Java platform clients use system CAs with normal hostname validation.
+       Native curl/LWS separately use Unreal's SSL certificate manager. -->
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+  </base-config>
+  <domain-config cleartextTrafficPermitted="false">
+    <domain includeSubdomains="false">dominonline-multiplayer-staging.poslandika.workers.dev</domain>
+    <domain includeSubdomains="true">workers.dev</domain>
+    <domain includeSubdomains="false">hlqwjmijgnodkrzsabpm.supabase.co</domain>
+    <domain includeSubdomains="true">supabase.co</domain>
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+  </domain-config>
+</network-security-config>

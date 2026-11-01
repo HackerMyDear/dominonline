@@ -1,5 +1,8 @@
 # DOMİNO ONLİNE UNREAL — PROJECT RECOVERY / ROADMAP
 
+> **2026-10-12 — Android Google Sign-In source integration complete; device validation pending.**
+> Supabase browser OAuth with S256 PKCE is integrated through the existing account/session/profile pipeline. The portrait login keeps password registration and six-digit OTP and adds an official Google-marked `Google ilə davam et` action. Win64 Development Game and Editor builds pass; the offline Unreal regression suite is 120/120 PASS, the rendered Android-hotfix UI fixture is PASS, and the local Google profile migration contract is 5/5 PASS. UE 5.8.3 reports Android SDK r27c valid, while the callback manifest/engine routing was checked statically. The hosted migration, Google/Supabase dashboard allowlist, and a real phone round trip remain **PENDING PHYSICAL DEVICE VALIDATION**. No APK/AAB/OBB was generated, no protected visual/gameplay asset changed, and no commit or staging was performed. See `GOOGLE_SIGNIN_ANDROID_REPORT.md`.
+
 > **2026-10-11 — Phase B / Sprint 1: CafeGameplay_V2 audit completed; implementation remains proposed.**
 > Current verified HEAD is `168463d` (`feat: complete global visual palette overhaul v2`). The existing working tree has substantial unrelated dirty/untracked work. `PHASE_B_CAFE_VISUAL_AUDIT.md` records the current scene/asset inventory, native Unreal evidence, Android measurement limits and a narrowly scoped hero-walnut material sprint. Original art, felt, approved dominoes and gameplay are preserved. Android production readiness has not been established. Older dated readiness/checkpoint statements below remain historical records.
 
@@ -1108,3 +1111,16 @@ Handoff: `PHASE_B_SPRINT3_HERO_ARMREST_CHAIRS.md`; exact hashes/status and genui
 ### [ ] PHASE B / SPRINT 4 — Physical Android table/chair validation (recommended)
 
 Choose a representative device and renderer/profile. Measure material readability/grain stability, LOD transition behavior, CPU/GPU timing, submissions, cooked texture residency, memory and thermals. Resolve project platform/startup issues within a separate authorized scope. Phase C should separately add natural armrest-rest/table-reach idles and contact/IK review; no animation work was added in Sprint 3.
+
+### [~] ANDROID HOTFIX — Portrait, orientation, signup OTP and owner sleeve (2026-10-11)
+
+Status: **READY FOR OWNER PHONE TESTING**; live Supabase and physical-device acceptance pending.
+
+- Portrait startup/auth/frontend, SafeZone/DPI-aware scrolling and platform keyboard events implemented. Gameplay has a saved local 9:16 / 16:9 choice before entry and in-game switching through UE's supported orientation API. Actual viewport changes update camera/HUD without rebuilding match state; desktop landscape framing is preserved.
+- Email/password signup confirmation uses six-digit in-app `type: signup` verify/resend, cooldown and protected session persistence. Owner must keep Confirm email enabled, set Email OTP length to 6 and apply the supplied Azerbaijani Confirm signup template with `{{ .Token }}`. Remote dashboard/template was not changed; no live email result is claimed.
+- Owner-only arm derivative fixes exposed underlying forearm skin with continuous opaque red sleeve coverage at both LODs. Original fallback, skeleton, hand anchors, materials, proportions and animation clips remain preserved; triangles decrease from 7,824 / 4,066 to 6,858 / 3,574. Opponent identities unchanged.
+- Win64 Development Game and Editor PASS; 118 offline tests PASS, 0 FAILED, 0 test warnings; both native rendered fixtures PASS. All 57 final Unreal PNGs inspected, including 40 sleeve before/after frames at both LODs and two resolutions. Protected SHA-256: 1,191/1,191 match; no existing file missing. Existing DefaultEditor.ini:6 whitespace warning preserved; no stage/commit.
+- Android Development ARM64 ASTC build/cook/stage/package/archive PASS. Self-contained signed/aligned APK: `Saved/AndroidTestBuild/Hotfix/Dominonline-Android-Hotfix-arm64.apk`, 185,743,054 bytes, package `com.YourCompany.Dominonline`, min SDK 26, target 36. APK signature v2, 4-byte/16 KB alignment and embedded container hashes verified. Previous working APK retained.
+- Physical keyboard/rotation/OTP/sleeve/GPU/thermals and full phone regression remain pending. Existing SDK XML/duplicate manifest-property/staging policy warnings are non-fatal. No Android performance claim.
+
+Handoff: `ANDROID_HOTFIX_SPRINT_REPORT.md`, `Docs/AndroidHotfix/SUPABASE_SIGNUP_OTP.md`, `Docs/AndroidHotfix/confirm_signup_az.html`; reproducible generators/importer in ArtSource/Blender/Scripts; logs, exact inventory and native evidence under ignored `Saved/AndroidTestBuild/Hotfix/`.

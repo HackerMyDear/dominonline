@@ -1,6 +1,11 @@
 #include "DominonlineRewardSubsystem.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominonlineRewardWidget.h"
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+#include "DominonlineRewardPreviewPanel.h"
+#include "DominoPlayerController.h"
+#include "Engine/World.h"
+#endif
 #include "Engine/GameInstance.h"
 #include "Interfaces/IHttpRequest.h"
 void UDominonlineRewardSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -11,10 +16,104 @@ void UDominonlineRewardSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 }
 void UDominonlineRewardSubsystem::Deinitialize()
 {
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+	ResetDeveloperPreview();
+#endif
  Cancel(); HideRewardPresentation();
  if(Account) Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineRewardSubsystem::HandleAccountState);
  Account=nullptr; OnRewardChanged.Clear(); Super::Deinitialize();
 }
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+bool UDominonlineRewardSubsystem::IsDeveloperPreviewContextAllowed() const
+{
+	UWorld* World = GetWorld();
+	if (!World || World->WorldType != EWorldType::PIE || World->GetNetMode() != NM_Standalone ||
+		State != EDominonlineRewardState::Idle || IsBusy() || !GetGameInstance())
+	{
+		return false;
+	}
+	const auto* Controller = Cast<ADominoPlayerController>(GetGameInstance()->GetFirstLocalPlayerController());
+	return Controller && Controller->IsLocalController() && Controller->IsShowingMainMenu();
+}
+
+bool UDominonlineRewardSubsystem::OpenDeveloperPreviewPanel()
+{
+	if (DeveloperPanel && DeveloperPanel->IsInViewport())
+	{
+		DeveloperPanel->RemoveFromParent();
+		DeveloperPanel = nullptr;
+		return true;
+	}
+	if (!IsDeveloperPreviewContextAllowed() || bDeveloperPreviewActive) return false;
+	DeveloperPanel = CreateWidget<UDominonlineRewardPreviewPanel>(GetGameInstance(), UDominonlineRewardPreviewPanel::StaticClass());
+	if (!DeveloperPanel) return false;
+	DeveloperPanel->AddToViewport(1800);
+	return true;
+}
+
+bool UDominonlineRewardSubsystem::ShowDeveloperPreview(EDominonlineRewardPreviewKind Kind)
+{
+	if (!IsDeveloperPreviewContextAllowed()) return false;
+	const bool bStarted = StartDeveloperPreview(Kind, true, true);
+	if (bStarted && DeveloperPanel)
+	{
+		DeveloperPanel->RemoveFromParent();
+		DeveloperPanel = nullptr;
+	}
+	return bStarted;
+}
+
+void UDominonlineRewardSubsystem::ResetDeveloperPreview()
+{
+	if (Presentation && bDeveloperPreviewActive)
+	{
+		Presentation->RemoveFromParent();
+		Presentation = nullptr;
+	}
+	if (DeveloperPanel)
+	{
+		DeveloperPanel->RemoveFromParent();
+		DeveloperPanel = nullptr;
+	}
+	bDeveloperPreviewActive = false;
+	DeveloperPreviewData = {};
+}
+
+bool UDominonlineRewardSubsystem::StartDeveloperPreview(
+	EDominonlineRewardPreviewKind Kind, bool bRequirePIEContext, bool bPresentWidget)
+{
+	if ((bRequirePIEContext && !IsDeveloperPreviewContextAllowed()) || IsBusy() || State != EDominonlineRewardState::Idle)
+		return false;
+	DeveloperPreviewData = DominonlineRewardPreview::Build(Kind);
+	bDeveloperPreviewActive = true;
+	if (bPresentWidget)
+	{
+		if (!GetWorld() || !GetGameInstance())
+		{
+			bDeveloperPreviewActive = false;
+			DeveloperPreviewData = {};
+			return false;
+		}
+		Presentation = CreateWidget<UDominonlineRewardWidget>(GetGameInstance(), UDominonlineRewardWidget::StaticClass());
+		if (!Presentation)
+		{
+			bDeveloperPreviewActive = false;
+			DeveloperPreviewData = {};
+			return false;
+		}
+		Presentation->PresentPreview(DeveloperPreviewData);
+		Presentation->AddToViewport(1900);
+	}
+	return true;
+}
+#if WITH_DEV_AUTOMATION_TESTS
+bool UDominonlineRewardSubsystem::StartDeveloperPreviewForTest(EDominonlineRewardPreviewKind Kind)
+{
+	ResetDeveloperPreview();
+	return StartDeveloperPreview(Kind, false, false);
+}
+#endif
+#endif
 void UDominonlineRewardSubsystem::Cancel()
 {
  ++Generation;
@@ -24,6 +123,11 @@ void UDominonlineRewardSubsystem::SetState(EDominonlineRewardState NewState,cons
 { State=NewState; Message=Text; OnRewardChanged.Broadcast(State); }
 void UDominonlineRewardSubsystem::RequestCompletedMatchReward(const FString& CompletedMatchId)
 {
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+	// A real completed match always takes precedence if the local world changes
+	// while a preview is being dismissed.
+	if (bDeveloperPreviewActive) ResetDeveloperPreview();
+#endif
  if(IsBusy()) return;
  if(!Account || !Account->IsReady() || Account->IsBusy()) { SetState(EDominonlineRewardState::Error,TEXT("Mükafat üçün hesabınıza daxil olun.")); return; }
  if(!DominonlineRewardProtocol::ValidId(CompletedMatchId)) { SetState(EDominonlineRewardState::Error,TEXT("Matç istinadı etibarlı deyil.")); return; }
@@ -86,12 +190,24 @@ void UDominonlineRewardSubsystem::HandleAccountState(EDominonlineAuthState AuthS
 }
 void UDominonlineRewardSubsystem::ShowRewardPresentation()
 {
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+	if (bDeveloperPreviewActive) ResetDeveloperPreview();
+#endif
  if(!GetWorld() || !GetGameInstance()) return;
  if(!Presentation) Presentation=CreateWidget<UDominonlineRewardWidget>(GetGameInstance(),UDominonlineRewardWidget::StaticClass());
  if(Presentation && !Presentation->IsInViewport()) Presentation->AddToViewport(150);
 }
 void UDominonlineRewardSubsystem::HideRewardPresentation()
-{ if(Presentation) Presentation->RemoveFromParent(); Presentation=nullptr; }
+{
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+	if (bDeveloperPreviewActive)
+	{
+		ResetDeveloperPreview();
+		return;
+	}
+#endif
+	if(Presentation) Presentation->RemoveFromParent(); Presentation=nullptr;
+}
 #if WITH_DEV_AUTOMATION_TESTS
 void UDominonlineRewardSubsystem::InstallAccountForTest(UDominonlineAccountSubsystem* InAccount,bool bTestAdProvider)
 {

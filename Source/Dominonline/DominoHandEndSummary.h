@@ -36,6 +36,10 @@ struct DOMINONLINE_API FDominoHandEndSummary
     UPROPERTY(BlueprintReadOnly) int32 Team1Subtotal = 0;
     UPROPERTY(BlueprintReadOnly) int32 BaseAward = 0;
     UPROPERTY(BlueprintReadOnly) int32 AwardedPoints = 0;
+    UPROPERTY(BlueprintReadOnly) bool bInitial13RuleApplied = false;
+    UPROPERTY(BlueprintReadOnly) bool bInitial13PhaseStillActive = false;
+    UPROPERTY(BlueprintReadOnly) int32 OfficialAwardedPoints = 0;
+    UPROPERTY(BlueprintReadOnly) FString Initial13Explanation;
     UPROPERTY(BlueprintReadOnly) int32 CarryIn = 0;
     UPROPERTY(BlueprintReadOnly) int32 CarryCandidate = 0;
     UPROPERTY(BlueprintReadOnly) int32 CarryOut = 0;

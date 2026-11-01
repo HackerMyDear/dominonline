@@ -6,7 +6,9 @@
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
 #include "DominoGameState.h"
+#include "DominoPresentationState.h"
 #include "DominoTile.h"
+#include "DominoTransportSubsystem.h"
 #include "DominoPrototypeHUDWidget.generated.h"
 
 class ADominoPlayerController;
@@ -16,6 +18,9 @@ class UHorizontalBox;
 class UTextBlock;
 class UVerticalBox;
 class UDominoPlacementWidget;
+class UDominoTileFaceWidget;
+class USizeBox;
+class UDominoTransportSubsystem;
 
 UENUM()
 enum class EDominoPrototypeHUDAction : uint8
@@ -31,6 +36,8 @@ enum class EDominoPrototypeHUDAction : uint8
 };
 
 class UDominoPrototypeHUDWidget;
+
+enum class EDominoHandDragDecision : uint8 { None, Reorder, BoardPlacement };
 
 /** Small indexed button used by the native prototype hand list. */
 UCLASS()
@@ -81,8 +88,23 @@ public:
 	bool RequestStartMatch();
 	bool RequestVsComputer();
 	bool RequestToggleView();
+	void SetSettingsVisible(bool bVisible);
+	bool IsSettingsVisible() const { return bSettingsVisible; }
+	bool IsCameraOrbitStartAllowed(const FVector2D& ScreenPosition, FIntPoint Viewport) const;
+	int32 GetPresentationSlotForHandIndex(int32 HandIndex) const;
+	bool ReorderHandLocally(int32 HandIndex, int32 TargetHandIndex, bool bAfterTarget = false);
+	FString GetHandGestureStateName() const;
+	const FString& GetLastDropValidation() const { return LastDropValidation; }
+	int32 GetDragSubmittedMoveCount() const { return DragSubmittedMoveCount; }
+	bool ShouldSuppressHandClick() const { return bSuppressHandClick; }
+	static EDominoHandDragDecision ClassifyDrag(const FVector2D& Travel);
+	bool BeginHandPointer(const FVector2D& AbsolutePosition);
+	void MoveHandPointer(const FVector2D& AbsolutePosition);
+	void EndHandPointer(const FVector2D& AbsolutePosition);
+	void CancelHandPointer();
 
 	void SetFeedbackText(const FString& Message, bool bSuccess = false);
+	void SetRoomInviteCode(const FString& RoomCode, const FString& RoomName = FString());
 
 	bool IsInitializedForPlayer() const;
 	bool IsGameplayInputEnabled() const;
@@ -126,7 +148,9 @@ public:
 	const FString& GetScorePanelText() const;
 
 protected:
+	virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 private:
@@ -134,10 +158,14 @@ private:
 	TObjectPtr<ADominoPlayerController> OwningDominoController;
 
 	UPROPERTY(Transient)
-	TObjectPtr<ADominoGameState> DominoGameState;
+	TObjectPtr<ADominoGameState> UdpGameState;
+	FDominoPresentationState PresentationState;
+	const FDominoPresentationState* DominoGameState = nullptr;
 
 	UPROPERTY(Transient)
-	TObjectPtr<ADominoPlayerState> DominoPlayerState;
+	TObjectPtr<ADominoPlayerState> UdpPlayerState;
+	FDominoPresentationPlayer PresentationPlayer;
+	const FDominoPresentationPlayer* DominoPlayerState = nullptr;
 
 	// --- Primary layout blocks ---
 
@@ -155,6 +183,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> TimerTextBlock;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ConnectionStatusTextBlock;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDominoTransportSubsystem> TransportSubsystem;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> SeatTextBlock;
@@ -176,6 +210,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> FeedbackTextBlock;
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> RoomInviteBorder;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> RoomInviteCodeText;
 
 	// --- Legacy summary accessors (kept for existing test compatibility) ---
 	UPROPERTY(Transient)
@@ -220,10 +258,46 @@ private:
 	TObjectPtr<UButton> ViewModeButton;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> SoundToggleText;
+	UPROPERTY(Transient) TObjectPtr<USizeBox> CafeDesignSize;
+	UPROPERTY(Transient) TObjectPtr<UBorder> SettingsShade;
+	UPROPERTY(Transient) TObjectPtr<UBorder> SettingsBorder;
+	UPROPERTY(Transient) TObjectPtr<UButton> SettingsPortrait;
+	UPROPERTY(Transient) TObjectPtr<UButton> SettingsLandscape;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsOrientationLabel;
+	UPROPERTY(Transient) TObjectPtr<UButton> SettingsGyroscope;
+	UPROPERTY(Transient) TObjectPtr<UButton> SettingsGyroscopeSensitivity;
+	UPROPERTY(Transient) TObjectPtr<UButton> SettingsTouchSensitivity;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsGyroscopeText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsGyroscopeSensitivityText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsTouchSensitivityText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsSoundText;
+	FIntPoint LastLayoutViewport = FIntPoint::ZeroValue;
+	float StateRefreshAccumulator = 0.f;
+	/** Seat whose panel pulses because it is on turn. */
+	int32 PulsingSeat = INDEX_NONE;
+	/** Last score pair shown, and when it last changed, for the score pop. */
+	FIntPoint LastShownScore = FIntPoint(INDEX_NONE, INDEX_NONE);
+	double ScorePopStart = -10.0;
+	bool bPortraitLayout = false;
+	bool bSettingsVisible = false;
+	FString SettingsLanguage;
+	FDelegateHandle RemoteMatchViewChangedHandle;
 
 	// --- Cached state ---
 
 	TArray<FDominoTile> DisplayedPrivateHand;
+	TArray<int32> HandPresentationOrder;
+	enum class EHandGesture : uint8 { Idle, Pressed, Reorder, BoardDrag };
+	EHandGesture HandGesture = EHandGesture::Idle;
+	int32 GestureHandIndex = INDEX_NONE;
+	int32 GestureTargetIndex = INDEX_NONE;
+	int32 GesturePreviousSelection = INDEX_NONE;
+	FVector2D GestureStart = FVector2D::ZeroVector;
+	FVector2D GesturePosition = FVector2D::ZeroVector;
+	bool bSuppressHandClick = false;
+	FString LastDropValidation;
+	int32 DragSubmittedMoveCount = 0;
+	FDominoTile GestureTile;
 	TArray<int32> DisplayedPublicHandCounts;
 	int32 SelectedHandIndex = INDEX_NONE;
 	int32 ObservedFeedbackRevision = INDEX_NONE;
@@ -243,6 +317,10 @@ private:
 	FString PrivateHandSummaryText;
 	FString TimerSummaryText;
 	FString FeedbackText;
+	FString FeedbackSource;
+	FString RoomInviteName;
+	FString RoomInviteCode;
+	FString RoomInvitation;
 	FString TurnIndicatorText;
 	FString TimerModeLabel;
 	FString ScorePanelText;
@@ -250,15 +328,42 @@ private:
 	// --- Internal helpers ---
 
 	void BuildWidgetTree();
+	void UpdateTransportStatus();
+	void UpdateRemoteMatchStatus();
+	void HandleRemoteMatchViewChanged(const FDominoRemoteMatchView& View);
+	UFUNCTION() void HandleTransportStateChanged(EDominoTransportState State, const FText& Status);
 	void BuildClassicWidgetTree();
 	void BuildCafeWidgetTree();
 	void UpdateCafePresentation();
 	void UpdateTablePlacementTargets();
+	void UpdateResponsiveLayout(FIntPoint Viewport);
+	void BuildInGameSettings(class UCanvasPanel* Canvas);
+	void BuildSeatSelectionLobby(class UCanvasPanel* Canvas);
+	void UpdateSeatSelectionLobby();
+	UPROPERTY(Transient) TObjectPtr<UBorder> SeatLobbyBorder;
+	UPROPERTY(Transient) TArray<TObjectPtr<UButton>> LobbySeatButtons;
+	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> LobbySeatLabels;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SeatLobbyStatus;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> SeatLobbyConnectionHint;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SeatLobbyInvite;
+	UPROPERTY(Transient) TObjectPtr<UButton> LobbyReadyButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> LobbyStartButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> LobbyStandButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> LobbyLeaveButton;
+	UFUNCTION() void HandleSeat0();
+	UFUNCTION() void HandleSeat1();
+	UFUNCTION() void HandleSeat2();
+	UFUNCTION() void HandleSeat3();
+	UFUNCTION() void HandleStandUp();
+	UFUNCTION() void HandleLobbyReady();
+	UFUNCTION() void HandleLeaveOnlineLobby();
+	void RefreshOrientationSettings();
 	bool bCafeLayout = false;
 	bool bHasScoreSnapshot = false;
 	int32 PreviousAScore = 0;
 	int32 PreviousBScore = 0;
 	float ResultUntil = 0.f;
+	float ResultShownAt = -1.f;
 	float FeedbackUntil = 0.f;
 	bool bFeedbackWasSuccessful = false;
 	UPROPERTY(Transient)
@@ -268,7 +373,12 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UHorizontalBox> LookControls;
 	UPROPERTY(Transient) TObjectPtr<class UDominoHandEndWidget> HandEndPanel;
+	UPROPERTY(Transient) TObjectPtr<class UDominoMatchEndWidget> MatchEndPanel;
 	void RebuildHandButtons();
+	void ReconcileHandPresentation(const TArray<FDominoTile>& NewHand);
+	void TickHandGesture();
+	void UpdateHandDragVisual();
+	void CancelHandGesture();
 	void UpdateLegalMoveLegality();
 	bool CanRouteGameplayAction();
 	bool CanRouteVote();
@@ -305,6 +415,23 @@ private:
 	void HandleLookCenterClicked();
 	UFUNCTION()
 	void HandleMenuClicked();
+	UFUNCTION() void HandleCopyRoomInviteCodeClicked();
 	UFUNCTION()
 	void HandleSoundToggleClicked();
+	UFUNCTION() void HandleSettingsPortraitClicked();
+	UFUNCTION() void HandleSettingsLandscapeClicked();
+	UFUNCTION() void HandleSettingsGyroscopeClicked();
+	UFUNCTION() void HandleSettingsGyroscopeSensitivityClicked();
+	UFUNCTION() void HandleSettingsTouchSensitivityClicked();
+	UFUNCTION() void HandleSettingsResetCameraClicked();
+	UFUNCTION() void HandleSettingsFitTableClicked();
+	UFUNCTION() void HandleLanguageAz();
+	UFUNCTION() void HandleLanguageEn();
+	UFUNCTION() void HandleSettingsResumeClicked();
+	UFUNCTION() void HandleSettingsMainMenuClicked();
+#if WITH_DEV_AUTOMATION_TESTS
+	friend struct FDominoMobilePresentationTestAccessor;
+	friend struct FDominoMasterFixTestAccessor;
+	friend struct FDominoAutonomousPerfectionAccessor;
+#endif
 };

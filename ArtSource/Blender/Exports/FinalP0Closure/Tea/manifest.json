@@ -1,0 +1,242 @@
+{
+  "convention": "1 m, Z up, -Y forward, import scale 1",
+  "lods": [
+    {
+      "lod": 0,
+      "segments": 40,
+      "parts": [
+        {
+          "part": "Saucer",
+          "mask_ranges": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          "vertices": 322,
+          "faces": 360,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 1.5396009312216044e-05,
+          "triangles": 640
+        },
+        {
+          "part": "AmberTea",
+          "mask_ranges": [
+            [
+              0.22,
+              1.0
+            ],
+            [
+              0,
+              0.9999999999999998
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "vertices": 602,
+          "faces": 640,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 5.2394246375506626e-05,
+          "triangles": 1200
+        },
+        {
+          "part": "GlassShell",
+          "mask_ranges": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "vertices": 1122,
+          "faces": 1160,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 1.051730062396364e-05,
+          "triangles": 2240
+        }
+      ],
+      "vertices": 2046,
+      "faces": 2160,
+      "boundary_edges": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "volume_m3": 7.830755631168619e-05,
+      "triangles": 4080,
+      "dimensions_m": [
+        0.07999999821186066,
+        0.07999999821186066,
+        0.0714000016450882
+      ],
+      "material_slots": [
+        "M_Ref_Brass",
+        "M_Ref_Tea",
+        "M_Ref_Glass"
+      ]
+    },
+    {
+      "lod": 1,
+      "segments": 24,
+      "parts": [
+        {
+          "part": "Saucer",
+          "mask_ranges": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          "vertices": 194,
+          "faces": 216,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 1.528351326652933e-05,
+          "triangles": 384
+        },
+        {
+          "part": "AmberTea",
+          "mask_ranges": [
+            [
+              0.22,
+              1.0
+            ],
+            [
+              0,
+              0.9999999999999998
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "vertices": 362,
+          "faces": 384,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 5.201141106064955e-05,
+          "triangles": 720
+        },
+        {
+          "part": "GlassShell",
+          "mask_ranges": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "vertices": 674,
+          "faces": 696,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 1.0440452878242525e-05,
+          "triangles": 1344
+        }
+      ],
+      "vertices": 1230,
+      "faces": 1296,
+      "boundary_edges": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "volume_m3": 7.773537720542143e-05,
+      "triangles": 2448,
+      "dimensions_m": [
+        0.07999999821186066,
+        0.07999999821186066,
+        0.0714000016450882
+      ],
+      "material_slots": [
+        "M_Ref_Brass",
+        "M_Ref_Tea",
+        "M_Ref_Glass"
+      ]
+    }
+  ],
+  "blender_version": "5.2.1 LTS",
+  "wall_thickness_m": 0.001,
+  "base_thickness_m": 0.003,
+  "glass_aperture": "open mouth; closed inner/outer wall joined at rolled rim",
+  "liquid_surface_m": 0.0534,
+  "liquid_meniscus_crest_m": 0.054,
+  "meniscus_rise_m": 0.0005999999999999964,
+  "liquid_bottom_clearance_m": 0.0005500000000000001,
+  "minimum_liquid_glass_gap_m": 0.00024999999999999675,
+  "maximum_liquid_glass_gap_m": 0.0002500000000000037,
+  "translucent_sections": 2,
+  "opaque_sections": 1,
+  "triangle_delta_from_final_max": [
+    160,
+    96
+  ],
+  "slot_order": [
+    "M_Ref_Brass",
+    "M_Ref_Tea",
+    "M_Ref_Glass"
+  ],
+  "translucency_sort_guard": "tea section 1 precedes glass section 2; no scene/actor sort overrides",
+  "original_sources": "untouched"
+}

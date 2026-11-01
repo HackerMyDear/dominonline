@@ -2,8 +2,10 @@
 
 #include "DominoCafeEnvironmentV2.h"
 #include "DominoTablePresentation.h"
+#include "DominoPremiumTablePresentation.h"
 #include "DominoSeatedProxyV2.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/RectLightComponent.h"
@@ -15,6 +17,52 @@
 #include "Animation/AnimSequence.h"
 #include "Camera/PlayerCameraManager.h"
 #include "DominoCafeBackgroundActivity.h"
+#include "HAL/IConsoleManager.h"
+#include "RenderUtils.h"
+
+static TAutoConsoleVariable<int32> CVarDominoPremiumLightingQuality(
+	TEXT("domino.PremiumLightingQuality"), PLATFORM_ANDROID ? 0 : 1,
+	TEXT("0: shadowless mobile point-fill fallback. 1: desktop rect keys and chair shadows. Applied on presentation change."));
+
+namespace
+{
+void ApplyCafeExposure(FPostProcessSettings& Settings, int32 LightingQuality = PLATFORM_ANDROID ? 0 : 1)
+{
+	// Histogram metering is supported by the ES3_1 HDR path. Meter the mid-to-upper
+	// scene percentiles with ample max-luminance headroom so overhead table views do
+	// not saturate the exposure clamp and seated shadows do not blow out lit faces.
+	Settings.bOverride_AutoExposureMethod = true;
+	Settings.AutoExposureMethod = EAutoExposureMethod::AEM_Histogram;
+	Settings.bOverride_AutoExposureLowPercent = true;
+	Settings.bOverride_AutoExposureHighPercent = true;
+	Settings.AutoExposureLowPercent = DominoPremiumTablePresentation::ExposureHistogramLowPercent;
+	Settings.AutoExposureHighPercent = DominoPremiumTablePresentation::ExposureHistogramHighPercent;
+	Settings.bOverride_AutoExposureMinBrightness = true;
+	Settings.bOverride_AutoExposureMaxBrightness = true;
+	const IConsoleVariable* ExtendedRange = IConsoleManager::Get().FindConsoleVariable(
+		TEXT("r.DefaultFeature.AutoExposure.ExtendDefaultLuminanceRange"));
+	const bool bExtendedRange = ExtendedRange && ExtendedRange->GetInt() != 0;
+	const IConsoleVariable* LensAttenuation = IConsoleManager::Get().FindConsoleVariable(
+		TEXT("r.EyeAdaptation.LensAttenuation"));
+	const float LuminanceMax = .78f / FMath::Max(LensAttenuation ? LensAttenuation->GetFloat() : .78f, .01f);
+	// UE uses these same fields as EV100 when extended range is enabled. Match
+	// Renderer/PostProcessEyeAdaptation.cpp rather than treating 0.03/16 as EV.
+	Settings.AutoExposureMinBrightness = bExtendedRange
+		? LuminanceToEV100(LuminanceMax, DominoPremiumTablePresentation::ExposureMinLuminance)
+		: DominoPremiumTablePresentation::ExposureMinLuminance;
+	Settings.AutoExposureMaxBrightness = bExtendedRange
+		? LuminanceToEV100(LuminanceMax, DominoPremiumTablePresentation::ExposureMaxLuminance)
+		: DominoPremiumTablePresentation::ExposureMaxLuminance;
+	Settings.bOverride_AutoExposureBias = true;
+	Settings.AutoExposureBias = DominoPremiumTablePresentation::ExposureBiasForQuality(LightingQuality);
+	Settings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+	Settings.AutoExposureApplyPhysicalCameraExposure = false;
+	Settings.bOverride_AutoExposureSpeedUp = true;
+	Settings.bOverride_AutoExposureSpeedDown = true;
+	Settings.AutoExposureSpeedUp = 3.f;
+	Settings.AutoExposureSpeedDown = 1.5f;
+}
+}
 
 namespace CafeV2Visuals
 {
@@ -50,18 +98,43 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 	MenuChain->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 	MenuChain->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	MenuChain->SetCastShadow(false);
+	MenuChain->SetRelativeScale3D(FVector(1.25f));
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		UStaticMeshComponent* Accent = CreateDefaultSubobject<UStaticMeshComponent>(
+			*FString::Printf(TEXT("FrontEndDominoAccent%d"), Index));
+		Accent->SetupAttachment(PresentationRoot);
+		Accent->SetRelativeLocation(Index == 0 ? FVector(-7.f, -17.f, 76.25f) : FVector(12.f, 17.f, 76.25f));
+		Accent->SetRelativeRotation(FRotator(0.f, Index == 0 ? 30.f : 145.f, 0.f));
+		Accent->SetRelativeScale3D(FVector(0.48f));
+		Accent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Accent->SetCastShadow(false);
+		MenuChainAccents.Add(Accent);
+	}
+	MenuTableFill = CreateDefaultSubobject<UPointLightComponent>(TEXT("FrontEndTableFill"));
+	MenuTableFill->SetupAttachment(PresentationRoot);
+	MenuTableFill->SetRelativeLocation(FVector(20.f, 35.f, 145.f));
+	MenuTableFill->SetIntensity(950.f);
+	MenuTableFill->SetAttenuationRadius(445.f);
+	MenuTableFill->SetUseTemperature(true);
+	MenuTableFill->SetTemperature(4400.f);
+	MenuTableFill->SetCastShadows(false);
+	MenuTableFill->SetVisibility(false);
+	MenuPendantLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FrontEndPendantGlow"));
+	MenuPendantLight->SetupAttachment(PresentationRoot);
+	MenuPendantLight->SetRelativeLocation(FVector(110.f, 0.f, 215.f));
+	MenuPendantLight->SetIntensity(850.f);
+	MenuPendantLight->SetAttenuationRadius(330.f);
+	MenuPendantLight->SetUseTemperature(true);
+	MenuPendantLight->SetTemperature(3150.f);
+	MenuPendantLight->SetCastShadows(false);
+	MenuPendantLight->SetVisibility(false);
 	CafeExposure = CreateDefaultSubobject<UPostProcessComponent>(TEXT("CafeExposure"));
 	CafeExposure->SetupAttachment(PresentationRoot);
 	CafeExposure->bUnbound = true;
-	CafeExposure->Settings.bOverride_AutoExposureBias = true;
-	CafeExposure->Settings.AutoExposureBias = 1.15f;
+	ApplyCafeExposure(CafeExposure->Settings);
 	CafeExposure->Settings.bOverride_MotionBlurAmount = true;
 	CafeExposure->Settings.MotionBlurAmount = 0.f;
-	CafeExposure->Settings.bOverride_AutoExposureMinBrightness = true;
-	CafeExposure->Settings.bOverride_AutoExposureMaxBrightness = true;
-	CafeExposure->Settings.AutoExposureMinBrightness = 1.f;
-	CafeExposure->Settings.AutoExposureMaxBrightness = 1.f;
-	CafeExposure->Settings.AutoExposureBias = 1.15f;
 	CafeExposure->Settings.bOverride_BloomIntensity = true;
 	CafeExposure->Settings.BloomIntensity = 0.07f;
 	CafeExposure->Settings.bOverride_VignetteIntensity = true;
@@ -91,6 +164,30 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
     }
     CreateBox(TEXT("RearWainscot"), FVector(8, 980, 85), FVector(506, 0, 42), CafeV2Visuals::DarkWood);
     CreateBox(TEXT("RearRail"), FVector(9, 980, 4), FVector(504, 0, 88), CafeV2Visuals::Brass);
+    // ART-004: shallow, framed timber bays add depth without moving the
+    // culturally specific woven panels or introducing gameplay collision.
+    for (int32 Bay : {-2, -1, 1, 2})
+    {
+        const float Y = Bay == -2 ? -390.f : Bay == 2 ? 390.f : Bay * 117.f;
+        const float Width = FMath::Abs(Bay) == 2 ? 154.f : 78.f;
+        const FString Stem = FString::Printf(TEXT("PremiumRearBay%d"), Bay);
+        CreateBox(*(Stem + TEXT("Panel")), FVector(5.f, Width, 173.f), FVector(506.f, Y, 187.f), CafeV2Visuals::DarkWood);
+        CreateBox(*(Stem + TEXT("Top")), FVector(8.f, Width + 10.f, 4.f), FVector(502.f, Y, 277.f), CafeV2Visuals::Brass);
+        CreateBox(*(Stem + TEXT("Bottom")), FVector(8.f, Width + 10.f, 4.f), FVector(502.f, Y, 97.f), CafeV2Visuals::Brass);
+        for (int32 Edge : {-1, 1})
+            CreateBox(*(Stem + FString::Printf(TEXT("Edge%d"), Edge)), FVector(8.f, 3.f, 176.f),
+                FVector(502.f, Y + Edge * (Width * .5f + 4.f), 187.f), CafeV2Visuals::Brass);
+    }
+    CreateBox(TEXT("PremiumRearCornice"), FVector(22.f, 982.f, 13.f), FVector(500.f, 0.f, 292.f), CafeV2Visuals::DarkWood);
+    CreateBox(TEXT("PremiumRearCorniceInlay"), FVector(24.f, 982.f, 2.f), FVector(498.f, 0.f, 282.f), CafeV2Visuals::Brass);
+    for (int32 Side : {-1, 1})
+    {
+        CreateBox(*FString::Printf(TEXT("PremiumSideCornice%d"), Side), FVector(910.f, 15.f, 13.f),
+            FVector(60.f, Side * 484.f, 292.f), CafeV2Visuals::DarkWood);
+        for (int32 X : {-275, -65, 145, 355})
+            CreateBox(*FString::Printf(TEXT("PremiumSidePilaster%d_%d"), Side, X), FVector(10.f, 8.f, 186.f),
+                FVector(X, Side * 483.f, 188.f), CafeV2Visuals::DarkWood);
+    }
     for (int32 I = -2; I <= 2; ++I)
     {
         CreateBox(*FString::Printf(TEXT("RearPier%d"), I), FVector(14, 12, 310), FVector(500, I * 220, 155), CafeV2Visuals::DarkWood);
@@ -142,7 +239,7 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 	BlenderHeroTable->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BlenderHeroTable->SetCastShadow(true);
 	BlenderHeroTable->SetVisibility(false);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeroTableAssetFinder(TEXT("/Game/Art/V2/Furniture/SM_V2_DominoTable_Hero.SM_V2_DominoTable_Hero"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeroTableAssetFinder(DominoPremiumTablePresentation::TableAsset);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CafeChairAssetFinder(TEXT("/Game/Art/V2/Furniture/SM_V2_CafeChair_A.SM_V2_CafeChair_A"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TableWoodFinder(TEXT("/Game/Art/V2/Materials/Instances/MI_V2_TableWood.MI_V2_TableWood"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TableFeltFinder(TEXT("/Game/Art/V2/Materials/Instances/MI_V2_TableFelt.MI_V2_TableFelt"));
@@ -215,10 +312,53 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 
 	// 9. LIGHTING BLOCKOUT
 	// Soft warm interior key
-	CreateRectLight(TEXT("TableKeyLight"), FVector(-50.f, 0.f, 220.f), FRotator(-70.f, 0.f, 0.f), 140.f, 140.f, 1550.f, 500.f, FLinearColor::White, 5100.f);
+	CreateRectLight(TEXT("TableKeyLight"), FVector(-50.f, 0.f, 220.f), FRotator(-70.f, 0.f, 0.f), 140.f, 140.f, 1750.f, 500.f, FLinearColor::White, 4450.f);
 
 	// Low-intensity background fill
-	CreateRectLight(TEXT("BackgroundFill"), FVector(300.f, 0.f, 280.f), FRotator(-65.f, 0.f, 0.f), 300.f, 300.f, 2100.f, 950.f, FLinearColor::White, 5200.f)->SetCastShadows(false);
+	CreateRectLight(TEXT("BackgroundFill"), FVector(300.f, 0.f, 280.f), FRotator(-65.f, 0.f, 0.f), 300.f, 300.f, 1600.f, 950.f, FLinearColor::White, 4900.f)->SetCastShadows(false);
+
+	// Rect lights are not consistently available in the mobile renderer. One
+	// shadowless local fill keeps the felt, hands and nearby walls readable on
+	// Android without adding a fourth shadow caster or changing desktop light.
+	UPointLightComponent* MobileTableFill = CreateDefaultSubobject<UPointLightComponent>(TEXT("MobileTableFill"));
+	MobileTableFill->SetupAttachment(PresentationRoot);
+	MobileTableFill->SetMobility(EComponentMobility::Movable);
+	MobileTableFill->SetRelativeLocation(FVector(DominoPremiumTablePresentation::MobileTableFillOffsetX, 0.f, DominoPremiumTablePresentation::MobileTableFillHeight));
+	MobileTableFill->SetIntensityUnits(ELightUnits::Lumens);
+	MobileTableFill->SetUseInverseSquaredFalloff(true);
+	MobileTableFill->SetIntensity(DominoPremiumTablePresentation::MobileTableFillLumens);
+	MobileTableFill->SetAttenuationRadius(720.f);
+	MobileTableFill->SetSourceRadius(28.f);
+	MobileTableFill->SetSoftSourceRadius(45.f);
+	MobileTableFill->SetUseTemperature(true);
+	MobileTableFill->SetTemperature(4250.f);
+	MobileTableFill->SetCastShadows(false);
+	MobileTableFill->SetVisibility(PLATFORM_ANDROID != 0);
+	CafeLights.Add(MobileTableFill);
+
+	auto CreateMobileFillLight = [&](const TCHAR* Name, const FVector& Location, float Lumens, float Radius, float TempK, float SourceRad, float SoftRad)
+	{
+		UPointLightComponent* Fill = CreateDefaultSubobject<UPointLightComponent>(Name);
+		Fill->SetupAttachment(PresentationRoot);
+		Fill->SetMobility(EComponentMobility::Movable);
+		Fill->SetRelativeLocation(Location);
+		Fill->SetIntensityUnits(ELightUnits::Lumens);
+		Fill->SetUseInverseSquaredFalloff(true);
+		Fill->SetIntensity(Lumens);
+		Fill->SetAttenuationRadius(Radius);
+		Fill->SetSourceRadius(SourceRad);
+		Fill->SetSoftSourceRadius(SoftRad);
+		Fill->SetUseTemperature(true);
+		Fill->SetTemperature(TempK);
+		Fill->SetCastShadows(false);
+		Fill->SetVisibility(PLATFORM_ANDROID != 0);
+	};
+	// Camera-side and lateral plaster-bounce fills replace desktop SeatedFill/Lumen GI on mobile
+	// so character faces transition smoothly from warm key to readable shadow without blackouts.
+	CreateMobileFillLight(TEXT("MobileSeatedFill"), FVector(-215.f, 0.f, 178.f), DominoPremiumTablePresentation::MobileSeatedFillLumens, 680.f, 4200.f, 36.f, 60.f);
+	CreateMobileFillLight(TEXT("MobileLeftWrapFill"), FVector(-85.f, -260.f, 152.f), DominoPremiumTablePresentation::MobileSideWrapFillLumens, 580.f, 3750.f, 32.f, 55.f);
+	CreateMobileFillLight(TEXT("MobileRightWrapFill"), FVector(-85.f, 260.f, 152.f), DominoPremiumTablePresentation::MobileSideWrapFillLumens, 580.f, 3750.f, 32.f, 55.f);
+	CreateMobileFillLight(TEXT("MobileRearFill"), FVector(235.f, 0.f, 240.f), DominoPremiumTablePresentation::MobileRearFillLumens, 560.f, 3550.f, 30.f, 50.f);
 
 	// Warm practical source (Niche)
 	UPointLightComponent* NicheLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("NicheLight"));
@@ -227,7 +367,7 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 	NicheLight->SetIntensity(600.f);
 	NicheLight->SetAttenuationRadius(300.f);
 	NicheLight->SetUseTemperature(true);
-	NicheLight->SetTemperature(4200.f);
+	NicheLight->SetTemperature(3300.f);
 	NicheLight->SetCastShadows(false);
 	CafeLights.Add(NicheLight);
 
@@ -238,7 +378,7 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 	BgRightLight->SetIntensity(750.f);
 	BgRightLight->SetAttenuationRadius(410.f);
 	BgRightLight->SetUseTemperature(true);
-	BgRightLight->SetTemperature(4300.f);
+	BgRightLight->SetTemperature(3400.f);
 	BgRightLight->SetCastShadows(false);
 	CafeLights.Add(BgRightLight);
 
@@ -249,7 +389,7 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 	BgLeftLight->SetIntensity(750.f);
 	BgLeftLight->SetAttenuationRadius(410.f);
 	BgLeftLight->SetUseTemperature(true);
-	BgLeftLight->SetTemperature(4300.f);
+	BgLeftLight->SetTemperature(3400.f);
 	BgLeftLight->SetCastShadows(false);
 	CafeLights.Add(BgLeftLight);
     CreateRectLight(TEXT("SeatedFill"), FVector(-220, 0, 210), FRotator(-25, 0, 0), 250, 250, 1550, 900, FLinearColor::White, 5600)->SetCastShadows(false);
@@ -265,6 +405,36 @@ ADominoCafeEnvironmentV2::ADominoCafeEnvironmentV2()
 	CreateDressing(TEXT("LocalSugarDish"), TEXT("/Game/Art/V2/VisualGap/Meshes/SM_V2_SugarDish.SM_V2_SugarDish"), FVector(-48, -46, 76.2f));
 	CreateDressing(TEXT("PlantRearLeft"), TEXT("/Game/Art/V2/VisualGap/Meshes/SM_V2_CafePlant.SM_V2_CafePlant"), FVector(430, -420, 0));
 	CreateDressing(TEXT("PlantRearRight"), TEXT("/Game/Art/V2/VisualGap/Meshes/SM_V2_CafePlant.SM_V2_CafePlant"), FVector(420, 452, 0), FRotator(0, 67, 0));
+	CreateDressing(TEXT("FrontEndPendant"), TEXT("/Game/Art/V2/VisualGap/Meshes/SM_V2_PendantShade.SM_V2_PendantShade"), FVector(110, 0, 247));
+	MenuPendant = DressingMeshes.Last();
+	MenuPendant->SetVisibility(false);
+	CreateDressing(TEXT("PremiumLoungeChairLeft"), TEXT("/Game/Art/V2/Premium31/Meshes/SM_PM31_LoungeChair.SM_PM31_LoungeChair"),
+		FVector(-175.f, -360.f, 0.f), FRotator(0.f, -22.f, 0.f));
+	CreateDressing(TEXT("PremiumLoungeChairRight"), TEXT("/Game/Art/V2/Premium31/Meshes/SM_PM31_LoungeChair.SM_PM31_LoungeChair"),
+		FVector(115.f, 355.f, 0.f), FRotator(0.f, 150.f, 0.f));
+	for (int32 Slot = 0; Slot < 4; ++Slot)
+	{
+		const FTransform Transform = DominoPremiumTablePresentation::ChairTransform(Slot);
+		CreateDressing(DominoPremiumTablePresentation::ChairComponentName(Slot), DominoPremiumTablePresentation::ChairAsset,
+			Transform.GetLocation(), Transform.Rotator());
+	}
+	CreateDressing(TEXT("PremiumSconceLeft"), TEXT("/Game/Art/V2/Premium31/Meshes/SM_PM31_WallSconce.SM_PM31_WallSconce"),
+		FVector(502.f, -117.f, 194.f), FRotator(0.f, 90.f, 0.f));
+	CreateDressing(TEXT("PremiumSconceRight"), TEXT("/Game/Art/V2/Premium31/Meshes/SM_PM31_WallSconce.SM_PM31_WallSconce"),
+		FVector(502.f, 117.f, 194.f), FRotator(0.f, 90.f, 0.f));
+	for (int32 Side : {-1, 1})
+	{
+		UPointLightComponent* Glow = CreateDefaultSubobject<UPointLightComponent>(
+			*FString::Printf(TEXT("PremiumSconceGlow%d"), Side));
+		Glow->SetupAttachment(PresentationRoot);
+		Glow->SetRelativeLocation(FVector(472.f, Side * 117.f, 212.f));
+		Glow->SetIntensity(680.f);
+		Glow->SetAttenuationRadius(230.f);
+		Glow->SetUseTemperature(true);
+		Glow->SetTemperature(2850.f);
+		Glow->SetCastShadows(false);
+		Glow->SetVisibility(false);
+	}
 }
 
 void ADominoCafeEnvironmentV2::OnConstruction(const FTransform& Transform)
@@ -343,6 +513,28 @@ void ADominoCafeEnvironmentV2::ApplyPresentationAssets()
 			bHasDressing = true;
 		}
 	}
+	// Placed V2 actors serialize the pre-3.1 dressing array. Newly compiled
+	// default subobjects exist on those actors, but are not appended to that
+	// serialized array, so resolve the new meshes by component name.
+	TArray<UStaticMeshComponent*> AllCafeMeshes;
+	GetComponents(AllCafeMeshes);
+	for (UStaticMeshComponent* Mesh : AllCafeMeshes)
+	{
+		if (!Mesh) continue;
+		const FString Name = Mesh->GetName();
+		const TCHAR* Path = Name.StartsWith(TEXT("PremiumLounge"))
+			? TEXT("/Game/Art/V2/Premium31/Meshes/SM_PM31_LoungeChair.SM_PM31_LoungeChair")
+			: Name.StartsWith(TEXT("PremiumSconce"))
+			? TEXT("/Game/Art/V2/Premium31/Meshes/SM_PM31_WallSconce.SM_PM31_WallSconce") : nullptr;
+		if (!Path) continue;
+		if (UStaticMesh* Asset = LoadObject<UStaticMesh>(nullptr, Path))
+		{
+			Mesh->SetStaticMesh(Asset);
+			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Mesh->SetCastShadow(false);
+			Mesh->SetVisibility(true);
+		}
+	}
 	// GapInk is also used by plant stems. Share one charcoal override only among
 	// the decorative caddies, teapot and pendant shades; never recolor foliage.
 	UMaterialInterface* DecorativeInk = LoadObject<UMaterialInterface>(nullptr,
@@ -368,7 +560,11 @@ void ADominoCafeEnvironmentV2::ApplyPresentationAssets()
 	}
 	if (DecorativeCharcoal)
 		DecorativeCharcoal->SetVectorParameterValue(TEXT("Color"), FLinearColor(.016f, .014f, .012f));
-	if (UStaticMesh* ChainAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/V2/Domino/SM_V2_MenuChain.SM_V2_MenuChain"))) MenuChain->SetStaticMesh(ChainAsset);
+	if (UStaticMesh* ChainAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/V2/Domino/SM_V2_MenuChain.SM_V2_MenuChain")))
+	{
+		MenuChain->SetStaticMesh(ChainAsset);
+		for (UStaticMeshComponent* Accent : MenuChainAccents) if (Accent) Accent->SetStaticMesh(ChainAsset);
+	}
 	if (UStaticMesh* TeaAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/V2/Props/SM_V2_ArmuduTea.SM_V2_ArmuduTea")))
 	{
 		for (UStaticMeshComponent* Service : TeaServices) { Service->SetStaticMesh(TeaAsset); Service->SetVisibility(true); }
@@ -381,14 +577,19 @@ void ADominoCafeEnvironmentV2::ApplyPresentationAssets()
 	if (BlenderHeroTable && bHasHeroTable)
 	{
 		BlenderHeroTable->SetStaticMesh(V2HeroTableAsset);
+		BlenderHeroTable->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 		BlenderHeroTable->SetRelativeScale3D(DominoTablePresentation::TableScale);
+		BlenderHeroTable->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		BlenderHeroTable->SetCollisionResponseToAllChannels(ECR_Ignore);
+		BlenderHeroTable->SetGenerateOverlapEvents(false);
 		// Bind only the verified wood slot; keep the original shared instance as fallback.
 		const int32 WoodSlot = BlenderHeroTable->GetMaterialIndex(TEXT("M_V2_TableWood"));
 		if (WoodSlot != INDEX_NONE)
 		{
+			UMaterialInterface* PremiumWalnut = LoadObject<UMaterialInterface>(nullptr, DominoPremiumTablePresentation::WalnutAsset);
 			UMaterialInterface* HeroWalnut = LoadObject<UMaterialInterface>(nullptr,
 				TEXT("/Game/Art/V2/PhaseB/HeroTable/MI_B_HeroWalnut.MI_B_HeroWalnut"));
-			BlenderHeroTable->SetMaterial(WoodSlot, HeroWalnut ? HeroWalnut : V2TableWoodMaterial.Get());
+			BlenderHeroTable->SetMaterial(WoodSlot, PremiumWalnut ? PremiumWalnut : (HeroWalnut ? HeroWalnut : V2TableWoodMaterial.Get()));
 		}
 		BlenderHeroTable->SetMaterial(1, V2TableFeltMaterial);
 		BlenderHeroTable->SetVisibility(true);
@@ -497,13 +698,45 @@ void ADominoCafeEnvironmentV2::ApplyPresentationAssets()
 	UMaterialInterface* Plaster = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/V2/VisualGap/Materials/M_V2_GapPlaster.M_V2_GapPlaster"));
 	UMaterialInterface* Floor = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/V2/VisualGap/Materials/M_V2_GapFloor.M_V2_GapFloor"));
 	UMaterialInterface* Walnut = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/V2/VisualGap/Materials/M_V2_GapWalnut.M_V2_GapWalnut"));
+	UMaterialInterface* PremiumWalnut = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Art/V2/Premium31/Materials/M_PM31_Walnut.M_PM31_Walnut"));
+	UMaterialInterface* PremiumPanel = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Art/V2/Premium31/Materials/M_PM31_WallPanel.M_PM31_WallPanel"));
+	UMaterialInterface* PremiumParquet = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Art/V2/Premium31/Materials/M_PM31_Parquet.M_PM31_Parquet"));
+	UMaterialInterface* PremiumBrass = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Art/V2/VisualGap/Materials/M_V2_GapBrass.M_V2_GapBrass"));
 	for (UStaticMeshComponent* Mesh : EnvironmentMeshes)
 	{
 		const FString Name = Mesh->GetName();
 		if (Plaster && (Name.EndsWith(TEXT("Wall")) || Name == TEXT("Ceiling"))) Mesh->SetMaterial(0, Plaster);
-		else if (Floor && Name == TEXT("Floor")) Mesh->SetMaterial(0, Floor);
-		else if (Walnut && (Name.Contains(TEXT("Wainscot")) || Name.Contains(TEXT("Pier")) || Name.Contains(TEXT("Beam")) || Name.Contains(TEXT("CarpetFrame")))) Mesh->SetMaterial(0, Walnut);
+		else if (Name == TEXT("Floor")) Mesh->SetMaterial(0, PremiumParquet ? PremiumParquet : Floor);
+		else if (Name.StartsWith(TEXT("PremiumRearBay")) && Name.EndsWith(TEXT("Panel")))
+			Mesh->SetMaterial(0, PremiumPanel ? PremiumPanel : (PremiumWalnut ? PremiumWalnut : Walnut));
+		else if (Name.StartsWith(TEXT("PremiumRearBay")) && !Name.EndsWith(TEXT("Panel")))
+			Mesh->SetMaterial(0, PremiumBrass ? PremiumBrass : (PremiumWalnut ? PremiumWalnut : Walnut));
+		else if (Name == TEXT("PremiumRearCorniceInlay"))
+			Mesh->SetMaterial(0, PremiumBrass ? PremiumBrass : Walnut);
+		else if (Name.StartsWith(TEXT("Premium")) || Name.Contains(TEXT("Wainscot")) || Name.Contains(TEXT("Pier"))
+			|| Name.Contains(TEXT("Beam")) || Name.Contains(TEXT("CarpetFrame")))
+			Mesh->SetMaterial(0, PremiumWalnut ? PremiumWalnut : Walnut);
 		if (bHasDressing && (Name.StartsWith(TEXT("Pendant")) || Name.StartsWith(TEXT("TeaShelf")) || Name == TEXT("ServiceCabinet"))) Mesh->SetVisibility(false);
+	}
+	// See the serialized-array note above: the same fallback is required for
+	// every new architectural component, or placed cafe actors show white basic
+	// cubes even though the material assets load successfully.
+	for (UStaticMeshComponent* Mesh : AllCafeMeshes)
+	{
+		if (!Mesh) continue;
+		const FString Name = Mesh->GetName();
+		if (!Name.StartsWith(TEXT("Premium"))) continue;
+		if (Name.StartsWith(TEXT("PremiumRearBay")) && Name.EndsWith(TEXT("Panel")))
+			Mesh->SetMaterial(0, PremiumPanel ? PremiumPanel : (PremiumWalnut ? PremiumWalnut : Walnut));
+		else if ((Name.StartsWith(TEXT("PremiumRearBay")) && !Name.EndsWith(TEXT("Panel")))
+			|| Name == TEXT("PremiumRearCorniceInlay"))
+			Mesh->SetMaterial(0, PremiumBrass ? PremiumBrass : Walnut);
+		else if (Name.StartsWith(TEXT("PremiumRearCornice")) || Name.StartsWith(TEXT("PremiumSide")))
+			Mesh->SetMaterial(0, PremiumWalnut ? PremiumWalnut : Walnut);
 	}
 	if (bHasDressing)
 	{
@@ -532,6 +765,20 @@ void ADominoCafeEnvironmentV2::ApplyPresentationAssets()
 		for (UStaticMeshComponent* Mesh : CuratedProps)
 			if (Mesh && Mesh->GetName().StartsWith(TEXT("CarpetDiamond"))) Mesh->SetVisibility(false);
 	}
+	// Apply by component name as placed map actors retain their serialized old prop.
+	if (UStaticMesh* Sugar = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/V2/Master10/Meshes/SM_M100_SugarDish.SM_M100_SugarDish"), nullptr, LOAD_NoWarn))
+		for (UStaticMeshComponent* Mesh : AllCafeMeshes)
+			if (Mesh && Mesh->GetName().StartsWith(TEXT("LocalSugarDish")))
+			{
+				const bool bCanonical=Mesh->GetName()==TEXT("LocalSugarDish");
+				// Older placed actors also serialize LocalSugarDish1 at the exact
+				// same transform. Preserve it for rollback, but never draw both.
+				Mesh->SetVisibility(bCanonical); Mesh->SetHiddenInGame(!bCanonical);
+				Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				if(bCanonical) { Mesh->EmptyOverrideMaterials(); Mesh->SetStaticMesh(Sugar); }
+			}
+	ApplySharedPremiumChairs();
+	ApplyPremiumLighting();
 }
 
 void ADominoCafeEnvironmentV2::CreateDressing(const TCHAR* Name, const TCHAR* AssetPath, const FVector& Location, const FRotator& Rotation)
@@ -569,7 +816,236 @@ int32 ADominoCafeEnvironmentV2::GetAnimatedBackgroundPatronCount() const
 
 void ADominoCafeEnvironmentV2::SetFrontEndPresentation(bool bFrontEnd)
 {
+	bFrontEndPresentation = bFrontEnd;
+	ApplySharedPremiumChairs();
+	ApplyPremiumLighting();
 	if (MenuChain) MenuChain->SetVisibility(bFrontEnd);
+	for (UStaticMeshComponent* Accent : MenuChainAccents) if (Accent) Accent->SetVisibility(bFrontEnd);
+	if (MenuPendant) MenuPendant->SetVisibility(bFrontEnd);
+}
+
+int32 ADominoCafeEnvironmentV2::GetPremiumLightingQuality() const
+{
+	const UWorld* World = GetWorld();
+	const bool bMobileRenderer = PLATFORM_ANDROID
+		|| (World && World->GetFeatureLevel() <= ERHIFeatureLevel::ES3_1);
+	return bMobileRenderer ? 0 : FMath::Clamp(CVarDominoPremiumLightingQuality.GetValueOnGameThread(), 0, 1);
+}
+
+void ADominoCafeEnvironmentV2::GetPremiumChairVisuals(TArray<UStaticMeshComponent*>& OutChairs) const
+{
+	OutChairs.Reset();
+	TArray<UStaticMeshComponent*> Meshes;
+	GetComponents(Meshes);
+	for (int32 Slot = 0; Slot < 4; ++Slot)
+		for (UStaticMeshComponent* Mesh : Meshes)
+			if (Mesh && Mesh->GetFName() == FName(DominoPremiumTablePresentation::ChairComponentName(Slot)))
+				OutChairs.Add(Mesh);
+}
+
+void ADominoCafeEnvironmentV2::ApplySharedPremiumChairs()
+{
+	TArray<UStaticMeshComponent*> Chairs;
+	GetPremiumChairVisuals(Chairs);
+	UStaticMesh* Asset = LoadObject<UStaticMesh>(nullptr, DominoPremiumTablePresentation::ChairAsset);
+	const bool bPremiumReady = Asset && Chairs.Num() == 4;
+	for (int32 Slot = 0; Slot < Chairs.Num(); ++Slot)
+	{
+		UStaticMeshComponent* Chair = Chairs[Slot];
+		if (Asset) Chair->SetStaticMesh(Asset);
+		Chair->SetRelativeTransform(DominoPremiumTablePresentation::ChairTransform(Slot));
+		Chair->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Chair->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Chair->SetGenerateOverlapEvents(false);
+		Chair->SetCastShadow(GetPremiumLightingQuality() > 0);
+		Chair->SetVisibility(bPremiumReady);
+	}
+	for (UStaticMeshComponent* Chair : BlenderHeroChairs)
+		if (Chair) Chair->SetVisibility(!bPremiumReady && Chair->GetStaticMesh());
+}
+
+void ADominoCafeEnvironmentV2::ApplyPremiumLighting()
+{
+	const bool bDesktop = GetPremiumLightingQuality() > 0;
+	// Room bounce must not wash the three seated faces or the ivory tiles.
+	// Mobile keeps the existing single-channel point-light fallback.
+	TArray<UStaticMeshComponent*> RoomMeshes;
+	GetComponents(RoomMeshes);
+	for (UStaticMeshComponent* Mesh : RoomMeshes)
+	{
+		const FString Name = Mesh->GetName();
+		const bool bHero = Name == TEXT("BlenderHeroTable")
+			|| Name.StartsWith(TEXT("FrontEndDomino")) || Name.StartsWith(TEXT("HeroTea"))
+			|| Name.StartsWith(TEXT("LocalTea")) || Name == TEXT("LocalSugarDish");
+		Mesh->SetLightingChannels(true, bDesktop && !bHero, bDesktop && bHero);
+	}
+	for (USkeletalMeshComponent* Patron : AnimatedBackgroundPatrons)
+		if (Patron) Patron->SetLightingChannels(true,bDesktop,false);
+	// Reapply by name: placed map actors retain old serialized light settings.
+	TArray<URectLightComponent*> Keys;
+	GetComponents(Keys);
+	for (URectLightComponent* Light : Keys)
+	{
+		const FString Name = Light->GetName();
+		Light->SetVisibility(bDesktop);
+		Light->SetUseTemperature(true);
+		Light->SetLightingChannels(Name != TEXT("BackgroundFill"), Name == TEXT("BackgroundFill"), false);
+		if (Name == TEXT("TableKeyLight")) { Light->SetIntensity(850.f); Light->SetTemperature(4100.f); }
+		else if (Name == TEXT("BackgroundFill")) { Light->SetIntensity(1800.f); Light->SetTemperature(3200.f); }
+		else if (Name == TEXT("SeatedFill")) { Light->SetIntensity(480.f); Light->SetTemperature(4100.f); }
+	}
+	TArray<UPointLightComponent*> Points;
+	GetComponents(Points);
+	for (UPointLightComponent* Light : Points)
+	{
+		const FString Name = Light->GetName();
+		if (Name == TEXT("FrontEndTableFill"))
+		{
+			// Shared neutral bounce lifts dark walnut and leather in both modes.
+			Light->SetIntensity(780.f); Light->SetTemperature(4100.f);
+			Light->SetLightingChannels(false,false,true);
+			Light->SetAttenuationRadius(445.f); Light->SetVisibility(bDesktop);
+		}
+		else if (Name == TEXT("MobileTableFill") || Name == TEXT("MobileSeatedFill")
+			|| Name == TEXT("MobileLeftWrapFill") || Name == TEXT("MobileRightWrapFill")
+			|| Name == TEXT("MobileRearFill"))
+		{
+			if (PresentationRoot && Light->GetAttachParent() != PresentationRoot)
+				Light->AttachToComponent(PresentationRoot, FAttachmentTransformRules::KeepRelativeTransform);
+			Light->SetMobility(EComponentMobility::Movable);
+			Light->SetIntensityUnits(ELightUnits::Lumens);
+			Light->SetUseInverseSquaredFalloff(true);
+			Light->SetUseTemperature(true);
+			Light->SetLightingChannels(true, false, false);
+			if (Name == TEXT("MobileTableFill"))
+			{
+				Light->SetRelativeLocation(FVector(DominoPremiumTablePresentation::MobileTableFillOffsetX, 0.f, DominoPremiumTablePresentation::MobileTableFillHeight));
+				Light->SetIntensity(DominoPremiumTablePresentation::MobileTableFillLumens);
+				Light->SetTemperature(4250.f);
+				Light->SetAttenuationRadius(720.f);
+				Light->SetSourceRadius(28.f);
+				Light->SetSoftSourceRadius(45.f);
+			}
+			else if (Name == TEXT("MobileSeatedFill"))
+			{
+				Light->SetRelativeLocation(FVector(-215.f, 0.f, 178.f));
+				Light->SetIntensity(DominoPremiumTablePresentation::MobileSeatedFillLumens);
+				Light->SetTemperature(4200.f);
+				Light->SetAttenuationRadius(680.f);
+				Light->SetSourceRadius(36.f);
+				Light->SetSoftSourceRadius(60.f);
+			}
+			else if (Name == TEXT("MobileLeftWrapFill") || Name == TEXT("MobileRightWrapFill"))
+			{
+				const float SideY = Name == TEXT("MobileLeftWrapFill") ? -260.f : 260.f;
+				Light->SetRelativeLocation(FVector(-85.f, SideY, 152.f));
+				Light->SetIntensity(DominoPremiumTablePresentation::MobileSideWrapFillLumens);
+				Light->SetTemperature(3750.f);
+				Light->SetAttenuationRadius(580.f);
+				Light->SetSourceRadius(32.f);
+				Light->SetSoftSourceRadius(55.f);
+			}
+			else
+			{
+				Light->SetRelativeLocation(FVector(235.f, 0.f, 240.f));
+				Light->SetIntensity(DominoPremiumTablePresentation::MobileRearFillLumens);
+				Light->SetTemperature(3550.f);
+				Light->SetAttenuationRadius(560.f);
+				Light->SetSourceRadius(30.f);
+				Light->SetSoftSourceRadius(50.f);
+			}
+			Light->SetVisibility(!bDesktop);
+		}
+		else if (Name.StartsWith(TEXT("PremiumSconceGlow")))
+		{
+			Light->SetMobility(EComponentMobility::Movable);
+			Light->SetUseTemperature(true);
+			Light->SetUseInverseSquaredFalloff(true);
+			Light->SetIntensityUnits(bDesktop ? ELightUnits::Unitless : ELightUnits::Lumens);
+			Light->SetIntensity(bDesktop ? 360.f : DominoPremiumTablePresentation::MobileSconceLumens);
+			Light->SetTemperature(bDesktop ? 3100.f : 2950.f);
+			Light->SetAttenuationRadius(bDesktop ? 230.f : 265.f);
+			Light->SetLightingChannels(!bDesktop, bDesktop, false);
+			Light->SetVisibility(true);
+		}
+		else if (Name == TEXT("FrontEndPendantGlow"))
+		{
+			Light->SetIntensity(450.f); Light->SetTemperature(4000.f);
+			Light->SetVisibility(bFrontEndPresentation && bDesktop);
+		}
+		else if (Name == TEXT("NicheLight") || Name.StartsWith(TEXT("Bg")))
+		{
+			Light->SetMobility(EComponentMobility::Movable);
+			Light->SetUseTemperature(true);
+			Light->SetUseInverseSquaredFalloff(true);
+			const bool bNiche = Name == TEXT("NicheLight");
+			Light->SetTemperature(bDesktop ? 3400.f : (bNiche ? 3200.f : 3300.f));
+			const float LegacyIntensity = bNiche ? 550.f : 700.f;
+			const float MobileLumens = bNiche
+				? DominoPremiumTablePresentation::MobileNicheLumens
+				: DominoPremiumTablePresentation::MobileBgTableLumens;
+			Light->SetIntensityUnits(bDesktop ? ELightUnits::Unitless : ELightUnits::Lumens);
+			Light->SetIntensity(bDesktop ? LegacyIntensity : MobileLumens);
+			Light->SetAttenuationRadius(bDesktop ? (bNiche ? 300.f : 410.f) : (bNiche ? 340.f : 440.f));
+			Light->SetLightingChannels(!bDesktop,bDesktop,false);
+			Light->SetVisibility(true);
+		}
+		Light->SetCastShadows(false);
+	}
+	if (CafeExposure)
+	{
+		// Saved map components may still serialize the old Manual + 1/1 lock.
+		ApplyCafeExposure(CafeExposure->Settings, GetPremiumLightingQuality());
+		CafeExposure->Settings.VignetteIntensity = .055f;
+		CafeExposure->Settings.BloomIntensity = .04f;
+	}
+}
+
+bool ADominoCafeEnvironmentV2::IsPremiumTableAligned() const
+{
+	return BlenderHeroTable && BlenderHeroTable->GetRelativeLocation().IsNearlyZero(.001f)
+		&& BlenderHeroTable->GetRelativeRotation().IsNearlyZero(.001f)
+		&& BlenderHeroTable->GetRelativeScale3D().Equals(DominoTablePresentation::TableScale, .001f);
+}
+
+bool ADominoCafeEnvironmentV2::IsPremiumFurnitureCollisionSafe() const
+{
+	TArray<UStaticMeshComponent*> Furniture;
+	GetPremiumChairVisuals(Furniture);
+	if (BlenderHeroTable) Furniture.Add(BlenderHeroTable);
+	if (Furniture.Num() != 5) return false;
+	for (const UStaticMeshComponent* Mesh : Furniture)
+		if (Mesh->GetCollisionEnabled() != ECollisionEnabled::NoCollision || Mesh->GetGenerateOverlapEvents()) return false;
+	return true;
+}
+
+FString ADominoCafeEnvironmentV2::GetPremiumVisualDiagnostic() const
+{
+	TArray<UStaticMeshComponent*> Chairs;
+	GetPremiumChairVisuals(Chairs);
+	int32 Matching = 0, Visible = 0;
+	bool bMaterialsMatch = BlenderHeroTable && BlenderHeroTable->GetMaterial(0) && BlenderHeroTable->GetMaterial(1)
+		&& BlenderHeroTable->GetMaterial(0)->GetPathName() == DominoPremiumTablePresentation::WalnutAsset
+		&& BlenderHeroTable->GetMaterial(1)->GetPathName() == DominoPremiumTablePresentation::FeltAsset;
+	for (const UStaticMeshComponent* Chair : Chairs)
+	{
+		if (Chair->GetStaticMesh() && Chair->GetStaticMesh()->GetPathName() == DominoPremiumTablePresentation::ChairAsset) ++Matching;
+		if (Chair->IsVisible()) ++Visible;
+		for (int32 Slot = 0; Slot < Chair->GetNumMaterials(); ++Slot)
+			bMaterialsMatch &= Chair->GetStaticMesh() && Chair->GetMaterial(Slot) == Chair->GetStaticMesh()->GetMaterial(Slot);
+	}
+	return FString::Printf(TEXT("Mode: %s\nTable: %s\nWood: %s\nFelt: %s\nChair: %s\nMatching chairs: %d/4 · visible: %d/4\nShared menu/game material bindings: %s\nTable transform aligned: %s · scale: %s · felt Z: %.2f cm\nFurniture collision/overlap: %s\nLighting: %s · adaptive Histogram exposure +%.2f EV · shadowless point fills"),
+		bFrontEndPresentation ? TEXT("MENU") : TEXT("GAMEPLAY"),
+		BlenderHeroTable && BlenderHeroTable->GetStaticMesh() ? *BlenderHeroTable->GetStaticMesh()->GetPathName() : TEXT("MISSING"),
+		BlenderHeroTable && BlenderHeroTable->GetMaterial(0) ? *BlenderHeroTable->GetMaterial(0)->GetPathName() : TEXT("MISSING"),
+		BlenderHeroTable && BlenderHeroTable->GetMaterial(1) ? *BlenderHeroTable->GetMaterial(1)->GetPathName() : TEXT("MISSING"),
+		DominoPremiumTablePresentation::ChairAsset, Matching, Visible, bMaterialsMatch && Matching == 4 ? TEXT("PASS") : TEXT("CHECK"),
+		IsPremiumTableAligned() ? TEXT("PASS") : TEXT("CHECK"),
+		BlenderHeroTable ? *BlenderHeroTable->GetRelativeScale3D().ToString() : TEXT("MISSING"),
+		DominoPremiumTablePresentation::FeltSurfaceZ,
+		IsPremiumFurnitureCollisionSafe() ? TEXT("DISABLED / SAFE") : TEXT("CHECK"),
+		GetPremiumLightingQuality() ? TEXT("DESKTOP SOFT KEY + ROOM-ONLY BOUNCE (CH1)") : TEXT("MOBILE POINT FILL (CH0)"),
+		CafeExposure ? CafeExposure->Settings.AutoExposureBias : 0.f);
 }
 
 bool ADominoCafeEnvironmentV2::IsUsingBlenderHeroTable() const

@@ -1,0 +1,14 @@
+{
+  "skin_maps": [
+    "T_V2_Elder_Skin",
+    "T_V2_Mature_Skin",
+    "T_V2_Young_Skin"
+  ],
+  "dimensions": [
+    1024,
+    1024
+  ],
+  "normal_map": "T_V2_OpponentNormalAtlas",
+  "normal_uv_channel": 1,
+  "source_files_preserved": true
+}

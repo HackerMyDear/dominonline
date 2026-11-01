@@ -1,0 +1,14 @@
+{
+  "name": "SM_V2_Background_Mature",
+  "triangles": 12512,
+  "slots": [
+    "M_Stage5_Skin",
+    "M_Stage5_Hair",
+    "M_Stage5_Lower",
+    "M_Stage5_Eyes",
+    "M_Stage5_Upper"
+  ],
+  "source_derivative": "Mature",
+  "sole_z_m": 0.0012296991189941764,
+  "front_axis": "+Y"
+}

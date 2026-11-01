@@ -3,6 +3,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
 #include "Containers/Ticker.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "DominonlineAccountTypes.h"
 #include "DominonlineAccountServices.h"
 #include "DominonlineAccountSubsystem.generated.h"
@@ -24,6 +25,16 @@ public:
     UFUNCTION(BlueprintCallable) void Register(const FString& Username, const FString& DisplayName,
         const FString& Email, const FString& Password, const FString& Confirmation);
     UFUNCTION(BlueprintCallable) void Login(const FString& Email, const FString& Password);
+    UFUNCTION(BlueprintCallable) void SignInAsGuest();
+    UFUNCTION(BlueprintCallable) void ExitOfflineGuest();
+    UFUNCTION(BlueprintCallable) void StartGoogleSignIn();
+    UFUNCTION(BlueprintCallable) void CancelGoogleSignIn();
+    UFUNCTION(BlueprintCallable) void VerifySignupCode(const FString& Code);
+    UFUNCTION(BlueprintCallable) void ResendSignupCode();
+    UFUNCTION(BlueprintCallable) void CancelEmailConfirmation();
+    UFUNCTION(BlueprintPure) bool HasPendingEmailConfirmation() const { return !PendingConfirmationEmail.IsEmpty(); }
+    UFUNCTION(BlueprintPure) FString GetPendingConfirmationEmail() const { return PendingConfirmationEmail; }
+    UFUNCTION(BlueprintPure) int32 GetSignupResendSecondsRemaining() const;
     UFUNCTION(BlueprintCallable) void Logout();
     UFUNCTION(BlueprintCallable) void RefreshSession();
     UFUNCTION(BlueprintCallable) void RestoreSavedSession();
@@ -32,6 +43,7 @@ public:
     UFUNCTION(BlueprintCallable) void ChangePassword(const FString& NewPassword, const FString& Confirmation);
     UFUNCTION(BlueprintPure) EDominonlineAuthState GetAuthState() const { return State; }
     UFUNCTION(BlueprintPure) bool IsReady() const { return State == EDominonlineAuthState::Ready && bHasProfile && bRoleVerified && bHasProgression; }
+    UFUNCTION(BlueprintPure) bool IsOfflineGuest() const { return State == EDominonlineAuthState::OfflineGuest; }
     UFUNCTION(BlueprintPure) bool IsBusy() const;
     UFUNCTION(BlueprintPure) bool HasSession() const { return !Session.RefreshToken.IsEmpty(); }
     UFUNCTION(BlueprintPure) FDominonlinePlayerProfile GetProfile() const { return Profile; }
@@ -44,16 +56,29 @@ public:
     UFUNCTION(BlueprintPure) FString GetUserMessage() const { return UserMessage; }
     UFUNCTION(BlueprintPure) bool IsSessionPersisted() const { return bSessionPersisted; }
     UPROPERTY(BlueprintAssignable) FDominonlineAuthStateChanged OnAuthStateChanged;
+    // Validate an internal transport credential without exposing the stored token.
+    bool IsCurrentAccessToken(const FString& Value) const { return IsReady() && !Value.IsEmpty() && Value==Session.AccessToken; }
     // Narrow internal transport bridge. Tokens remain private; reward callbacks
     // are invalidated with the same account generation used by Auth requests.
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendRewardRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendInventoryRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendGiftRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendTournamentRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendFriendRoomRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
 
 #if WITH_DEV_AUTOMATION_TESTS
     void InstallTestServices(TSharedRef<IDominonlineAccountTransport> InTransport, TSharedRef<IDominonlineSessionStore> InStore);
+    void InstallGoogleTestServices(TSharedRef<IDominonlineOAuthFlowStore> InStore, TSharedRef<IDominonlineOAuthBrowser> InBrowser);
+    void HandleGoogleCallbackForTest(const FString& Uri) { HandleActivatedByProtocol(Uri, PLATFORMUSERID_NONE); }
+    void HandleGoogleForegroundForTest() { HandleApplicationForegrounded(); }
+    void ExpireSignupCooldownForTest() { NextSignupResendTime = 0.; }
+    void RunTransientRefreshRetryForTest();
 #endif
+private:
+    friend class UDominoTransportSubsystem;
+public:
+    /** Account-owned credential bridge; UI never receives an access token. */
+    bool BeginCloudflareOnline(const FString& BaseUrl, const FString& MatchId, bool bCreate);
 private:
     EDominonlineAuthState State = EDominonlineAuthState::Unauthenticated;
     FDominonlineSession Session;
@@ -61,19 +86,39 @@ private:
     FDominonlineLevelProgression Progression;
     EDominonlineAccountRole AccountRole = EDominonlineAccountRole::Player;
     FString UserMessage;
+    // Pending signup retains only the email in memory. No password or OTP is
+    // persisted; after restart an unconfirmed password login reopens this flow.
+    FString PendingConfirmationEmail;
+    double NextSignupResendTime = 0.;
     bool bHasProfile = false;
     bool bRoleVerified = false;
     bool bHasProgression = false;
     bool bChangingPassword = false;
     bool bSessionPersisted = false;
+    bool bSignupVerifiedThisSession = false;
+    bool bGoogleAuthenticatedThisSession = false;
+    bool bWaitingForGoogleReturn = false;
+    bool bRefreshRetryPending = false;
     bool bConfigured = false;
     int32 MinimumPasswordLength = 8;
     int32 RefreshAttempts = 0;
+    int32 TransientRefreshRetryCount = 0;
+    double NextRefreshRetryTime = 0.;
     uint64 Generation = 0;
     TSharedPtr<IDominonlineAccountTransport> Transport;
     TSharedPtr<IDominonlineSessionStore> Store;
+    TSharedPtr<IDominonlineOAuthFlowStore> OAuthStore;
+    TSharedPtr<IDominonlineOAuthBrowser> OAuthBrowser;
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> ActiveRequest;
     FTSTicker::FDelegateHandle RestoreTicker;
+    FTSTicker::FDelegateHandle GoogleReturnTicker;
+    FDelegateHandle ProtocolActivationHandle;
+    FDelegateHandle ForegroundHandle;
+    FString SupabaseUrl;
+    FString GoogleRedirectBase;
+    FString GoogleOAuthState;
+    FString GoogleCodeVerifier;
+    int64 GoogleOAuthExpiresAt = 0;
     void SetState(EDominonlineAuthState NewState, const FString& Message = FString());
     void CancelRequest();
     bool ClearLocalSession();
@@ -84,7 +129,14 @@ private:
     void BeginRoleFetch();
     void BeginProgressionFetch();
     void ClearBackendPresentation();
+    void ScheduleTransientRefreshRetry(int32 RetryAfterSeconds);
+    void ClearTransientRefreshRetry();
     bool HandleReadFailure(const FDominonlineHttpResult& Result);
     void AcceptSession(FDominonlineSession&& NewSession);
     void Send(EDominonlineAccountRequest Kind, const FString& Body, FDominonlineHttpCompletion Completion);
+    bool SavePendingGoogleFlow();
+    bool LoadPendingGoogleFlow();
+    void ClearPendingGoogleFlow(bool bClearProtectedStore = true);
+    void HandleActivatedByProtocol(const FString& Uri, FPlatformUserId UserId);
+    void HandleApplicationForegrounded();
 };

@@ -1,0 +1,201 @@
+{
+  "date": "2026-10-15",
+  "phase2Reverified": {
+    "tests": 35,
+    "pass": 35,
+    "fail": 0,
+    "unrealSourceHashMatches": 18
+  },
+  "final": {
+    "tests": 57,
+    "pass": 57,
+    "fail": 0,
+    "skipped": 0,
+    "newGroups": 22,
+    "durationMs": 16424.765,
+    "typecheck": "passed",
+    "nativeBuild": "passed"
+  },
+  "productionBuild": {
+    "productionEntry": "src/worker.ts",
+    "testImports": 0,
+    "bundleBytes": 93193
+  },
+  "dependencies": {
+    "miniflare": "4.20260730.0",
+    "undici": "7.29.1",
+    "sharp": "0.35.5",
+    "ws": "8.21.0",
+    "auditAll": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "auditProduction": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    }
+  },
+  "authorizedConfig": {
+    "file": "config/pilot-authorized.local.json",
+    "authorizedUuidCount": 4,
+    "pilotEnabled": false,
+    "bundled": false
+  },
+  "controlledLocalIntegration": {
+    "productionGateway": true,
+    "actualMatchAndGuardSQLite": true,
+    "generatedEs256Users": 4,
+    "distinctDealtTiles": 28,
+    "privateHandAssertions": "passed",
+    "websocketOpeningAndFourEvents": "passed",
+    "reconnectAndLeaseFence": "passed",
+    "parallelTicketReplay": "one_accepted_one_rejected",
+    "restartPersistence": "passed",
+    "receiptCeilingAndAbandonedCleanup": "passed",
+    "probeOutputNoCredentials": "passed",
+    "internetMeasurements": false,
+    "hostedSupabaseAuthenticated": false
+  },
+  "observedLimits": {
+    "activeMatchesDefault": 1,
+    "maxAllowlistUsers": 4,
+    "maxMatchPlayers": 4,
+    "activeAuthenticatedLeasesPerUser": 1,
+    "utf8MessageBytes": 4096,
+    "receiptCeiling": 4096,
+    "matchLifetimeHours": 2,
+    "abandonedRetentionHours": 1,
+    "completedRetentionDays": 7
+  },
+  "localHarnessObservations": [
+    "A bulk cleanup fixture HTTP response transiently reset with ECONNRESET; only that transport error is tolerated and all SQL tables must still be proved deleted",
+    "Superseded local TCP transport can remain CLOSING; one authenticated lease and session fencing are proved, remote handshake timing is not"
+  ],
+  "protectedUnrealSources": [
+    {
+      "source": "Source/Dominonline/DominoBoard.cpp",
+      "sha256": "05f47de617b98bae15b26eb96ee42deafd22126cfcc14f958c878837f53ea5db",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoTurnState.cpp",
+      "sha256": "e4c37bf0826a25012344c905bc8e3f61dfd2468ae83ab5042f814cbfb1e3940d",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoDealer.cpp",
+      "sha256": "0e136ab4fb82f3562e94d84566f633017b43276e5e8729752242556cb766a3f3",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoStartRule.cpp",
+      "sha256": "9e903c097375d993aa2b5b220664e11c9cbac745aa0d71996925fee79f1928a8",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoHandStartRules.cpp",
+      "sha256": "7936eb993bb9336fb0902826fc234e3ee1f7ac0284d5c345f857c202fcaab918",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoFirstResponseRules.cpp",
+      "sha256": "cf446ea9dbac207fdb1aa877140b6454f48119892e74620805fa7a3d8347645d",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoTurnTimerRules.cpp",
+      "sha256": "d9af05e282f6c613f5931851f889a176467a8f40c4217cb8aa27f53beb0d3369",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoAutoMoveRules.cpp",
+      "sha256": "a007be23db2fa14b8c2a62b9602078ae27cd3de0046617455f16d9ddb48f708d",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoAutoPassRules.cpp",
+      "sha256": "376d7cf481fc7cfee27117f38b5e3220d4e8da1da488d5bb45c22bde9a0ed6ec",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoImmediateLockRules.cpp",
+      "sha256": "c829084b808ffb056b1b3549751d60542effaf53fc128175fdacef9e7cd8a54a",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoNormalHandRules.cpp",
+      "sha256": "7aa950b3d0396e72c7d316fcd0c1e801d1f28e0d18972890334143b1fd3b4b05",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoLockRules.cpp",
+      "sha256": "e77055ee84aa5101a9470b74c31a9a911403c3aa37336b0fd5efd127304d8fca",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoTieCarryState.cpp",
+      "sha256": "4bab59a0e83399eec393ac984ba70565b1c049692a3fc8f4a85f7dec07b1481e",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoHandOutcomeRules.cpp",
+      "sha256": "a67ad2909cc986596774cc5bcc67cca687406b4b4f61a6d827dc998d7e51c3dd",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoSetScoreState.cpp",
+      "sha256": "c565bec310f21018db57a828927abfc85b2eb9c662ffafd3377f6bd89d99f24e",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoSetResultRules.cpp",
+      "sha256": "5752756b0d72638c2e2aa06b05241cab334e6632971b9ad29205130a38740d2e",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoMatchState.cpp",
+      "sha256": "286564b68a1e1ead653cbc37a4e4657f2b6c4c674085b95af699f333d258c499",
+      "unchanged": true
+    },
+    {
+      "source": "Source/Dominonline/DominoGameMode.cpp",
+      "sha256": "03f99f78ad759e00529bd14583a4d4f472a2b19c12190fd8df94d7e1c758435d",
+      "unchanged": true
+    }
+  ],
+  "protectedCloudflareRules": [
+    {
+      "source": "src/match/MatchEngine.ts",
+      "unchanged": true
+    },
+    {
+      "source": "src/match/DominoRules.ts",
+      "unchanged": true
+    }
+  ],
+  "changedFiles": {
+    "modified": 21,
+    "added": 20,
+    "list": "PHASE3_CHANGED_FILES.md"
+  },
+  "restrictions": {
+    "cloudflareDeployed": false,
+    "paidResourcesCreated": false,
+    "billingChanged": false,
+    "liveSupabaseChanged": false,
+    "unrealChanged": false,
+    "adapterImplemented": false,
+    "androidBuilt": false,
+    "gitStagedOrCommitted": false
+  },
+  "pilotRecommendation": "NO-GO for live activation until real Auth, ingress/usage checks, disabled rollback baseline and explicit infrastructure approval",
+  "evidence": ".verification/phase3-tests.log"
+}

@@ -1,0 +1,74 @@
+{
+  "source_preserved": true,
+  "variants": [
+    {
+      "identity": "Elder",
+      "seat": 3,
+      "triangles_lod0": 33377,
+      "bones": 101,
+      "material_slots": [
+        "M_Stage5_Skin",
+        "M_Stage5_Upper",
+        "M_Stage5_Lower",
+        "M_Stage5_Hair",
+        "M_Stage5_Eyes"
+      ],
+      "removed_covered_body_faces": 4607,
+      "idle_duration_seconds": 6.6,
+      "source": "ArtSource\\Blender\\Exports\\Characters\\Final\\SK_V2_Seated_Detailed.fbx",
+      "new_skeleton_bones": 0,
+      "fbx": "ArtSource\\Blender\\Exports\\Characters\\VisualGapClosure\\SK_V2_Seated_Elder.fbx",
+      "animation": "ArtSource\\Blender\\Exports\\Characters\\VisualGapClosure\\A_V2_Idle_Elder.fbx",
+      "sole_floor_height_cm": 0.142,
+      "grounding_lift_cm": 4.05,
+      "pelvis_rest_origin_cm": 98.1146,
+      "seat_mapping": "V2 local human seat 0; runtime identity follows relative role"
+    },
+    {
+      "identity": "Mature",
+      "seat": 2,
+      "triangles_lod0": 32929,
+      "bones": 101,
+      "material_slots": [
+        "M_Stage5_Skin",
+        "M_Stage5_Upper",
+        "M_Stage5_Lower",
+        "M_Stage5_Hair",
+        "M_Stage5_Eyes"
+      ],
+      "removed_covered_body_faces": 4607,
+      "idle_duration_seconds": 7.4,
+      "source": "ArtSource\\Blender\\Exports\\Characters\\Final\\SK_V2_Seated_Detailed.fbx",
+      "new_skeleton_bones": 0,
+      "fbx": "ArtSource\\Blender\\Exports\\Characters\\VisualGapClosure\\SK_V2_Seated_Mature.fbx",
+      "animation": "ArtSource\\Blender\\Exports\\Characters\\VisualGapClosure\\A_V2_Idle_Mature.fbx",
+      "sole_floor_height_cm": 0.142,
+      "grounding_lift_cm": 4.05,
+      "pelvis_rest_origin_cm": 98.1146,
+      "seat_mapping": "V2 local human seat 0; runtime identity follows relative role"
+    },
+    {
+      "identity": "Young",
+      "seat": 1,
+      "triangles_lod0": 33377,
+      "bones": 101,
+      "material_slots": [
+        "M_Stage5_Skin",
+        "M_Stage5_Upper",
+        "M_Stage5_Lower",
+        "M_Stage5_Hair",
+        "M_Stage5_Eyes"
+      ],
+      "removed_covered_body_faces": 4607,
+      "idle_duration_seconds": 8.2,
+      "source": "ArtSource\\Blender\\Exports\\Characters\\Final\\SK_V2_Seated_Detailed.fbx",
+      "new_skeleton_bones": 0,
+      "fbx": "ArtSource\\Blender\\Exports\\Characters\\VisualGapClosure\\SK_V2_Seated_Young.fbx",
+      "animation": "ArtSource\\Blender\\Exports\\Characters\\VisualGapClosure\\A_V2_Idle_Young.fbx",
+      "sole_floor_height_cm": 0.142,
+      "grounding_lift_cm": 4.05,
+      "pelvis_rest_origin_cm": 98.1146,
+      "seat_mapping": "V2 local human seat 0; runtime identity follows relative role"
+    }
+  ]
+}

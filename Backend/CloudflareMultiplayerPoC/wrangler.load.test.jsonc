@@ -1,0 +1,39 @@
+{
+  "name": "dominonline-local-load-test-only",
+  "main": "test/fixture-worker.ts",
+  "compatibility_date": "2026-10-14",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MATCHES",
+        "class_name": "MatchDurableObject"
+      },
+      {
+        "name": "PILOT_GUARD",
+        "class_name": "PilotGuard"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["MatchDurableObject"]
+    },
+    {
+      "tag": "v2-pilot-guard",
+      "new_sqlite_classes": ["PilotGuard"]
+    }
+  ],
+  "vars": {
+    "PILOT_ENABLED": "true",
+    "PILOT_ALLOWLIST": "[\"00000000-0000-4000-8000-000000000001\",\"00000000-0000-4000-8000-000000000002\",\"00000000-0000-4000-8000-000000000003\",\"00000000-0000-4000-8000-000000000004\"]",
+    "PILOT_IP_HASH_KEY": "fixture-only-public-key-not-for-production-12345",
+    "PILOT_MAX_ACTIVE_MATCHES": "1"
+  },
+  "observability": {
+    "enabled": false
+  },
+  "build": {
+    "command": "node scripts/fixture-build-check.mjs"
+  }
+}

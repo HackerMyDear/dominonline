@@ -43,3 +43,38 @@ namespace DominonlineRewardProtocol
  DOMINONLINE_API bool ParseResult(const FString& Json,const FString& OwnUser,const FDominonlineRewardEvent& Event,FDominonlineRewardResult& Result);
  DOMINONLINE_API FString SafeError(int32 Status,const FString& Json);
 }
+
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+/** Editor-only result fixtures. These are presentation inputs, never economy events. */
+enum class EDominonlineRewardPreviewKind : uint8
+{
+	Victory,
+	Defeat,
+	LevelUp
+};
+
+struct FDominonlineRewardPreviewData
+{
+	bool bVictory = true;
+	bool bLevelUp = false;
+	int32 PlayerScore = 107;
+	int32 OpponentScore = 88;
+	int32 LevelBefore = 1;
+	int32 LevelAfter = 1;
+	int64 LevelStartXPBefore = 0;
+	int64 XPBefore = 0;
+	int64 NextLevelXPBefore = 100;
+	int64 XPGained = 50;
+	int64 TotalXPAfter = 50;
+	int64 LevelStartXPAfter = 0;
+	int64 NextLevelXP = 100;
+	int64 CoinsGained = 20;
+	int64 XPRemainingToNextLevel = 50;
+	float ProgressToNextLevel = 0.5f;
+};
+
+namespace DominonlineRewardPreview
+{
+	DOMINONLINE_API FDominonlineRewardPreviewData Build(EDominonlineRewardPreviewKind Kind);
+}
+#endif

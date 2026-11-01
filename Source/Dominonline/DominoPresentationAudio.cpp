@@ -94,9 +94,13 @@ void UDominoPresentationAudioState::Tick(float DeltaTime)
     if (LastObservedState.Get() == Public)
     {
         // Tile landing cues belong to the board visualizer, after any hand flight.
-        if (bPassing && (!bLastPassing || Public->CurrentPlayerIndex != LastPassSeat
-            || Public->ServerTimerEndTime != LastPassEndTime))
+        if (Public->ConfirmedPassSerial != LastConfirmedPassSerial)
+        {
             UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::Pass);
+            FTimerHandle Knock; TWeakObjectPtr<UWorld> CueWorld(World);
+            World->GetTimerManager().SetTimer(Knock, FTimerDelegate::CreateWeakLambda(this,[this,CueWorld]()
+            {if(CueWorld.IsValid() && GetWorld()==CueWorld.Get()) UDominoPresentationAudio::PlayCue(this,EDominoPresentationCue::Pass);}),.13f,false);
+        }
         int32 Winner = INDEX_NONE;
         if (Public->LastHandResult.Serial != LastResultSerial) Winner = Public->LastHandResult.WinningTeam;
         else if (Public->TeamASetScore > LastScoreA || Public->TeamAMatchWins > LastWinsA) Winner = 0;
@@ -113,6 +117,7 @@ void UDominoPresentationAudioState::Tick(float DeltaTime)
     LastScoreA = Public->TeamASetScore; LastScoreB = Public->TeamBSetScore;
     LastWinsA = Public->TeamAMatchWins; LastWinsB = Public->TeamBMatchWins;
     LastPassSeat = Public->CurrentPlayerIndex; LastPassEndTime = Public->ServerTimerEndTime;
+    LastConfirmedPassSerial = Public->ConfirmedPassSerial;
     bLastPassing = bPassing; bLastMatchComplete = Public->bMatchComplete;
 }
 

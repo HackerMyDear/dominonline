@@ -1,0 +1,16 @@
+{
+  "name": "SM_V2_TeaTray",
+  "triangles": 2004,
+  "slots": [
+    "Gap_Brass.001",
+    "Gap_Ink.001",
+    "Gap_Ceramic.001"
+  ],
+  "dimensions_m": [
+    0.5099999904632568,
+    0.5099999904632568,
+    0.1940000057220459
+  ],
+  "pivot": "ground/world origin",
+  "source": "original procedural geometry"
+}

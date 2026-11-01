@@ -1,0 +1,16 @@
+{
+  "name": "SM_V2_PendantShade",
+  "triangles": 552,
+  "slots": [
+    "Gap_Ink.003",
+    "Gap_Brass.003",
+    "Gap_Ceramic.004"
+  ],
+  "dimensions_m": [
+    0.49000000953674316,
+    0.49000000953674316,
+    0.7280000448226929
+  ],
+  "pivot": "ground/world origin",
+  "source": "original procedural geometry"
+}

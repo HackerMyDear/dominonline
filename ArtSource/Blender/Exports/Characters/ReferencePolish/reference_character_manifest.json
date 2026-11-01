@@ -1,0 +1,24 @@
+{
+  "variants": [
+    {
+      "identity": "Young",
+      "bones": 101,
+      "neck_vertex_mask": true,
+      "hair": "close-cropped opaque"
+    },
+    {
+      "identity": "Mature",
+      "bones": 101,
+      "neck_vertex_mask": true,
+      "hair": "close-cropped opaque"
+    },
+    {
+      "identity": "Elder",
+      "bones": 101,
+      "neck_vertex_mask": true,
+      "hair": "lower cloth cap"
+    }
+  ],
+  "shuffle_duration": 2.2,
+  "new_bones": 0
+}

@@ -247,8 +247,10 @@ bool FDominoV2IdentityAssetTest::RunTest(const FString& Parameters)
 			if (Slot.MaterialInterface)
 			{
 				TestEqual(TEXT("No translucent hair/eye/cardigan materials"), Slot.MaterialInterface->GetBlendMode(), BLEND_Opaque);
+#if WITH_EDITOR
 				if (FMaterialResource* Resource = Slot.MaterialInterface->GetMaterial()->GetMaterialResource(GMaxRHIShaderPlatform))
 					TestEqual(TEXT("Identity shader compiles without falling back to the default material"), Resource->GetCompileErrors().Num(), 0);
+#endif
 				if (Slot.MaterialSlotName == TEXT("M_Stage5_Skin")) DistinctSkins.Add(Slot.MaterialInterface.Get());
 			}
 		}

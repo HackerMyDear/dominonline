@@ -1,0 +1,18 @@
+{
+  "name": "SM_V2_ReadablePipDisc",
+  "dimensions_m": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "triangles": 92,
+  "radial_segments": 24,
+  "runtime_diameter_cm": 0.75,
+  "runtime_height_cm": 0.03,
+  "previous_pip_triangles": 512,
+  "previous_diameter_cm": 0.68,
+  "six_pip_min_center_spacing_cm": 0.78,
+  "six_pip_min_clearance_cm": 0.03,
+  "values_and_positions": "unchanged",
+  "sampled_textures": 0
+}

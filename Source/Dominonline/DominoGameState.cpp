@@ -23,14 +23,19 @@ void ADominoGameState::GetLifetimeReplicatedProps(
 	TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ADominoGameState, ReconnectRoomId);
+	DOREPLIFETIME(ADominoGameState, AuthoritativeMatchId);
+	DOREPLIFETIME(ADominoGameState, AuthoritativeRevision);
 
 	DOREPLIFETIME(ADominoGameState, PublicPlayedTiles);
 	DOREPLIFETIME(ADominoGameState, LastHandResult);
+	DOREPLIFETIME(ADominoGameState, Initial13);
 	DOREPLIFETIME(ADominoGameState, GameplayPhase);
 	DOREPLIFETIME(ADominoGameState, CurrentPlayerIndex);
 	DOREPLIFETIME(ADominoGameState, LeftOpenPip);
 	DOREPLIFETIME(ADominoGameState, RightOpenPip);
 	DOREPLIFETIME(ADominoGameState, PlayedTileCount);
+	DOREPLIFETIME(ADominoGameState, ConfirmedPassSerial);
 	DOREPLIFETIME(ADominoGameState, TeamASetScore);
 	DOREPLIFETIME(ADominoGameState, TeamBSetScore);
 	DOREPLIFETIME(ADominoGameState, TeamAMatchWins);
@@ -48,6 +53,9 @@ void ADominoGameState::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(ADominoGameState, PublicSeatConnected);
 	DOREPLIFETIME(ADominoGameState, PublicSeatBotControlled);
 	DOREPLIFETIME(ADominoGameState, LobbyPlayerCount);
+	DOREPLIFETIME(ADominoGameState, bSeatSelectionLobby);
+	DOREPLIFETIME(ADominoGameState, LobbySeatNames);
+	DOREPLIFETIME(ADominoGameState, LobbySeatReady);
 	DOREPLIFETIME(ADominoGameState, PublicSeatOccupied);
 	DOREPLIFETIME(ADominoGameState, PublicSeatTeamIndices);
 	DOREPLIFETIME(ADominoGameState, bCanStartMatch);

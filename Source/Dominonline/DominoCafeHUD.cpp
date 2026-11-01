@@ -1,4 +1,6 @@
 #include "DominoPrototypeHUDWidget.h"
+#include "DominoText.h"
+#include "HAL/PlatformTime.h"
 #include "DominoPresentationStyle.h"
 #include "DominoPlayerController.h"
 #include "DominoPlayerState.h"
@@ -6,20 +8,29 @@
 #include "DominoPresentationAudio.h"
 #include "DominoShufflePresentation.h"
 #include "DominoPlacementWidget.h"
+#include "DominoHandGestureWidget.h"
 #include "Domino3DPrototype.h"
+#include "DominoMobilePresentation.h"
+#include "DominoTransportSubsystem.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/Image.h"
 #include "Engine/Texture2D.h"
+#include "HAL/PlatformApplicationMisc.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Components/ScrollBox.h"
+#include "Components/ButtonSlot.h"
 
 void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
 {
     using namespace DominoPresentationStyle;
     bCafeLayout = true;
     UCanvasPanel* Canvas = LandscapeCanvas(WidgetTree);
+    CafeDesignSize = Cast<USizeBox>(Canvas->GetParent());
     PlacementTargets = WidgetTree->ConstructWidget<UDominoPlacementWidget>(UDominoPlacementWidget::StaticClass(), TEXT("TablePlacementTargets"));
     PlacementTargets->Configure(this);
     UCanvasPanelSlot* TargetSlot = Canvas->AddChildToCanvas(PlacementTargets);
@@ -30,7 +41,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     auto PanelAt = [&](const FName Name, FVector2D Position, FVector2D Size)
     {
         UBorder* Border = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-        Panel(Border);
+        HudPanel(Border);
         UCanvasPanelSlot* Slot = Canvas->AddChildToCanvas(Border);
         Slot->SetPosition(Position); Slot->SetSize(Size);
         UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>();
@@ -50,7 +61,8 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
         Button(Control, bPrimary);
         UTextBlock* CaptionWidget = WidgetTree->ConstructWidget<UTextBlock>();
         Text(CaptionWidget, 16, Ivory);
-        CaptionWidget->SetText(FText::FromString(Caption));
+        CaptionWidget->SetColorAndOpacity(FSlateColor::UseForeground());
+        CaptionWidget->SetText(DominoText::Text(Caption));
         CaptionWidget->SetJustification(ETextJustify::Center);
         Control->SetContent(CaptionWidget);
         UHorizontalBoxSlot* Slot = Row->AddChildToHorizontalBox(Control);
@@ -60,9 +72,12 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     };
 
     UVerticalBox* Brand = PanelAt(TEXT("CafeBrand"), FVector2D(20, 18), FVector2D(216, 58));
-    UTextBlock* BrandLabel = Label(Brand, TEXT("DominonlineBrand"), 26, AntiqueGold);
-    BrandText(BrandLabel, 26); BrandLabel->SetText(FText::FromString(TEXT("Dominonline")));
+    // 22 keeps the wordmark inside the 216-unit landscape badge.
+    UTextBlock* BrandLabel = Label(Brand, TEXT("DominonlineBrand"), 22, AntiqueGold);
+    BrandText(BrandLabel, 22); BrandLabel->SetText(DominoText::Text(TEXT("Dominonline")));
     Label(Brand, TEXT("DominonlineSubBrand"), 11, Muted)->SetVisibility(ESlateVisibility::Collapsed);
+    // The wordmark belongs to the menus; at the table its corner goes to the turn panel.
+    Brand->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
 
     UVerticalBox* Score = PanelAt(TEXT("CafeScore"), FVector2D(388, 18), FVector2D(504, 70));
     ScorePanelTextBlock = Label(Score, TEXT("ScorePanel"), 19);
@@ -70,7 +85,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     PhaseTextBlock = Label(Score, TEXT("PhaseStatus"), 12, Muted);
     PhaseTextBlock->SetJustification(ETextJustify::Center);
 
-    UVerticalBox* View = PanelAt(TEXT("CafeView"), FVector2D(1038, 18), FVector2D(222, 82));
+    UVerticalBox* View = PanelAt(TEXT("CafeView"), FVector2D(948, 18), FVector2D(312, 64));
     Cast<UBorder>(View->GetParent())->SetPadding(FMargin(4.f, 3.f));
     UHorizontalBox* ViewRow = WidgetTree->ConstructWidget<UHorizontalBox>();
     View->AddChildToVerticalBox(ViewRow);
@@ -82,17 +97,20 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     SoundToggleText = Cast<UTextBlock>(Sound->GetContent());
     for (UButton* Control : { ViewModeButton.Get(), Menu, Sound })
     {
-        if (UTextBlock* Caption = Cast<UTextBlock>(Control->GetContent())) Text(Caption, 13);
+        if (UTextBlock* Caption = Cast<UTextBlock>(Control->GetContent())) Text(Caption, 14);
         FButtonStyle Style = Control->GetStyle();
-        Style.SetNormalPadding(FMargin(8.f, 24.f)); Style.SetPressedPadding(FMargin(8.f, 25.f, 8.f, 23.f));
+        Style.SetNormalPadding(FMargin(6.f, 10.f)); Style.SetPressedPadding(FMargin(6.f, 11.f, 6.f, 9.f));
         Control->SetStyle(Style);
     }
     Sound->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSoundToggleClicked);
 
-    UVerticalBox* Turn = PanelAt(TEXT("CafeTurn"), FVector2D(20, 88), FVector2D(216, 88));
+    UVerticalBox* Turn = PanelAt(TEXT("CafeTurn"), FVector2D(20, 18), FVector2D(216, 132));
     TurnIndicatorTextBlock = Label(Turn, TEXT("TurnIndicator"), 18);
+    TurnIndicatorTextBlock->SetAutoWrapText(true);
     TimerTextBlock = Label(Turn, TEXT("TimerStatus"), 17, AntiqueGold);
     BoardTextBlock = Label(Turn, TEXT("BoardState"), 13, Muted);
+    ConnectionStatusTextBlock = Label(Turn, TEXT("ConnectionStatus"), 10, Muted);
+    ConnectionStatusTextBlock->SetVisibility(ESlateVisibility::Collapsed);
 
     SeatPanelBorders.Reset(); SeatPanelTextBlocks.Reset();
     const FVector2D Positions[] = { FVector2D(0, 0), FVector2D(20, 426), FVector2D(550, 254), FVector2D(1080, 426) };
@@ -129,17 +147,26 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     // The touch rack is the large, readable representation of the owner's hand.
     // The physical 5 cm tiles remain at real scale on the table.
     UVerticalBox* Hand = PanelAt(TEXT("CafeHand"), FVector2D(348, 536), FVector2D(584, 168));
-    Panel(Cast<UBorder>(Hand->GetParent()), Walnut);
+    Cast<UBorder>(Hand->GetParent())->SetPadding(FMargin(8.f,4.f));
     HandTextBlock = Label(Hand, TEXT("HandStatus"), 12, Muted);
     HandTextBlock->SetJustification(ETextJustify::Center);
     HandButtonBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HandButtons"));
-    Hand->AddChildToVerticalBox(HandButtonBox)->SetHorizontalAlignment(HAlign_Center);
+    UOverlay* HandInput = WidgetTree->ConstructWidget<UOverlay>();
+    Hand->AddChildToVerticalBox(HandInput)->SetHorizontalAlignment(HAlign_Center);
+    HandInput->AddChildToOverlay(HandButtonBox)->SetHorizontalAlignment(HAlign_Center);
+    UDominoHandGestureWidget* GestureSurface = WidgetTree->ConstructWidget<UDominoHandGestureWidget>();
+    GestureSurface->Configure(this);
+    UOverlaySlot* GestureSlot = HandInput->AddChildToOverlay(GestureSurface);
+    GestureSlot->SetHorizontalAlignment(HAlign_Fill);
+    GestureSlot->SetVerticalAlignment(VAlign_Fill);
     LegalMoveTextBlock = Label(Hand, TEXT("LegalMoveHint"), 12, Ivory);
     LegalMoveTextBlock->SetJustification(ETextJustify::Center);
     PassStateTextBlock = Label(Hand, TEXT("PassState"), 13, AmberHighlight);
     PassStateTextBlock->SetJustification(ETextJustify::Center);
 
     UVerticalBox* Actions = PanelAt(TEXT("CafeActions"), FVector2D(948, 602), FVector2D(312, 102));
+    // The action buttons carry their own surface; a second panel behind them only added weight.
+    Cast<UBorder>(Actions->GetParent())->SetBrush(FSlateNoResource());
     UHorizontalBox* ActionRow = WidgetTree->ConstructWidget<UHorizontalBox>();
     Actions->AddChildToVerticalBox(ActionRow);
     PlayLeftButton = Action(ActionRow, TEXT("PlayLeft"), TEXT("Play left"), true);
@@ -159,7 +186,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
 
     UVerticalBox* Look = PanelAt(TEXT("CafeLook"), FVector2D(20, 602), FVector2D(216, 102));
     UTextBlock* LookHeading = Label(Look, TEXT("LookControlsHeading"), 11, Muted);
-    LookHeading->SetText(FText::FromString(TEXT("LOOK AROUND")));
+    LookHeading->SetText(DominoText::Text(TEXT("LOOK AROUND")));
     LookHeading->SetJustification(ETextJustify::Center);
     Cast<UBorder>(Look->GetParent())->SetPadding(FMargin(4.f, 3.f));
     LookControls = WidgetTree->ConstructWidget<UHorizontalBox>();
@@ -172,7 +199,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
         FButtonStyle Style = Control->GetStyle();
         Style.SetNormalPadding(FMargin(10.f, 20.f)); Style.SetPressedPadding(FMargin(10.f, 21.f, 10.f, 19.f));
         Control->SetStyle(Style);
-        Control->SetToolTipText(FText::FromString(Name==TEXT("LookLeft") ? TEXT("Look left") : Name==TEXT("LookRight") ? TEXT("Look right") : TEXT("Center view")));
+        Control->SetToolTipText(DominoText::Text(Name==TEXT("LookLeft") ? TEXT("Look left") : Name==TEXT("LookRight") ? TEXT("Look right") : TEXT("Center view")));
         return Control;
     };
     LookAction(TEXT("LookLeft"), EDominoPresentationGlyph::LeftArrow)->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLookLeftClicked);
@@ -181,9 +208,24 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
 
     UVerticalBox* Result = PanelAt(TEXT("CafeResult"), FVector2D(435, 98), FVector2D(410, 54));
     ResultBorder = Cast<UBorder>(Result->GetParent());
-    ResultText = Label(Result, TEXT("ResultMessage"), 16, AntiqueGold);
+    // Hand results are the celebratory beat: a solid gold banner rather than another glass panel.
+    ResultBorder->SetBrush(FSlateRoundedBoxBrush(AntiqueGold, 14.f, Color(TEXT("FFE088")), 2.f));
+    ResultBorder->SetRenderTransformPivot(FVector2D(.5f, .5f));
+    ResultText = Label(Result, TEXT("ResultMessage"), 16, OnGold);
     ResultText->SetJustification(ETextJustify::Center);
     ResultBorder->SetVisibility(ESlateVisibility::Collapsed);
+
+    UVerticalBox* RoomInvite = PanelAt(TEXT("CafeRoomInvite"), FVector2D(300, 110), FVector2D(680, 112));
+    RoomInviteBorder = Cast<UBorder>(RoomInvite->GetParent());
+    RoomInviteBorder->SetPadding(FMargin(10.f, 5.f));
+    RoomInviteCodeText = Label(RoomInvite, TEXT("RoomInviteCode"), 16, Ivory);
+    RoomInviteCodeText->SetAutoWrapText(true);
+    RoomInviteCodeText->SetText(DominoText::Text(TEXT("Dostlarınla qoşulma kodunu paylaş.")));
+    UHorizontalBox* InviteActions = WidgetTree->ConstructWidget<UHorizontalBox>();
+    RoomInvite->AddChildToVerticalBox(InviteActions);
+    UButton* CopyInvite = Action(InviteActions, TEXT("CopyRoomInvite"), TEXT("Dostunu dəvət et"), true);
+    CopyInvite->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleCopyRoomInviteCodeClicked);
+    RoomInviteBorder->SetVisibility(ESlateVisibility::Collapsed);
 
     UVerticalBox* Vote = PanelAt(TEXT("VoteContainer"), FVector2D(380, 254), FVector2D(520, 106));
     VoteContainerBorder = Cast<UBorder>(Vote->GetParent());
@@ -193,57 +235,96 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     Action(VotePanel, TEXT("VoteYes"), TEXT("Continue"), true)->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleVoteYesClicked);
     Action(VotePanel, TEXT("VoteNo"), TEXT("Finish"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleVoteNoClicked);
     VoteContainerBorder->SetVisibility(ESlateVisibility::Collapsed);
+    BuildInGameSettings(Canvas);
+    BuildSeatSelectionLobby(Canvas);
+    if (OwningDominoController) UpdateResponsiveLayout(OwningDominoController->GetPresentationViewport());
     RebuildHandButtons();
     RefreshFromReplicatedState();
+    UpdateTransportStatus();
 }
 
 void UDominoPrototypeHUDWidget::UpdateCafePresentation()
 {
     using namespace DominoPresentationStyle;
     if (!DominoGameState) return;
-    const ADominoGameState& State = *DominoGameState;
+    if(bSettingsVisible && SettingsLanguage!=DominoText::GetLanguage())RefreshOrientationSettings();
+    const FDominoPresentationState& State = *DominoGameState;
+    if (RoomInviteBorder)
+    {
+        RoomInviteBorder->SetVisibility(!RoomInviteCode.IsEmpty() && State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers
+            ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    }
     const int32 LocalSeat = DominoPlayerState ? DominoPlayerState->SeatIndex : 0;
     const bool bTeamA = LocalSeat % 2 == 0;
     const int32 OurScore = bTeamA ? State.TeamASetScore : State.TeamBSetScore;
     const int32 TheirScore = bTeamA ? State.TeamBSetScore : State.TeamASetScore;
-    ScorePanelTextBlock->SetText(FText::FromString(FString::Printf(TEXT("YOUR TEAM   %d     :     %d   OPPONENTS"), OurScore, TheirScore)));
-    PhaseTextBlock->SetText(FText::FromString(FString::Printf(TEXT("Sets  %d : %d     /     First to %d     /     101 points"),
-        bTeamA ? State.TeamAMatchWins : State.TeamBMatchWins, bTeamA ? State.TeamBMatchWins : State.TeamAMatchWins, State.MatchTarget)));
+    ScorePanelTextBlock->SetText(FText::FromString(DominoText::Format(TEXT("YOUR TEAM   %d     :     %d   OPPONENTS"), OurScore, TheirScore)));
+    if (LastShownScore != FIntPoint(OurScore, TheirScore))
+    {
+        // The first reading only records the score; later changes pop.
+        if (LastShownScore.X != INDEX_NONE) ScorePopStart = FPlatformTime::Seconds();
+        LastShownScore = FIntPoint(OurScore, TheirScore);
+    }
+    const int32 ComputerLevel = OwningDominoController ? OwningDominoController->GetComputerMatchLevel() : 0;
+    const int32 OurSets = bTeamA ? State.TeamAMatchWins : State.TeamBMatchWins, TheirSets = bTeamA ? State.TeamBMatchWins : State.TeamAMatchWins;
+    PhaseTextBlock->SetText(DominoText::Text(ComputerLevel > 0
+        ? DominoText::Format(TEXT("Sets  %d : %d   /   First to %d   /   101 points   /   Level %d"), OurSets, TheirSets, State.MatchTarget, ComputerLevel)
+        : DominoText::Format(TEXT("Sets  %d : %d     /     First to %d     /     101 points"), OurSets, TheirSets, State.MatchTarget)));
     const float Remaining = FMath::Max(0.f, State.ServerTimerEndTime - State.GetServerWorldTimeSeconds());
-    TimerTextBlock->SetText(FText::FromString(State.CurrentTimerMode == EDominoPublicTimerMode::None ? (State.bHandActive ? TEXT("Choosing a tile") : TEXT("Ready to play"))
-        : FString::Printf(TEXT("%s   %ds"), bPassRequired ? TEXT("Passing") : TEXT("Time left"), FMath::CeilToInt(Remaining))));
+    TimerTextBlock->SetText(DominoText::Text(State.CurrentTimerMode == EDominoPublicTimerMode::None ? (State.bHandActive ? TEXT("Choosing a tile") : TEXT("Ready to play"))
+        : DominoText::Format(bPassRequired ? TEXT("Passing: %d s") : TEXT("Time left: %d s"), FMath::CeilToInt(Remaining))));
     Text(TimerTextBlock, 17, State.CurrentTimerMode != EDominoPublicTimerMode::None && Remaining < 5.f && bLocalPlayerTurn ? DangerText : AntiqueGold);
     const auto* ActiveShuffle = OwningDominoController ? OwningDominoController->GetShufflePresentation() : nullptr;
     const bool bBusyPresentation = ActiveShuffle && ActiveShuffle->IsPresenting();
     const bool bHoldingResult = ActiveShuffle && ActiveShuffle->GetStage() == EDominoShuffleStage::ResultHold;
     const bool bPlaying = State.bHandActive && !State.bMatchComplete && !bBusyPresentation;
     if (auto* Actions = GetWidgetFromName(TEXT("CafeActions")))
-        Actions->SetVisibility(!bBusyPresentation && State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers
+        Actions->SetVisibility(!bBusyPresentation && (bPlaying || State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers)
             ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (bBusyPresentation && !State.bHandActive && State.LastHandResult.Serial == 0)
-        PhaseTextBlock->SetText(FText::FromString(TEXT("Preparing match   /   First to 3   /   101 points")));
-    if (!bPlaying)
+        PhaseTextBlock->SetText(DominoText::Text(TEXT("Preparing match   /   First to 3   /   101 points")));
+    if (State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers)
     {
-        TurnIndicatorTextBlock->SetText(FText::FromString(State.bMatchComplete ? TEXT("MATCH FINISHED") : TEXT("HAND COMPLETE")));
-        TimerTextBlock->SetText(FText::FromString(State.bMatchComplete ? TEXT("Menu to play again") : TEXT("Next hand is preparing")));
+        TurnIndicatorTextBlock->SetText(DominoText::Text(TEXT("OYUNÇULAR GÖZLƏNİLİR")));
+        TimerTextBlock->SetText(DominoText::Text(DominoText::Format(TEXT("%d / 4 oyunçu qoşulub"), State.LobbyPlayerCount)));
+        PhaseTextBlock->SetText(DominoText::Text(State.bCanStartMatch
+            ? TEXT("Otaq hazırdır. Host Start düyməsi ilə matçı başlada bilər.")
+            : State.bCloudflare ? TEXT("Friends can join from the online room list. Four players are required.") : TEXT("Dəvət kodunu dostlarına göndər. Dörd oyunçu lazımdır.")));
         Text(TimerTextBlock, 12, Muted);
     }
-    else if (bLocalPlayerTurn) TurnIndicatorTextBlock->SetText(FText::FromString(bPassRequired ? TEXT("NO MATCHING TILE") : TEXT("YOUR TURN")));
+    else if (!bPlaying)
+    {
+        TurnIndicatorTextBlock->SetText(DominoText::Text(State.bMatchComplete ? TEXT("MATCH FINISHED") : TEXT("HAND COMPLETE")));
+        TimerTextBlock->SetText(DominoText::Text(State.bMatchComplete ? TEXT("Menu to play again") : TEXT("Next hand is preparing")));
+        Text(TimerTextBlock, 12, Muted);
+    }
+    else if (bLocalPlayerTurn) TurnIndicatorTextBlock->SetText(DominoText::Text(bPassRequired ? TEXT("NO MATCHING TILE") : TEXT("YOUR TURN")));
     else if (State.CurrentPlayerIndex >= 0 && State.CurrentPlayerIndex < 4)
     {
         const int32 Relative = (State.CurrentPlayerIndex - LocalSeat + 4) % 4;
-        const TCHAR* Names[] = { TEXT("YOUR TURN"), TEXT("LEFT IS PLAYING"), TEXT("PARTNER'S TURN"), TEXT("RIGHT IS PLAYING") };
-        TurnIndicatorTextBlock->SetText(FText::FromString(Names[Relative]));
+        const TCHAR* Names[] = { TEXT("YOUR TURN"), TEXT("LEFT IS PLAYING"), TEXT("PARTNER IS PLAYING"), TEXT("RIGHT IS PLAYING") };
+        TurnIndicatorTextBlock->SetText(DominoText::Text(Names[Relative]));
     }
-    Text(TurnIndicatorTextBlock, !bPlaying || bPassRequired ? 16 : 18, bLocalPlayerTurn ? AmberHighlight : Ivory);
-    const FString BoardHint = State.bMatchComplete ? TEXT("Final result") : State.PlayedTileCount > 0
-        ? FString::Printf(TEXT("Open ends  %d  /  %d"), State.LeftOpenPip, State.RightOpenPip)
+    Text(TurnIndicatorTextBlock, 15, bLocalPlayerTurn ? AmberHighlight : Ivory);
+    const FString BoardHint = State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers ? TEXT("Private room") : State.bMatchComplete ? TEXT("Final result") : State.PlayedTileCount > 0
+        ? DominoText::Format(TEXT("Open ends  %d  /  %d"), State.LeftOpenPip, State.RightOpenPip)
         : State.RequiredStartingDoublePip >= 0
-            ? FString::Printf(TEXT("Opening double  %d | %d"), State.RequiredStartingDoublePip, State.RequiredStartingDoublePip)
+            ? DominoText::Format(TEXT("Opening double  %d | %d"), State.RequiredStartingDoublePip, State.RequiredStartingDoublePip)
             : TEXT("Open with any tile");
-    BoardTextBlock->SetText(FText::FromString(BoardHint));
-    const bool bImmersive = OwningDominoController && OwningDominoController->GetViewMode() == EDominoViewMode::ImmersiveSeated;
-    if (LookControls && LookControls->GetParent()) LookControls->GetParent()->GetParent()->SetVisibility(bImmersive ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    FString BoardDisplay = DominoText::String(BoardHint);
+    if (State.Initial13.bAvailable && State.Initial13.bActive)
+    {
+        // Only name the phantom score once a team holds it; before that the rule is simply active.
+        const FString Separator = bPortraitLayout ? TEXT(" · ") : TEXT("\n");
+        if (State.Initial13.PhantomTeam == INDEX_NONE) BoardDisplay += Separator + DominoText::String(TEXT("13-point rule active"));
+        else BoardDisplay += Separator + DominoText::Format(TEXT("Phantom points: %s %d (%d/3)"),
+            *DominoText::String(State.Initial13.PhantomTeam == (bTeamA ? 0 : 1) ? TEXT("Your team") : TEXT("Opponents")),
+            State.Initial13.PhantomPoints, State.Initial13.ConsecutiveHands);
+    }
+    BoardTextBlock->SetAutoWrapText(true);
+    BoardTextBlock->SetText(FText::FromString(BoardDisplay));
+    // Look-around buttons duplicated the drag gesture and crowded phones; A/D and arrows still turn on desktop.
+    if (LookControls && LookControls->GetParent()) LookControls->GetParent()->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
     for (int32 Seat = 0; Seat < SeatPanelBorders.Num(); ++Seat)
     {
         const int32 Relative = (Seat - LocalSeat + 4) % 4;
@@ -251,20 +332,27 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
         const auto& Counts = bHoldingResult ? ActiveShuffle->GetResult().RemainingCounts : State.PublicSeatHandCounts;
         const int32 Count = Counts.IsValidIndex(Seat) ? Counts[Seat] : 0;
         const bool bBot = State.PublicSeatBotControlled.IsValidIndex(Seat) && State.PublicSeatBotControlled[Seat];
-        SeatPanelTextBlocks[Seat]->SetText(FText::FromString(FString::Printf(TEXT("%s  /  %d\n%s"), Names[Relative],
-            Count, bPlaying && Seat == State.CurrentPlayerIndex ? TEXT("Playing") : bBot ? TEXT("Computer") : TEXT("Player"))));
+        SeatPanelTextBlocks[Seat]->SetText(DominoText::Text(FString::Printf(TEXT("%s  /  %d\n%s"), *DominoText::String(Names[Relative]),
+            Count, bPlaying && Seat == State.CurrentPlayerIndex ? *DominoText::String(TEXT("Playing")) : bBot ? *DominoText::String(TEXT("Computer")) : *DominoText::String(TEXT("Waiting")))));
         if (ActiveShuffle && ActiveShuffle->GetStage() == EDominoShuffleStage::Mixing)
-            SeatPanelTextBlocks[Seat]->SetText(FText::FromString(FString::Printf(TEXT("%s\n%s"), Names[Relative],
-                Seat == ActiveShuffle->GetShuffleSeat() ? TEXT("Mixing") : TEXT("Next hand"))));
-        Text(SeatPanelTextBlocks[Seat], 13, Ivory);
-        Panel(SeatPanelBorders[Seat], bPlaying && Seat == State.CurrentPlayerIndex ? TeaAmber : Charcoal);
+            SeatPanelTextBlocks[Seat]->SetText(DominoText::Text(FString::Printf(TEXT("%s\n%s"), *DominoText::String(Names[Relative]),
+                Seat == ActiveShuffle->GetShuffleSeat() ? *DominoText::String(TEXT("Mixing")) : *DominoText::String(TEXT("Next hand")))));
+        const bool bSeatActive = bPlaying && Seat == State.CurrentPlayerIndex;
+        if (bSeatActive) PulsingSeat = Seat;
+        else if (PulsingSeat == Seat) PulsingSeat = INDEX_NONE;
+        Text(SeatPanelTextBlocks[Seat], 13, bSeatActive ? OnGold : Ivory);
+        if (bSeatActive) SeatPanelBorders[Seat]->SetBrush(FSlateRoundedBoxBrush(AntiqueGold, 14.f, Color(TEXT("FFE088")), 1.5f));
+        else HudPanel(SeatPanelBorders[Seat]);
         SeatPanelBorders[Seat]->SetPadding(FMargin(8.f, 4.f));
         SeatPanelBorders[Seat]->SetVisibility(Relative == 0 || (Relative == 2 && (bHoldingResult || State.bMatchComplete))
             ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
         if (UCanvasPanelSlot* SeatSlot = Cast<UCanvasPanelSlot>(SeatPanelBorders[Seat]->Slot))
         {
-            const FVector2D Positions[] = { FVector2D(0, 0), FVector2D(20, 410), FVector2D(548, 100), FVector2D(1076, 410) };
-            SeatSlot->SetPosition(Positions[Relative]);
+            const FVector2D Design = DominoMobilePresentation::HudDesignSize(LastLayoutViewport);
+            const FVector2D Positions[] = { FVector2D(0, 0), FVector2D(20, Design.Y * .57f), FVector2D((Design.X - 184.f) * .5f, 100), FVector2D(Design.X - 204.f, Design.Y * .57f) };
+            // Portrait side seats sit under the turn row: lower down they covered the chain.
+            const FVector2D PortraitPositions[] = { FVector2D::ZeroVector, FVector2D(24, 168), FVector2D(24, 262), FVector2D(512, 168) };
+            SeatSlot->SetPosition(bPortraitLayout ? PortraitPositions[Relative] : Positions[Relative]);
         }
     }
     // Legacy test summaries remain available, but live controls use the cafe style.
@@ -274,29 +362,37 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
         FButtonStyle Style = Control->GetStyle();
         Style.SetNormalPadding(FMargin(12.f, 22.f)); Style.SetPressedPadding(FMargin(12.f, 23.f, 12.f, 21.f));
         Control->SetStyle(Style);
-        if (UTextBlock* Caption = Cast<UTextBlock>(Control->GetContent())) Text(Caption, 16, Control->GetIsEnabled() ? Ivory : Muted);
+        if (UTextBlock* Caption = Cast<UTextBlock>(Control->GetContent())) { Text(Caption,16); Caption->SetColorAndOpacity(FSlateColor::UseForeground()); }
     }
-    HandTextBlock->SetText(FText::FromString(FString::Printf(TEXT("YOUR HAND  /  %d %s"), DisplayedPrivateHand.Num(), DisplayedPrivateHand.Num() == 1 ? TEXT("TILE") : TEXT("TILES"))));
-    LegalMoveTextBlock->SetText(FText::FromString(!bPlaying ? TEXT("") : !bLocalPlayerTurn ? TEXT("Select your next tile while you wait") : bPassRequired ? TEXT("")
+    HandTextBlock->SetText(DominoText::Text(DominoText::Format(TEXT("YOUR HAND  /  %d %s"), DisplayedPrivateHand.Num(), DisplayedPrivateHand.Num() == 1 ? *DominoText::String(TEXT("TILE")) : *DominoText::String(TEXT("TILES")))));
+    LegalMoveTextBlock->SetText(DominoText::Text(!bPlaying ? TEXT("") : !bLocalPlayerTurn ? TEXT("Select your next tile while you wait") : bPassRequired ? TEXT("")
         : SelectedHandIndex == INDEX_NONE ? TEXT("Tap a tile, then its place on the table") : TEXT("Tap a highlighted place on the table")));
-    PassStateTextBlock->SetText(FText::FromString(bPassRequired && bLocalPlayerTurn ? TEXT("No legal move. Passing automatically.") : TEXT("")));
+    PassStateTextBlock->SetText(DominoText::Text(bPassRequired && bLocalPlayerTurn ? TEXT("No legal move. Passing automatically.") : TEXT("")));
     PassStateTextBlock->SetVisibility(bPassRequired && bLocalPlayerTurn ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-    FeedbackTextBlock->SetText(FText::FromString(Now < FeedbackUntil && !bFeedbackWasSuccessful ? FeedbackText : TEXT("")));
+    FeedbackTextBlock->SetText(DominoText::Text(Now < FeedbackUntil && !bFeedbackWasSuccessful ? FeedbackSource : TEXT("")));
+    FeedbackTextBlock->SetVisibility(FeedbackTextBlock->GetText().IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
     if (bHasScoreSnapshot && (State.TeamASetScore > PreviousAScore || State.TeamBSetScore > PreviousBScore))
     {
         const bool bAWon = State.TeamASetScore > PreviousAScore;
         const int32 Points = bAWon ? State.TeamASetScore - PreviousAScore : State.TeamBSetScore - PreviousBScore;
-        ResultText->SetText(FText::FromString(FString::Printf(TEXT("%s  +%d points\nNext hand"), bAWon == bTeamA ? TEXT("Your team") : TEXT("Opponents"), Points)));
+        ResultText->SetText(DominoText::Text(DominoText::Format(TEXT("%s  +%d points\nNext hand"), bAWon == bTeamA ? *DominoText::String(TEXT("Your team")) : *DominoText::String(TEXT("Opponents")), Points)));
         ResultUntil = Now + 3.f;
     }
     PreviousAScore = State.TeamASetScore; PreviousBScore = State.TeamBSetScore; bHasScoreSnapshot = true;
     if (State.GameplayPhase == EDominoGameplayPhase::MatchComplete)
     {
-        ResultText->SetText(FText::FromString(State.WinningTeamIndex == (bTeamA ? 0 : 1) ? TEXT("YOUR TEAM WINS") : TEXT("OPPONENTS WIN")));
+        ResultText->SetText(DominoText::Text(State.WinningTeamIndex == (bTeamA ? 0 : 1) ? TEXT("YOUR TEAM WINS") : TEXT("OPPONENTS WIN")));
         ResultUntil = Now + 1.f;
     }
     ResultBorder->SetVisibility(Now < ResultUntil ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    {
+        // The banner pops in slightly oversized and settles over its first half second.
+        if (ResultBorder->GetVisibility() == ESlateVisibility::Collapsed) ResultShownAt = -1.f;
+        else if (ResultShownAt < 0.f) ResultShownAt = Now;
+        const float Age = ResultShownAt < 0.f ? 1.f : FMath::Clamp((Now - ResultShownAt) / .5f, 0.f, 1.f);
+        ResultBorder->SetRenderScale(FVector2D(FMath::Lerp(1.18f, 1.f, FMath::InterpEaseOut(0.f, 1.f, Age, 3.f))));
+    }
     if (auto* Shuffle = OwningDominoController ? OwningDominoController->GetShufflePresentation() : nullptr)
     {
         const bool bBusy = Shuffle->IsPresenting();
@@ -305,17 +401,36 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
         {
             const bool bMix = Shuffle->GetStage() == EDominoShuffleStage::Mixing;
             const bool bWaiting = Shuffle->GetStage() == EDominoShuffleStage::AwaitingDeal;
-            TurnIndicatorTextBlock->SetText(FText::FromString(bMix ? TEXT("MIXING DOMINOES") : bWaiting ? TEXT("DEALING") : TEXT("HAND FINISHED")));
-            TimerTextBlock->SetText(FText::FromString(FString::Printf(TEXT("Seat %d prepares the table"), Shuffle->GetShuffleSeat())));
-            BoardTextBlock->SetText(FText::FromString(bMix ? TEXT("28 stones / face down") : TEXT("Completed board")));
+            TurnIndicatorTextBlock->SetText(DominoText::Text(bMix ? TEXT("MIXING DOMINOES") : bWaiting ? TEXT("DEALING") : TEXT("HAND FINISHED")));
+            TimerTextBlock->SetText(DominoText::Text(DominoText::Format(TEXT("Seat %d prepares the table"), Shuffle->GetShuffleSeat())));
+            BoardTextBlock->SetText(DominoText::Text(bMix ? TEXT("28 stones / face down") : TEXT("Completed board")));
             ResultBorder->SetVisibility((bMix || bWaiting) ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-            if (!bMix) ResultText->SetText(FText::FromString(FString::Printf(TEXT("%s  +%d points"),
-                Shuffle->GetResult().WinningTeam == INDEX_NONE ? TEXT("Tied hand") :
-                Shuffle->GetResult().WinningTeam == (bTeamA ? 0 : 1) ? TEXT("Your team") : TEXT("Opponents"), Shuffle->GetResult().Points)));
+            if (!bMix) ResultText->SetText(DominoText::Text(DominoText::Format(TEXT("%s  +%d points"),
+                Shuffle->GetResult().WinningTeam == INDEX_NONE ? *DominoText::String(TEXT("Tied hand")) :
+                Shuffle->GetResult().WinningTeam == (bTeamA ? 0 : 1) ? *DominoText::String(TEXT("Your team")) : *DominoText::String(TEXT("Opponents")), Shuffle->GetResult().Points)));
         }
     }
-    if (SoundToggleText) SoundToggleText->SetText(FText::FromString(UDominoPresentationAudio::IsSoundEnabled(this) ? TEXT("Sound") : TEXT("Muted")));
+    if (SoundToggleText) SoundToggleText->SetText(DominoText::Text(UDominoPresentationAudio::IsSoundEnabled(this) ? TEXT("Sound") : TEXT("Muted")));
+    // On the local turn, tiles that cannot join either open end step back so the playable ones stand out.
+    if (HandButtonBox && HandGesture == EHandGesture::Idle)
+    {
+        const bool bGuide = bPlaying && bLocalPlayerTurn && !bPassRequired;
+        for (int32 SlotIndex = 0; SlotIndex < HandButtonBox->GetChildrenCount(); ++SlotIndex)
+        {
+            const int32 HandIndex = HandPresentationOrder.IsValidIndex(SlotIndex) ? HandPresentationOrder[SlotIndex] : INDEX_NONE;
+            bool bPlayable = true;
+            if (bGuide && DisplayedPrivateHand.IsValidIndex(HandIndex))
+            {
+                const FDominoTile& Tile = DisplayedPrivateHand[HandIndex];
+                bPlayable = State.PlayedTileCount > 0
+                    ? Tile.Left == State.LeftOpenPip || Tile.Right == State.LeftOpenPip || Tile.Left == State.RightOpenPip || Tile.Right == State.RightOpenPip
+                    : State.RequiredStartingDoublePip < 0 || (Tile.Left == State.RequiredStartingDoublePip && Tile.Right == State.RequiredStartingDoublePip);
+            }
+            if (UWidget* TileWidget = HandButtonBox->GetChildAt(SlotIndex)) TileWidget->SetRenderOpacity(bPlayable ? 1.f : .42f);
+        }
+    }
     UpdateTablePlacementTargets();
+    UpdateSeatSelectionLobby();
 }
 
 void UDominoPrototypeHUDWidget::UpdateTablePlacementTargets()
@@ -336,6 +451,7 @@ void UDominoPrototypeHUDWidget::UpdateTablePlacementTargets()
             if (!Board || !Board->GetPlacementPreview(DominoGameState->PublicPlayedTiles,
                 DisplayedPrivateHand[SelectedHandIndex],Side,Transform,Negative,Positive)) continue;
             FDominoPlacementTarget Target; Target.Side=Side; Target.NegativePip=Negative; Target.PositivePip=Positive;
+            Target.SelectedTile=DisplayedPrivateHand[SelectedHandIndex]; Target.WorldTransform=Transform;
             Target.InputRevision=HashCombine(GetTypeHash(SelectedHandIndex),GetTypeHash(DominoGameState->LastHandResult.Serial));
             for (const auto& Tile : DominoGameState->PublicPlayedTiles)
                 Target.InputRevision=HashCombine(Target.InputRevision,GetTypeHash(Tile.PlacementSequence*49+Tile.OrientedLeft*7+Tile.OrientedRight));
@@ -359,12 +475,24 @@ void UDominoPrototypeHUDWidget::UpdateTablePlacementTargets()
         }
     }
     PlacementTargets->SetTargets(MoveTemp(Targets));
+    UpdateHandDragVisual();
 }
 
 void UDominoPrototypeHUDWidget::HandleLookLeftClicked() { UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick); if (OwningDominoController) OwningDominoController->AddImmersiveLookInput(-12.f); }
 void UDominoPrototypeHUDWidget::HandleLookRightClicked() { UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick); if (OwningDominoController) OwningDominoController->AddImmersiveLookInput(12.f); }
 void UDominoPrototypeHUDWidget::HandleLookCenterClicked() { UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick); if (OwningDominoController) OwningDominoController->ResetImmersiveLook(); }
-void UDominoPrototypeHUDWidget::HandleMenuClicked() { UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick); if (OwningDominoController) OwningDominoController->ReturnToMainMenu(); }
+void UDominoPrototypeHUDWidget::HandleMenuClicked() { UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick); SetSettingsVisible(true); }
+void UDominoPrototypeHUDWidget::HandleCopyRoomInviteCodeClicked()
+{
+    if(DominoGameState&&DominoGameState->bCloudflare)
+    {
+        FPlatformApplicationMisc::ClipboardCopy(*DominoText::String(TEXT("Join my room from Online > Refresh Rooms.")));
+        SetFeedbackText(TEXT("Room invitation copied. Friends can join from the room list."),true);return;
+    }
+    if (RoomInviteCode.IsEmpty()) return;
+    FPlatformApplicationMisc::ClipboardCopy(*RoomInvitation);
+    SetFeedbackText(TEXT("Dəvət kopyalandı. Dostuna göndər və otaq parolunu da de."), true);
+}
 void UDominoPrototypeHUDWidget::HandleSoundToggleClicked()
 {
     const bool bEnabled = UDominoPresentationAudio::IsSoundEnabled(this);
@@ -372,4 +500,234 @@ void UDominoPrototypeHUDWidget::HandleSoundToggleClicked()
     UDominoPresentationAudio::SetSoundEnabled(this, !bEnabled);
     if (!bEnabled) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
     UpdateCafePresentation();
+    RefreshOrientationSettings();
+}
+
+FReply UDominoPrototypeHUDWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
+{
+    if (Event.GetKey() == EKeys::Escape && bCafeLayout) { SetSettingsVisible(!bSettingsVisible); return FReply::Handled(); }
+    return Super::NativeOnPreviewKeyDown(Geometry, Event);
+}
+
+void UDominoPrototypeHUDWidget::UpdateResponsiveLayout(FIntPoint Viewport)
+{
+    if (!bCafeLayout || Viewport.X <= 0 || Viewport.Y <= 0 || Viewport == LastLayoutViewport) return;
+    LastLayoutViewport = Viewport;
+    bPortraitLayout = DominoMobilePresentation::IsPortrait(Viewport);
+    const FVector2D Design = DominoMobilePresentation::HudDesignSize(Viewport);
+    if (CafeDesignSize) { CafeDesignSize->SetWidthOverride(Design.X); CafeDesignSize->SetHeightOverride(Design.Y); }
+    // Landscape panels hug the left and right edges of the widened canvas; the rest stay centred.
+    const float W = Design.X, H = Design.Y;
+    auto Place = [&](const TCHAR* Name, FVector2D PortraitPosition, FVector2D PortraitSize, FVector2D LandscapePosition, FVector2D LandscapeSize)
+    {
+        if (UWidget* Widget = GetWidgetFromName(Name)) if (auto* Slot = Cast<UCanvasPanelSlot>(Widget->Slot))
+        { Slot->SetPosition(bPortraitLayout ? PortraitPosition : LandscapePosition); Slot->SetSize(bPortraitLayout ? PortraitSize : LandscapeSize); }
+    };
+    // Portrait keeps everything above the partner's face in two short rows; the pass action rides in the
+    // right of the turn row, next to the timer it answers and clear of the player's own tiles.
+    Place(TEXT("CafeBrand"), FVector2D(24, 16), FVector2D(324, 60), FVector2D(20, 18), FVector2D(216, 58));
+    Place(TEXT("CafeView"), FVector2D(472, 12), FVector2D(224, 64), FVector2D(W - 332, 18), FVector2D(312, 64));
+    Place(TEXT("CafeScore"), FVector2D(24, 12), FVector2D(440, 64), FVector2D((W - 504) * .5f, 18), FVector2D(504, 70));
+    Place(TEXT("CafeTurn"), FVector2D(24, 84), FVector2D(672, 72), FVector2D(20, 18), FVector2D(216, 132));
+    Place(TEXT("CafeHand"), FVector2D(24, H - 200), FVector2D(672, 184), FVector2D((W - 584) * .5f, H - 184), FVector2D(584, 168));
+    Place(TEXT("CafeLook"), FVector2D(24, H - 338), FVector2D(324, 102), FVector2D(20, H - 118), FVector2D(216, 102));
+    Place(TEXT("CafeActions"), FVector2D(468, 88), FVector2D(224, 64), FVector2D(W - 332, H - 118), FVector2D(312, 102));
+    Place(TEXT("CafeResult"), FVector2D(160, 414), FVector2D(400, 54), FVector2D((W - 410) * .5f, 98), FVector2D(410, 54));
+    Place(TEXT("CafeRoomInvite"), FVector2D(24, 310), FVector2D(672, 126), FVector2D((W - 680) * .5f, 110), FVector2D(680, 112));
+    Place(TEXT("VoteContainer"), FVector2D(60, H * .5f - 65), FVector2D(600, 130), FVector2D((W - 520) * .5f, H * .5f - 106), FVector2D(520, 106));
+    Place(TEXT("InGameSettings"), FVector2D(40, H * .5f - 310), FVector2D(640, 620), FVector2D((W - 640) * .5f, (H - 572) * .5f), FVector2D(640, 572));
+    Place(TEXT("SeatSelectionLobby"), FVector2D(24, 24), FVector2D(672, H - 48), FVector2D((W - 680) * .5f, H - 614), FVector2D(680, 590));
+    for (UBorder* Border : SeatPanelBorders)
+        if (auto* LayoutSlot = Cast<UCanvasPanelSlot>(Border->Slot)) LayoutSlot->SetSize(bPortraitLayout ? FVector2D(188, 54) : FVector2D(184, 66));
+    if (auto* Turn = Cast<UBorder>(GetWidgetFromName(TEXT("CafeTurn")))) Turn->SetPadding(bPortraitLayout ? FMargin(8,4) : FMargin(12,7));
+    // Open ends and the 13-point note need a third line that portrait cannot spare.
+    if (BoardTextBlock) BoardTextBlock->SetVisibility(bPortraitLayout ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+    RefreshOrientationSettings();
+}
+
+void UDominoPrototypeHUDWidget::BuildInGameSettings(UCanvasPanel* Canvas)
+{
+    using namespace DominoPresentationStyle;
+    SettingsShade = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InGameSettingsShade"));
+    SettingsShade->SetBrushColor(Charcoal.CopyWithNewOpacity(.72f));
+    auto* ShadeSlot = Canvas->AddChildToCanvas(SettingsShade);
+    ShadeSlot->SetAnchors(FAnchors(0, 0, 1, 1)); ShadeSlot->SetOffsets(FMargin(0)); ShadeSlot->SetZOrder(100);
+    SettingsBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InGameSettings"));
+    HudPanel(SettingsBorder); SettingsBorder->SetPadding(FMargin(24.f));
+    auto* LayoutSlot = Canvas->AddChildToCanvas(SettingsBorder);
+    LayoutSlot->SetPosition(FVector2D(320, 74)); LayoutSlot->SetSize(FVector2D(640, 572)); LayoutSlot->SetZOrder(101);
+    UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>(); SettingsBorder->SetContent(Root);
+    UTextBlock* Heading = WidgetTree->ConstructWidget<UTextBlock>(); BrandText(Heading, 25); Heading->SetColorAndOpacity(AntiqueGold);
+    Heading->SetText(DominoText::Text(TEXT("OYUN MENYUSU"))); Root->AddChildToVerticalBox(Heading)->SetPadding(FMargin(0, 0, 0, 6));
+    UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("SettingsScroll"));
+    ScrollContent(Scroll);
+    Root->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>(); Scroll->AddChild(Content);
+    auto Category = [&](const TCHAR* Caption)
+    {
+        auto* Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 13, AntiqueGold);
+        Label->SetText(DominoText::Text(Caption)); Content->AddChildToVerticalBox(Label)->SetPadding(FMargin(0,12,0,5));
+    };
+    Category(TEXT("EKRAN"));
+    SettingsOrientationLabel = WidgetTree->ConstructWidget<UTextBlock>(); Text(SettingsOrientationLabel, 16);
+    SettingsOrientationLabel->SetAutoWrapText(true);
+    Content->AddChildToVerticalBox(SettingsOrientationLabel)->SetPadding(FMargin(0, 0, 0, 12));
+    auto Action = [&](FName Name, const TCHAR* Caption, UVerticalBox* Parent = nullptr)
+    {
+        UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name); Button(Control);
+        UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 17);
+        Label->SetColorAndOpacity(FSlateColor::UseForeground());
+        Label->SetText(DominoText::Text(Caption)); Label->SetAutoWrapText(true); Label->SetJustification(ETextJustify::Center); Control->SetContent(Label);
+        if(auto* CaptionSlot=Cast<UButtonSlot>(Label->Slot))CaptionSlot->SetHorizontalAlignment(HAlign_Fill);
+        USizeBox* Height = WidgetTree->ConstructWidget<USizeBox>(); Height->SetHeightOverride(68.f); Height->SetContent(Control);
+        (Parent ? Parent : Content)->AddChildToVerticalBox(Height)->SetPadding(FMargin(0, 3)); return Control;
+    };
+    SettingsPortrait = Action(TEXT("InGamePortrait"), TEXT("9:16  —  PORTRAIT"));
+    SettingsLandscape = Action(TEXT("InGameLandscape"), TEXT("16:9  —  LANDSCAPE"));
+    SettingsPortrait->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsPortraitClicked);
+    SettingsLandscape->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsLandscapeClicked);
+    Category(TEXT("KAMERA VƏ İDARƏETMƏ"));
+    SettingsGyroscope = Action(TEXT("InGameGyroscope"), TEXT("GİROSKOP"));
+    SettingsGyroscopeSensitivity = Action(TEXT("InGameGyroscopeSensitivity"), TEXT("Giro həssaslığı"));
+    SettingsTouchSensitivity = Action(TEXT("InGameTouchSensitivity"), TEXT("Toxunma həssaslığı"));
+    SettingsGyroscopeText = Cast<UTextBlock>(SettingsGyroscope->GetContent());
+    SettingsGyroscopeSensitivityText = Cast<UTextBlock>(SettingsGyroscopeSensitivity->GetContent());
+    SettingsTouchSensitivityText = Cast<UTextBlock>(SettingsTouchSensitivity->GetContent());
+    SettingsGyroscope->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsGyroscopeClicked);
+    SettingsGyroscopeSensitivity->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsGyroscopeSensitivityClicked);
+    SettingsTouchSensitivity->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsTouchSensitivityClicked);
+    Action(TEXT("InGameFitTable"), TEXT("FIT TABLE / SHOW ENTIRE CHAIN"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsFitTableClicked);
+    Action(TEXT("InGameResetCamera"), TEXT("RESET CAMERA"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsResetCameraClicked);
+    Category(TEXT("SƏS"));
+    UButton* SettingsSound = Action(TEXT("InGameSound"), TEXT("Sound"));
+    SettingsSoundText = Cast<UTextBlock>(SettingsSound->GetContent());
+    SettingsSound->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSoundToggleClicked);
+    Category(TEXT("DİL"));
+    Action(TEXT("LanguageAz"), TEXT("Azərbaycanca"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageAz);
+    Action(TEXT("LanguageEn"), TEXT("English"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageEn);
+    UVerticalBox* Footer = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("InGameSettingsFooter"));
+    Root->AddChildToVerticalBox(Footer)->SetPadding(FMargin(0,10,0,0));
+    auto* Resume = Action(TEXT("ResumeGame"), TEXT("OYUNA QAYIT"), Footer); Button(Resume, true);
+    Resume->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsResumeClicked);
+    Action(TEXT("SettingsReturnToMainMenu"), TEXT("ANA MENYUYA QAYIT"), Footer)->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsMainMenuClicked);
+#if !PLATFORM_ANDROID
+    for (UButton* Mobile : {SettingsPortrait.Get(), SettingsLandscape.Get(), SettingsGyroscope.Get(), SettingsGyroscopeSensitivity.Get(), SettingsTouchSensitivity.Get()})
+        Mobile->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
+#endif
+    SettingsShade->SetVisibility(ESlateVisibility::Collapsed); SettingsBorder->SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void UDominoPrototypeHUDWidget::SetSettingsVisible(bool bVisible)
+{
+    if (bVisible && !bSettingsVisible)
+        if (auto* Scroll=Cast<UScrollBox>(GetWidgetFromName(TEXT("SettingsScroll")))) Scroll->SetScrollOffset(0.f);
+    bSettingsVisible = bVisible;
+    if (SettingsShade) SettingsShade->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    if (SettingsBorder) SettingsBorder->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    RefreshOrientationSettings();
+    if (bVisible) { if (auto* Resume = GetWidgetFromName(TEXT("ResumeGame"))) Resume->SetKeyboardFocus(); }
+    else if (ViewModeButton) ViewModeButton->SetKeyboardFocus();
+}
+
+void UDominoPrototypeHUDWidget::RefreshOrientationSettings()
+{
+    SettingsLanguage=DominoText::GetLanguage();
+    const bool bPortrait = OwningDominoController && OwningDominoController->GetGameplayOrientation() == EDominoGameplayOrientation::Portrait;
+    if (SettingsPortrait) DominoPresentationStyle::Button(SettingsPortrait, bPortrait);
+    if (SettingsLandscape) DominoPresentationStyle::Button(SettingsLandscape, !bPortrait);
+    if (SettingsOrientationLabel) SettingsOrientationLabel->SetText(DominoText::Text(DominoText::Format(TEXT("Screen: %s · the timer keeps running here"), bPortrait ? *DominoText::String(TEXT("Şaquli")) : *DominoText::String(TEXT("Üfüqi")))));
+#if !PLATFORM_ANDROID
+    if (SettingsOrientationLabel) SettingsOrientationLabel->SetText(DominoText::Text(TEXT("The timer keeps running while this menu is open.")));
+#endif
+    if (SettingsSoundText) SettingsSoundText->SetText(DominoText::Text(UDominoPresentationAudio::IsSoundEnabled(this) ? TEXT("Sound on") : TEXT("Sound off")));
+    if (auto* AzBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageAz")))) DominoPresentationStyle::Button(AzBtn, SettingsLanguage == TEXT("az"));
+    if (auto* EnBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageEn")))) DominoPresentationStyle::Button(EnBtn, SettingsLanguage != TEXT("az"));
+    if (!OwningDominoController) return;
+    if (SettingsGyroscope) DominoPresentationStyle::Button(SettingsGyroscope, OwningDominoController->IsGyroscopeCameraEnabled());
+    if (SettingsGyroscopeText) SettingsGyroscopeText->SetText(DominoText::Text(DominoText::Format(TEXT("GİROSKOP: %s"), OwningDominoController->IsGyroscopeCameraEnabled() ? *DominoText::String(TEXT("AÇIQ")) : *DominoText::String(TEXT("BAĞLI")))));
+#if PLATFORM_ANDROID
+    // Gyro sensitivity only matters once the player has switched the gyro on.
+    if (SettingsGyroscopeSensitivity && SettingsGyroscopeSensitivity->GetParent())
+        SettingsGyroscopeSensitivity->GetParent()->SetVisibility(OwningDominoController->IsGyroscopeCameraEnabled() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+#endif
+    auto SensitivityName = [](float Value, float MediumCut, float HighCut)
+    {
+        return Value < MediumCut ? TEXT("zəif") : Value < HighCut ? TEXT("normal") : TEXT("yüksək");
+    };
+    if (SettingsGyroscopeSensitivityText) SettingsGyroscopeSensitivityText->SetText(DominoText::Text(DominoText::Format(TEXT("Giro həssaslığı: %s"), *DominoText::String(SensitivityName(OwningDominoController->GetGyroscopeCameraSensitivity(), .45f, .70f)))));
+    if (SettingsTouchSensitivityText) SettingsTouchSensitivityText->SetText(DominoText::Text(DominoText::Format(TEXT("Toxunma həssaslığı: %s"), *DominoText::String(SensitivityName(OwningDominoController->GetTouchCameraSensitivity(), .72f, 1.f)))));
+}
+
+void UDominoPrototypeHUDWidget::HandleSettingsPortraitClicked()
+{
+    if (OwningDominoController) OwningDominoController->SetGameplayOrientation(EDominoGameplayOrientation::Portrait);
+    RefreshOrientationSettings();
+}
+void UDominoPrototypeHUDWidget::HandleSettingsLandscapeClicked()
+{
+    if (OwningDominoController) OwningDominoController->SetGameplayOrientation(EDominoGameplayOrientation::Landscape);
+    RefreshOrientationSettings();
+}
+void UDominoPrototypeHUDWidget::HandleSettingsGyroscopeClicked()
+{
+    if (OwningDominoController) OwningDominoController->SetGyroscopeCameraEnabled(!OwningDominoController->IsGyroscopeCameraEnabled());
+    RefreshOrientationSettings();
+}
+void UDominoPrototypeHUDWidget::HandleSettingsGyroscopeSensitivityClicked()
+{
+    if (OwningDominoController) OwningDominoController->CycleGyroscopeCameraSensitivity();
+    RefreshOrientationSettings();
+}
+void UDominoPrototypeHUDWidget::HandleSettingsTouchSensitivityClicked()
+{
+    if (OwningDominoController) OwningDominoController->CycleTouchCameraSensitivity();
+    RefreshOrientationSettings();
+}
+void UDominoPrototypeHUDWidget::HandleSettingsResetCameraClicked()
+{
+    if (OwningDominoController) OwningDominoController->ResetCameraOrbit();
+    SetSettingsVisible(false);
+}
+void UDominoPrototypeHUDWidget::HandleSettingsFitTableClicked()
+{
+    if(OwningDominoController) OwningDominoController->FitTableCamera();
+    SetSettingsVisible(false);
+}
+void UDominoPrototypeHUDWidget::HandleSettingsResumeClicked() { SetSettingsVisible(false); }
+void UDominoPrototypeHUDWidget::HandleLanguageAz(){DominoText::SetLanguage(TEXT("az"),GGameUserSettingsIni); RefreshFromReplicatedState(); RefreshOrientationSettings();}
+void UDominoPrototypeHUDWidget::HandleLanguageEn(){DominoText::SetLanguage(TEXT("en"),GGameUserSettingsIni); RefreshFromReplicatedState(); RefreshOrientationSettings();}
+void UDominoPrototypeHUDWidget::HandleSettingsMainMenuClicked() { if (OwningDominoController) OwningDominoController->ReturnToMainMenu(); }
+
+bool UDominoPrototypeHUDWidget::IsCameraOrbitStartAllowed(const FVector2D& ScreenPosition, FIntPoint Viewport) const
+{
+    if (!bCafeLayout || bSettingsVisible || Viewport.X <= 0 || Viewport.Y <= 0) return false;
+    const FVector2D Design = DominoMobilePresentation::HudDesignSize(Viewport);
+    FVector2D Point(ScreenPosition.X * Design.X / Viewport.X, ScreenPosition.Y * Design.Y / Viewport.Y);
+    if(const auto* Brand=GetWidgetFromName(TEXT("CafeBrand")))
+        if(const auto* Canvas=Brand->GetParent())
+            if(Canvas->GetCachedGeometry().GetLocalSize().X>0)
+                Point=Canvas->GetCachedGeometry().AbsoluteToLocal(UWidgetLayoutLibrary::GetViewportWidgetGeometry(this).LocalToAbsolute(
+                    ScreenPosition / FMath::Max(.01f,UWidgetLayoutLibrary::GetViewportScale(this))));
+    if (Point.X < 0.f || Point.Y < 0.f || Point.X > Design.X || Point.Y > Design.Y) return false;
+    const TCHAR* ProtectedWidgets[] = {
+        TEXT("CafeBrand"), TEXT("CafeView"), TEXT("CafeScore"), TEXT("CafeTurn"), TEXT("CafeHand"),
+        TEXT("CafeLook"), TEXT("CafeActions"), TEXT("CafeResult"), TEXT("CafeRoomInvite"), TEXT("VoteContainer"),
+        TEXT("SeatPanel0"), TEXT("SeatPanel1"), TEXT("SeatPanel2"), TEXT("SeatPanel3"), TEXT("SeatSelectionLobby")
+    };
+    for (const TCHAR* Name : ProtectedWidgets)
+    {
+        const UWidget* Widget = GetWidgetFromName(Name);
+        if (!Widget || Widget->GetVisibility() == ESlateVisibility::Collapsed || Widget->GetVisibility() == ESlateVisibility::Hidden) continue;
+        const UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Widget->Slot);
+        if (!CanvasSlot) continue;
+        const FVector2D Position = CanvasSlot->GetPosition();
+        const FVector2D Size = CanvasSlot->GetSize();
+        if (Point.X >= Position.X && Point.Y >= Position.Y && Point.X <= Position.X + Size.X && Point.Y <= Position.Y + Size.Y)
+        {
+            return false;
+        }
+    }
+    if(PlacementTargets) for(const auto& Target:PlacementTargets->GetTargets())
+        if(FVector2D::Distance(Point,Target.Center)<44.f) return false;
+    return true;
 }

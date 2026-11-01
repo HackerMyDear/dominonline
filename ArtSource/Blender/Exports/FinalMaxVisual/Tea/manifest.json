@@ -1,0 +1,119 @@
+{
+  "convention": "1 m, Z up, -Y forward, import scale 1",
+  "lods": [
+    {
+      "lod": 0,
+      "segments": 40,
+      "parts": [
+        {
+          "part": "Saucer",
+          "vertices": 322,
+          "faces": 360,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 1.5396009312216044e-05,
+          "triangles": 640
+        },
+        {
+          "part": "GlassShell",
+          "vertices": 1122,
+          "faces": 1160,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 1.051730062396364e-05,
+          "triangles": 2240
+        },
+        {
+          "part": "AmberTea",
+          "vertices": 522,
+          "faces": 560,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 4.987975677875287e-05,
+          "triangles": 1040
+        }
+      ],
+      "vertices": 1966,
+      "faces": 2080,
+      "boundary_edges": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "volume_m3": 7.579306671493261e-05,
+      "triangles": 3920,
+      "dimensions_m": [
+        0.07999999821186066,
+        0.07999999821186066,
+        0.0714000016450882
+      ],
+      "material_slots": [
+        "M_Ref_Brass",
+        "M_Ref_Glass",
+        "M_Ref_Tea"
+      ]
+    },
+    {
+      "lod": 1,
+      "segments": 24,
+      "parts": [
+        {
+          "part": "Saucer",
+          "vertices": 194,
+          "faces": 216,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 1.528351326652933e-05,
+          "triangles": 384
+        },
+        {
+          "part": "GlassShell",
+          "vertices": 674,
+          "faces": 696,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 1.0440452878242525e-05,
+          "triangles": 1344
+        },
+        {
+          "part": "AmberTea",
+          "vertices": 314,
+          "faces": 336,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0,
+          "volume_m3": 4.95152942810269e-05,
+          "triangles": 624
+        }
+      ],
+      "vertices": 1182,
+      "faces": 1248,
+      "boundary_edges": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "volume_m3": 7.523926042579877e-05,
+      "triangles": 2352,
+      "dimensions_m": [
+        0.07999999821186066,
+        0.07999999821186066,
+        0.0714000016450882
+      ],
+      "material_slots": [
+        "M_Ref_Brass",
+        "M_Ref_Glass",
+        "M_Ref_Tea"
+      ]
+    }
+  ],
+  "wall_thickness_m": 0.001,
+  "base_thickness_m": 0.003,
+  "glass_aperture": "open mouth; closed inner/outer wall joined at rolled rim",
+  "liquid_fill_m": 0.0537,
+  "minimum_liquid_glass_gap_m": 0.00040311302681992137,
+  "translucent_sections": 1,
+  "opaque_sections": 2,
+  "original_sources": "untouched"
+}

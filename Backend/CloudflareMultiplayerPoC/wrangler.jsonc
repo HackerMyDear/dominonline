@@ -1,0 +1,42 @@
+{
+  "name": "dominonline-multiplayer-poc",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-10-14",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MATCHES",
+        "class_name": "MatchDurableObject"
+      },
+      {
+        "name": "PILOT_GUARD",
+        "class_name": "PilotGuard"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "MatchDurableObject"
+      ]
+    },
+    {
+      "tag": "v2-pilot-guard",
+      "new_sqlite_classes": [
+        "PilotGuard"
+      ]
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://YOUR_PROJECT.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "REPLACE_WITH_PUBLIC_PUBLISHABLE_KEY",
+    "PILOT_MAX_ACTIVE_MATCHES": "1"
+  },
+  "observability": {
+    "enabled": false
+  },
+  "build": {
+    "command": "node scripts/pilot-build-check.mjs wrangler.jsonc"
+  }
+}

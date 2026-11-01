@@ -1,0 +1,338 @@
+[
+  {
+    "mesh": "SM_Domino_00",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 0,
+    "positive_x_pips": 0,
+    "triangles": 1020
+  },
+  {
+    "mesh": "SM_Domino_01",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 0,
+    "positive_x_pips": 1,
+    "triangles": 1570
+  },
+  {
+    "mesh": "SM_Domino_02",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 0,
+    "positive_x_pips": 2,
+    "triangles": 2302
+  },
+  {
+    "mesh": "SM_Domino_03",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 0,
+    "positive_x_pips": 3,
+    "triangles": 2588
+  },
+  {
+    "mesh": "SM_Domino_04",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 0,
+    "positive_x_pips": 4,
+    "triangles": 3086
+  },
+  {
+    "mesh": "SM_Domino_05",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 0,
+    "positive_x_pips": 5,
+    "triangles": 3612
+  },
+  {
+    "mesh": "SM_Domino_06",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 0,
+    "positive_x_pips": 6,
+    "triangles": 4128
+  },
+  {
+    "mesh": "SM_Domino_11",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 1,
+    "positive_x_pips": 1,
+    "triangles": 2064
+  },
+  {
+    "mesh": "SM_Domino_12",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 1,
+    "positive_x_pips": 2,
+    "triangles": 2962
+  },
+  {
+    "mesh": "SM_Domino_13",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 1,
+    "positive_x_pips": 3,
+    "triangles": 3112
+  },
+  {
+    "mesh": "SM_Domino_14",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 1,
+    "positive_x_pips": 4,
+    "triangles": 3614
+  },
+  {
+    "mesh": "SM_Domino_15",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 1,
+    "positive_x_pips": 5,
+    "triangles": 4132
+  },
+  {
+    "mesh": "SM_Domino_16",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 1,
+    "positive_x_pips": 6,
+    "triangles": 4648
+  },
+  {
+    "mesh": "SM_Domino_22",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 2,
+    "positive_x_pips": 2,
+    "triangles": 3092
+  },
+  {
+    "mesh": "SM_Domino_23",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 2,
+    "positive_x_pips": 3,
+    "triangles": 3614
+  },
+  {
+    "mesh": "SM_Domino_24",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 2,
+    "positive_x_pips": 4,
+    "triangles": 4124
+  },
+  {
+    "mesh": "SM_Domino_25",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 2,
+    "positive_x_pips": 5,
+    "triangles": 4646
+  },
+  {
+    "mesh": "SM_Domino_26",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 2,
+    "positive_x_pips": 6,
+    "triangles": 5162
+  },
+  {
+    "mesh": "SM_Domino_33",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 3,
+    "positive_x_pips": 3,
+    "triangles": 4134
+  },
+  {
+    "mesh": "SM_Domino_34",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 3,
+    "positive_x_pips": 4,
+    "triangles": 4646
+  },
+  {
+    "mesh": "SM_Domino_35",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 3,
+    "positive_x_pips": 5,
+    "triangles": 5176
+  },
+  {
+    "mesh": "SM_Domino_36",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 3,
+    "positive_x_pips": 6,
+    "triangles": 5684
+  },
+  {
+    "mesh": "SM_Domino_44",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 4,
+    "positive_x_pips": 4,
+    "triangles": 5162
+  },
+  {
+    "mesh": "SM_Domino_45",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 4,
+    "positive_x_pips": 5,
+    "triangles": 5684
+  },
+  {
+    "mesh": "SM_Domino_46",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 4,
+    "positive_x_pips": 6,
+    "triangles": 6194
+  },
+  {
+    "mesh": "SM_Domino_55",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 5,
+    "positive_x_pips": 5,
+    "triangles": 6206
+  },
+  {
+    "mesh": "SM_Domino_56",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 5,
+    "positive_x_pips": 6,
+    "triangles": 6720
+  },
+  {
+    "mesh": "SM_Domino_66",
+    "dimensions_cm": [
+      5,
+      2.5,
+      0.9
+    ],
+    "pivot": "center",
+    "negative_x_pips": 6,
+    "positive_x_pips": 6,
+    "triangles": 7234
+  }
+]

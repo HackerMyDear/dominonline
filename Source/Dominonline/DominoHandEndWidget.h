@@ -7,6 +7,10 @@
 class UTextBlock;
 class UHorizontalBox;
 class UButton;
+class USizeBox;
+class UBorder;
+class UScrollBox;
+class UProgressBar;
 class ADominoPlayerController;
 
 /** Displays only the server's resolved hand snapshot; never scores a tile. */
@@ -23,6 +27,7 @@ public:
     int32 GetRenderedPlayerCount() const { return RenderedPlayerCount; }
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
+    virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 private:
     UPROPERTY(Transient) TObjectPtr<ADominoPlayerController> OwnerController;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> Heading;
@@ -38,14 +43,36 @@ private:
     UPROPERTY(Transient) TObjectPtr<UTextBlock> Deadline;
     UPROPERTY(Transient) TObjectPtr<UButton> ContinueButton;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> ContinueCaption;
+    UPROPERTY(Transient) TObjectPtr<USizeBox> DesignSize;
+    UPROPERTY(Transient) TObjectPtr<UBorder> Frame;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> Kicker;
+    UPROPERTY(Transient) TObjectPtr<UScrollBox> DetailScroll;
+    UPROPERTY(Transient) TObjectPtr<UButton> DetailsButton;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> DetailsCaption;
+    UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> TeamNames;
+    UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> TeamScores;
+    UPROPERTY(Transient) TArray<TObjectPtr<UProgressBar>> TeamBars;
+    FIntPoint LastLayoutViewport = FIntPoint::ZeroValue;
+    bool bPortraitLayout = false;
     FDominoPublicHandResult Displayed;
     int32 Seat = INDEX_NONE, BuiltSerial = INDEX_NONE, BuiltSeat = INDEX_NONE;
     int32 RenderedTileCount = 0, RenderedPlayerCount = 0;
     bool bReviewVisible = false;
     FString HeaderText, ExplanationText;
+    FString BuiltLanguage;
     void BuildTree();
     void Refresh();
     void BuildPlayers();
+    void UpdateResponsiveLayout(FIntPoint Viewport);
     float Now = 0.f;
+    // Reveal animation: the panel rises in, the award counts up and the 101 bars fill.
+    double RevealStart = -1.0;
+    int32 RevealSerial = INDEX_NONE;
+    bool bDetailsOpen = false;
+    void TickReveal();
+    UFUNCTION() void HandleDetails();
     UFUNCTION() void HandleContinue();
+#if WITH_DEV_AUTOMATION_TESTS
+    friend struct FDominoAutonomousPerfectionAccessor;
+#endif
 };

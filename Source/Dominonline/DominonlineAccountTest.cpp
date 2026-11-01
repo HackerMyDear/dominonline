@@ -4,6 +4,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "GenericPlatform/GenericPlatformHttp.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 namespace
@@ -35,8 +36,25 @@ namespace
         TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Send(EDominonlineAccountRequest Kind, const FString& Body,
             const FString&, const FString& Id, FDominonlineHttpCompletion Completion) override
         { ++Sent; Pending.Add({Kind, Body, Id, MoveTemp(Completion)}); return nullptr; }
-        void Reply(int32 Status, const FString& Json, bool bConnected = true)
-        { if (Pending.IsEmpty()) return; auto Request = MoveTemp(Pending[0]); Pending.RemoveAt(0); Request.Callback({bConnected, Status, Json}); }
+        void Reply(int32 Status, const FString& Json, bool bConnected = true, int32 RetryAfterSeconds = 0)
+        { if (Pending.IsEmpty()) return; auto Request = MoveTemp(Pending[0]); Pending.RemoveAt(0); Request.Callback({bConnected, Status, Json, RetryAfterSeconds}); }
+    };
+    class FMemoryOAuthStore : public IDominonlineOAuthFlowStore
+    {
+    public:
+        FString Record;
+        int32 Saves = 0, Clears = 0;
+        bool Load(FString& Out) override { Out = Record; return !Record.IsEmpty(); }
+        bool Save(const FString& Value) override { ++Saves; Record = Value; return true; }
+        bool Clear() override { ++Clears; Record.Empty(); return true; }
+    };
+    class FMockOAuthBrowser : public IDominonlineOAuthBrowser
+    {
+    public:
+        FString LastUrl;
+        int32 Opens = 0;
+        bool bCanOpen = true;
+        bool Open(const FString& Url) override { ++Opens; LastUrl = Url; return bCanOpen; }
     };
     struct FFixture
     {
@@ -44,10 +62,152 @@ namespace
         TStrongObjectPtr<UDominonlineAccountSubsystem> Account{NewObject<UDominonlineAccountSubsystem>(Owner.Get())};
         TSharedRef<FMockTransport> Http = MakeShared<FMockTransport>();
         TSharedRef<FMemoryStore> Store = MakeShared<FMemoryStore>();
-        FFixture() { Account->InstallTestServices(Http, Store); }
+        TSharedRef<FMemoryOAuthStore> OAuthStore = MakeShared<FMemoryOAuthStore>();
+        TSharedRef<FMockOAuthBrowser> Browser = MakeShared<FMockOAuthBrowser>();
+        FFixture() { Account->InstallTestServices(Http, Store); Account->InstallGoogleTestServices(OAuthStore,Browser); }
         void Verify(const TCHAR* Role = TEXT("\"player\"")) { Http->Reply(200,Role); Http->Reply(200,ProgressionJson()); }
         void Ready(const TCHAR* Role = TEXT("\"player\"")) { Account->Login(TEXT("player@example.invalid"), TEXT("fixture-password")); Http->Reply(200, SessionJson()); Http->Reply(200, ProfileJson()); Verify(Role); }
     };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountGoogleProtocolTest,"Dominonline.Account.Unit.GoogleOAuthProtocol",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountGoogleProtocolTest::RunTest(const FString&)
+{
+    using namespace DominonlineAccountProtocol;
+    const FString RedirectBase = TEXT("com.yourcompany.dominonline.auth://oauth/callback");
+    FString State, Verifier, Challenge;
+    TestTrue(TEXT("PKCE material generated"),CreateGooglePkce(State,Verifier,Challenge));
+    TestTrue(TEXT("Verifier and state carry strong bounded entropy"),State.Len()==64 && Verifier.Len()==64 && Challenge.Len()==43);
+    const FString Redirect = GoogleRedirectForState(RedirectBase,State);
+    const FString Url = GoogleAuthorizeUrl(TEXT("https://cgrwidizrbruqaturueb.supabase.co"),RedirectBase,State,Challenge);
+    TestTrue(TEXT("Authorize request uses Google and S256 PKCE"),Url.Contains(TEXT("provider=google"))
+        && Url.Contains(TEXT("code_challenge_method=s256")) && Url.Contains(FGenericPlatformHttp::UrlEncode(Redirect)));
+    TestFalse(TEXT("Authorization URL never exposes verifier"),Url.Contains(Verifier));
+    FString Code; bool bCancelled=false,bProviderError=false;
+    TestTrue(TEXT("Exact callback state accepts code"),ParseGoogleCallback(Redirect+TEXT("?code=fixture-code"),RedirectBase,State,Code,bCancelled,bProviderError)
+        && Code==TEXT("fixture-code") && !bCancelled && !bProviderError);
+    TestFalse(TEXT("Mismatched state path rejected"),ParseGoogleCallback(RedirectBase+TEXT("/wrong-state?code=fixture-code"),RedirectBase,State,Code,bCancelled,bProviderError));
+    TestFalse(TEXT("Duplicate code rejected"),ParseGoogleCallback(Redirect+TEXT("?code=one&code=two"),RedirectBase,State,Code,bCancelled,bProviderError));
+    TestTrue(TEXT("Provider cancellation is sanitized"),ParseGoogleCallback(Redirect+TEXT("?error=access_denied"),RedirectBase,State,Code,bCancelled,bProviderError)
+        && bCancelled && !bProviderError);
+    TestTrue(TEXT("Fragment-form provider cancellation is sanitized"),ParseGoogleCallback(Redirect+TEXT("#error=access_denied"),RedirectBase,State,Code,bCancelled,bProviderError)
+        && bCancelled && !bProviderError);
+    TestFalse(TEXT("Authorization code is never accepted from a fragment"),ParseGoogleCallback(Redirect+TEXT("#code=fixture-code"),RedirectBase,State,Code,bCancelled,bProviderError));
+    const FString Body = GoogleCodeExchangeBody(TEXT("fixture-code"),Verifier);
+    TestTrue(TEXT("PKCE exchange carries code and verifier"),Body.Contains(TEXT("auth_code")) && Body.Contains(TEXT("code_verifier")));
+    TestEqual(TEXT("PKCE token endpoint"),DominonlineAccountServices::Endpoint(EDominonlineAccountRequest::GoogleCodeExchange,FString()),
+        FString(TEXT("/auth/v1/token?grant_type=pkce")));
+    TestFalse(TEXT("Raw provider payload never displayed"),SafeGoogleExchangeError(500,TEXT("{\"message\":\"secret-provider-text\"}")).Contains(TEXT("secret-provider-text")));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountGoogleFlowTest,"Dominonline.Account.Unit.GoogleOAuthFlow",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountGoogleFlowTest::RunTest(const FString&)
+{
+    FFixture F;
+    auto CallbackBase = [this](const FString& Url)
+    {
+        const int32 Start = Url.Find(TEXT("redirect_to="),ESearchCase::CaseSensitive,ESearchDir::FromStart);
+        if (!TestTrue(TEXT("Authorize URL contains redirect"),Start != INDEX_NONE)) return FString();
+        const int32 ValueStart = Start+12;
+        const int32 End = Url.Find(TEXT("&"),ESearchCase::CaseSensitive,ESearchDir::FromStart,ValueStart);
+        return FGenericPlatformHttp::UrlDecode(Url.Mid(ValueStart,End==INDEX_NONE ? MAX_int32 : End-ValueStart));
+    };
+    F.Account->StartGoogleSignIn();
+    TestEqual(TEXT("Google browser opens once"),F.Browser->Opens,1);
+    TestEqual(TEXT("Google start is single-flight"),F.Account->GetAuthState(),EDominonlineAuthState::StartingGoogleSignIn);
+    TestTrue(TEXT("Pending flow is protected-store payload"),F.OAuthStore->Saves==1 && !F.OAuthStore->Record.IsEmpty());
+    const int32 BeforeDuplicateTap=F.Browser->Opens; F.Account->StartGoogleSignIn();
+    TestEqual(TEXT("Repeated tap cannot open another request"),F.Browser->Opens,BeforeDuplicateTap);
+
+    FString Callback = CallbackBase(F.Browser->LastUrl)+TEXT("?code=fixture-google-code");
+    F.Account->HandleGoogleCallbackForTest(Callback);
+    if (!TestEqual(TEXT("Callback starts one PKCE exchange"),F.Http->Pending.Num(),1)) return false;
+    TestEqual(TEXT("Callback uses PKCE endpoint"),F.Http->Pending[0].Kind,EDominonlineAccountRequest::GoogleCodeExchange);
+    TestTrue(TEXT("Verifier consumed before network response"),F.OAuthStore->Record.IsEmpty());
+    const int32 SentAfterCallback=F.Http->Sent; F.Account->HandleGoogleCallbackForTest(Callback);
+    TestEqual(TEXT("Duplicate callback cannot exchange twice"),F.Http->Sent,SentAfterCallback);
+    F.Http->Reply(0,FString(),false);
+    TestEqual(TEXT("Network failure is recoverable sanitized error"),F.Account->GetAuthState(),EDominonlineAuthState::AuthError);
+    TestFalse(TEXT("Failed exchange creates no session"),F.Account->HasSession());
+
+    F.Account->StartGoogleSignIn();
+    F.Account->HandleGoogleCallbackForTest(CallbackBase(F.Browser->LastUrl)+TEXT("?code=second-google-code"));
+    if (!TestEqual(TEXT("Second callback starts one exchange"),F.Http->Pending.Num(),1)) return false;
+    F.Http->Reply(200,SessionJson()); F.Http->Reply(200,ProfileJson()); F.Verify();
+    TestTrue(TEXT("Google session reuses profile role progression gates"),F.Account->IsReady());
+    TestEqual(TEXT("Google success message is explicit"),F.Account->GetUserMessage(),FString(TEXT("Giriş uğurla tamamlandı.")));
+
+    F.Account->Logout(); F.Http->Reply(204,FString());
+    F.Account->StartGoogleSignIn(); F.Account->CancelGoogleSignIn();
+    TestEqual(TEXT("Cancellation restores login state"),F.Account->GetAuthState(),EDominonlineAuthState::Unauthenticated);
+    TestTrue(TEXT("Cancellation clears pending verifier"),F.OAuthStore->Record.IsEmpty());
+
+    F.Account->StartGoogleSignIn();
+    F.Account->HandleGoogleCallbackForTest(CallbackBase(F.Browser->LastUrl)+TEXT("?error=access_denied"));
+    TestEqual(TEXT("Provider denial is treated as cancellation"),F.Account->GetAuthState(),EDominonlineAuthState::Unauthenticated);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountOfflineGuestTest, "Dominonline.Account.Unit.OfflineGuest",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountOfflineGuestTest::RunTest(const FString&)
+{
+    TStrongObjectPtr<UGameInstance> UnconfiguredOwner{NewObject<UGameInstance>()};
+    TStrongObjectPtr<UDominonlineAccountSubsystem> UnconfiguredGuest{
+        NewObject<UDominonlineAccountSubsystem>(UnconfiguredOwner.Get())};
+    UnconfiguredGuest->SignInAsGuest();
+    TestTrue(TEXT("Offline guest entry is independent of account-provider readiness"),
+        UnconfiguredGuest->IsOfflineGuest());
+    TestFalse(TEXT("Unconfigured guest never has a remote session"),
+        UnconfiguredGuest->HasSession());
+
+    FFixture F;
+    F.Store->Refresh = TEXT("fixture-persisted-refresh");
+    F.Account->SignInAsGuest();
+    TestTrue(TEXT("Guest has an explicit offline state"), F.Account->IsOfflineGuest());
+    TestFalse(TEXT("Offline guest has no authenticated session"), F.Account->HasSession());
+    TestFalse(TEXT("Offline guest never passes authenticated Ready gate"), F.Account->IsReady());
+    TestFalse(TEXT("Offline guest has no verified server role"), F.Account->IsRoleVerified());
+    TestTrue(TEXT("Guest entry clears a prior protected refresh record"), F.Store->Refresh.IsEmpty());
+    TestEqual(TEXT("Guest entry sends no Auth or multiplayer request"), F.Http->Sent, 0);
+    F.Account->HandleGoogleCallbackForTest(
+        TEXT("com.yourcompany.dominonline.auth://oauth/callback/stale-flow?code=fixture-code"));
+    TestTrue(TEXT("Late OAuth callback cannot replace the offline guest"), F.Account->IsOfflineGuest());
+    TestEqual(TEXT("Late OAuth callback sends no exchange"), F.Http->Sent, 0);
+    F.Account->RestoreSavedSession();
+    TestTrue(TEXT("Pending restore cannot replace offline guest"), F.Account->IsOfflineGuest());
+    TestEqual(TEXT("Restore sends no request while offline guest is active"), F.Http->Sent, 0);
+    F.Account->ExitOfflineGuest();
+    TestEqual(TEXT("Guest can return to sign-in"), F.Account->GetAuthState(), EDominonlineAuthState::Unauthenticated);
+    F.Account->Login(TEXT("fixture@example.invalid"), TEXT("fixture-password"));
+    TestEqual(TEXT("Account sign-in remains available after guest exit"), F.Account->GetAuthState(), EDominonlineAuthState::LoggingIn);
+    TestEqual(TEXT("Only explicit account sign-in creates an Auth request"), F.Http->Sent, 1);
+
+    FFixture InterruptedLogin;
+    InterruptedLogin.Account->Login(TEXT("fixture@example.invalid"), TEXT("fixture-password"));
+    TestEqual(TEXT("Fixture login is pending before guest entry"),
+        InterruptedLogin.Account->GetAuthState(), EDominonlineAuthState::LoggingIn);
+    InterruptedLogin.Account->SignInAsGuest();
+    TestTrue(TEXT("Guest entry cancels an in-flight account login"),
+        InterruptedLogin.Account->IsOfflineGuest());
+    InterruptedLogin.Http->Reply(200, SessionJson());
+    TestTrue(TEXT("Late login response cannot replace the offline guest"),
+        InterruptedLogin.Account->IsOfflineGuest());
+    TestFalse(TEXT("Cancelled login creates no guest session"),
+        InterruptedLogin.Account->HasSession());
+
+    FFixture FailedCleanup;
+    FailedCleanup.Store->Refresh = TEXT("fixture-persisted-refresh");
+    FailedCleanup.Store->bCanClear = false;
+    FailedCleanup.Account->SignInAsGuest();
+    TestEqual(TEXT("Protected-store cleanup failure blocks guest entry"), FailedCleanup.Account->GetAuthState(), EDominonlineAuthState::AuthError);
+    TestFalse(TEXT("Failed cleanup grants no session or authenticated readiness"), FailedCleanup.Account->HasSession() || FailedCleanup.Account->IsReady());
+    TestTrue(TEXT("Failed cleanup reports a visible guest-specific error"), FailedCleanup.Account->GetUserMessage().Contains(TEXT("Qonaq rejimi")));
+    TestEqual(TEXT("Failed cleanup sends no Auth request"), FailedCleanup.Http->Sent, 0);
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountProtocolTest, "Dominonline.Account.Unit.Protocol",
@@ -166,6 +326,57 @@ bool FAccountRestoreTest::RunTest(const FString&)
     CleanupFailure.Store->bCanClear = true; CleanupFailure.Account->Logout();
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountTransientRefreshRecoveryTest, "Dominonline.Account.Unit.TransientRefreshRecovery",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountTransientRefreshRecoveryTest::RunTest(const FString&)
+{
+    for (const int32 Status : { 0, 500 })
+    {
+        FFixture F;
+        F.Ready();
+        const FString SavedRefresh = F.Store->Refresh;
+        F.Account->RefreshSession();
+        F.Http->Reply(Status, TEXT("{}"), Status != 0);
+
+        const FString Prefix = FString::Printf(TEXT("Transient refresh %d"), Status);
+        TestTrue(Prefix + TEXT(" preserves the in-memory refresh token"), F.Account->HasSession());
+        TestEqual(Prefix + TEXT(" preserves protected token storage"), F.Store->Refresh, SavedRefresh);
+        TestEqual(Prefix + TEXT(" remains a recoverable account error"), F.Account->GetAuthState(), EDominonlineAuthState::AuthError);
+        TestTrue(Prefix + TEXT(" explains automatic recovery"), F.Account->GetUserMessage().Contains(TEXT("avtomatik")));
+
+        const int32 SentBeforeRetry = F.Http->Sent;
+        F.Account->RunTransientRefreshRetryForTest();
+        TestEqual(Prefix + TEXT(" schedules exactly one retry"), F.Http->Sent, SentBeforeRetry + 1);
+        if (!TestEqual(Prefix + TEXT(" retries the Auth refresh endpoint"), F.Http->Pending[0].Kind, EDominonlineAccountRequest::Refresh)) return false;
+        F.Http->Reply(200, SessionJson()); F.Http->Reply(200, ProfileJson()); F.Verify();
+        TestTrue(Prefix + TEXT(" returns to a verified ready session"), F.Account->IsReady());
+    }
+
+    for (const int32 Status : { 400, 401, 403 })
+    {
+        FFixture F;
+        F.Ready();
+        F.Account->RefreshSession();
+        F.Http->Reply(Status, TEXT("{}"));
+        const FString Prefix = FString::Printf(TEXT("Hard refresh failure %d"), Status);
+        TestFalse(Prefix + TEXT(" clears the invalid session"), F.Account->HasSession());
+        TestTrue(Prefix + TEXT(" clears protected token storage"), F.Store->Refresh.IsEmpty());
+        const int32 SentAfterFailure = F.Http->Sent;
+        F.Account->RunTransientRefreshRetryForTest();
+        TestEqual(Prefix + TEXT(" never schedules an automatic retry"), F.Http->Sent, SentAfterFailure);
+    }
+
+    FFixture Logout;
+    Logout.Ready();
+    Logout.Account->RefreshSession();
+    Logout.Http->Reply(500, TEXT("{}"));
+    Logout.Account->Logout();
+    const int32 SentAfterLogout = Logout.Http->Sent;
+    Logout.Account->RunTransientRefreshRetryForTest();
+    TestTrue(TEXT("Logout cancels a queued transient refresh retry"), !Logout.Account->HasSession() && Logout.Store->Refresh.IsEmpty());
+    TestEqual(TEXT("Logout leaves no automatic refresh retry behind"), Logout.Http->Sent, SentAfterLogout);
+    return true;
+}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountRoleProgressionTest, "Dominonline.Account.Unit.RoleAndProgression",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FAccountRoleProgressionTest::RunTest(const FString&)
@@ -251,6 +462,101 @@ bool FAccountPasswordTest::RunTest(const FString&)
     F.Account->ChangePassword(TEXT("new-fixture-password"),TEXT("new-fixture-password")); F.Account->Logout();
     F.Http->Reply(200,TEXT("{\"id\":\"11111111-1111-4111-8111-111111111111\"}"));
     TestFalse(TEXT("Late password response cannot resurrect logout"),F.Account->IsReady() || F.Account->HasSession());
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountSignupOtpProtocolTest,"Dominonline.Account.Unit.SignupOtpProtocol",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountSignupOtpProtocolTest::RunTest(const FString&)
+{
+    using namespace DominonlineAccountProtocol;
+    TestTrue(TEXT("Leading zero code remains six digits"),ValidSignupCode(TEXT("000123")));
+    for (const TCHAR* Invalid : {TEXT(""),TEXT("12345"),TEXT("1234567"),TEXT("123a56"),TEXT("１２３４５６"),TEXT("123 56")})
+        TestFalse(TEXT("Malformed or non-ASCII code cannot reach Auth"),ValidSignupCode(Invalid));
+    const FString Verify = VerifySignupBody(TEXT("player@example.invalid"),TEXT("000123"));
+    TestTrue(TEXT("Signup OTP names email/token and uses signup verification type"),
+        Verify.Contains(TEXT("\"email\"")) && Verify.Contains(TEXT("\"token\"")) && Verify.Contains(TEXT("\"signup\"")));
+    TestFalse(TEXT("Verification never sends password, chosen UUID or passwordless creation"),
+        Verify.Contains(TEXT("password")) || Verify.Contains(TEXT("create_user")) || Verify.Contains(TEXT("magiclink")) || Verify.Contains(FixtureId));
+    const FString Resend = ResendSignupBody(TEXT("player@example.invalid"));
+    TestTrue(TEXT("Resend confirms existing signup"),Resend.Contains(TEXT("signup")) && !Resend.Contains(TEXT("password")) && !Resend.Contains(TEXT("token")));
+    TestEqual(TEXT("Verify uses POST REST verification endpoint"),DominonlineAccountServices::Endpoint(EDominonlineAccountRequest::VerifySignup,FString()),FString(TEXT("/auth/v1/verify")));
+    TestEqual(TEXT("Resend never performs a second signup"),DominonlineAccountServices::Endpoint(EDominonlineAccountRequest::ResendSignup,FString()),FString(TEXT("/auth/v1/resend")));
+    TestTrue(TEXT("Unconfirmed password login recognized"),RequiresEmailConfirmation(TEXT("{\"code\":\"email_not_confirmed\"}")));
+    TestFalse(TEXT("Other login failures do not fabricate confirmation"),RequiresEmailConfirmation(TEXT("{\"code\":\"invalid_credentials\"}")));
+    TestTrue(TEXT("Expiry contract explicitly describes invalid-or-expired ambiguity"),SafeSignupCodeError(403,TEXT("{\"error_code\":\"otp_expired\"}")).Contains(TEXT("vaxtı bitib")));
+    TestFalse(TEXT("Raw backend values are never displayed"),SafeSignupCodeError(400,TEXT("{\"msg\":\"fixture-sensitive-detail\"}")).Contains(TEXT("fixture-sensitive-detail")));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountSignupOtpFlowTest,"Dominonline.Account.Unit.SignupOtpFlow",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountSignupOtpFlowTest::RunTest(const FString&)
+{
+    FFixture F;
+    F.Account->Register(TEXT("player_one"),TEXT("Player"),TEXT("player@example.invalid"),TEXT("fixture-password"),TEXT("fixture-password"));
+    TestEqual(TEXT("Registration sends existing signup request"),F.Http->Pending[0].Kind,EDominonlineAccountRequest::Signup);
+    F.Http->Reply(200,TEXT("{\"id\":\"11111111-1111-4111-8111-111111111111\"}"));
+    TestTrue(TEXT("Pending verification retains only email and cannot pass profile gate"),F.Account->HasPendingEmailConfirmation() && !F.Account->HasSession() && !F.Account->IsReady() && F.Store->Refresh.IsEmpty());
+    TestEqual(TEXT("Confirmation email matches signup"),F.Account->GetPendingConfirmationEmail(),FString(TEXT("player@example.invalid")));
+    const int32 BeforeInvalid = F.Http->Sent;
+    F.Account->VerifySignupCode(TEXT("12345"));
+    TestEqual(TEXT("Incomplete code never reaches network"),F.Http->Sent,BeforeInvalid);
+    F.Account->VerifySignupCode(TEXT("000123"));
+    TestEqual(TEXT("Verification serializes an explicit busy state"),F.Account->GetAuthState(),EDominonlineAuthState::VerifyingEmail);
+    TestEqual(TEXT("Verification request is signup verification"),F.Http->Pending[0].Kind,EDominonlineAccountRequest::VerifySignup);
+    F.Account->VerifySignupCode(TEXT("000123"));
+    TestEqual(TEXT("Duplicate verify tap suppressed"),F.Http->Sent,BeforeInvalid+1);
+    F.Http->Reply(422,TEXT("{\"error_code\":\"invalid_otp\"}"));
+    TestTrue(TEXT("Invalid code remains on verification without a session"),F.Account->GetAuthState()==EDominonlineAuthState::AwaitingEmailConfirmation && !F.Account->HasSession() && F.Account->GetUserMessage().Contains(TEXT("düzgün deyil")));
+    F.Account->VerifySignupCode(TEXT("000123")); F.Http->Reply(403,TEXT("{\"error_code\":\"otp_expired\"}"));
+    TestTrue(TEXT("Expired code can recover through resend"),F.Account->HasPendingEmailConfirmation() && F.Account->GetUserMessage().Contains(TEXT("vaxtı bitib")));
+    F.Account->VerifySignupCode(TEXT("000123")); F.Http->Reply(200,SessionJson());
+    TestTrue(TEXT("Successful OTP saves only refresh token and loads original own UUID"),F.Account->HasSession() && !F.Account->HasPendingEmailConfirmation() && F.Http->Pending[0].Kind==EDominonlineAccountRequest::Profile && F.Http->Pending[0].Id==FixtureId && F.Store->Refresh==TEXT("fixture-refresh"));
+    TestFalse(TEXT("Verification session alone cannot bypass backend readiness"),F.Account->IsReady());
+    F.Http->Reply(200,ProfileJson()); F.Verify();
+    TestTrue(TEXT("Verified original profile reaches ready with successful feedback"),F.Account->IsReady() && F.Account->GetProfile().UserId==FixtureId && F.Account->GetUserMessage().Contains(TEXT("təsdiqləndi")));
+    FFixture Restart;
+    Restart.Store->Refresh = F.Store->Refresh; Restart.Account->RestoreSavedSession();
+    Restart.Http->Reply(200,SessionJson()); Restart.Http->Reply(200,ProfileJson()); Restart.Verify();
+    TestTrue(TEXT("Restart restores verified identity via rotating refresh path"),Restart.Account->IsReady() && Restart.Account->GetProfile().UserId==FixtureId);
+    F.Account->Logout(); F.Http->Reply(204,FString()); F.Ready();
+    TestTrue(TEXT("Logout then existing confirmed login still reaches original profile"),F.Account->IsReady() && F.Account->GetProfile().UserId==FixtureId);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountSignupOtpRecoveryTest,"Dominonline.Account.Unit.SignupOtpRecovery",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountSignupOtpRecoveryTest::RunTest(const FString&)
+{
+    FFixture F;
+    F.Account->Register(TEXT("player_one"),TEXT("Player"),TEXT("player@example.invalid"),TEXT("fixture-password"),TEXT("fixture-password"));
+    F.Http->Reply(200,TEXT("{\"id\":\"11111111-1111-4111-8111-111111111111\"}"));
+    const int32 AfterSignup = F.Http->Sent;
+    F.Account->ResendSignupCode();
+    TestEqual(TEXT("Initial 60-second cooldown prevents immediate email resend"),F.Http->Sent,AfterSignup);
+    TestTrue(TEXT("Cooldown is elapsed time and bounded"),F.Account->GetSignupResendSecondsRemaining()>0 && F.Account->GetSignupResendSecondsRemaining()<=60);
+    F.Account->ExpireSignupCooldownForTest(); F.Account->ResendSignupCode();
+    TestEqual(TEXT("Expired cooldown permits resend of existing signup"),F.Http->Pending[0].Kind,EDominonlineAccountRequest::ResendSignup);
+    F.Account->ResendSignupCode();
+    TestEqual(TEXT("Repeated resend suppressed while single request in flight"),F.Http->Sent,AfterSignup+1);
+    F.Http->Reply(200,TEXT("{}"));
+    TestTrue(TEXT("Resend returns to verification with cooldown and generic delivery wording"),F.Account->GetAuthState()==EDominonlineAuthState::AwaitingEmailConfirmation && F.Account->GetSignupResendSecondsRemaining()>0);
+    F.Account->ExpireSignupCooldownForTest(); F.Account->ResendSignupCode();
+    F.Http->Reply(429,TEXT("{\"code\":\"over_email_send_rate_limit\"}"),true,120);
+    TestTrue(TEXT("Server Retry-After lengthens local resend guard"),F.Account->GetSignupResendSecondsRemaining()>60 && F.Account->GetSignupResendSecondsRemaining()<=120);
+    F.Account->VerifySignupCode(TEXT("000123")); F.Http->Reply(0,FString(),false);
+    TestTrue(TEXT("Network interruption preserves pending email without invented authentication"),F.Account->HasPendingEmailConfirmation() && !F.Account->IsBusy() && !F.Account->HasSession() && F.Account->GetUserMessage().Contains(TEXT("bağlantısı")));
+    F.Account->VerifySignupCode(TEXT("000123")); F.Account->CancelEmailConfirmation(); F.Http->Reply(200,SessionJson());
+    TestTrue(TEXT("Back cancels in-flight verification; late session cannot resurrect account"),F.Account->GetAuthState()==EDominonlineAuthState::Unauthenticated && !F.Account->HasSession() && !F.Account->HasPendingEmailConfirmation());
+    F.Account->Login(TEXT("player@example.invalid"),TEXT("fixture-password")); F.Http->Reply(400,TEXT("{\"code\":\"email_not_confirmed\"}"));
+    TestTrue(TEXT("After restart unconfirmed password login reopens existing identity verification"),F.Account->GetAuthState()==EDominonlineAuthState::AwaitingEmailConfirmation && F.Account->HasPendingEmailConfirmation());
+    F.Account->ResendSignupCode();
+    TestEqual(TEXT("Resume uses resend and cannot create a duplicate user"),F.Http->Pending[0].Kind,EDominonlineAccountRequest::ResendSignup);
+    F.Http->Reply(200,TEXT("{}")); F.Account->CancelEmailConfirmation();
+    F.Account->Register(TEXT("player_one"),TEXT("Player"),TEXT("player@example.invalid"),TEXT("fixture-password"),TEXT("fixture-password"));
+    F.Http->Reply(422,TEXT("{\"code\":\"user_already_exists\"}"));
+    TestTrue(TEXT("Explicit already-confirmed response creates no session/profile mutation"),!F.Account->HasSession() && !F.Account->HasPendingEmailConfirmation() && F.Account->GetUserMessage().Contains(TEXT("daxil olun")));
+    F.Ready(); TestTrue(TEXT("Already-confirmed identity uses unchanged password login"),F.Account->IsReady() && F.Account->GetProfile().UserId==FixtureId);
     return true;
 }
 #if PLATFORM_WINDOWS

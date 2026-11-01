@@ -25,6 +25,9 @@ public:
 	TObjectPtr<UStaticMeshComponent> TileMesh;
 
 	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> PackFaceMesh;
+
+	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UTextRenderComponent> LeftText;
 
 	UPROPERTY(VisibleAnywhere)
@@ -39,15 +42,30 @@ public:
 	int32 HandIndex = INDEX_NONE;
 	bool bIsSelected = false;
 	bool IsUsingV2TileAsset() const { return bUsingV2TileAsset; }
+	bool IsUsingPackTileAsset() const { return bUsingPackTileAsset; }
+	const FDominoTile& GetDisplayedTile() const { return DisplayedTile; }
 
 	void SetPips(int32 Left, int32 Right);
 	void SetSelected(bool bInSelected);
 	void SetAsHandTile();
+	void SetOnTableSurface();
 
 	UFUNCTION()
 	void OnTileClicked(UPrimitiveComponent* TouchedComponent, FKey ButtonPressed);
 
 private:
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> BoardContact;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> PackTileMeshAssets;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> PackDefaultMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> PackSelectedMaterial;
+
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> V2TileMeshAsset;
 
@@ -60,7 +78,16 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> V2GrooveMaterial;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> V2PipInkMaterial;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> V2AdaptiveSixInkMaterial;
+
 	bool bUsingV2TileAsset = false;
+	bool bUsingPackTileAsset = false;
+	FDominoTile DisplayedTile;
+	bool bTileVisualsReady = false;
 	void ConfigurePipHalf(int32 HalfIndex, int32 PipValue);
 	void UpdateVisualStyle();
 };
@@ -113,6 +140,15 @@ private:
 	TMap<int32, TWeakObjectPtr<ADominoTileActor>> TilesBySequence;
 	TMap<int32, float> RevealTimes;
 	TSet<int32> PendingPlacementSounds;
+	// A newly accepted tile lands against the currently displayed endpoint.
+	// Only after landing does the whole chain ease back to its centered pose.
+	TMap<int32, FTransform> CenteredTileTransforms;
+	FVector RecenterFrom = FVector::ZeroVector;
+	float RecenterStart = -1.f;
+	FVector CurrentCenterOffset() const;
+	int32 LandingSequence = INDEX_NONE;
+	float LandingStart = 0.f;
+	FTransform LandingFinal;
 	bool bHistoryObserved = false;
 	bool bWasMatchComplete = false;
 	bool bOverrideHistory = false, bHideBoard = false;

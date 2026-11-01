@@ -9,6 +9,8 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
+#include "DominoText.h"
+#include "Misc/ScopeExit.h"
 #include "UObject/UnrealType.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
@@ -361,6 +363,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FDominoPrototypeHUDUXTest::RunTest(const FString& Parameters)
 {
+	const FString PreviousLanguage=DominoText::GetLanguage();
+	ON_SCOPE_EXIT {DominoText::SetLanguage(PreviousLanguage,FString());};
+	DominoText::SetLanguage(TEXT("en"),FString());
 	using namespace DominoPrototypeHUDTestPrivate;
 	UWorld* World = CreateTestWorld();
 	ADominoGameState* State = World->SpawnActor<ADominoGameState>();
@@ -447,10 +452,13 @@ bool FDominoPrototypeHUDUXTest::RunTest(const FString& Parameters)
 	Widget->TrySelectHandIndex(0);
 	TestTrue(TEXT("Forced pass communicates waiting"),
 		PassText->GetText().ToString().Contains(TEXT("waiting for auto-pass")));
+	DominoText::SetLanguage(TEXT("az"),FString());Widget->RefreshFromReplicatedState();
+	TestTrue(TEXT("Forced pass communicates waiting in Azerbaijani"),PassText->GetText().ToString().Contains(TEXT("avtomatik keçid")));
+	DominoText::SetLanguage(TEXT("en"),FString());Widget->RefreshFromReplicatedState();
 	TestFalse(TEXT("Forced pass disables Left"), Left->GetIsEnabled());
 	TestFalse(TEXT("Forced pass disables Right"), Right->GetIsEnabled());
-	TestFalse(TEXT("Manual pass button is disabled"), Pass->GetIsEnabled());
-	TestEqual(TEXT("Manual pass button is collapsed"), Pass->GetVisibility(), ESlateVisibility::Collapsed);
+	TestTrue(TEXT("Legal manual pass is enabled as an accessible alternative"), Pass->GetIsEnabled());
+	TestEqual(TEXT("Manual pass is visible during an active turn"), Pass->GetVisibility(), ESlateVisibility::Visible);
 	TestEqual(TEXT("Pass countdown uses server deadline"), Widget->GetTimerSummaryText(), FString(TEXT("[Pass] 3.0 s")));
 
 	State->GameplayPhase = EDominoGameplayPhase::ExtensionVote;

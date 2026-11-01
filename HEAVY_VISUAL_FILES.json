@@ -1,0 +1,2985 @@
+{
+  "created_utc": "2026-10-05T11:21:47.569414+00:00",
+  "verdict": "NOT READY",
+  "project": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline",
+  "starting_head": "6d485edb4f20bd26218822541e8c2d1b9603726b",
+  "final_head": "6d485edb4f20bd26218822541e8c2d1b9603726b",
+  "pass_delta_counts": {
+    "modified": 18,
+    "new": 34,
+    "deleted": 0
+  },
+  "pass_delta": [
+    {
+      "path": "ArtSource/Blender/Exports/Characters/HeavyVisualPass/SK_V2_Seated_Elder.fbx",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "417543e6eeb5c503b07420a48e599366909d1b9851d6e0f3cc1c6a900ca0fdfe",
+      "bytes": 2749660,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/HeavyVisualPass/SK_V2_Seated_Elder.fbx"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/HeavyVisualPass/SK_V2_Seated_Mature.fbx",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "1fd0e533a393f73a1360a98c48b5a01b85b50c90968ea82ae9f42a664648187a",
+      "bytes": 2503036,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/HeavyVisualPass/SK_V2_Seated_Mature.fbx"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/HeavyVisualPass/SK_V2_Seated_Young.fbx",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "f17cbd046e86135d3e02a2d07f0a9799e110929c99952a52e094f0d2e48bee15",
+      "bytes": 2554732,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/HeavyVisualPass/SK_V2_Seated_Young.fbx"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/HeavyVisualPass/T_Heavy_Eyes.png",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "ba09d0e64f73e5f2ffcf97bb3ee99f5f3a1259cf3cced1bf0ab63255c5b297be",
+      "bytes": 28283,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/HeavyVisualPass/T_Heavy_Eyes.png"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/HeavyVisualPass/T_Heavy_HairResponse.png",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "e47985ea4ef8cb3346bc1b4f5eb8f554353fabc743a7fd68cf129153847e924d",
+      "bytes": 47866,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/HeavyVisualPass/T_Heavy_HairResponse.png"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/HeavyVisualPass/T_Heavy_SkinResponse.png",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "231810aa62d327eff5cdf74dbcf636bc6cf9e8c526daeda61dcf506521ac0c19",
+      "bytes": 646814,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/HeavyVisualPass/T_Heavy_SkinResponse.png"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/HeavyVisualPass/heavy_character_manifest.json",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "51e5efeebcf2169f2c280f169194db506ecc9c753c6512a719856316daadcbe3",
+      "bytes": 1436,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/HeavyVisualPass/heavy_character_manifest.json"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/HeavyVisualPass/SK_Ref_ShuffleArms.fbx",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "6b888ffe8db7a7dfddcb23892bb2f9217038860dd7e42f87151a1aa3a488368c",
+      "bytes": 805948,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/HeavyVisualPass/SK_Ref_ShuffleArms.fbx"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/HeavyVisualPass/SK_Ref_ShuffleArms_LOD1.fbx",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "62111a594f47b201580fc98066dedd4825dcdaddb82b9098f48095e6e2abcf88",
+      "bytes": 628380,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/HeavyVisualPass/SK_Ref_ShuffleArms_LOD1.fbx"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/HeavyVisualPass/SM_Ref_ArmuduTea.fbx",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "e8a4694fc567a630ff6c1748487d83f0dfd65c753509a086a2baaab21221a42f",
+      "bytes": 131836,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/HeavyVisualPass/SM_Ref_ArmuduTea.fbx"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/HeavyVisualPass/arms_lod1_topology.json",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "f2cd08f299c27edcf809975bccf3755b66f75b74a2adbcf14a6a237ebc3ee1df",
+      "bytes": 391,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/HeavyVisualPass/arms_lod1_topology.json"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/HeavyVisualPass/heavy_visual_props_manifest.json",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "dfa931feba81ab093b3e9f99c2a324a565a1f2ef5e3a172de549799c928ae748",
+      "bytes": 4212,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/HeavyVisualPass/heavy_visual_props_manifest.json"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/__pycache__/create_heavy_visual_characters.cpython-314.pyc",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "d0751fefef4324b2ac7b951d0d7aabb139fdf1f644f395b18d47c264588331be",
+      "bytes": 42050,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/__pycache__/create_heavy_visual_characters.cpython-314.pyc"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/__pycache__/import_heavy_visual_characters.cpython-314.pyc",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "aa35f7dfaaf7236c81f703adec42f7f4a5e0d6cc95a683c39c5333c9cf415d4f",
+      "bytes": 17517,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/__pycache__/import_heavy_visual_characters.cpython-314.pyc"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/audit_heavy_visual_render_lods.py",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "cbcca453c7509faa6f6b8ed69b4a6075348201747c77b7d9e9f9534c06e8d054",
+      "bytes": 1665,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/audit_heavy_visual_render_lods.py"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/create_heavy_visual_arms_lod.py",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "b30d82281743c71cf77386a233f4b67ab100745f8c044c412b3db123a67ec5c2",
+      "bytes": 2176,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/create_heavy_visual_arms_lod.py"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/create_heavy_visual_characters.py",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "6302656ea81e3ab2a508978c4cfcab4f950d3227e3de8f18a7a8a7f16d10497b",
+      "bytes": 21878,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/create_heavy_visual_characters.py"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/create_heavy_visual_props.py",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "fdb8df666e25ce21d5e11ed547325932d58de6b3f4551d6fd5d7572d262383bf",
+      "bytes": 13283,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/create_heavy_visual_props.py"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/export_heavy_visual_props_audit.py",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "4f1d7307179a25bf287d3e025c438048664c4872c420a10e39d911de9b5cb64a",
+      "bytes": 1697,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/export_heavy_visual_props_audit.py"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/import_heavy_visual_characters.py",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "1166aa66c12a4dbced55d8d98d5fecbe8863907145bd1aa7ce3403a72ae3f12b",
+      "bytes": 11098,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/import_heavy_visual_characters.py"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/import_heavy_visual_props.py",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "9ec7d76e4b1ba4c37c1f409c819982ad9e1d7c0feeec922d6d80ed817a224349",
+      "bytes": 11101,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/import_heavy_visual_props.py"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/import_heavy_visual_readability.py",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "93ef363eafb21f6a4d730a847a7664ab59b2abc488ee3ce15a562d3d970976c3",
+      "bytes": 1908,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/import_heavy_visual_readability.py"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/HeavyVisualPass/SK_V2_Seated_Elder.blend",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "9badc6bdb37a1ef59489b058e6ed5d1387088b315c62c35f177f2c8fb1351157",
+      "bytes": 1984618,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Working/Characters/HeavyVisualPass/SK_V2_Seated_Elder.blend"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/HeavyVisualPass/SK_V2_Seated_Mature.blend",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "768fe1ec0e6ba03c108efe5474cf6ab79ea84f88d6a136ba14fa857c87845186",
+      "bytes": 1959609,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Working/Characters/HeavyVisualPass/SK_V2_Seated_Mature.blend"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/HeavyVisualPass/SK_V2_Seated_Young.blend",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "bb8be3cc8023da3ef651bc0752add96a98feb9053a832976f3b964ad8458bb2e",
+      "bytes": 1990460,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Working/Characters/HeavyVisualPass/SK_V2_Seated_Young.blend"
+    },
+    {
+      "path": "ArtSource/Blender/Working/HeavyVisualPass/SK_Ref_ShuffleArms.blend",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "1909f834ade243e3afb60bb95ad5c95567a33eb237f6fd696d633cc03d3d0627",
+      "bytes": 514210,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Working/HeavyVisualPass/SK_Ref_ShuffleArms.blend"
+    },
+    {
+      "path": "ArtSource/Blender/Working/HeavyVisualPass/SK_Ref_ShuffleArms_LOD1.blend",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "6a932c4604c1858da7abcf2cb4e147fb94db71f0e5b0a7dff87dc4d6055a6dfe",
+      "bytes": 348614,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Working/HeavyVisualPass/SK_Ref_ShuffleArms_LOD1.blend"
+    },
+    {
+      "path": "ArtSource/Blender/Working/HeavyVisualPass/SM_Ref_ArmuduTea.blend",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "fc13752c08f2e208887c9d9dff096d1820edc928760fa180001bc55055dde3bb",
+      "bytes": 174206,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Working/HeavyVisualPass/SM_Ref_ArmuduTea.blend"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Materials/M_V2_Identity_Elder_Skin.uasset",
+      "change": "modified",
+      "starting_sha256": "21979698141f9acb754fd1d0dd8e336d3ed92e0994f6d619a7292faff18b872c",
+      "sha256": "f8ee9965c394213af593fe65aa14328ff704a5cab7b3294a35bdb48a4c4ef637",
+      "bytes": 40880,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Materials/M_V2_Identity_Elder_Skin.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Materials/M_V2_Identity_Eyes.uasset",
+      "change": "modified",
+      "starting_sha256": "ec984fd04cfee417f72c6bbb702b2049c5a2d5834b4ff56b1d394027b666a191",
+      "sha256": "aeb8959af0c96d2a76ff0eb9ff6e826c447d370d5c7af87e587c72d8be8941c5",
+      "bytes": 13921,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Materials/M_V2_Identity_Eyes.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Materials/M_V2_Identity_Hair.uasset",
+      "change": "modified",
+      "starting_sha256": "ff180d34618fbf97cea24d9618be09c6f70dbd7e47eb0c72d2e6c883eae1ac97",
+      "sha256": "c29be3549bc52ec21d430707ed0430bf6343ff27d16998d842e8958ccf649d20",
+      "bytes": 15047,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Materials/M_V2_Identity_Hair.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Materials/M_V2_Identity_Mature_Skin.uasset",
+      "change": "modified",
+      "starting_sha256": "7537f1c51c01df8c065e4a5b4b08e4b7bd320ab3aa8ca022c7cda8a323c65bf5",
+      "sha256": "67d6d7fde47226120587ac8d5b59a82c208e1eaa453fc1e06375a01ef49f628e",
+      "bytes": 40889,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Materials/M_V2_Identity_Mature_Skin.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Materials/M_V2_Identity_Young_Skin.uasset",
+      "change": "modified",
+      "starting_sha256": "5ada8688c026e08985693fa831644bded34bcdd75a7dea5ff386ef228097c6a7",
+      "sha256": "65a44d32fe4b94755abc00e83916b43b9fa8b35c9c83c7b7e27d0ed1480f2950",
+      "bytes": 40880,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Materials/M_V2_Identity_Young_Skin.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_Ref_ShuffleArms.uasset",
+      "change": "modified",
+      "starting_sha256": "8d1725e809e88b2ca1ef89c69c860d696c05e9ef566500ed152644fd0d38687b",
+      "sha256": "c5bb1764115acb9befc81cb76e08bc82c1ecbb0660d00894f3f06b762e7d0f35",
+      "bytes": 2470753,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Meshes/SK_Ref_ShuffleArms.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Elder.uasset",
+      "change": "modified",
+      "starting_sha256": "4004729ae36192a80e1bb9011be4ba73f96fd6cf169e4ad58aef339a7c19b39b",
+      "sha256": "834ac85fe3a11cfd90c6c0258825041e871d4d21e331cc40741f3d09713f84e5",
+      "bytes": 6929881,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Elder.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Mature.uasset",
+      "change": "modified",
+      "starting_sha256": "05f89b0a14317db0f2b3ef23aed1affa46f3f72e0a28f79aa6d5ad7efc84d320",
+      "sha256": "1d96322210702469a522fcb6112d0e3d2a984f1951191d3cb09e4415267f59ea",
+      "bytes": 6773484,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Mature.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Young.uasset",
+      "change": "modified",
+      "starting_sha256": "45d100457820c9800aecbc88e715ce55809e56896d0f69e50e5952ef80c35194",
+      "sha256": "768745b9f0da7505426d6761b572fa083e2d5deea29980ed435543586f458854",
+      "bytes": 6939390,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Young.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Textures/T_Heavy_Eyes.uasset",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "5916a69eafae331540697a1649a4566a8e4d494867f9566c93458a05e8966a26",
+      "bytes": 32092,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Textures/T_Heavy_Eyes.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Textures/T_Heavy_HairResponse.uasset",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "9b1cc5adad7dafec3fcdedea8c5067088adc13204ab2485aed8e9c8e0c4585bc",
+      "bytes": 49624,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Textures/T_Heavy_HairResponse.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Textures/T_Heavy_SkinResponse.uasset",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "37edb957105acf114e087dae8ec4dac79fffea972c8985fcc90ebb699113e0f2",
+      "bytes": 654100,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Textures/T_Heavy_SkinResponse.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Materials/Instances/MI_V2_DominoIvory.uasset",
+      "change": "modified",
+      "starting_sha256": "70095a5476b4fded668f48469c5b235902f94c7bd7d4df18875b735b65dc2381",
+      "sha256": "dd6bba484c3e44175bceabfcfd57eea988e64a94a5b7c95ce047199e6a34242c",
+      "bytes": 10319,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Materials/Instances/MI_V2_DominoIvory.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Materials/Instances/MI_V2_DominoSelected.uasset",
+      "change": "modified",
+      "starting_sha256": "1233e57216a586d8097a5291f58593949525d050981d18916c0aaefe10f607db",
+      "sha256": "683cf370987facef259bf2fe1dc4865eece2e01494a1e42d0c95360961120f64",
+      "bytes": 10511,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Materials/Instances/MI_V2_DominoSelected.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Materials/M_V2_PipInk.uasset",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "a9cb03ddb23ed744f02dde1e6a8c165f43a3f345b7c966d76ba520586292cdc3",
+      "bytes": 7713,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Materials/M_V2_PipInk.uasset"
+    },
+    {
+      "path": "Content/Art/V2/ReferencePolish/Materials/M_Ref_AmberTea.uasset",
+      "change": "modified",
+      "starting_sha256": "3b84be3f1ad1c95bc5cc7d0a4b7e666faff02fbf00d4a076c41ac33c537034c1",
+      "sha256": "9c89c7c82c880dd1ac39c9406d736b973782b464a865a020d7d5223eac64722a",
+      "bytes": 12545,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/ReferencePolish/Materials/M_Ref_AmberTea.uasset"
+    },
+    {
+      "path": "Content/Art/V2/ReferencePolish/Materials/M_Ref_Glass.uasset",
+      "change": "modified",
+      "starting_sha256": "84d47a2747519fede41e3391ffa755d3cf78551734aec1e0f379e546bdac1bb5",
+      "sha256": "ffc7e60f7baece76d86c76f952a61cdb220f7f045319f13530a862c7f87249af",
+      "bytes": 13960,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/ReferencePolish/Materials/M_Ref_Glass.uasset"
+    },
+    {
+      "path": "Content/Art/V2/ReferencePolish/Meshes/SM_Ref_ArmuduTea.uasset",
+      "change": "modified",
+      "starting_sha256": "956a8dfa114859eec6d7b2394bb64d0bd861f110ed6745fe8cbb955d610f3892",
+      "sha256": "ddb996f04f329a9bf43ea8667864e3c0299b1e1a83a3293e98a8148eabf7eb07",
+      "bytes": 193210,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/ReferencePolish/Meshes/SM_Ref_ArmuduTea.uasset"
+    },
+    {
+      "path": "HEAVY_VISUAL_FILES.json",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": null,
+      "bytes": null,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/HEAVY_VISUAL_FILES.json",
+      "digest_note": "Self digest intentionally omitted"
+    },
+    {
+      "path": "HEAVY_VISUAL_PASS.md",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "f395df989e2c21e73d6a4ea52903888327b5377b76c2012d9dbf878e81680dda",
+      "bytes": 28270,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/HEAVY_VISUAL_PASS.md"
+    },
+    {
+      "path": "Source/Dominonline/Domino3DPrototype.cpp",
+      "change": "modified",
+      "starting_sha256": "52f58de4657cb5f553f5a8f7a2c2759628d1955d6457a760aecbb34198bd2b1f",
+      "sha256": "4d13e7c1d8f97a1dde10340766aa730741622fed5f4ffc9e7d0a4a6383f2899b",
+      "bytes": 20102,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/Domino3DPrototype.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoCharacterPresentation.cpp",
+      "change": "modified",
+      "starting_sha256": "a048f68f1e51318908afb6f78f31103c064c09f30b1739bed619e56d8ab3aed6",
+      "sha256": "a8cc6bdf5d3320f1464bd8e30c0aff12c8bad70bd93e114171cf66f96ce7231f",
+      "bytes": 25439,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoCharacterPresentation.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoPlayerController.cpp",
+      "change": "modified",
+      "starting_sha256": "6d1eac240d94c44f71fc434f5c1018dc28cb1b8ff4f1d32f3ba042bd25b71d73",
+      "sha256": "26fee72f0417d2634f1223fc28e9de117a9b3489651728594ec4cd68da3cf493",
+      "bytes": 26222,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoPlayerController.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoViewRig.cpp",
+      "change": "modified",
+      "starting_sha256": "57b4f32c4a97f672192af9a42a8d2e0ba9c1b3692bcd1653152cfce910b059c3",
+      "sha256": "8361dd69bd09b971c78e3a2741ace0b44f8aaf7d4596a36315e1a0bbad00d945",
+      "bytes": 7209,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoViewRig.cpp"
+    }
+  ],
+  "integrity": {
+    "head_unchanged": true,
+    "staged_diff_unchanged": true,
+    "index_bytes_unchanged": true,
+    "protected_changes": [],
+    "v1_hash_unchanged": true,
+    "selected_authority_audit": {
+      "selection_source": "Saved/Validation/FinalReferencePolish/authority_audit.json",
+      "files_checked": 47,
+      "unchanged_count": 47,
+      "changes": [],
+      "paths": [
+        "Source/Dominonline/DominoAutoMoveRules.cpp",
+        "Source/Dominonline/DominoAutoMoveRules.h",
+        "Source/Dominonline/DominoAutoPassRules.cpp",
+        "Source/Dominonline/DominoAutoPassRules.h",
+        "Source/Dominonline/DominoBoard.cpp",
+        "Source/Dominonline/DominoBoard.h",
+        "Source/Dominonline/DominoConnectionRules.cpp",
+        "Source/Dominonline/DominoConnectionRules.h",
+        "Source/Dominonline/DominoDealer.cpp",
+        "Source/Dominonline/DominoDealer.h",
+        "Source/Dominonline/DominoExtensionVoteRules.cpp",
+        "Source/Dominonline/DominoExtensionVoteRules.h",
+        "Source/Dominonline/DominoFirstResponseRules.cpp",
+        "Source/Dominonline/DominoFirstResponseRules.h",
+        "Source/Dominonline/DominoGameMode.cpp",
+        "Source/Dominonline/DominoGameMode.h",
+        "Source/Dominonline/DominoGameState.cpp",
+        "Source/Dominonline/DominoGameState.h",
+        "Source/Dominonline/DominoHandOutcomeRules.cpp",
+        "Source/Dominonline/DominoHandOutcomeRules.h",
+        "Source/Dominonline/DominoHandRules.h",
+        "Source/Dominonline/DominoHandStartRules.cpp",
+        "Source/Dominonline/DominoHandStartRules.h",
+        "Source/Dominonline/DominoImmediateLockRules.cpp",
+        "Source/Dominonline/DominoImmediateLockRules.h",
+        "Source/Dominonline/DominoLockRules.cpp",
+        "Source/Dominonline/DominoLockRules.h",
+        "Source/Dominonline/DominoMatchState.cpp",
+        "Source/Dominonline/DominoMatchState.h",
+        "Source/Dominonline/DominoNormalHandRules.cpp",
+        "Source/Dominonline/DominoNormalHandRules.h",
+        "Source/Dominonline/DominoPlayerState.cpp",
+        "Source/Dominonline/DominoPlayerState.h",
+        "Source/Dominonline/DominoSet.h",
+        "Source/Dominonline/DominoSetResultRules.cpp",
+        "Source/Dominonline/DominoSetResultRules.h",
+        "Source/Dominonline/DominoSetScoreState.cpp",
+        "Source/Dominonline/DominoSetScoreState.h",
+        "Source/Dominonline/DominoStartRule.cpp",
+        "Source/Dominonline/DominoStartRule.h",
+        "Source/Dominonline/DominoTieCarryState.cpp",
+        "Source/Dominonline/DominoTieCarryState.h",
+        "Source/Dominonline/DominoTile.h",
+        "Source/Dominonline/DominoTurnState.cpp",
+        "Source/Dominonline/DominoTurnState.h",
+        "Source/Dominonline/DominoTurnTimerRules.cpp",
+        "Source/Dominonline/DominoTurnTimerRules.h"
+      ]
+    },
+    "git_diff_check": {
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "warning: in the working copy of 'BLENDER_PIPELINE.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Config/DefaultEngine.ini', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Config/DefaultGame.ini', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'ROADMAP.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/Domino3DPrototype.cpp', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/Domino3DPrototype.h', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoCafeEnvironmentV2.cpp', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoCafeEnvironmentV2.h', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoCharacterPresentation.cpp', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoCharacterPresentation.h', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoCharacterPresentationTest.cpp', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoGameFlowTest.cpp', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoGameMode.cpp', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoGameState.cpp', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoGameState.h', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoMainMenuWidget.cpp', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoMainMenuWidget.h', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoPlayerController.cpp', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoPlayerController.h', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoPrototypeHUDWidget.cpp', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoPrototypeHUDWidget.h', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoViewRig.cpp', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/DominoViewRig.h', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'Source/Dominonline/Dominonline.Build.cs', LF will be replaced by CRLF the next time Git touches it\n"
+    }
+  },
+  "primary_screenshots": [
+    {
+      "path": "Saved/Validation/HeavyVisualPass/01_Seat1Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/01_Seat1Face.png",
+      "bytes": 1043575,
+      "mtime_ns": 1791198614757233600,
+      "sha256": "9c2aec61a55936f51c455828f252f4f3e088a769dd7f30170d1ae5778412bf45",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/02_Seat2Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/02_Seat2Face.png",
+      "bytes": 1485684,
+      "mtime_ns": 1791198616630561100,
+      "sha256": "ca56cc7d318ddf0534cf18cdcdfa552b737017417ddb824d6dcaca29de407241",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/03_Seat3Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/03_Seat3Face.png",
+      "bytes": 1109200,
+      "mtime_ns": 1791198618535990500,
+      "sha256": "6043ac909c59e9ce35cdf9e7196a71a355604f48dd44c680c5fbac945cd43a2e",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/04_HairCloseup.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/04_HairCloseup.png",
+      "bytes": 931789,
+      "mtime_ns": 1791198620366562200,
+      "sha256": "1f8abf4b4233553e7c4b131c7eb37d1cbb5b635303998a9b2ed333eea21dae17",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/05_FarDominoMobile.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/05_FarDominoMobile.png",
+      "bytes": 543770,
+      "mtime_ns": 1791198409108275000,
+      "sha256": "9968886a03af55dd96ca13ad750e671256053637525da85d1e8aa401c3f8af44",
+      "width": 960,
+      "height": 540
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/06_LongBoardMobile.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/06_LongBoardMobile.png",
+      "bytes": 541333,
+      "mtime_ns": 1791198410817754300,
+      "sha256": "2b7cd82030c1dedad2cbd7756dd7f88e6d8a46f200270376cb1f716d00016a49",
+      "width": 960,
+      "height": 540
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/07_TeaGlass.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/07_TeaGlass.png",
+      "bytes": 1363852,
+      "mtime_ns": 1791198626138247100,
+      "sha256": "52c511ac473dff696dd50987d74bc9ac65103c4c110432e762ca125c75cf40a4",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/08_ArmrestFix.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/08_ArmrestFix.png",
+      "bytes": 1539719,
+      "mtime_ns": 1791198929152561800,
+      "sha256": "af410d314600b99e1eef85571937a50f23422b211a1f3484adb0781278efdb06",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/09_ImmersiveForward.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/09_ImmersiveForward.png",
+      "bytes": 530974,
+      "mtime_ns": 1791198629486945900,
+      "sha256": "7a4d245a2eb5914f271b2e6e197bb1381ff84c53a04d4f25ee2822ab6396b003",
+      "width": 960,
+      "height": 540
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/10_ClassicMobile.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/10_ClassicMobile.png",
+      "bytes": 477445,
+      "mtime_ns": 1791198415966428300,
+      "sha256": "1cfa6a426eb0046ada698e9e82b7e4b21ad98efad048e1acbfd1080cf2440592",
+      "width": 960,
+      "height": 540
+    }
+  ],
+  "automation_reports": {
+    "Saved/Validation/HeavyVisualPass/Automation/index.json": {
+      "succeeded": 62,
+      "succeededWithWarnings": 1,
+      "failed": 0,
+      "notRun": 0,
+      "inProcess": 0,
+      "passed_including_warnings": 63,
+      "report_created_on": "2026.10.05-11.06.27",
+      "tests_with_errors_or_warnings": [
+        {
+          "fullTestPath": "Dominonline.CharacterPresentation.ConfirmedTile",
+          "state": "Success",
+          "warnings": 1,
+          "errors": 0,
+          "entries": [
+            {
+              "event": {
+                "type": "Warning",
+                "message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (CafeGameplay_V2_GestureTest)",
+                "context": "log",
+                "artifact": "00000000000000000000000000000000"
+              },
+              "filename": "",
+              "lineNumber": -1,
+              "timestamp": "2026.10.05-11.06.26"
+            }
+          ]
+        }
+      ]
+    },
+    "Saved/Validation/HeavyVisualPass/AutomationBeforeOwnerTick/index.json": {
+      "succeeded": 62,
+      "succeededWithWarnings": 1,
+      "failed": 0,
+      "notRun": 0,
+      "inProcess": 0,
+      "passed_including_warnings": 63,
+      "report_created_on": "2026.10.05-11.00.39",
+      "tests_with_errors_or_warnings": [
+        {
+          "fullTestPath": "Dominonline.CharacterPresentation.ConfirmedTile",
+          "state": "Success",
+          "warnings": 1,
+          "errors": 0,
+          "entries": [
+            {
+              "event": {
+                "type": "Warning",
+                "message": "LogWorld: UWorld::CleanupWorld called on a world that has begun play, missing call to EndPlay (CafeGameplay_V2_GestureTest)",
+                "context": "log",
+                "artifact": "00000000000000000000000000000000"
+              },
+              "filename": "",
+              "lineNumber": -1,
+              "timestamp": "2026.10.05-11.00.38"
+            }
+          ]
+        }
+      ]
+    },
+    "Saved/Validation/HeavyVisualPass/AutomationV1/index.json": {
+      "succeeded": 1,
+      "succeededWithWarnings": 0,
+      "failed": 0,
+      "notRun": 0,
+      "inProcess": 0,
+      "passed_including_warnings": 1,
+      "report_created_on": "2026.10.05-11.09.11",
+      "tests_with_errors_or_warnings": []
+    },
+    "Saved/Validation/HeavyVisualPass/AutomationV1BeforeOwnerTick/index.json": {
+      "succeeded": 1,
+      "succeededWithWarnings": 0,
+      "failed": 0,
+      "notRun": 0,
+      "inProcess": 0,
+      "passed_including_warnings": 1,
+      "report_created_on": "2026.10.05-11.02.00",
+      "tests_with_errors_or_warnings": []
+    }
+  },
+  "build_logs": {
+    "Saved/Validation/HeavyVisualPass/build.log": {
+      "result_lines": [
+        "Result: Failed (OtherCompilationError)",
+        "Total execution time: 23.88 seconds"
+      ],
+      "sha256": "ba813b9efe42267d055272680e72596c8f737e3dc51015109016f8f05f1ea0c3"
+    },
+    "Saved/Validation/HeavyVisualPass/build2.log": {
+      "result_lines": [
+        "Result: Succeeded",
+        "Total execution time: 15.50 seconds"
+      ],
+      "sha256": "57d665a95f592d7c5d065c9716291b14ae70988a40c5be9650bec4d28aad53b4"
+    },
+    "Saved/Validation/HeavyVisualPass/build_complete.log": {
+      "result_lines": [
+        "Result: Succeeded",
+        "Total execution time: 18.45 seconds"
+      ],
+      "sha256": "1035f007c2182be271aa65b66fee7ba3bc3d21c323c9b369bd0ea9e50cbeedaa"
+    },
+    "Saved/Validation/HeavyVisualPass/build_final.log": {
+      "result_lines": [
+        "Result: Failed (OtherCompilationError)",
+        "Total execution time: 55.27 seconds"
+      ],
+      "sha256": "f741e7fcd988fd20fbb2df8e0c29c31d9aa990295868f1f32c3d5e917bd50b33"
+    },
+    "Saved/Validation/HeavyVisualPass/build_verified.log": {
+      "result_lines": [
+        "Result: Succeeded",
+        "Total execution time: 2.59 seconds"
+      ],
+      "sha256": "c80f0bab966f3ab481be5abd04f35b92a1158a112d49be084fac29ca0cc3aabe"
+    }
+  },
+  "saved_preservation": {
+    "created_utc": "2026-10-05T11:21:46.649325+00:00",
+    "historical_files_missing": [
+      "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.32.00.json",
+      "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.32.00.txt"
+    ],
+    "historical_metadata_changes": [
+      {
+        "path": "Saved/Autosaves/PackageRestoreData.json",
+        "before": {
+          "bytes": 94,
+          "mtime_ns": 1791191576685485200
+        },
+        "after": {
+          "bytes": 94,
+          "mtime_ns": 1791198386870178300
+        }
+      },
+      {
+        "path": "Saved/Config/WindowsEditor/EditorPerProjectUserSettings.ini",
+        "before": {
+          "bytes": 209594,
+          "mtime_ns": 1791191565662702700
+        },
+        "after": {
+          "bytes": 209594,
+          "mtime_ns": 1791199248347807700
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.31.55.json",
+        "before": {
+          "bytes": 13235,
+          "mtime_ns": 1791191673059794600
+        },
+        "after": {
+          "bytes": 13235,
+          "mtime_ns": 1791198193283456600
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.31.55.txt",
+        "before": {
+          "bytes": 4257,
+          "mtime_ns": 1791191673059794600
+        },
+        "after": {
+          "bytes": 4257,
+          "mtime_ns": 1791198193283456600
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.31.56.json",
+        "before": {
+          "bytes": 13235,
+          "mtime_ns": 1791189923233925700
+        },
+        "after": {
+          "bytes": 13234,
+          "mtime_ns": 1791198353326913300
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.31.56.txt",
+        "before": {
+          "bytes": 4257,
+          "mtime_ns": 1791189923233925700
+        },
+        "after": {
+          "bytes": 4257,
+          "mtime_ns": 1791198353326913300
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.31.57.json",
+        "before": {
+          "bytes": 13235,
+          "mtime_ns": 1791191398921152900
+        },
+        "after": {
+          "bytes": 13235,
+          "mtime_ns": 1791198000876748100
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.31.57.txt",
+        "before": {
+          "bytes": 4257,
+          "mtime_ns": 1791191398921152900
+        },
+        "after": {
+          "bytes": 4257,
+          "mtime_ns": 1791198000876748100
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.31.58.json",
+        "before": {
+          "bytes": 13235,
+          "mtime_ns": 1791191554035891000
+        },
+        "after": {
+          "bytes": 13235,
+          "mtime_ns": 1791198002576596100
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.31.58.txt",
+        "before": {
+          "bytes": 4257,
+          "mtime_ns": 1791191554035891000
+        },
+        "after": {
+          "bytes": 4257,
+          "mtime_ns": 1791198002576596100
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.32.01.json",
+        "before": {
+          "bytes": 13235,
+          "mtime_ns": 1791190089305712600
+        },
+        "after": {
+          "bytes": 13235,
+          "mtime_ns": 1791198083137476800
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo-backup-2026.09.22-22.32.01.txt",
+        "before": {
+          "bytes": 4257,
+          "mtime_ns": 1791190089305712600
+        },
+        "after": {
+          "bytes": 4257,
+          "mtime_ns": 1791198083137476800
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo.json",
+        "before": {
+          "bytes": 13235,
+          "mtime_ns": 1791191769982747300
+        },
+        "after": {
+          "bytes": 13235,
+          "mtime_ns": 1791198514873643200
+        }
+      },
+      {
+        "path": "Saved/Logs/AutoSDKInfo.txt",
+        "before": {
+          "bytes": 4257,
+          "mtime_ns": 1791191769982747300
+        },
+        "after": {
+          "bytes": 4257,
+          "mtime_ns": 1791198514873643200
+        }
+      },
+      {
+        "path": "Saved/SemanticSearch/PreProcessorFailed.bin",
+        "before": {
+          "bytes": 4,
+          "mtime_ns": 1791191565564701500
+        },
+        "after": {
+          "bytes": 4,
+          "mtime_ns": 1791198374997171800
+        }
+      },
+      {
+        "path": "Saved/SemanticSearch/SearchIndex.bin",
+        "before": {
+          "bytes": 163,
+          "mtime_ns": 1791191565564701500
+        },
+        "after": {
+          "bytes": 163,
+          "mtime_ns": 1791198374991608200
+        }
+      },
+      {
+        "path": "Saved/ShaderDebugInfo/PCD3D_SM5/WorldGridMaterial_5ce289b550f5e49a/Default/DDCKey-Editor.txt",
+        "before": {
+          "bytes": 19259,
+          "mtime_ns": 1791191775293556900
+        },
+        "after": {
+          "bytes": 19259,
+          "mtime_ns": 1791198520479436800
+        }
+      },
+      {
+        "path": "Saved/SourceControl/UncontrolledChangelists.json",
+        "before": {
+          "bytes": 18184,
+          "mtime_ns": 1791191411557846100
+        },
+        "after": {
+          "bytes": 18727,
+          "mtime_ns": 1791197444845626400
+        }
+      }
+    ],
+    "historical_validation_files_metadata_unchanged": 1366,
+    "prior_saved_evidence_hashes_checked": 177,
+    "prior_saved_evidence_hash_mismatches": [],
+    "root_capture_restoration": [
+      {
+        "path": "Saved/AutoScreenshot.png",
+        "sha256": "0c43ae759fbcdd7783d150d70e5929b875f762c02908809ab848f490bb104150",
+        "backup_sha256": "0c43ae759fbcdd7783d150d70e5929b875f762c02908809ab848f490bb104150",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/A_ClassicTable.png",
+        "sha256": "5fcb22c009cecd55d661c1186f1b9fad61618b9a17a2e356422fbe40a0695a52",
+        "backup_sha256": "5fcb22c009cecd55d661c1186f1b9fad61618b9a17a2e356422fbe40a0695a52",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/BackgroundTableValidation.png",
+        "sha256": "7a39afc80fa2a957c2eebdad8713698e0cda92868b6aec8afdf61066c04297e8",
+        "backup_sha256": "7a39afc80fa2a957c2eebdad8713698e0cda92868b6aec8afdf61066c04297e8",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/B_ImmersiveForward.png",
+        "sha256": "53f42e28da016f215222ef16618d89ed75c7c0289c130c06d3ac4c1b59d534b7",
+        "backup_sha256": "53f42e28da016f215222ef16618d89ed75c7c0289c130c06d3ac4c1b59d534b7",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/ClassicRenderedValidation.png",
+        "sha256": "9a5974fd90fe1433ffba281eda34aef4936a96a5234370602e0f0ee4301faa1e",
+        "backup_sha256": "9a5974fd90fe1433ffba281eda34aef4936a96a5234370602e0f0ee4301faa1e",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/ClassicReturnValidation.png",
+        "sha256": "f750983ef7e9cd89cbbe88256b0a161eafd78e9467a59e40fc7bea20bc59fa9f",
+        "backup_sha256": "f750983ef7e9cd89cbbe88256b0a161eafd78e9467a59e40fc7bea20bc59fa9f",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/C_ImmersiveLeft.png",
+        "sha256": "8cb4107715604fc5bca4224358ad2902a4c19d29fc136b1391fb32b4c33545c6",
+        "backup_sha256": "8cb4107715604fc5bca4224358ad2902a4c19d29fc136b1391fb32b4c33545c6",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/D_ImmersiveRight.png",
+        "sha256": "b2e100026b51b417bfbdc0d00ca5784a32b211ec0d9eb6cee9c465e91441bd2c",
+        "backup_sha256": "b2e100026b51b417bfbdc0d00ca5784a32b211ec0d9eb6cee9c465e91441bd2c",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/E_EyeCloseup.png",
+        "sha256": "fcefc7dc39056b593a65a32184f9e6e0ed75df74742f3006b4ea8f900ab587e7",
+        "backup_sha256": "fcefc7dc39056b593a65a32184f9e6e0ed75df74742f3006b4ea8f900ab587e7",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/ImmersiveForwardValidation.png",
+        "sha256": "90ed639d17f869197bd3b927860f39ca9f434802d55f789f4a40e96c108529f8",
+        "backup_sha256": "90ed639d17f869197bd3b927860f39ca9f434802d55f789f4a40e96c108529f8",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/ImmersiveLeftValidation.png",
+        "sha256": "06f1111f454109afc84e5a6f07661c2c15f31795761521c2156ce874be9a2783",
+        "backup_sha256": "06f1111f454109afc84e5a6f07661c2c15f31795761521c2156ce874be9a2783",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/ImmersiveRegressionValidation.png",
+        "sha256": "972de4b075b920a102a460282ad6adca8fcf029825236320edbc907b7a3498aa",
+        "backup_sha256": "972de4b075b920a102a460282ad6adca8fcf029825236320edbc907b7a3498aa",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/ImmersiveReturnValidation.png",
+        "sha256": "ab46fa58d60c1e09459a1fe5d7d81b9ac037f5566c83d7226d74ab6bee9bb906",
+        "backup_sha256": "ab46fa58d60c1e09459a1fe5d7d81b9ac037f5566c83d7226d74ab6bee9bb906",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/ImmersiveRightValidation.png",
+        "sha256": "9190a66b8ee65cbec0bcc3cd4c64b23aa18b701677c17f19f7cf156ae7252284",
+        "backup_sha256": "9190a66b8ee65cbec0bcc3cd4c64b23aa18b701677c17f19f7cf156ae7252284",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_A_ClassicTable.png",
+        "sha256": "112a2ac1d27fcc0e3cdc41054d3edbf7e1ae2e407fa110e9a519bc2e52db38be",
+        "backup_sha256": "112a2ac1d27fcc0e3cdc41054d3edbf7e1ae2e407fa110e9a519bc2e52db38be",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_BackgroundTableValidation.png",
+        "sha256": "c584f2c7b5a2e27cbb7858cb8e5e93753165e7aeb8bfee3bb5f45e605f1e2cc9",
+        "backup_sha256": "c584f2c7b5a2e27cbb7858cb8e5e93753165e7aeb8bfee3bb5f45e605f1e2cc9",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_B_ImmersiveForward.png",
+        "sha256": "9e0c1f0428f7fd58135f1fb2e1df524877b1f0e8bebf3322de810ada7d8db024",
+        "backup_sha256": "9e0c1f0428f7fd58135f1fb2e1df524877b1f0e8bebf3322de810ada7d8db024",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ClassicRenderedValidation.png",
+        "sha256": "8c1d9140748b1c9ee0ad751579b8c511bd504b90fd2de41e6da65a8ba2c10361",
+        "backup_sha256": "8c1d9140748b1c9ee0ad751579b8c511bd504b90fd2de41e6da65a8ba2c10361",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ClassicReturnValidation.png",
+        "sha256": "e71a9a89b9e5122a257b2dfcfe8434e9358231e0080da1eb738ee9ee8b16a493",
+        "backup_sha256": "e71a9a89b9e5122a257b2dfcfe8434e9358231e0080da1eb738ee9ee8b16a493",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_C_ImmersiveLeft.png",
+        "sha256": "2953ec396b777e1970446af0d6c4f2d3989b50a424ed49af30dbcb0b22ece633",
+        "backup_sha256": "2953ec396b777e1970446af0d6c4f2d3989b50a424ed49af30dbcb0b22ece633",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_D_ImmersiveRight.png",
+        "sha256": "2f81686a251e1534020da1f6df8cb2d4f5d0c4457ac8195b1d19f83f7fac5b55",
+        "backup_sha256": "2f81686a251e1534020da1f6df8cb2d4f5d0c4457ac8195b1d19f83f7fac5b55",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_E_EyeCloseup.png",
+        "sha256": "4c1e45f3a3284d573e3fdef58a5107c33dc915e49c80c7f702b274fbbfd56dc8",
+        "backup_sha256": "4c1e45f3a3284d573e3fdef58a5107c33dc915e49c80c7f702b274fbbfd56dc8",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ImmersiveForwardValidation.png",
+        "sha256": "abca7b28c7da83aa146668390ef12719ce66daac0fb6a2f40be795608ba85a42",
+        "backup_sha256": "abca7b28c7da83aa146668390ef12719ce66daac0fb6a2f40be795608ba85a42",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ImmersiveLeftValidation.png",
+        "sha256": "e88e6b13a6c91586b4b0d9963320c087955f8d2eb6598a422b9dbfa975790d43",
+        "backup_sha256": "e88e6b13a6c91586b4b0d9963320c087955f8d2eb6598a422b9dbfa975790d43",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ImmersiveReturnValidation.png",
+        "sha256": "0b27ecc51831ba2c15b8e59b8105a67df995dafb1f35bd8612d6b36b11ab4d8d",
+        "backup_sha256": "0b27ecc51831ba2c15b8e59b8105a67df995dafb1f35bd8612d6b36b11ab4d8d",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ImmersiveRightValidation.png",
+        "sha256": "0dd724cc9fb95405c28c2ae6f4d7bc7d62081d759332348e9677c71919e9239e",
+        "backup_sha256": "0dd724cc9fb95405c28c2ae6f4d7bc7d62081d759332348e9677c71919e9239e",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_A_ClassicTable.png",
+        "sha256": "112a2ac1d27fcc0e3cdc41054d3edbf7e1ae2e407fa110e9a519bc2e52db38be",
+        "backup_sha256": "112a2ac1d27fcc0e3cdc41054d3edbf7e1ae2e407fa110e9a519bc2e52db38be",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_BackgroundTableValidation.png",
+        "sha256": "c584f2c7b5a2e27cbb7858cb8e5e93753165e7aeb8bfee3bb5f45e605f1e2cc9",
+        "backup_sha256": "c584f2c7b5a2e27cbb7858cb8e5e93753165e7aeb8bfee3bb5f45e605f1e2cc9",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_B_ImmersiveForward.png",
+        "sha256": "9e0c1f0428f7fd58135f1fb2e1df524877b1f0e8bebf3322de810ada7d8db024",
+        "backup_sha256": "9e0c1f0428f7fd58135f1fb2e1df524877b1f0e8bebf3322de810ada7d8db024",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ClassicRenderedValidation.png",
+        "sha256": "8c1d9140748b1c9ee0ad751579b8c511bd504b90fd2de41e6da65a8ba2c10361",
+        "backup_sha256": "8c1d9140748b1c9ee0ad751579b8c511bd504b90fd2de41e6da65a8ba2c10361",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ClassicReturnValidation.png",
+        "sha256": "e71a9a89b9e5122a257b2dfcfe8434e9358231e0080da1eb738ee9ee8b16a493",
+        "backup_sha256": "e71a9a89b9e5122a257b2dfcfe8434e9358231e0080da1eb738ee9ee8b16a493",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_C_ImmersiveLeft.png",
+        "sha256": "2953ec396b777e1970446af0d6c4f2d3989b50a424ed49af30dbcb0b22ece633",
+        "backup_sha256": "2953ec396b777e1970446af0d6c4f2d3989b50a424ed49af30dbcb0b22ece633",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_D_ImmersiveRight.png",
+        "sha256": "2f81686a251e1534020da1f6df8cb2d4f5d0c4457ac8195b1d19f83f7fac5b55",
+        "backup_sha256": "2f81686a251e1534020da1f6df8cb2d4f5d0c4457ac8195b1d19f83f7fac5b55",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_E_EyeCloseup.png",
+        "sha256": "4c1e45f3a3284d573e3fdef58a5107c33dc915e49c80c7f702b274fbbfd56dc8",
+        "backup_sha256": "4c1e45f3a3284d573e3fdef58a5107c33dc915e49c80c7f702b274fbbfd56dc8",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ImmersiveForwardValidation.png",
+        "sha256": "abca7b28c7da83aa146668390ef12719ce66daac0fb6a2f40be795608ba85a42",
+        "backup_sha256": "abca7b28c7da83aa146668390ef12719ce66daac0fb6a2f40be795608ba85a42",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ImmersiveLeftValidation.png",
+        "sha256": "e88e6b13a6c91586b4b0d9963320c087955f8d2eb6598a422b9dbfa975790d43",
+        "backup_sha256": "e88e6b13a6c91586b4b0d9963320c087955f8d2eb6598a422b9dbfa975790d43",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ImmersiveReturnValidation.png",
+        "sha256": "0b27ecc51831ba2c15b8e59b8105a67df995dafb1f35bd8612d6b36b11ab4d8d",
+        "backup_sha256": "0b27ecc51831ba2c15b8e59b8105a67df995dafb1f35bd8612d6b36b11ab4d8d",
+        "mtime_restored": true
+      },
+      {
+        "path": "Saved/V1_ImmersiveRightValidation.png",
+        "sha256": "0dd724cc9fb95405c28c2ae6f4d7bc7d62081d759332348e9677c71919e9239e",
+        "backup_sha256": "0dd724cc9fb95405c28c2ae6f4d7bc7d62081d759332348e9677c71919e9239e",
+        "mtime_restored": true
+      }
+    ],
+    "limitation": "Historical Saved inventory recorded metadata, not a complete content backup. Unreal/UBT automatically rotated and rewrote Saved/Logs; original contents of rotated logs cannot be reconstructed. No synthetic replacement logs were created."
+  },
+  "generated_validation_evidence": [
+    {
+      "path": "Saved/Validation/HeavyVisualPass/01_Seat1Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/01_Seat1Face.png",
+      "bytes": 1043575,
+      "sha256": "9c2aec61a55936f51c455828f252f4f3e088a769dd7f30170d1ae5778412bf45"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/02_Seat2Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/02_Seat2Face.png",
+      "bytes": 1485684,
+      "sha256": "ca56cc7d318ddf0534cf18cdcdfa552b737017417ddb824d6dcaca29de407241"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/03_Seat3Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/03_Seat3Face.png",
+      "bytes": 1109200,
+      "sha256": "6043ac909c59e9ce35cdf9e7196a71a355604f48dd44c680c5fbac945cd43a2e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/04_HairCloseup.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/04_HairCloseup.png",
+      "bytes": 931789,
+      "sha256": "1f8abf4b4233553e7c4b131c7eb37d1cbb5b635303998a9b2ed333eea21dae17"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/05_FarDominoMobile.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/05_FarDominoMobile.png",
+      "bytes": 543770,
+      "sha256": "9968886a03af55dd96ca13ad750e671256053637525da85d1e8aa401c3f8af44"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/05_FarDominoMobile_pip_projection.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/05_FarDominoMobile_pip_projection.json",
+      "bytes": 16677,
+      "sha256": "fac89c4eabb855d67021ef5e6666fa4eb45af560fb40a57b6c1d4e72d1b20d6e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/06_LongBoardMobile.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/06_LongBoardMobile.png",
+      "bytes": 541333,
+      "sha256": "2b7cd82030c1dedad2cbd7756dd7f88e6d8a46f200270376cb1f716d00016a49"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/06_LongBoardMobile_pip_projection.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/06_LongBoardMobile_pip_projection.json",
+      "bytes": 16677,
+      "sha256": "fac89c4eabb855d67021ef5e6666fa4eb45af560fb40a57b6c1d4e72d1b20d6e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/07_TeaGlass.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/07_TeaGlass.png",
+      "bytes": 1363852,
+      "sha256": "52c511ac473dff696dd50987d74bc9ac65103c4c110432e762ca125c75cf40a4"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/08_ArmrestFix.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/08_ArmrestFix.png",
+      "bytes": 1539719,
+      "sha256": "af410d314600b99e1eef85571937a50f23422b211a1f3484adb0781278efdb06"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/09_ImmersiveForward.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/09_ImmersiveForward.png",
+      "bytes": 530974,
+      "sha256": "7a4d245a2eb5914f271b2e6e197bb1381ff84c53a04d4f25ee2822ab6396b003"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/10_ClassicMobile.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/10_ClassicMobile.png",
+      "bytes": 477445,
+      "sha256": "1cfa6a426eb0046ada698e9e82b7e4b21ad98efad048e1acbfd1080cf2440592"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/10_ClassicMobile_pip_projection.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/10_ClassicMobile_pip_projection.json",
+      "bytes": 16703,
+      "sha256": "4bd8e031a3f52567e7c7ee480a737dd3f3a7d28216e7ceddf47cba6c91c1c6b1"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/__pycache__/audit_inventory.cpython-312.pyc",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/__pycache__/audit_inventory.cpython-312.pyc",
+      "bytes": 18097,
+      "sha256": "268568a44c7815f629834cee62bf1b6bc6c51eeaa7ad8f1b0e8efa873541e294"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/Armrest_LOD1.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/Armrest_LOD1.png",
+      "bytes": 1538355,
+      "sha256": "ce6727c4d92d5df045bfb70dbe8bcf9102954a9bf295b4b3cd3106394a29e3a5"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/arms_authored_lod.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/arms_authored_lod.log",
+      "bytes": 1171,
+      "sha256": "548965c9a4b3de3dff68b4f6d1bfeda8a44bd52597375b5f726f5a607415ad90"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/assets_saved.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/assets_saved.txt",
+      "bytes": 5,
+      "sha256": "d81c55f49c5bb0d36bc11e3966ec4efab66f8dfefbbc1761161ca9d230e5466a"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/audit_inventory.py",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/audit_inventory.py",
+      "bytes": 9399,
+      "sha256": "290a0df3ef2d9ac8a3103dda19553bbbf6acd374513670ec44a2cc502a19d5db"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/Automation/index.html",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/Automation/index.html",
+      "bytes": 23356,
+      "sha256": "175cb8553a1df1d901f371e50f9846d2e3f7d86030c04aa9bbbb838ed708f6c6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/Automation/index.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/Automation/index.json",
+      "bytes": 26759,
+      "sha256": "4ed5c74cbbe219d06fb572a6ddfdc2bc1a201f71c9f0df16c5a066eb3656f686"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/automation-backup-2026.10.05-11.00.39.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/automation-backup-2026.10.05-11.00.39.log",
+      "bytes": 376277,
+      "sha256": "be74a1b4fa6e51de4d5aa9f7d7fad36b5b20646c178b894b5c278bdb30d91d70"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/automation.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/automation.log",
+      "bytes": 374314,
+      "sha256": "3028f734cb593986be05850294b57fbae1331640416f6d03f0c5181bd01cb89c"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/automation_before_owner_tick.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/automation_before_owner_tick.log",
+      "bytes": 376277,
+      "sha256": "be74a1b4fa6e51de4d5aa9f7d7fad36b5b20646c178b894b5c278bdb30d91d70"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/automation_pid.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/automation_pid.txt",
+      "bytes": 7,
+      "sha256": "6bb8c13c87dbfac8f00de32cbae0698f90caeee369d0460e779d0933e2e3c2b3"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/AutomationBeforeOwnerTick/index.html",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/AutomationBeforeOwnerTick/index.html",
+      "bytes": 23356,
+      "sha256": "175cb8553a1df1d901f371e50f9846d2e3f7d86030c04aa9bbbb838ed708f6c6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/AutomationBeforeOwnerTick/index.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/AutomationBeforeOwnerTick/index.json",
+      "bytes": 26762,
+      "sha256": "4f19acde9f4226b3196d27a68dae2fa562ce68a96f2f7c89f7a2d9dd18b5b220"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/AutomationV1/index.html",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/AutomationV1/index.html",
+      "bytes": 23356,
+      "sha256": "175cb8553a1df1d901f371e50f9846d2e3f7d86030c04aa9bbbb838ed708f6c6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/AutomationV1/index.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/AutomationV1/index.json",
+      "bytes": 1120,
+      "sha256": "f6bbac7a98bbbabe6e6958d667972a995af01c6ce5021f4fee5ac75d13c8424f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/AutomationV1BeforeOwnerTick/index.html",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/AutomationV1BeforeOwnerTick/index.html",
+      "bytes": 23356,
+      "sha256": "175cb8553a1df1d901f371e50f9846d2e3f7d86030c04aa9bbbb838ed708f6c6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/AutomationV1BeforeOwnerTick/index.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/AutomationV1BeforeOwnerTick/index.json",
+      "bytes": 1119,
+      "sha256": "27591844877a20a2d1f748e58633ca7c7f1819852ea0963fe736d79bcee25fa8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeGameTimeLODRefresh/08_ArmrestFix.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeGameTimeLODRefresh/08_ArmrestFix.png",
+      "bytes": 1539719,
+      "sha256": "af410d314600b99e1eef85571937a50f23422b211a1f3484adb0781278efdb06"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeGameTimeLODRefresh/Armrest_LOD1.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeGameTimeLODRefresh/Armrest_LOD1.png",
+      "bytes": 1538355,
+      "sha256": "ce6727c4d92d5df045bfb70dbe8bcf9102954a9bf295b4b3cd3106394a29e3a5"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeGameTimeLODRefresh/runtime_owner_lods.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeGameTimeLODRefresh/runtime_owner_lods.json",
+      "bytes": 30703,
+      "sha256": "9560e5cff92f798e7aaecb45ab2276a14c67733ab854a0d17aba6c580389f606"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeGameTimeLODRefresh/runtime_owner_lods_done.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeGameTimeLODRefresh/runtime_owner_lods_done.txt",
+      "bytes": 58,
+      "sha256": "f7e8862a3ce73dfe7fbd5c71c2e201ce613d85331797039d12df91ed724a82ab"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforePausedLODRefresh/08_ArmrestFix.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforePausedLODRefresh/08_ArmrestFix.png",
+      "bytes": 1538888,
+      "sha256": "8cd62248ced99a9b27b3b6a9cbebcf277d51e61a17d2d1a043791b0ba61d3ca4"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforePausedLODRefresh/Armrest_LOD1.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforePausedLODRefresh/Armrest_LOD1.png",
+      "bytes": 1537362,
+      "sha256": "d84f951c13d50c4ea8fb42736a02b1f7f9e4ed517754e22f84e23fb76d81dbcc"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforePausedLODRefresh/runtime_done.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforePausedLODRefresh/runtime_done.txt",
+      "bytes": 58,
+      "sha256": "f7e8862a3ce73dfe7fbd5c71c2e201ce613d85331797039d12df91ed724a82ab"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforePausedLODRefresh/runtime_match.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforePausedLODRefresh/runtime_match.json",
+      "bytes": 82888,
+      "sha256": "2eb800292f1edbcbf8cb83171e39f6f847995980ecba66b7676a407a91bce8b9"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/01_Seat1Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/01_Seat1Face.png",
+      "bytes": 1039530,
+      "sha256": "61d2ae78493d6df55f1aee79d27b79636a6cd16f2d075b1df8395e2e5928cb7e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/02_Seat2Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/02_Seat2Face.png",
+      "bytes": 1364493,
+      "sha256": "17930d132353990dea5152f032ed24a0b5c5b312d95c8e0773325a2fe24020bf"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/03_Seat3Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/03_Seat3Face.png",
+      "bytes": 1091015,
+      "sha256": "1f859a244f02f87ba7ecc288d574fe0e3455545a4aa2c82b796cc9d07eb86cb5"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/04_HairCloseup.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/04_HairCloseup.png",
+      "bytes": 927834,
+      "sha256": "436237a9b9655e0bf3ea6be63a43a414c5fb6f871c55307e0d77853c2020787f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/07_TeaGlass.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/07_TeaGlass.png",
+      "bytes": 1366761,
+      "sha256": "c1f0965d60a306778673da3fba2a1f016141112a218372b08b60f49fe042a751"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/09_ImmersiveForward.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/09_ImmersiveForward.png",
+      "bytes": 528115,
+      "sha256": "25cf28f29442828044a264d61eaf8be06c4953ad102610c4e29faa238083c03e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/capture_closeups.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/capture_closeups.json",
+      "bytes": 971,
+      "sha256": "d8d273f3f2d1d23ca3b228805193c5a95b0a80a50a4294a21b29c7821fd0c2ac"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/ChairTopology.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/ChairTopology.png",
+      "bytes": 991033,
+      "sha256": "8d8100bbb65161dfddab16335767d1907128222130b0bdf03af0ee6599aadc4d"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/Hair_Seat2.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/Hair_Seat2.png",
+      "bytes": 1358589,
+      "sha256": "81e868079ee6822a3075052298d2192fe5171289b481b3ea565343099f176b52"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/Hair_Seat3.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/BeforeShaderSettledCloseups/Hair_Seat3.png",
+      "bytes": 1021370,
+      "sha256": "a18d3064fb8cfbd93718a06c450803d7132bd7f96218a9968689be6fceb156f5"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/bridge.py",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/bridge.py",
+      "bytes": 1284,
+      "sha256": "0cfb71b4d5d75c11cd7c60c42ebc4d1f7253e92f92389fb8f12a32f744de7e73"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/build.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/build.log",
+      "bytes": 6233,
+      "sha256": "ba813b9efe42267d055272680e72596c8f737e3dc51015109016f8f05f1ea0c3"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/build2.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/build2.log",
+      "bytes": 3707,
+      "sha256": "57d665a95f592d7c5d065c9716291b14ae70988a40c5be9650bec4d28aad53b4"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/build_complete.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/build_complete.log",
+      "bytes": 3765,
+      "sha256": "1035f007c2182be271aa65b66fee7ba3bc3d21c323c9b369bd0ea9e50cbeedaa"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/build_final.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/build_final.log",
+      "bytes": 4252,
+      "sha256": "f741e7fcd988fd20fbb2df8e0c29c31d9aa990295868f1f32c3d5e917bd50b33"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/build_verified.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/build_verified.log",
+      "bytes": 3260,
+      "sha256": "c80f0bab966f3ab481be5abd04f35b92a1158a112d49be084fac29ca0cc3aabe"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/capture_closeups.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/capture_closeups.json",
+      "bytes": 971,
+      "sha256": "d8d273f3f2d1d23ca3b228805193c5a95b0a80a50a4294a21b29c7821fd0c2ac"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/capture_closeups.py",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/capture_closeups.py",
+      "bytes": 4614,
+      "sha256": "2415d4a1b20cd4e8630a945f3dff751be040db9f4148a85d89806ff8dfc498dd"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/capture_match.py",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/capture_match.py",
+      "bytes": 8314,
+      "sha256": "1e3c6f9cc60860a4e4fa122e4c02cb60f3c72f34869a0849854f31b7db917329"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/capture_match_error.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/capture_match_error.txt",
+      "bytes": 292,
+      "sha256": "98c7c94f3a951f9bc44010ce946f0c71cf881cff3bb9efce31c4be20bf9fc299"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/capture_owner_lods.py",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/capture_owner_lods.py",
+      "bytes": 3271,
+      "sha256": "981ac094421ac9df8e8519f249fc88da4936978958b646ef956cd1cf0f688bf0"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/capture_owner_lods_error.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/capture_owner_lods_error.txt",
+      "bytes": 213,
+      "sha256": "f12cd419dae436d1ce22c296592bb5fcf94282cf6de92ada4f9cc4f26e6c7903"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/capture_settled_closeups.py",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/capture_settled_closeups.py",
+      "bytes": 1364,
+      "sha256": "79a6fddd44ca8b91c5bd66fbeef96a54615d2c6761ad138ca412a753d8fac5c2"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/ChairTopology.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/ChairTopology.png",
+      "bytes": 981908,
+      "sha256": "9b38c512581b66ab2bb54b90ec9e730e7b75435b993d0dcade80e349c3b0c64b"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/character_diagnostics.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/character_diagnostics.json",
+      "bytes": 383671,
+      "sha256": "d0394b4a2f16095840c52deda10003fb2417bbacbeeb725ca3130522e324ac99"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/characters_generate_final.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/characters_generate_final.log",
+      "bytes": 4310,
+      "sha256": "3151e543a4ac873a2a39c9388c6baacafeb99de7a8c6052e3be0c5ebe690f917"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/Classic_800x450.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/Classic_800x450.png",
+      "bytes": 345200,
+      "sha256": "2d0ce4e5a59534845bdce019fa3e2e3df645a2ab1e453c18f96caa0c89e6a9d7"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor-backup-2026.10.05-10.59.29.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor-backup-2026.10.05-10.59.29.log",
+      "bytes": 526252,
+      "sha256": "e4fcd28c735c20e3bcf05f8c59e1c0866cb01bfc1a351a3b6137a686d5f1ff21"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor.log",
+      "bytes": 319411,
+      "sha256": "b0aba760fce502ed8c4dbd0aba5a2181b8bdfe24c5b030ba9d498951a73ee151"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_001.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_001.done",
+      "bytes": 179,
+      "sha256": "842439376be83210db7143386e8fee054f3f3544cb7108f8f8ff2722e29c76b9"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_001.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_001.result",
+      "bytes": 51,
+      "sha256": "3a59f27ee44e7cd166b5dc704937983042ad9a9b0acf95bb7dda36cc51b35f6e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_002.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_002.done",
+      "bytes": 81,
+      "sha256": "db371bc1bf5cb9496c350ab7d3f7dc43592a34c4612991c6be48c00978689e11"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_002.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_002.result",
+      "bytes": 51,
+      "sha256": "61589c6b5391999e8c2ab3d78c05bc422af4ee8c3268a1bfcfa174c1bd4e22f2"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_003.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_003.done",
+      "bytes": 175,
+      "sha256": "3cd74d3479d2fc5d8c37a054432ecfcf8f8863b3484cafc6830f8780abf07572"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_003.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_003.result",
+      "bytes": 722,
+      "sha256": "c5acb5882e57c1a2b9c4289573a7a6b66c3e1c442c316d71d2f6de31fc1329e5"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_005.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_005.done",
+      "bytes": 165,
+      "sha256": "67e40d487ba1a319f2ba45a331fc7d855de1df0fba6b51d484e7aaf048cb0481"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_005.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_005.result",
+      "bytes": 641,
+      "sha256": "df6e170092c43e9db1bc5d1a33fdf466851c4839561bc70fd75b716bc369d67f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_006.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_006.done",
+      "bytes": 175,
+      "sha256": "3cd74d3479d2fc5d8c37a054432ecfcf8f8863b3484cafc6830f8780abf07572"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_006.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_006.result",
+      "bytes": 685,
+      "sha256": "e8636aac6182bdad54eb2c51e0896ea465421afa68c18d941e532333c60d4b95"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_007.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_007.done",
+      "bytes": 175,
+      "sha256": "3cd74d3479d2fc5d8c37a054432ecfcf8f8863b3484cafc6830f8780abf07572"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_007.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_007.result",
+      "bytes": 51,
+      "sha256": "a03ec93484c0647f25df3ae617c7faf2ced2290a29806bcd3ccec0e700965ceb"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_008.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_008.done",
+      "bytes": 165,
+      "sha256": "67e40d487ba1a319f2ba45a331fc7d855de1df0fba6b51d484e7aaf048cb0481"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_008.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_008.result",
+      "bytes": 51,
+      "sha256": "3771b2d44dcf188cc3374a2715476bba39478d3e7a72aefaa3d3af33a9b9ae93"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_009.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_009.done",
+      "bytes": 177,
+      "sha256": "3dfc2a18e3c99d5ec2883e1f606281539f0550a36945d1304f97e5979f04a63b"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_009.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_009.result",
+      "bytes": 51,
+      "sha256": "72f70942f686caa1ddccea23f67d8b973a02bc1e87949e537f964cedd0a962f7"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_010.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_010.done",
+      "bytes": 175,
+      "sha256": "3cd74d3479d2fc5d8c37a054432ecfcf8f8863b3484cafc6830f8780abf07572"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_010.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_010.result",
+      "bytes": 51,
+      "sha256": "39984d5835764410944b51e00b7bf5820be2b60ad73e13a9de80fa5b9799ca66"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_011.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_011.done",
+      "bytes": 324,
+      "sha256": "ce7f33516d6f8303d2e9a9dd972f474563bf66147e8af76c02e8c70ece26d882"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_011.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_011.result",
+      "bytes": 51,
+      "sha256": "4d78d913cc6befcff1cbaf7d4f605e6bc072ba03274633889c0895bbd078a5b2"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_012.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_012.done",
+      "bytes": 276,
+      "sha256": "1ed31830b5e6f00e034593e41b3bd918b1a6e66b1dd61960edd4f3715a72e273"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_012.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_012.result",
+      "bytes": 51,
+      "sha256": "63554e5798dae5bd368c0694a2aa0a9747648333464903dee6b00f8bd8fac22b"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_013.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_013.done",
+      "bytes": 683,
+      "sha256": "2260e1b4a91907a71f9513429f02d80eb8301b61a17585958fa26666386c36a6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_013.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_013.result",
+      "bytes": 515,
+      "sha256": "be99c16c947da15aa62d6fd263a43ef1fc1215539fd7d382b1c0e707f1ab1b6b"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_014.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_014.done",
+      "bytes": 220,
+      "sha256": "1c3d670aaa2fc29feb00c14bda4833186fda3ec9613fd026420a5811aba7c619"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_014.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_014.result",
+      "bytes": 51,
+      "sha256": "c88493a7b275f53a3670468553dcdf9ccc01f0ced07110c8118c5d50e982bf5a"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_015.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_015.done",
+      "bytes": 287,
+      "sha256": "40514213ed8e5a414ca4f50e5e260aad90515e81ef9679b7682df0b404e08d85"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_job_015.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_job_015.result",
+      "bytes": 51,
+      "sha256": "da1732a038cbbe8fd8bed290f41fd588fae0e7d5f0dacdc495bd7600d86bca2c"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_pid.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_pid.txt",
+      "bytes": 7,
+      "sha256": "8b47096bcfd03a96b14c27c2c88cc8517aee0df27569685a71ecb07268a5ef4b"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/editor_ready.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/editor_ready.txt",
+      "bytes": 5,
+      "sha256": "b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/evidence_summary.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/evidence_summary.json",
+      "bytes": 14609,
+      "sha256": "bce7346097f9605ce482df04ee835b67485ff3a9bc034743159651c5e3ac3f94"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/01_Seat1Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/01_Seat1Face.png",
+      "bytes": 1543143,
+      "sha256": "742b22122625c6dd6a523f9767841c61b5ba648a9cec1c4579a69e6e9a8a717f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/02_Seat2Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/02_Seat2Face.png",
+      "bytes": 1545909,
+      "sha256": "66fb9839ab10744302b054e243076dde944e5fc2bf6ccc3245263400425d2447"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/03_Seat3Face.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/03_Seat3Face.png",
+      "bytes": 1546541,
+      "sha256": "e5e9c0c41820e0bf7f99d13f5e7b136e74dd70755dc94c9c188146e7715d8c31"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/04_HairCloseup.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/04_HairCloseup.png",
+      "bytes": 1546541,
+      "sha256": "e5e9c0c41820e0bf7f99d13f5e7b136e74dd70755dc94c9c188146e7715d8c31"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/07_TeaGlass.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/07_TeaGlass.png",
+      "bytes": 1546541,
+      "sha256": "e5e9c0c41820e0bf7f99d13f5e7b136e74dd70755dc94c9c188146e7715d8c31"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/09_ImmersiveForward.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/09_ImmersiveForward.png",
+      "bytes": 508835,
+      "sha256": "279e33df4992c1d5e854a877cecb35c9113d1d494376c7935b5c9df2036f3ca9"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/10_ClassicMobile.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/10_ClassicMobile.png",
+      "bytes": 466255,
+      "sha256": "fc479957d7060a2fd9376a4292b3ed6d26486f548bc167b84b4e6c40fc8ef1ad"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/capture_closeups.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/capture_closeups.json",
+      "bytes": 971,
+      "sha256": "d8d273f3f2d1d23ca3b228805193c5a95b0a80a50a4294a21b29c7821fd0c2ac"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/ChairTopology.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/ChairTopology.png",
+      "bytes": 1546541,
+      "sha256": "e5e9c0c41820e0bf7f99d13f5e7b136e74dd70755dc94c9c188146e7715d8c31"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/Hair_Seat2.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/Hair_Seat2.png",
+      "bytes": 1546541,
+      "sha256": "e5e9c0c41820e0bf7f99d13f5e7b136e74dd70755dc94c9c188146e7715d8c31"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/Hair_Seat3.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/Hair_Seat3.png",
+      "bytes": 1546541,
+      "sha256": "e5e9c0c41820e0bf7f99d13f5e7b136e74dd70755dc94c9c188146e7715d8c31"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FailedInitialCamera/runtime_match.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FailedInitialCamera/runtime_match.json",
+      "bytes": 8896,
+      "sha256": "e4cbc911eb7b3426c468c5ea996a2f44ba964255c6bcd606edeb8e06e688d805"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/final_inventory.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/final_inventory.json",
+      "bytes": null,
+      "sha256": null,
+      "digest_note": "Snapshot contains the project manifest digest; cross-reference hash omitted to avoid a cycle"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/finalize_evidence.py",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/finalize_evidence.py",
+      "bytes": 4928,
+      "sha256": "6b77ee983abbe39b622bbe699865916d3a4334326fcf5ab3e6ae12d51981c8d8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/A_ClassicTable.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/A_ClassicTable.png",
+      "bytes": 1700429,
+      "sha256": "5fcb22c009cecd55d661c1186f1b9fad61618b9a17a2e356422fbe40a0695a52"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/AutoScreenshot.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/AutoScreenshot.png",
+      "bytes": 41643,
+      "sha256": "0c43ae759fbcdd7783d150d70e5929b875f762c02908809ab848f490bb104150"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/B_ImmersiveForward.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/B_ImmersiveForward.png",
+      "bytes": 1617105,
+      "sha256": "53f42e28da016f215222ef16618d89ed75c7c0289c130c06d3ac4c1b59d534b7"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/BackgroundTableValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/BackgroundTableValidation.png",
+      "bytes": 1375071,
+      "sha256": "7a39afc80fa2a957c2eebdad8713698e0cda92868b6aec8afdf61066c04297e8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/C_ImmersiveLeft.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/C_ImmersiveLeft.png",
+      "bytes": 1515173,
+      "sha256": "8cb4107715604fc5bca4224358ad2902a4c19d29fc136b1391fb32b4c33545c6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ClassicRenderedValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ClassicRenderedValidation.png",
+      "bytes": 1641880,
+      "sha256": "9a5974fd90fe1433ffba281eda34aef4936a96a5234370602e0f0ee4301faa1e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ClassicReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ClassicReturnValidation.png",
+      "bytes": 1721827,
+      "sha256": "f750983ef7e9cd89cbbe88256b0a161eafd78e9467a59e40fc7bea20bc59fa9f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/D_ImmersiveRight.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/D_ImmersiveRight.png",
+      "bytes": 1536635,
+      "sha256": "b2e100026b51b417bfbdc0d00ca5784a32b211ec0d9eb6cee9c465e91441bd2c"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/E_EyeCloseup.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/E_EyeCloseup.png",
+      "bytes": 1262483,
+      "sha256": "fcefc7dc39056b593a65a32184f9e6e0ed75df74742f3006b4ea8f900ab587e7"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ImmersiveForwardValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ImmersiveForwardValidation.png",
+      "bytes": 1627304,
+      "sha256": "90ed639d17f869197bd3b927860f39ca9f434802d55f789f4a40e96c108529f8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ImmersiveLeftValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ImmersiveLeftValidation.png",
+      "bytes": 1506760,
+      "sha256": "06f1111f454109afc84e5a6f07661c2c15f31795761521c2156ce874be9a2783"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ImmersiveRegressionValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ImmersiveRegressionValidation.png",
+      "bytes": 320363,
+      "sha256": "972de4b075b920a102a460282ad6adca8fcf029825236320edbc907b7a3498aa"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ImmersiveReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ImmersiveReturnValidation.png",
+      "bytes": 1617205,
+      "sha256": "ab46fa58d60c1e09459a1fe5d7d81b9ac037f5566c83d7226d74ab6bee9bb906"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ImmersiveRightValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/ImmersiveRightValidation.png",
+      "bytes": 1528652,
+      "sha256": "9190a66b8ee65cbec0bcc3cd4c64b23aa18b701677c17f19f7cf156ae7252284"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_A_ClassicTable.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_A_ClassicTable.png",
+      "bytes": 389927,
+      "sha256": "4aa6563d45510777d7a77f793533a16a1820fbc04d054351b69fcee3fc467788"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_B_ImmersiveForward.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_B_ImmersiveForward.png",
+      "bytes": 403691,
+      "sha256": "84d8690c8dc26a5078942f5b55902fd1ddd440fc4c12d1b76fabb669cc568b3a"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_BackgroundTableValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_BackgroundTableValidation.png",
+      "bytes": 356432,
+      "sha256": "f342a12cf66621b67fd72ddf799e2dad14a22b7c5a52edeb5300285daa84f152"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_C_ImmersiveLeft.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_C_ImmersiveLeft.png",
+      "bytes": 346643,
+      "sha256": "655462811be3d97b187469f7f2fb593f04fc2e92b6cb107a1083b4b33c1aeb2e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ClassicRenderedValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ClassicRenderedValidation.png",
+      "bytes": 1422882,
+      "sha256": "8c1d9140748b1c9ee0ad751579b8c511bd504b90fd2de41e6da65a8ba2c10361"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ClassicReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ClassicReturnValidation.png",
+      "bytes": 390393,
+      "sha256": "816ce2eebd031c45a4c10ca1bc20b1f2b4d7eb6f3b1a860e0fafc9b7fabd4d82"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_D_ImmersiveRight.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_D_ImmersiveRight.png",
+      "bytes": 337305,
+      "sha256": "4e11ea2b0bd6ee3991c4b11b9371f5ecd2e9282438e7ae792041400b19b36c9f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_E_EyeCloseup.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_E_EyeCloseup.png",
+      "bytes": 615948,
+      "sha256": "a19cf524ce46f3b44857fdc2c5c27872260de35c94d6da28392262961b54ddca"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ImmersiveForwardValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ImmersiveForwardValidation.png",
+      "bytes": 1302136,
+      "sha256": "abca7b28c7da83aa146668390ef12719ce66daac0fb6a2f40be795608ba85a42"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ImmersiveLeftValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ImmersiveLeftValidation.png",
+      "bytes": 1225295,
+      "sha256": "e88e6b13a6c91586b4b0d9963320c087955f8d2eb6598a422b9dbfa975790d43"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ImmersiveReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ImmersiveReturnValidation.png",
+      "bytes": 403858,
+      "sha256": "d06e8172805b6cf219666ec81b870a3ea09713721f2efb3bf68a26831cb4d282"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ImmersiveRightValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/FinalRenderedRegressionRootCaptures/V1_ImmersiveRightValidation.png",
+      "bytes": 1162177,
+      "sha256": "0dd724cc9fb95405c28c2ae6f4d7bc7d62081d759332348e9677c71919e9239e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game-backup-2026.10.05-10.50.46.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game-backup-2026.10.05-10.50.46.log",
+      "bytes": 232509,
+      "sha256": "a387afeb6cf364ce7e3e649998310e9a542066ac2ca43e24f15ef52981c6d52d"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game-backup-2026.10.05-11.05.01.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game-backup-2026.10.05-11.05.01.log",
+      "bytes": 235133,
+      "sha256": "9ef53db6ef56000540ae717e9cbb2abec65216dae3ce909c8fdf9e54b0214d89"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game.log",
+      "bytes": 239000,
+      "sha256": "15b3469e7386ed0907b5caf878f951e7f1af64cd3a6a705f699c8b2e869691f0"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_001.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_001.done",
+      "bytes": 112,
+      "sha256": "e280cf86ea563bb2489875d6b7c0c100504d8a69ca8182ced0c42fb00897a726"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_001.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_001.result",
+      "bytes": 49,
+      "sha256": "f02cd0fb92cf9962148fca7dbace75b5c9c1b1644670fe6e4bbda1444f097eea"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_002.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_002.done",
+      "bytes": 244,
+      "sha256": "910c964097986fa00b7c3833be84af1cc0238f24591a69ebd1a618410cae457b"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_002.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_002.result",
+      "bytes": 49,
+      "sha256": "9584678a611eb53eccad91d5a6e7e702baee68594a09288baa67b566d80f6759"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_003.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_003.done",
+      "bytes": 106,
+      "sha256": "b857fcef9d5c6606d252be955069e157b58beeaacbc2079efe5bf6395ab3bf42"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_003.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_003.result",
+      "bytes": 49,
+      "sha256": "9247358d553df8fb7f0ed06e17334eccdc9665bdeb3d2c09144e7f380f7a360f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_004.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_004.done",
+      "bytes": 123,
+      "sha256": "f425c432024588d17e1de6c7de29a7f8711f4143b568fa6ab58c4a2e36d00a31"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_004.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_004.result",
+      "bytes": 49,
+      "sha256": "d1abc41d78007e347cdc49b145a76320b8e1ea76671afbafccaaf37371bacbe9"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_005.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_005.done",
+      "bytes": 813,
+      "sha256": "d8311e1ce6268a0bfc4d3461fe3da11fda29b756b7faa84d2a9de190570a190c"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_005.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_005.result",
+      "bytes": 49,
+      "sha256": "c6e9d56ab158246fbb5b235ca3504e7f2e2b76061292444321000364655950fc"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_006.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_006.done",
+      "bytes": 550,
+      "sha256": "31234b17761e17fac3928ee7bd84f4fc3d6c504a2ac04bae93fcf47dc8cc29af"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_006.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_006.result",
+      "bytes": 49,
+      "sha256": "7a4a94b1321ef3468502bcfb0d4ddb2b5c15ed30022def0ebb31311d88da0680"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_007.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_007.done",
+      "bytes": 833,
+      "sha256": "22e7d28580896ba5ba4f521be2d4aa93aba77f1283493e4799863f4d22e5dce5"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_007.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_007.result",
+      "bytes": 49,
+      "sha256": "cfe737f9253114c24fda4c5475d8bbfb3c62e46892a907c6cb7b12573708babe"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_008.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_008.done",
+      "bytes": 833,
+      "sha256": "4d50bbf7f6806556e4fdeaf00404a36d1891e82feda15488632ab487b7416c1e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_008.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_008.result",
+      "bytes": 49,
+      "sha256": "afc44da8a6e7b43156a529a19b923affbc7bd92ff0bca7d4c0e9a7b7915f8fda"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_009.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_009.done",
+      "bytes": 146,
+      "sha256": "0c040f53740aedc4e9c5dd0764385e454869bfb40776d36a973be67a07801a2f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_009.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_009.result",
+      "bytes": 49,
+      "sha256": "2d9ad5fb27e85ff7f6e140891ebd9722dbe033797a47087e46e8d6ab371c122c"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_010.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_010.done",
+      "bytes": 110,
+      "sha256": "e2e03d7883b62a04e522d3fd88fd3647a63428d0826a6acc5baf4f0b1312b7d0"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_010.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_010.result",
+      "bytes": 49,
+      "sha256": "90855bf9e5683e27ffff9f89ccb6e780f8c0efb3bf3344612b87b648f556f0bc"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_011.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_011.done",
+      "bytes": 221,
+      "sha256": "01f5f6bd6e12aac6f4afdbf95a021b4013930fcb002be3bfbd1e264b8e3b1e41"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_011.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_011.result",
+      "bytes": 49,
+      "sha256": "e182edc1f134bbb8216ae47280cd3f21ef8f5e4f3d0f3ca963b07b93483942fe"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_012.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_012.done",
+      "bytes": 221,
+      "sha256": "01f5f6bd6e12aac6f4afdbf95a021b4013930fcb002be3bfbd1e264b8e3b1e41"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_012.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_012.result",
+      "bytes": 49,
+      "sha256": "03e591c23282c31fd6796c0ce7878c0e8ea3ac8760b884019dbf42f1259b241f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_013.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_013.done",
+      "bytes": 146,
+      "sha256": "0c040f53740aedc4e9c5dd0764385e454869bfb40776d36a973be67a07801a2f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_013.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_013.result",
+      "bytes": 49,
+      "sha256": "2b5e53414dcbb7bba9afcf39196bbdf0338c2a9aff2b3b13ac3261772817bbb4"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_014.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_014.done",
+      "bytes": 110,
+      "sha256": "e2e03d7883b62a04e522d3fd88fd3647a63428d0826a6acc5baf4f0b1312b7d0"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_014.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_014.result",
+      "bytes": 49,
+      "sha256": "ab5eef9573bd73b07b7d8833c7c721cbe89e9e00d6ca66b9da8950a27ded6b07"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_015.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_015.done",
+      "bytes": 119,
+      "sha256": "d6cd6dd8cd46b272d8ee1fb234d6caaa815af85f47a687e4f2586382bb510a7f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_015.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_015.result",
+      "bytes": 49,
+      "sha256": "ca6a831406de78900bd83d8c6d1b6ff22121294997df905a49259f08a09af7b8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_016.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_016.done",
+      "bytes": 794,
+      "sha256": "3b00ed61f46b1f50a7cde6e6352f92c50f06ed692fad0ae50a6c62df9f989255"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_016.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_016.result",
+      "bytes": 561,
+      "sha256": "564d8e6ab53ea791319fd6d8ed6cb0cc7750005d4c28bb0af9487b8c01fa1ec6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_017.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_017.done",
+      "bytes": 818,
+      "sha256": "70914fdf292040b89f8b590e5cfc89af7117b708beb39935b6f07a354669f1e6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_017.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_017.result",
+      "bytes": 49,
+      "sha256": "f2aef16a6849f6cce1b3fed64ca23af4f4486c175f49e84a9d7220a9c788eab1"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_018.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_018.done",
+      "bytes": 545,
+      "sha256": "af3b9c2cf4ccecc19c53ef84071323c499b0a74a66a936a39576af24917702a8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_018.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_018.result",
+      "bytes": 49,
+      "sha256": "f36218e1141f8e7c6c4b21b6e7de92d74d8bd4f7b1553e547cc3384c844d2f80"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_019.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_019.done",
+      "bytes": 107,
+      "sha256": "60aa7103150c3eb9658d3b727cc9a85bc0e488f4d4cb2c3dd6adf2717fe86725"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_019.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_019.result",
+      "bytes": 49,
+      "sha256": "85284e2eeb88640ba836ad65fdf59c34eb65f01d23c37f3ac4665cddf1c2f1a0"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_020.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_020.done",
+      "bytes": 107,
+      "sha256": "60aa7103150c3eb9658d3b727cc9a85bc0e488f4d4cb2c3dd6adf2717fe86725"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_020.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_020.result",
+      "bytes": 49,
+      "sha256": "b2f16d128ec6bfb029ee580dcddadb0ad8d826f8d425d42202dc2a17aa9a453c"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_021.done",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_021.done",
+      "bytes": 190,
+      "sha256": "fb62256d8b09c3ec7ee51e011cf28d0837a4653137399d1a31ddec70c2d1581d"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_job_021.result",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_job_021.result",
+      "bytes": 49,
+      "sha256": "b83ff590b06635bf4ff43c89ae7f70de9cfc8e0a0e429ef2a6cd099aa961b69c"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_pid.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_pid.txt",
+      "bytes": 7,
+      "sha256": "6c5a872f415d6d19f1ca06818458b876c2b6020e75f108731d872cb16b8034f1"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/game_ready.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/game_ready.txt",
+      "bytes": 5,
+      "sha256": "b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/glass_finish_saved.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/glass_finish_saved.txt",
+      "bytes": 5,
+      "sha256": "d81c55f49c5bb0d36bc11e3966ec4efab66f8dfefbbc1761161ca9d230e5466a"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/Hair_Seat2.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/Hair_Seat2.png",
+      "bytes": 1355688,
+      "sha256": "9db72eb28cbb19fa0502ab5797fbfc404852c74c04bc94e9f68b06a9bc7f213e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/Hair_Seat3.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/Hair_Seat3.png",
+      "bytes": 1023863,
+      "sha256": "05892fc5bdbeefdb55917fb2300d1427a3091ee6a37311f8f724f83762b50ccd"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/heavy_character_dcc_audit.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/heavy_character_dcc_audit.json",
+      "bytes": 1632,
+      "sha256": "5d345944b6e5964cbc7e4badcab0c26cdbe4a00cd9440cf6962f37844c227e01"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/heavy_character_dcc_audit.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/heavy_character_dcc_audit.log",
+      "bytes": 1707,
+      "sha256": "2e5338957e3dd73e3ac90a1297d301c570e812866400e456eb4d0b7432660cce"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/heavy_character_generation.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/heavy_character_generation.log",
+      "bytes": 4312,
+      "sha256": "c9e5165774cbd9861f88b9c87dd7164f3951c04014de623d671f2ac5029af4e8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/heavy_character_import_assets.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/heavy_character_import_assets.json",
+      "bytes": 2417,
+      "sha256": "14452b3d422fd7b7f825c971404f264c3dc25db7ed87699a2147e53d7d0b20ca"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/Heavy_Elder_DCC.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/Heavy_Elder_DCC.png",
+      "bytes": 381253,
+      "sha256": "645a7bf6f8753a895d0cdabe38f8681633e513cc931041b779cfb8a836715f5f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/Heavy_Mature_DCC.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/Heavy_Mature_DCC.png",
+      "bytes": 373866,
+      "sha256": "6a806efcb46e52909c2d3bdf37e53f2673afeae51d1836510f06a93830a92f13"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/heavy_props_import_assets.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/heavy_props_import_assets.json",
+      "bytes": 2195,
+      "sha256": "64c2b8a1c428d8f40cfc88534456b9899ccf847dd170b39a4dd9a6729a492e30"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/heavy_props_import_assets_before_final_lod.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/heavy_props_import_assets_before_final_lod.json",
+      "bytes": 1818,
+      "sha256": "91ff535d281bc3841b3cf81d08745de7946fdcd4536fccf36aa0584b77e40256"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/heavy_visual_props_manifest.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/heavy_visual_props_manifest.json",
+      "bytes": 4212,
+      "sha256": "dfa931feba81ab093b3e9f99c2a324a565a1f2ef5e3a172de549799c928ae748"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/Heavy_Young_DCC.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/Heavy_Young_DCC.png",
+      "bytes": 376878,
+      "sha256": "c7b6026ab8bcd01bbede64b37b8698fe040966a8f7b250012c6d4e32a32f91f0"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HeavyReviewContactSheet.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HeavyReviewContactSheet.png",
+      "bytes": 1696458,
+      "sha256": "9e2dacc706289fd68ac6de7d4c45dbb5c33b91015769cd27c2e7eca5296f91c4"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/historical_capture_restore.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/historical_capture_restore.json",
+      "bytes": 9940,
+      "sha256": "a9542677365b492d927ebf61034b8efbe71403ee8d25dda2dcb9f38f063bd983"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/historical_v1_backup.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/historical_v1_backup.json",
+      "bytes": 6574,
+      "sha256": "ef61ce4bf192e925e56ae7b1e0e28cd92f531bdfa13137e296cd01d7af77909e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/A_ClassicTable.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/A_ClassicTable.png",
+      "bytes": 1700429,
+      "sha256": "5fcb22c009cecd55d661c1186f1b9fad61618b9a17a2e356422fbe40a0695a52"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/AutoScreenshot.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/AutoScreenshot.png",
+      "bytes": 41643,
+      "sha256": "0c43ae759fbcdd7783d150d70e5929b875f762c02908809ab848f490bb104150"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/B_ImmersiveForward.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/B_ImmersiveForward.png",
+      "bytes": 1617105,
+      "sha256": "53f42e28da016f215222ef16618d89ed75c7c0289c130c06d3ac4c1b59d534b7"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/BackgroundTableValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/BackgroundTableValidation.png",
+      "bytes": 1375071,
+      "sha256": "7a39afc80fa2a957c2eebdad8713698e0cda92868b6aec8afdf61066c04297e8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/C_ImmersiveLeft.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/C_ImmersiveLeft.png",
+      "bytes": 1515173,
+      "sha256": "8cb4107715604fc5bca4224358ad2902a4c19d29fc136b1391fb32b4c33545c6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ClassicRenderedValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ClassicRenderedValidation.png",
+      "bytes": 1641880,
+      "sha256": "9a5974fd90fe1433ffba281eda34aef4936a96a5234370602e0f0ee4301faa1e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ClassicReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ClassicReturnValidation.png",
+      "bytes": 1721827,
+      "sha256": "f750983ef7e9cd89cbbe88256b0a161eafd78e9467a59e40fc7bea20bc59fa9f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/D_ImmersiveRight.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/D_ImmersiveRight.png",
+      "bytes": 1536635,
+      "sha256": "b2e100026b51b417bfbdc0d00ca5784a32b211ec0d9eb6cee9c465e91441bd2c"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/E_EyeCloseup.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/E_EyeCloseup.png",
+      "bytes": 1262483,
+      "sha256": "fcefc7dc39056b593a65a32184f9e6e0ed75df74742f3006b4ea8f900ab587e7"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ImmersiveForwardValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ImmersiveForwardValidation.png",
+      "bytes": 1627304,
+      "sha256": "90ed639d17f869197bd3b927860f39ca9f434802d55f789f4a40e96c108529f8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ImmersiveLeftValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ImmersiveLeftValidation.png",
+      "bytes": 1506760,
+      "sha256": "06f1111f454109afc84e5a6f07661c2c15f31795761521c2156ce874be9a2783"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ImmersiveRegressionValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ImmersiveRegressionValidation.png",
+      "bytes": 320363,
+      "sha256": "972de4b075b920a102a460282ad6adca8fcf029825236320edbc907b7a3498aa"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ImmersiveReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ImmersiveReturnValidation.png",
+      "bytes": 1617205,
+      "sha256": "ab46fa58d60c1e09459a1fe5d7d81b9ac037f5566c83d7226d74ab6bee9bb906"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ImmersiveRightValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/ImmersiveRightValidation.png",
+      "bytes": 1528652,
+      "sha256": "9190a66b8ee65cbec0bcc3cd4c64b23aa18b701677c17f19f7cf156ae7252284"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_A_ClassicTable.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_A_ClassicTable.png",
+      "bytes": 739733,
+      "sha256": "112a2ac1d27fcc0e3cdc41054d3edbf7e1ae2e407fa110e9a519bc2e52db38be"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_B_ImmersiveForward.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_B_ImmersiveForward.png",
+      "bytes": 765139,
+      "sha256": "9e0c1f0428f7fd58135f1fb2e1df524877b1f0e8bebf3322de810ada7d8db024"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_BackgroundTableValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_BackgroundTableValidation.png",
+      "bytes": 698518,
+      "sha256": "c584f2c7b5a2e27cbb7858cb8e5e93753165e7aeb8bfee3bb5f45e605f1e2cc9"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_C_ImmersiveLeft.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_C_ImmersiveLeft.png",
+      "bytes": 687852,
+      "sha256": "2953ec396b777e1970446af0d6c4f2d3989b50a424ed49af30dbcb0b22ece633"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ClassicRenderedValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ClassicRenderedValidation.png",
+      "bytes": 1422882,
+      "sha256": "8c1d9140748b1c9ee0ad751579b8c511bd504b90fd2de41e6da65a8ba2c10361"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ClassicReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ClassicReturnValidation.png",
+      "bytes": 739759,
+      "sha256": "e71a9a89b9e5122a257b2dfcfe8434e9358231e0080da1eb738ee9ee8b16a493"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_D_ImmersiveRight.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_D_ImmersiveRight.png",
+      "bytes": 652222,
+      "sha256": "2f81686a251e1534020da1f6df8cb2d4f5d0c4457ac8195b1d19f83f7fac5b55"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_E_EyeCloseup.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_E_EyeCloseup.png",
+      "bytes": 1242466,
+      "sha256": "4c1e45f3a3284d573e3fdef58a5107c33dc915e49c80c7f702b274fbbfd56dc8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ImmersiveForwardValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ImmersiveForwardValidation.png",
+      "bytes": 1302136,
+      "sha256": "abca7b28c7da83aa146668390ef12719ce66daac0fb6a2f40be795608ba85a42"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ImmersiveLeftValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ImmersiveLeftValidation.png",
+      "bytes": 1225295,
+      "sha256": "e88e6b13a6c91586b4b0d9963320c087955f8d2eb6598a422b9dbfa975790d43"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ImmersiveReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ImmersiveReturnValidation.png",
+      "bytes": 765210,
+      "sha256": "0b27ecc51831ba2c15b8e59b8105a67df995dafb1f35bd8612d6b36b11ab4d8d"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ImmersiveRightValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalRootCaptureBackup/V1_ImmersiveRightValidation.png",
+      "bytes": 1162177,
+      "sha256": "0dd724cc9fb95405c28c2ae6f4d7bc7d62081d759332348e9677c71919e9239e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_A_ClassicTable.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_A_ClassicTable.png",
+      "bytes": 739733,
+      "sha256": "112a2ac1d27fcc0e3cdc41054d3edbf7e1ae2e407fa110e9a519bc2e52db38be"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_B_ImmersiveForward.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_B_ImmersiveForward.png",
+      "bytes": 765139,
+      "sha256": "9e0c1f0428f7fd58135f1fb2e1df524877b1f0e8bebf3322de810ada7d8db024"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_BackgroundTableValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_BackgroundTableValidation.png",
+      "bytes": 698518,
+      "sha256": "c584f2c7b5a2e27cbb7858cb8e5e93753165e7aeb8bfee3bb5f45e605f1e2cc9"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_C_ImmersiveLeft.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_C_ImmersiveLeft.png",
+      "bytes": 687852,
+      "sha256": "2953ec396b777e1970446af0d6c4f2d3989b50a424ed49af30dbcb0b22ece633"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ClassicRenderedValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ClassicRenderedValidation.png",
+      "bytes": 1422882,
+      "sha256": "8c1d9140748b1c9ee0ad751579b8c511bd504b90fd2de41e6da65a8ba2c10361"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ClassicReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ClassicReturnValidation.png",
+      "bytes": 739759,
+      "sha256": "e71a9a89b9e5122a257b2dfcfe8434e9358231e0080da1eb738ee9ee8b16a493"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_D_ImmersiveRight.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_D_ImmersiveRight.png",
+      "bytes": 652222,
+      "sha256": "2f81686a251e1534020da1f6df8cb2d4f5d0c4457ac8195b1d19f83f7fac5b55"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_E_EyeCloseup.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_E_EyeCloseup.png",
+      "bytes": 1242466,
+      "sha256": "4c1e45f3a3284d573e3fdef58a5107c33dc915e49c80c7f702b274fbbfd56dc8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ImmersiveForwardValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ImmersiveForwardValidation.png",
+      "bytes": 1302136,
+      "sha256": "abca7b28c7da83aa146668390ef12719ce66daac0fb6a2f40be795608ba85a42"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ImmersiveLeftValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ImmersiveLeftValidation.png",
+      "bytes": 1225295,
+      "sha256": "e88e6b13a6c91586b4b0d9963320c087955f8d2eb6598a422b9dbfa975790d43"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ImmersiveReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ImmersiveReturnValidation.png",
+      "bytes": 765210,
+      "sha256": "0b27ecc51831ba2c15b8e59b8105a67df995dafb1f35bd8612d6b36b11ab4d8d"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ImmersiveRightValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/HistoricalV1Backup/V1_ImmersiveRightValidation.png",
+      "bytes": 1162177,
+      "sha256": "0dd724cc9fb95405c28c2ae6f4d7bc7d62081d759332348e9677c71919e9239e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/launch.ps1",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/launch.ps1",
+      "bytes": 1503,
+      "sha256": "b7582136c743314d49cacf51ee6da6c6c197336a5c27c707204c6249ab97f1f6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/LongBoard_1280x720.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/LongBoard_1280x720.png",
+      "bytes": 885333,
+      "sha256": "7113f82d471db42393361e568dbcfb59c82098c52dea6fc5d4ee84986f245e8d"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/LongBoard_1280x720_pip_projection.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/LongBoard_1280x720_pip_projection.json",
+      "bytes": 16674,
+      "sha256": "f5bac1749470ebd52e63a4b9882fec33909ac8f814eaaabb994543199b5eb462"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/LongBoard_800x450.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/LongBoard_800x450.png",
+      "bytes": 391563,
+      "sha256": "5f437497b98a7e59edf30e6306b9934b68c55db818bd3d121ff3e54b9a7fb1af"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/LongBoard_800x450_pip_projection.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/LongBoard_800x450_pip_projection.json",
+      "bytes": 16681,
+      "sha256": "fe76911b492420cb8f6194fa86bf74f1dffaa3369f316b0d2e0b258a5d3b7e25"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/mobile_projection_summary.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/mobile_projection_summary.json",
+      "bytes": 3537,
+      "sha256": "50c82fa8e6ababd82de0a962ed8de7e9bf5e0ae03714f0771fa6ae64b7814ac0"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/owner_final_pose.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/owner_final_pose.json",
+      "bytes": 673,
+      "sha256": "d91d7e10a41360e8c0edd4ba2c965e1a98ba89298df79bb70756e857c5cacc77"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/owner_pause_api.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/owner_pause_api.txt",
+      "bytes": 372,
+      "sha256": "c74f9db85f6101b0eb98bb3909201177a9302567443b70238434e4e0b977811b"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/pass_delta.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/pass_delta.json",
+      "bytes": null,
+      "sha256": null,
+      "digest_note": "Snapshot contains the project manifest digest; cross-reference hash omitted to avoid a cycle"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/pip_projection.py",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/pip_projection.py",
+      "bytes": 1702,
+      "sha256": "efde1da1122ff01f78c4d629cdb2d7d802c2050637038b23878f79ff4326e5d1"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/props_generate_final.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/props_generate_final.log",
+      "bytes": 4266,
+      "sha256": "eadb7a8a3f9978d09b003df91126d68a598dd118adeb0e9da3b936e67cd69911"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/props_rendered_lod_audit.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/props_rendered_lod_audit.log",
+      "bytes": 1695,
+      "sha256": "f8b7fd69ad9233ae1db1b4d36397a6f2b8416dcdb271107e26b5d3fc45b94823"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/props_rendered_lod_audit_final.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/props_rendered_lod_audit_final.log",
+      "bytes": 1695,
+      "sha256": "f8b7fd69ad9233ae1db1b4d36397a6f2b8416dcdb271107e26b5d3fc45b94823"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/props_rendered_lod_audit_verified.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/props_rendered_lod_audit_verified.log",
+      "bytes": 1694,
+      "sha256": "a0fb424869e72d5fe1a1c9fc7f620512478ea619eadcdc06337a7dede88407d0"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/props_rendered_lod_topology.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/props_rendered_lod_topology.json",
+      "bytes": 1992,
+      "sha256": "cb22d2683b9d1371d9b56500c1cff36a379f2dbf95bf08c7d757c261d736fc2e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/props_topology_before.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/props_topology_before.json",
+      "bytes": 17176,
+      "sha256": "7d22b2649d63573f401fb5e6e863219df415efbc0600461b7958a26cc4a95cb2"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/readability_assets.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/readability_assets.json",
+      "bytes": 256,
+      "sha256": "2478a82bcd8d80b98639f4e1e3f0dc0598fb763defed125eae6260f58b713474"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedPropLODs/exported_props.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedPropLODs/exported_props.json",
+      "bytes": 956,
+      "sha256": "0371053fbfd6e59d6d49695800fd5a0a8a3432b8e3bcb6f039103a6f97b62bfd"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedPropLODs/SK_Ref_ShuffleArms.fbx",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedPropLODs/SK_Ref_ShuffleArms.fbx",
+      "bytes": 761968,
+      "sha256": "7f8a434e737bac8094ca3d1ed1fda783ff12a6f97b87eed92858f18e07d6c102"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedPropLODs/SM_Ref_ArmuduTea.fbx",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedPropLODs/SM_Ref_ArmuduTea.fbx",
+      "bytes": 399440,
+      "sha256": "90c39b0502c4073af2a33831ef6e036a020a13a8c859ff609f2ebf54cacaeda0"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedPropLODs/SM_V2_CafeChair_A.fbx",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedPropLODs/SM_V2_CafeChair_A.fbx",
+      "bytes": 91088,
+      "sha256": "190d7c2ad928dfbb76e560d8600085c4a3ff7905c919cda722481cf1aa666336"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/A_ClassicTable.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/A_ClassicTable.png",
+      "bytes": 1700429,
+      "sha256": "5fcb22c009cecd55d661c1186f1b9fad61618b9a17a2e356422fbe40a0695a52"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/AutoScreenshot.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/AutoScreenshot.png",
+      "bytes": 41643,
+      "sha256": "0c43ae759fbcdd7783d150d70e5929b875f762c02908809ab848f490bb104150"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/B_ImmersiveForward.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/B_ImmersiveForward.png",
+      "bytes": 1617105,
+      "sha256": "53f42e28da016f215222ef16618d89ed75c7c0289c130c06d3ac4c1b59d534b7"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/BackgroundTableValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/BackgroundTableValidation.png",
+      "bytes": 1375071,
+      "sha256": "7a39afc80fa2a957c2eebdad8713698e0cda92868b6aec8afdf61066c04297e8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/C_ImmersiveLeft.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/C_ImmersiveLeft.png",
+      "bytes": 1515173,
+      "sha256": "8cb4107715604fc5bca4224358ad2902a4c19d29fc136b1391fb32b4c33545c6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ClassicRenderedValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ClassicRenderedValidation.png",
+      "bytes": 1641880,
+      "sha256": "9a5974fd90fe1433ffba281eda34aef4936a96a5234370602e0f0ee4301faa1e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ClassicReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ClassicReturnValidation.png",
+      "bytes": 1721827,
+      "sha256": "f750983ef7e9cd89cbbe88256b0a161eafd78e9467a59e40fc7bea20bc59fa9f"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/D_ImmersiveRight.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/D_ImmersiveRight.png",
+      "bytes": 1536635,
+      "sha256": "b2e100026b51b417bfbdc0d00ca5784a32b211ec0d9eb6cee9c465e91441bd2c"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/E_EyeCloseup.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/E_EyeCloseup.png",
+      "bytes": 1262483,
+      "sha256": "fcefc7dc39056b593a65a32184f9e6e0ed75df74742f3006b4ea8f900ab587e7"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ImmersiveForwardValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ImmersiveForwardValidation.png",
+      "bytes": 1627304,
+      "sha256": "90ed639d17f869197bd3b927860f39ca9f434802d55f789f4a40e96c108529f8"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ImmersiveLeftValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ImmersiveLeftValidation.png",
+      "bytes": 1506760,
+      "sha256": "06f1111f454109afc84e5a6f07661c2c15f31795761521c2156ce874be9a2783"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ImmersiveRegressionValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ImmersiveRegressionValidation.png",
+      "bytes": 320363,
+      "sha256": "972de4b075b920a102a460282ad6adca8fcf029825236320edbc907b7a3498aa"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ImmersiveReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ImmersiveReturnValidation.png",
+      "bytes": 1617205,
+      "sha256": "ab46fa58d60c1e09459a1fe5d7d81b9ac037f5566c83d7226d74ab6bee9bb906"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ImmersiveRightValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/ImmersiveRightValidation.png",
+      "bytes": 1528652,
+      "sha256": "9190a66b8ee65cbec0bcc3cd4c64b23aa18b701677c17f19f7cf156ae7252284"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_A_ClassicTable.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_A_ClassicTable.png",
+      "bytes": 390156,
+      "sha256": "b89698036133903f430f8ce1f06602629f3580e1c06cec1e49089f4a68ebed4c"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_B_ImmersiveForward.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_B_ImmersiveForward.png",
+      "bytes": 406898,
+      "sha256": "94e5877b5d69dbb0db89a7a7fcfa0ce48de701a3d7c0f24a4e23dd6ed1a6ac54"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_BackgroundTableValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_BackgroundTableValidation.png",
+      "bytes": 358622,
+      "sha256": "184793e5ab7f63eb841f490f95f4c94def6b2bb3898963cb9cd31c857fda9b3e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_C_ImmersiveLeft.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_C_ImmersiveLeft.png",
+      "bytes": 350018,
+      "sha256": "3d1779e9b94069b612914221022831e4d2309e924969d3a6c07c6bb7d387d1e5"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ClassicRenderedValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ClassicRenderedValidation.png",
+      "bytes": 1422882,
+      "sha256": "8c1d9140748b1c9ee0ad751579b8c511bd504b90fd2de41e6da65a8ba2c10361"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ClassicReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ClassicReturnValidation.png",
+      "bytes": 390710,
+      "sha256": "852aa2a3b6b2bcaf525424dca268d0f4bbbb3eb350890b643dd6ac4e321003cc"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_D_ImmersiveRight.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_D_ImmersiveRight.png",
+      "bytes": 336854,
+      "sha256": "576ae70398af13ef259e96ac01a0880b9c6d0f335758daeb94c01985f817a259"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_E_EyeCloseup.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_E_EyeCloseup.png",
+      "bytes": 622620,
+      "sha256": "c4bcb587c88a24ccdb6ff677ab633cf8fe9525a963582e19b09bd9ac3a8c4443"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ImmersiveForwardValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ImmersiveForwardValidation.png",
+      "bytes": 1302136,
+      "sha256": "abca7b28c7da83aa146668390ef12719ce66daac0fb6a2f40be795608ba85a42"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ImmersiveLeftValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ImmersiveLeftValidation.png",
+      "bytes": 1225295,
+      "sha256": "e88e6b13a6c91586b4b0d9963320c087955f8d2eb6598a422b9dbfa975790d43"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ImmersiveReturnValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ImmersiveReturnValidation.png",
+      "bytes": 406778,
+      "sha256": "6a9ca39eec43264454ea23fa21697bcfc39353179e64100c56cee82e4d50356b"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ImmersiveRightValidation.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/RenderedRegressionRootCaptures/V1_ImmersiveRightValidation.png",
+      "bytes": 1162177,
+      "sha256": "0dd724cc9fb95405c28c2ae6f4d7bc7d62081d759332348e9677c71919e9239e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/REPORT_DRAFT.md",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/REPORT_DRAFT.md",
+      "bytes": 7768,
+      "sha256": "ea0a6acac87ea90a0eac38fa458fc09b730b47778c247f44a4a02deb71326028"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/rotator_doc.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/rotator_doc.txt",
+      "bytes": 485,
+      "sha256": "26763aae1ae2b7b8f7e4f149a5fb7617e7d3f7582fafbc99f011bb896b4c8ff6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/runtime_capture_partial.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/runtime_capture_partial.json",
+      "bytes": 2245,
+      "sha256": "c07f5882af1e1146a75da6cdcf068ac228152c168119dc5d664e42f002b30493"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/runtime_done.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/runtime_done.txt",
+      "bytes": 58,
+      "sha256": "f7e8862a3ce73dfe7fbd5c71c2e201ce613d85331797039d12df91ed724a82ab"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/runtime_match.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/runtime_match.json",
+      "bytes": 82888,
+      "sha256": "2eb800292f1edbcbf8cb83171e39f6f847995980ecba66b7676a407a91bce8b9"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/runtime_owner_lods.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/runtime_owner_lods.json",
+      "bytes": 29385,
+      "sha256": "6943158c99af7983083207573de3a9c041f9920e4d0202cf6644c2770209ffb6"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/runtime_owner_lods_done.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/runtime_owner_lods_done.txt",
+      "bytes": 58,
+      "sha256": "f7e8862a3ce73dfe7fbd5c71c2e201ce613d85331797039d12df91ed724a82ab"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/saved_preservation_audit.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/saved_preservation_audit.json",
+      "bytes": 15975,
+      "sha256": "b3b8bb83460645c97c7e2068ddab12f81b9b0e6c10db0186bef6bba6af080ddb"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/screen_projection_doc.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/screen_projection_doc.txt",
+      "bytes": 600,
+      "sha256": "2fba1781d542c835689a48503b6e770f0c984f76e5959af54e150ed9718a680e"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/settled_closeups_done.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/settled_closeups_done.txt",
+      "bytes": 27,
+      "sha256": "6f3b2256762d4044643f371c9a42a83e9199e039918cd9eb4bb20b52f49553e1"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/starting_inventory.json",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/starting_inventory.json",
+      "bytes": 673670,
+      "sha256": "b6097a80a16676b53627759b215a1cca0646bd9784b1278cd4f76990f328b318"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/TunedCamera.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/TunedCamera.png",
+      "bytes": 535294,
+      "sha256": "827b7f337a828b38677b619a56dd5f05e9a942d60573c241beaeff024e3614ab"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/TunedCameraFinal.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/TunedCameraFinal.png",
+      "bytes": 535634,
+      "sha256": "41511f92bdc589b5903b53e6e0eba0beb5c9f618e83f96e15b27c3d7ecef9cac"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/TunedCameraNamed.png",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/TunedCameraNamed.png",
+      "bytes": 540490,
+      "sha256": "8a55e6839a016ae2a12767e7cccdef7fbaadfe902650419575d3557c2ed763c2"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/v1-backup-2026.10.05-11.02.00.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/v1-backup-2026.10.05-11.02.00.log",
+      "bytes": 219012,
+      "sha256": "4ea545acefa46eda36b2d83941f1c6d86c536aaf91a7712ef540ed7c59b1bd38"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/v1.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/v1.log",
+      "bytes": 219010,
+      "sha256": "409c3b06b5db802471c0caf96bb63bf52431e171852a2b63ddcf98cd823ef3e1"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/v1_before_owner_tick.log",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/v1_before_owner_tick.log",
+      "bytes": 219012,
+      "sha256": "4ea545acefa46eda36b2d83941f1c6d86c536aaf91a7712ef540ed7c59b1bd38"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/v1_pid.txt",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/v1_pid.txt",
+      "bytes": 7,
+      "sha256": "c9299cfc831c82db592a8e49cf73fdd31c787dd226c0a9f772aa0c96c7c56b61"
+    },
+    {
+      "path": "Saved/Validation/HeavyVisualPass/write_final_report.py",
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Saved/Validation/HeavyVisualPass/write_final_report.py",
+      "bytes": 22009,
+      "sha256": "120a4c5e7752130a81089b5c3789a5640ef4e9bfec069c50d9a84f7d491ea8ff"
+    }
+  ],
+  "scope_note": "Pass-only project hash delta; generated evidence listed separately. No stage, commit or git clean. Windows render evidence is not an Android-device validation."
+}

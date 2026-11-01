@@ -17,6 +17,9 @@ struct DOMINONLINE_API FDominoBoardLayoutSettings
 	float SafeYExtent = 480.f;
 	float TurnMargin = 40.f;
 	float RowSpacing = 120.f;
+	// V1 keeps its opening-tile anchor. Compact V2 tables center the complete
+	// footprint so a one-sided chain does not occupy just one half of the felt.
+	bool bCenterFootprint = false;
 };
 
 struct DOMINONLINE_API FDominoBoardTileLayout

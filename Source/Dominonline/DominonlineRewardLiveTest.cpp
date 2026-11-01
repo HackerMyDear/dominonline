@@ -87,7 +87,12 @@ namespace
     if(Rewards->IsBusy())return false;
     if(!Test->TestEqual(TEXT("Own trusted completed match becomes Pending"),Rewards->GetRewardState(),EDominonlineRewardState::Pending))return Finish(true);
     Test->TestFalse(TEXT("Production rewarded ad disabled"),Rewards->IsAdOptionAvailable());
-    if(auto* W=Widget()){Test->TestTrue(TEXT("Pending UI shows backend coin/XP"),W->SummaryForTest().Contains(TEXT("+1 Coin")) && W->SummaryForTest().Contains(TEXT("+5 XP")));Test->TestFalse(TEXT("Unavailable ad button disabled"),W->AdEnabledForTest());}
+    if(auto* W=Widget())
+    {
+     Test->TestTrue(TEXT("Pending UI shows backend coin/XP"),W->SummaryForTest().Contains(TEXT("+1 Coin")) && W->SummaryForTest().Contains(TEXT("+5 XP")));
+     Test->TestTrue(TEXT("Pending result displays separate XP and Coin cards"),W->RewardCardsVisibleForTest() && W->XPRewardCardForTest().Contains(TEXT("+5 XP")) && W->CoinRewardCardForTest().Contains(TEXT("+1 Coin")));
+     Test->TestFalse(TEXT("Unavailable ad button disabled"),W->AdEnabledForTest());
+    }
     else Test->AddError(TEXT("Reward widget missing in viewport."));
     Capture(TEXT("01-normal-option-ad-unavailable"));Phase=3;Next=Now+1;return false;
    }
@@ -104,7 +109,11 @@ namespace
    {
     if(Rewards->IsBusy() || Account->IsBusy())return false;
     if(!Test->TestTrue(TEXT("Live normal reward exactly1 coin and5XP; crosses level2"),Rewards->GetRewardState()==EDominonlineRewardState::Claimed && Account->IsReady() && Account->GetProfile().Coins==1 && Account->GetProfile().XP==100 && Account->GetProfile().Level==2 && Rewards->GetRewardResult().bLevelUp && !Rewards->GetRewardResult().bDuplicate))return Finish(true);
-    if(auto* W=Widget())Test->TestTrue(TEXT("Result UI shows XP gain and level up"),W->SummaryForTest().Contains(TEXT("+5 XP")) && W->LevelUpForTest().Contains(TEXT("Səviyyə 2")));
+    if(auto* W=Widget())
+    {
+     Test->TestTrue(TEXT("Result UI shows XP gain and level up"),W->SummaryForTest().Contains(TEXT("+5 XP")) && W->LevelUpForTest().Contains(TEXT("Səviyyə 2")));
+     Test->TestTrue(TEXT("Claimed result keeps server receipt values in separate cards"),W->RewardCardsVisibleForTest() && W->XPRewardCardForTest().Contains(TEXT("+5 XP")) && W->CoinRewardCardForTest().Contains(TEXT("+1 Coin")));
+    }
     Capture(TEXT("03-normal-level-up"));Phase=7;Next=Now+1;return false;
    }
    if(Phase==7){Rewards->ClaimNormalReward();Phase=8;return false;}

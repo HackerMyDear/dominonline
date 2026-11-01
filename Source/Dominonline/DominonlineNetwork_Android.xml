@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+  <resourceCopies>
+    <copyFile src="$S(PluginDir)/Android/res/xml/dominonline_network_security_config.xml"
+              dst="$S(BuildDir)/res/xml/dominonline_network_security_config.xml" />
+  </resourceCopies>
+  <androidManifestUpdates>
+    <addPermission android:name="android.permission.INTERNET" />
+    <addPermission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <addAttribute tag="application" name="android:usesCleartextTraffic" value="false" />
+    <addAttribute tag="application" name="android:networkSecurityConfig" value="@xml/dominonline_network_security_config" />
+  </androidManifestUpdates>
+</root>

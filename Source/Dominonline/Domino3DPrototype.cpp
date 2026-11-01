@@ -29,16 +29,18 @@ namespace DominoClassicVisuals
 static FDominoBoardLayoutSettings V2BoardSettings()
 {
 	FDominoBoardLayoutSettings Settings;
-	Settings.TileLength = 8.f;
-	Settings.TileWidth = 4.f;
+	// The pack mesh is 5 x 2.5 cm. Keep layout and visible footprint in step.
+	Settings.TileLength = 5.f * DominoTablePresentation::PlacedTileScale;
+	Settings.TileWidth = 2.5f * DominoTablePresentation::PlacedTileScale;
 	Settings.TileHeight = 0.9f;
 	Settings.NormalGap = 0.34f;
 	Settings.DoubleGap = 0.5f;
 	Settings.TurnMargin = 2.f;
-	Settings.RowSpacing = 10.f;
-	Settings.SafeXExtent = Settings.SafeYExtent = 48.f;
+	Settings.RowSpacing = 12.5f;
+	Settings.SafeXExtent = 45.f;
+	Settings.SafeYExtent = 58.f;
+	Settings.bCenterFootprint = true;
 	const float Scale = DominoTablePresentation::SizeScale;
-	Settings.TileLength *= Scale; Settings.TileWidth *= Scale;
 	Settings.NormalGap *= Scale; Settings.DoubleGap *= Scale;
 	Settings.TurnMargin *= Scale; Settings.RowSpacing *= Scale;
 	Settings.SafeXExtent *= Scale; Settings.SafeYExtent *= Scale;
@@ -47,6 +49,27 @@ static FDominoBoardLayoutSettings V2BoardSettings()
 
 FDominoBoardLayoutSettings ADominoBoardVisualizer::GetV2ReadabilitySettings() { return V2BoardSettings(); }
 
+static FVector PreviousOpeningOffset(const TArray<FDominoPublicBoardTile>& History,
+	const TArray<FDominoBoardTileLayout>& Layout)
+{
+	if (History.Num() < 2 || Layout.IsEmpty()) return FVector::ZeroVector;
+	TArray<FDominoPublicBoardTile> Previous = History;
+	Previous.RemoveAll([&](const auto& Tile) { return Tile.PlacementSequence == History.Num()-1; });
+	TArray<FDominoBoardTileLayout> PreviousLayout;
+	if (!FDominoBoardLayout::Calculate(Previous, PreviousLayout, V2BoardSettings()) || PreviousLayout.IsEmpty())
+		return FVector::ZeroVector;
+	// Calculate returns chronological order: element zero is sequence zero,
+	// even when the newest left extension is first in logical History order.
+	return PreviousLayout[0].Position - Layout[0].Position;
+}
+
+FVector ADominoBoardVisualizer::CurrentCenterOffset() const
+{
+	if (RecenterStart < 0.f || !GetWorld()) return FVector::ZeroVector;
+	const float Alpha = FMath::Clamp((GetWorld()->GetTimeSeconds()-RecenterStart)/.35f, 0.f, 1.f);
+	return RecenterFrom * (1.f-Alpha*Alpha*(3.f-2.f*Alpha));
+}
+
 bool ADominoBoardVisualizer::GetLatestTilePresentation(const TArray<FDominoPublicBoardTile>& History,
 	FTransform& OutTransform, int32& OutLeft, int32& OutRight, int32& OutSequence) const
 {
@@ -54,7 +77,9 @@ bool ADominoBoardVisualizer::GetLatestTilePresentation(const TArray<FDominoPubli
 	TArray<FDominoBoardTileLayout> Layout;
 	if (!FDominoBoardLayout::Calculate(History, Layout, V2BoardSettings()) || Layout.IsEmpty()) return false;
 	const FDominoBoardTileLayout& Latest = Layout.Last();
-	OutTransform = FTransform(Latest.Rotation, Latest.Position + FVector(0, 0, 74.9f),
+	const FVector Offset = History.Num() <= 1 ? FVector::ZeroVector
+		: CurrentCenterOffset() + (History == LastPlayedHistory ? FVector::ZeroVector : PreviousOpeningOffset(History, Layout));
+	OutTransform = FTransform(Latest.Rotation, Latest.Position + Offset + FVector(0, 0, 74.9f),
 		FVector(DominoTablePresentation::PlacedTileScale, DominoTablePresentation::PlacedTileScale, 1.f)) * GetActorTransform();
 	OutLeft = Latest.NegativeAxisPip;
 	OutRight = Latest.PositiveAxisPip;
@@ -88,6 +113,8 @@ bool ADominoBoardVisualizer::GetPlacementPreview(const TArray<FDominoPublicBoard
 void ADominoBoardVisualizer::DeferTileReveal(int32 Sequence, float Seconds)
 {
 	RevealTimes.Add(Sequence, GetWorld()->GetTimeSeconds() + Seconds);
+	if (Sequence == LastPlayedHistory.Num()-1 && !RecenterFrom.IsNearlyZero())
+		RecenterStart = FMath::Max(RecenterStart, GetWorld()->GetTimeSeconds()+Seconds+.24f);
 	if (const auto* Found = TilesBySequence.Find(Sequence))
 	{
 		if (ADominoTileActor* Tile = Found->Get()) Tile->SetActorHiddenInGame(true);
@@ -100,6 +127,36 @@ ADominoTileActor::ADominoTileActor()
 
 	TileMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TileMesh"));
 	RootComponent = TileMesh;
+	BoardContact = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BoardContact"));
+	BoardContact->SetupAttachment(TileMesh);
+	BoardContact->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BoardContact->SetCastShadow(false);
+	BoardContact->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ContactPlane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (ContactPlane.Succeeded()) BoardContact->SetStaticMesh(ContactPlane.Object);
+	BoardContact->SetRelativeLocation(FVector(0.f, 0.f, -.43f));
+	BoardContact->SetRelativeScale3D(FVector(.057f, .032f, 1.f));
+	PackFaceMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PackFaceMesh"));
+	PackFaceMesh->SetupAttachment(TileMesh);
+	PackFaceMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PackFaceMesh->SetVisibility(false);
+	PackFaceMesh->SetCastShadow(true);
+	for (int32 Left = 0; Left <= 6; ++Left)
+	{
+		for (int32 Right = Left; Right <= 6; ++Right)
+		{
+			const FString Path = FString::Printf(TEXT("/Game/Art/V2/Domino/PackRev1/SM_Domino_%d%d.SM_Domino_%d%d"),
+				Left, Right, Left, Right);
+			ConstructorHelpers::FObjectFinder<UStaticMesh> Face(*Path);
+			PackTileMeshAssets.Add(Face.Object);
+		}
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> PackDefault(
+		TEXT("/Game/Art/V2/Domino/PackRev1/MI_DominoPack_Default.MI_DominoPack_Default"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> PackSelected(
+		TEXT("/Game/Art/V2/Domino/PackRev1/MI_DominoPack_Selected.MI_DominoPack_Selected"));
+	PackDefaultMaterial = PackDefault.Object;
+	PackSelectedMaterial = PackSelected.Object;
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere"));
@@ -177,6 +234,10 @@ void ADominoTileActor::BeginPlay()
 	const bool bIsV2Map = GetWorld()->GetMapName().Contains(TEXT("V2"));
 	if (bIsV2Map)
 	{
+		TileMesh->SetLightingChannels(true,false,true);
+		PackFaceMesh->SetLightingChannels(true,false,true);
+		CenterDivider->SetLightingChannels(true,false,true);
+		for(UStaticMeshComponent* Pip:PipMeshes) if(Pip) Pip->SetLightingChannels(true,false,true);
 		bUsingV2TileAsset = V2TileMeshAsset != nullptr;
 		if (bUsingV2TileAsset)
 		{
@@ -190,20 +251,32 @@ void ADominoTileActor::BeginPlay()
 			// narrow recessed substrate alone. It stays inside the ivory bevel.
 			CenterDivider->SetAbsolute(false, false, false);
 			CenterDivider->SetRelativeLocation(FVector(0.f, 0.f, 0.466f));
-			CenterDivider->SetRelativeScale3D(FVector(0.0018f, 0.0215f, 0.0003f));
+			CenterDivider->SetRelativeScale3D(FVector(0.0022f, 0.0215f, 0.0003f));
 			CenterDivider->SetVisibility(true);
 			UMaterialInterface* PipInk = LoadObject<UMaterialInterface>(nullptr,
 				TEXT("/Game/Art/V2/Materials/M_V2_PipInk.M_V2_PipInk"));
+			// Rotate only a far, foreshortened six pattern in the material. The
+			// tile, values, authored centers and all other pip patterns stay fixed.
+			V2PipInkMaterial = PipInk;
+			V2AdaptiveSixInkMaterial = LoadObject<UMaterialInterface>(nullptr,
+				TEXT("/Game/Art/V2/Materials/M_V2_PipInkAdaptiveSix.M_V2_PipInkAdaptiveSix"));
 			CenterDivider->SetMaterial(0, PipInk ? PipInk : V2GrooveMaterial.Get());
-			// Painted tabletop pips need a flat disc, not a 960-triangle sphere.
-			// The wider, separated marks retain each original logical pip value.
-			UStaticMesh* PipDisc = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+			// A 24-sided, 92-triangle disc keeps dark marks stable without texture
+			// mips. Dense sixes use a restrained oval and wider row spacing for
+			// more pixel coverage while retaining six separated marks.
+			UStaticMesh* PipDisc = LoadObject<UStaticMesh>(nullptr,
+				TEXT("/Game/Art/V2/Domino/SM_V2_ReadablePipDisc.SM_V2_ReadablePipDisc"));
+			if (!PipDisc)
+			{
+				PipDisc = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+			}
 			for (UStaticMeshComponent* Pip : PipMeshes)
 			{
 				if (PipDisc) Pip->SetStaticMesh(PipDisc);
 				Pip->SetMaterial(0, PipInk ? PipInk : V2GrooveMaterial.Get());
 				Pip->SetAbsolute(false, false, false);
-				Pip->SetRelativeScale3D(FVector(0.0068f, 0.0068f, 0.0003f));
+				Pip->SetRelativeScale3D(FVector(0.0075f, 0.0075f, 0.0003f));
+				Pip->SetEvaluateWorldPositionOffset(true);
 			}
 		}
 	}
@@ -226,15 +299,59 @@ void ADominoTileActor::BeginPlay()
             Pip->SetRelativeScale3D(FVector(0.0055f, 0.0055f, 0.0012f));
         }
     }
-	UpdateVisualStyle();
+	// The layout root keeps its established dimensions; only this child rotates
+	// when the authored face must represent the opposite ordered pair.
+	bUsingPackTileAsset = bUsingV2TileAsset && PackDefaultMaterial && PackSelectedMaterial
+		&& PackTileMeshAssets.Num() == 28
+		&& !PackTileMeshAssets.Contains(nullptr);
+	if (bUsingPackTileAsset)
+	{
+		TileMesh->SetVisibility(false, false);
+		TileMesh->SetCastShadow(false);
+		PackFaceMesh->SetStaticMesh(PackTileMeshAssets[0]);
+		PackFaceMesh->SetVisibility(true);
+		CenterDivider->SetVisibility(false);
+		for (UStaticMeshComponent* Pip : PipMeshes) Pip->SetVisibility(false);
+	}
+	bTileVisualsReady = true;
+	SetPips(DisplayedTile.Left, DisplayedTile.Right);
 }
 
 void ADominoTileActor::SetPips(int32 Left, int32 Right)
 {
+	if (!FDominoTile::IsValidPip(Left) || !FDominoTile::IsValidPip(Right)) return;
+	DisplayedTile = FDominoTile(Left, Right);
 	LeftText->SetText(FText::AsNumber(Left));
 	RightText->SetText(FText::AsNumber(Right));
+	// Deferred spawn and pre-BeginPlay configuration must survive asset setup.
+	// Legacy V1 editor fixtures retain immediate procedural-face updates.
+	if (!bTileVisualsReady && GetWorld() && GetWorld()->GetMapName().Contains(TEXT("V2"))) return;
+	if (bUsingPackTileAsset)
+	{
+		const int32 SafeLeft = FMath::Clamp(Left, 0, 6);
+		const int32 SafeRight = FMath::Clamp(Right, 0, 6);
+		const int32 Low = FMath::Min(SafeLeft, SafeRight);
+		const int32 High = FMath::Max(SafeLeft, SafeRight);
+		const int32 MeshIndex = Low * 7 - Low * (Low - 1) / 2 + High - Low;
+		PackFaceMesh->SetStaticMesh(PackTileMeshAssets[MeshIndex]);
+		PackFaceMesh->SetRelativeRotation(FRotator(0.f, SafeLeft > SafeRight ? 180.f : 0.f, 0.f));
+		UpdateVisualStyle();
+		return;
+	}
 	ConfigurePipHalf(0, Left);
 	ConfigurePipHalf(1, Right);
+	UpdateVisualStyle();
+}
+
+void ADominoTileActor::SetOnTableSurface()
+{
+	if (!bUsingV2TileAsset || !BoardContact) return;
+	if (UMaterialInterface* Contact = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/Art/V2/Visual3DSprint/M_V3D_TileContact.M_V3D_TileContact"), nullptr, LOAD_NoWarn))
+	{
+		BoardContact->SetMaterial(0, Contact);
+		BoardContact->SetVisibility(true);
+	}
 }
 
 void ADominoTileActor::ConfigurePipHalf(int32 HalfIndex, int32 PipValue)
@@ -259,6 +376,23 @@ void ADominoTileActor::ConfigurePipHalf(int32 HalfIndex, int32 PipValue)
 
 		const bool bVisible = Slot < SafePip;
 		Pip->SetVisibility(bVisible);
+		if (bUsingV2TileAsset)
+		{
+			// Keep the three-row axis restrained; increase dark area along the
+			// two-column axis without closing the row gap at phone resolution.
+			const FVector DiameterScale = SafePip == 6
+				? FVector(.0058f, .0070f, .0003f)
+				: FVector(.0075f, .0075f, .0003f);
+			Pip->SetRelativeScale3D(DiameterScale);
+			Pip->SetCustomPrimitiveDataFloat(0, SafePip == 6 ? 1.f : 0.f);
+			Pip->SetCustomPrimitiveDataFloat(1, SafePip == 6 ? static_cast<float>((Slot / 2) - 1) : 0.f);
+			Pip->SetCustomPrimitiveDataFloat(2, SafePip == 6 ? (Slot % 2 == 0 ? -1.f : 1.f) : 0.f);
+			if (UMaterialInterface* Ink = SafePip == 6 && V2AdaptiveSixInkMaterial
+				? V2AdaptiveSixInkMaterial.Get() : V2PipInkMaterial.Get())
+			{
+				Pip->SetMaterial(0, Ink);
+			}
+		}
 		if (bVisible)
 		{
 			FVector2D Position;
@@ -273,8 +407,10 @@ void ADominoTileActor::ConfigurePipHalf(int32 HalfIndex, int32 PipValue)
 			}
 			if (bUsingV2TileAsset)
 			{
-				const float HalfCenter = HalfIndex == 0 ? -1.25f : 1.25f;
-				Pip->SetRelativeLocation(FVector(HalfCenter + Position.X * 0.065f, Position.Y * 0.031f, 0.466f));
+				const float HalfDistance = SafePip == 6 ? 1.29f : 1.25f;
+				const float HalfCenter = HalfIndex == 0 ? -HalfDistance : HalfDistance;
+				const float RowOffset = SafePip == 6 ? ((Slot / 2) - 1) * .86f : Position.X * .065f;
+				Pip->SetRelativeLocation(FVector(HalfCenter + RowOffset, Position.Y * .031f, .466f));
 			}
 			else
 			{
@@ -287,6 +423,7 @@ void ADominoTileActor::ConfigurePipHalf(int32 HalfIndex, int32 PipValue)
 
 void ADominoTileActor::SetAsHandTile()
 {
+	if (BoardContact) BoardContact->SetVisibility(false);
 	if (!bUsingV2TileAsset)
 	{
 		TileMesh->SetRelativeScale3D(FVector(0.70f, 0.35f, 0.08f));
@@ -295,6 +432,11 @@ void ADominoTileActor::SetAsHandTile()
 
 void ADominoTileActor::UpdateVisualStyle()
 {
+	if (bUsingPackTileAsset)
+	{
+		PackFaceMesh->SetMaterial(0, bIsSelected ? PackSelectedMaterial : PackDefaultMaterial);
+		return;
+	}
 	if (bUsingV2TileAsset)
 	{
 		TileMesh->SetMaterial(1, bIsSelected && V2SelectedMaterial ? V2SelectedMaterial : V2IvoryMaterial);
@@ -453,7 +595,8 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 		}
 	}
 
-	if (ADominoGameState* GS = GetWorld()->GetGameState<ADominoGameState>())
+	if (const auto* PC=Cast<ADominoPlayerController>(GetWorld()->GetFirstPlayerController()))
+	if (const auto* GS = PC->GetPresentationState())
 	{
 		const auto& History = bOverrideHistory ? OverrideHistory : GS->PublicPlayedTiles;
 		bool bMatchComplete = (GS->GameplayPhase == EDominoGameplayPhase::MatchComplete);
@@ -479,6 +622,8 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 
 		if ((!bMatchComplete || bKeepFinalBoard) && History != LastPlayedHistory)
 		{
+			const bool bAppend = bKeepFinalBoard && !LastPlayedHistory.IsEmpty() && History.Num() == LastPlayedHistory.Num()+1;
+			const FVector PreviousOffset = CurrentCenterOffset();
 			if (History.Num() < LastPlayedHistory.Num()) PendingPlacementSounds.Reset();
 			if (bHistoryObserved && bKeepFinalBoard && History.Num() > LastPlayedHistory.Num())
 			{
@@ -489,6 +634,7 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 			LastPlayedHistory = History;
 			if (History.Num() < PlayedVisualTiles.Num()) RevealTimes.Reset();
 			TilesBySequence.Reset();
+			CenteredTileTransforms.Reset();
 			for (ADominoTileActor* Tile : PlayedVisualTiles) { if (Tile) Tile->Destroy(); }
 			PlayedVisualTiles.Empty();
 
@@ -503,6 +649,10 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 				UE_LOG(LogTemp, Warning, TEXT("Public domino board cannot fit configured layout or has incomplete metadata"));
 				return;
 			}
+			RecenterFrom = bAppend ? PreviousOpeningOffset(History, Layout)+PreviousOffset : FVector::ZeroVector;
+			RecenterStart = bAppend ? GetWorld()->GetTimeSeconds()+.24f : -1.f;
+			if (const float* RevealAt = RevealTimes.Find(History.Num()-1); bAppend && RevealAt)
+				RecenterStart = FMath::Max(RecenterStart, *RevealAt+.24f);
 			for (const auto& Placement : Layout)
 			{
 				ADominoTileActor* NewTile = GetWorld()->SpawnActor<ADominoTileActor>();
@@ -535,7 +685,13 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 				}
 
 				PlayedVisualTiles.Add(NewTile);
+				if (GetWorld()->GetMapName().Contains(TEXT("V2"))) NewTile->SetOnTableSurface();
 				const int32 Sequence = History[Placement.PublicTileIndex].PlacementSequence;
+				if (bKeepFinalBoard)
+				{
+					CenteredTileTransforms.Add(Sequence, NewTile->GetActorTransform());
+					NewTile->AddActorWorldOffset(GetActorTransform().TransformVector(RecenterFrom));
+				}
 				TilesBySequence.Add(Sequence, NewTile);
 				NewTile->SetActorHiddenInGame(bHideBoard || RevealTimes.Contains(Sequence));
 			}
@@ -552,9 +708,44 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 				{
 					UDominoPresentationAudio::PlayCue(this,EDominoPresentationCue::DominoPlaced);
 					UE_LOG(LogTemp,Verbose,TEXT("V2_TILE_LANDED Sequence=%d Time=%.3f"),*It,GetWorld()->GetTimeSeconds());
+					LandingSequence = *It;
+					LandingStart = GetWorld()->GetTimeSeconds();
+					LandingFinal = Tile->GetActorTransform();
+					if (!RecenterFrom.IsNearlyZero()) RecenterStart = LandingStart+.24f;
 					It.RemoveCurrent();
 				}
 			}
+		}
+	}
+	// The newest tile drops the last few centimetres with a small twist instead of appearing flat on the felt.
+	if (LandingSequence != INDEX_NONE)
+	{
+		const auto* Found = TilesBySequence.Find(LandingSequence);
+		ADominoTileActor* Tile = Found ? Found->Get() : nullptr;
+		const float Alpha = FMath::Clamp((GetWorld()->GetTimeSeconds() - LandingStart) / .24f, 0.f, 1.f);
+		if (Tile)
+		{
+			const float Rest = 1.f - FMath::InterpEaseIn(0.f, 1.f, Alpha, 2.f);
+			FTransform Pose = LandingFinal;
+			Pose.AddToTranslation(FVector(0, 0, 3.f * Rest));
+			Pose.ConcatenateRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(7.f * Rest)));
+			Tile->SetActorTransform(Pose);
+		}
+		if (!Tile || Alpha >= 1.f) LandingSequence = INDEX_NONE;
+	}
+	// Recenter as a group only after the new tile has touched its advertised
+	// endpoint. Two legal ghost destinations therefore never require moving the
+	// existing board to two different hypothetical centers while selecting.
+	const FVector WorldOffset = GetActorTransform().TransformVector(CurrentCenterOffset());
+	for (const auto& Pair : CenteredTileTransforms)
+	{
+		if (Pair.Key == LandingSequence) continue;
+		const auto* Found = TilesBySequence.Find(Pair.Key);
+		if (ADominoTileActor* Tile = Found ? Found->Get() : nullptr)
+		{
+			FTransform Pose = Pair.Value;
+			Pose.AddToTranslation(WorldOffset);
+			Tile->SetActorTransform(Pose);
 		}
 	}
 }

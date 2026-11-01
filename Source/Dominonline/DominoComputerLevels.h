@@ -1,0 +1,20 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+/** Offline computer ladder: seven levels, each unlocked by winning a match on the one below. */
+namespace DominoComputerLevels
+{
+    constexpr int32 Count = 7;
+    /** Highest playable level stored in the given config file; at least 1. */
+    DOMINONLINE_API int32 LoadUnlocked(const FString& Path);
+    /** Last chosen level, clamped to the unlocked range. */
+    DOMINONLINE_API int32 LoadSelected(const FString& Path);
+    /** Highest level already beaten, or 0. */
+    DOMINONLINE_API int32 LoadBeaten(const FString& Path);
+    DOMINONLINE_API bool Select(int32 Level, const FString& Path);
+    /** Records a won match; returns the newly unlocked level, or INDEX_NONE. */
+    DOMINONLINE_API int32 RecordWin(int32 Level, const FString& Path);
+    DOMINONLINE_API const TCHAR* Name(int32 Level);
+    DOMINONLINE_API const TCHAR* Description(int32 Level);
+}

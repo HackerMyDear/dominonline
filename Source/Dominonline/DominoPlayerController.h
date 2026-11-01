@@ -4,12 +4,15 @@
 
 #include "CoreMinimal.h"
 #include "DominoViewRig.h"
+#include "DominoPresentationState.h"
+#include "DominoMobilePresentation.h"
 #include "DominoCharacterPresentation.h"
 #include "GameFramework/PlayerController.h"
 #include "DominoPlayerController.generated.h"
 
 class UDominoPrototypeHUDWidget;
 class UDominoMainMenuWidget;
+class UDominonlineQAControlCenter;
 class ADominoCafeEnvironment;
 
 /** Client-owned command surface. The GameMode derives the authoritative seat. */
@@ -19,16 +22,42 @@ class DOMINONLINE_API ADominoPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	/** Server connection identity; never taken from a client seat field. */
+	FString UdpConnectionId, UdpSessionId;
+	int64 UdpOwnershipEpoch = 0;
+	bool bUdpReconnectCandidate = false;
+	UFUNCTION(Server, Reliable) void ServerEnrollUdpReconnect(const FString& PublicKey);
+	UFUNCTION(Client, Reliable) void ClientUdpEnrolled(const FString& Session,const FString& Room,const FString& Match,int64 Epoch,const FString& Connection);
+	UFUNCTION(Client, Reliable) void ClientUdpChallenge(const FString& Challenge);
+	UFUNCTION(Server, Reliable) void ServerCompleteUdpReconnect(const FString& Signature);
+	UFUNCTION(Client, Reliable) void ClientUdpReconnectDenied(const FString& Code);
+	UFUNCTION(Server, Reliable) void ServerSubmitOwnedAction(int64 Epoch,int64 Sequence,int64 Revision,int32 Kind,int32 Index,int32 Side);
+	bool IsUdpSnapshotReady() const { return bUdpSnapshotReady; }
+	int64 GetLastAppliedUdpRevision() const { return LastAppliedUdpRevision; }
+	bool IsUdpActionPending() const { return bUdpActionPending; }
 	ADominoPlayerController();
+	bool IsCloudOnline() const;
+	const FDominoPresentationState* GetPresentationState() const;
+	const FDominoPresentationPlayer* GetPresentationPlayer() const;
+	bool SubmitCloudAction(const TSharedRef<class FJsonObject>& Action);
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+	UFUNCTION(Exec, Category="Developer QA") void DominoPreview();
+	UFUNCTION(Exec, Category="Developer QA") void DominoQA();
+#endif
 
 	UFUNCTION(Server, Reliable)
 	void ServerRequestPlayTile(int32 HandTileIndex, int32 BoardSide);
 
 	UFUNCTION(Server, Reliable)
 	void ServerRequestPass();
+	UFUNCTION(Server, Reliable) void ServerRequestPassForTurn(int32 ExpectedSeat, int32 ExpectedPlayedCount, float ExpectedDeadline);
+	UFUNCTION(Server, Reliable) void ServerRequestLobbySeat(int32 SeatIndex);
+	UFUNCTION(Server, Reliable) void ServerSetLobbyReady(bool bReady);
+	UFUNCTION(Server, Reliable) void ServerSetLobbyDisplayName(const FString& DisplayName);
 	UFUNCTION(Server, Reliable)
 	void ServerContinueHand(int32 ResultSerial);
 
@@ -39,7 +68,7 @@ public:
 	void ServerRequestStartMatch(int32 InitialMatchTarget);
 
 	UFUNCTION(Server, Reliable)
-	void ServerRequestStartVsComputer(int32 InitialMatchTarget);
+	void ServerRequestStartVsComputer(int32 InitialMatchTarget, int32 ComputerLevel);
 
 	UFUNCTION(Client, Reliable)
 	void ClientReceiveDominoActionFeedback(const FString& Message, bool bSuccess);
@@ -50,8 +79,31 @@ public:
 	void RequestContinueHandFromHUD(int32 ResultSerial);
 	void RequestExtensionVoteFromHUD(int32 Vote);
 	void RequestStartMatchFromHUD(int32 InitialMatchTarget);
+	void RequestLeaveCloudLobbyFromHUD();
 	void RequestStartVsComputerFromHUD(int32 InitialMatchTarget);
 	void StartVsComputerFromMainMenu();
+	bool PreparePlayerHostedRoomFromMainMenu(FString& OutHostAddress, FString& OutError);
+	bool StartPreparedPlayerHostedRoom(FString& OutError);
+	/** Presentation only; switching does not request an authoritative action or reload a world. */
+	void SetGameplayOrientation(EDominoGameplayOrientation NewOrientation, bool bPersistPreference = true);
+	EDominoGameplayOrientation GetGameplayOrientation() const { return GameplayOrientation; }
+	bool IsPortraitPresentation() const { return DominoMobilePresentation::IsPortrait(PresentationViewport); }
+	FIntPoint GetPresentationViewport() const { return PresentationViewport; }
+	void ApplyPresentationViewport(FIntPoint Viewport);
+	bool IsGyroscopeCameraEnabled() const { return CameraControlPreference.bGyroscopeEnabled; }
+	float GetGyroscopeCameraSensitivity() const { return CameraControlPreference.GyroscopeSensitivity; }
+	float GetTouchCameraSensitivity() const { return CameraControlPreference.TouchSensitivity; }
+	void SetGyroscopeCameraEnabled(bool bEnabled);
+	void CycleGyroscopeCameraSensitivity();
+	void CycleTouchCameraSensitivity();
+	void ResetCameraOrbit();
+	void FitTableCamera();
+	bool IsCameraGestureActive() const { return bTouchOrbitActive || bTwoFingerGesture || bTouchSuppressedUntilRelease; }
+	bool IsPassTurnSnapshotCurrent(int32 ExpectedSeat, int32 ExpectedPlayedCount, float ExpectedDeadline) const;
+	float GetCameraOrbitYaw() const;
+#if WITH_DEV_AUTOMATION_TESTS
+	void EnablePausedPresentationForTest() { bShouldPerformFullTickWhenPaused = true; }
+#endif
 	UFUNCTION(BlueprintPure, Category="Domino|Presentation")
 	bool IsGameplayPresentationBusy() const;
 	UFUNCTION(BlueprintPure, Category="Domino|Presentation")
@@ -59,8 +111,21 @@ public:
 	ADominoCharacterPresentation* GetCharacterForShuffle(int32 Seat);
 	UFUNCTION(BlueprintCallable, Category = "Domino|Presentation")
 	void ReturnToMainMenu();
+	/** Reloads the standalone shell and starts a new match against computers. */
+	void RematchVsComputer();
+	/** Chooses a computer ladder level and starts it through the same reload as a rematch. */
+	void PlayComputerLevel(int32 Level);
+	/** Ladder level of the computer match in progress, or 0 outside one. */
+	int32 GetComputerMatchLevel() const { return ActiveComputerLevel; }
+	/** Stores a finished computer match once; returns the level the win unlocked, or INDEX_NONE. */
+	int32 RecordComputerMatchResult(bool bLocalTeamWon);
 
 	UDominoPrototypeHUDWidget* GetPrototypeHUDWidget() const;
+	UDominoMainMenuWidget* GetMainMenuWidget() const { return MainMenuWidget; }
+	bool IsShowingMainMenu() const { return bInMainMenu && MainMenuWidget!=nullptr; }
+	bool IsInitialShuffleReady() const;
+	virtual void PreClientTravel(const FString& PendingURL,ETravelType TravelType,bool bIsSeamlessTravel) override;
+	int32 LastBrandPhase=INDEX_NONE;
 	class ADominoBoardVisualizer* GetBoardVisualizer() const { return BoardVisualizer; }
 	const FString& GetLatestActionFeedback() const;
 	int32 GetActionFeedbackRevision() const;
@@ -97,14 +162,27 @@ protected:
 	TSubclassOf<UDominoPrototypeHUDWidget> PrototypeHUDWidgetClass;
 
 private:
+	UPROPERTY(Transient) TObjectPtr<class UDominoReconnectStatusWidget> UdpStatusWidget;
+	bool bUdpEnrollmentSent = false, bUdpSnapshotReady = false, bUdpActionPending = false;
+	int64 UdpActionSequence = 0, LastAppliedUdpRevision = 0;
+	FString LastUdpStatus;
+	void TickUdpReconnect();
+	bool SubmitOwnedAction(int32 Kind,int32 Index=0,int32 Side=0);
 	UPROPERTY(Transient)
 	TObjectPtr<UDominoPrototypeHUDWidget> PrototypeHUDWidget;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UDominoMainMenuWidget> MainMenuWidget;
+	#if WITH_EDITORONLY_DATA
+	UPROPERTY(Transient) TObjectPtr<UDominonlineQAControlCenter> QAControlCenter;
+	#endif
 
 	UPROPERTY(Transient)
 	bool bInMainMenu = true;
+	EDominoGameplayOrientation GameplayOrientation = EDominoGameplayOrientation::Landscape;
+	FIntPoint PresentationViewport = FIntPoint(1280, 720);
+	void RequestPresentationOrientation(bool bFrontEnd);
+	void EnterPlayerHostedLobby();
 
 	UPROPERTY(Transient)
 	TArray<class ADominoTileActor*> LocalHandVisuals;
@@ -114,6 +192,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<class ADominoShufflePresentation> ShufflePresentation;
 	UPROPERTY(Transient) TObjectPtr<ADominoCharacterPresentation> LocalShuffleBody;
 	bool bPendingVsComputerAfterShuffle = false;
+	int32 ActiveComputerLevel = 0;
+	bool bComputerResultRecorded = false;
+	int32 UnlockedByComputerResult = INDEX_NONE;
 
 	/** One local presentation environment shared by ClassicTable and ImmersiveSeated. */
 	UPROPERTY(Transient)
@@ -138,6 +219,35 @@ private:
 
 	UPROPERTY(Transient)
 	bool bIsRecenteringLook = false;
+	FDominoCameraControlPreference CameraControlPreference;
+	float CurrentGyroscopeYaw = 0.f;
+	float GyroscopeNeutralRadians = 0.f;
+	bool bGyroscopeNeedsNeutral = true;
+	bool bTouchCandidate = false;
+	bool bTouchOrbitActive = false;
+	FVector2D TouchStartPosition = FVector2D::ZeroVector;
+	FVector2D LastTouchPosition = FVector2D::ZeroVector;
+	float TouchOrbitVelocity = 0.f;
+	bool bTouchWasDown = false;
+	mutable FDominoPresentationState PresentationState;
+	mutable FDominoPresentationPlayer PresentationPlayer;
+	bool bLobbyNameSent = false;
+	bool bTwoFingerGesture = false;
+	bool bTouchSuppressedUntilRelease = false;
+	FVector2D TwoFingerCenter = FVector2D::ZeroVector;
+	float TwoFingerDistance = 0.f;
+	double TouchPressTime = 0;
+	FDominoTableDoubleTap TableDoubleTap;
+	bool IsEligiblePassTablePoint(const FVector2D& Position) const;
+	void HandleEmptyTableTap(const FVector2D& Position);
+	FDelegateHandle ApplicationForegroundHandle;
+	void TickCameraControls(float DeltaTime);
+	void ApplyCombinedCameraOrbit();
+	void CaptureGyroscopeNeutral();
+	void HandleApplicationEnteredForeground();
+	bool CanStartCameraOrbitAt(const FVector2D& ScreenPosition) const;
+	void ApplyCameraPointerDelta(float HorizontalPixels, float DeltaTime);
+	void SaveCameraControlPreference();
 
 	int32 LastRenderedHandCount = -1;
 	bool bHasCharacterEventSnapshot = false;
@@ -149,6 +259,7 @@ private:
 	void RefreshLocalHandVisuals();
 	void UpdateLocalHandPresentation();
 	void UpdateCharacterPresentation();
+	void DispatchCharacterPresentationEvents(const FDominoPresentationState& GameState);
 	void DispatchCharacterPresentationEvents(const class ADominoGameState& GameState);
 	void LookLeft();
 	void LookRight();
@@ -170,5 +281,9 @@ private:
 	friend struct FDomino3DPrototypeTestAccessor;
 	friend struct FDominoViewModeTestAccessor;
 	friend struct FDominoCharacterPresentationTestAccessor;
+	friend struct FDominoMobilePresentationTestAccessor;
+	friend struct FDominoCameraControlTestAccessor;
+	friend struct FDominoMasterFixTestAccessor;
+	friend struct FDominoPreviewTestAccessor;
 #endif
 };

@@ -1,0 +1,266 @@
+[
+  {
+    "name": "dark_wood",
+    "creator": "Dario Barresi; Dimitrios Savva; Rico Cilliers",
+    "source_url": "https://polyhaven.com/a/dark_wood",
+    "license": "CC0",
+    "license_url": "https://polyhaven.com/license",
+    "attribution_required": false,
+    "download_date_utc": "2026-10-17",
+    "source_format": "jpg, png",
+    "files": [
+      {
+        "part": "Diffuse",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/dark_wood/dark_wood_diff_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/dark_wood/dark_wood_diff_1k.png",
+        "md5": "157fcce18b8728ebf19a87883e8d368f",
+        "bytes": 5364695
+      },
+      {
+        "part": "nor_dx",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/dark_wood/dark_wood_nor_dx_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/dark_wood/dark_wood_nor_dx_1k.png",
+        "md5": "74d67e123ce51abbf539c4e8d4686848",
+        "bytes": 4578235
+      },
+      {
+        "part": "Rough",
+        "format": "jpg",
+        "path": "ArtSource/ThirdParty/PolyHaven/dark_wood/dark_wood_rough_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_wood/dark_wood_rough_1k.jpg",
+        "md5": "b1acb7bf90785d3945a85eca408dbc6c",
+        "bytes": 574415
+      }
+    ]
+  },
+  {
+    "name": "walnut_veneer",
+    "creator": "Jenelle van Heerden",
+    "source_url": "https://polyhaven.com/a/walnut_veneer",
+    "license": "CC0",
+    "license_url": "https://polyhaven.com/license",
+    "attribution_required": false,
+    "download_date_utc": "2026-10-17",
+    "source_format": "jpg, png",
+    "files": [
+      {
+        "part": "Diffuse",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/walnut_veneer/walnut_veneer_diff_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/walnut_veneer/walnut_veneer_diff_1k.png",
+        "md5": "c9f3ffc9647cb5d4928ac61d68024555",
+        "bytes": 5052414
+      },
+      {
+        "part": "nor_dx",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/walnut_veneer/walnut_veneer_nor_dx_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/walnut_veneer/walnut_veneer_nor_dx_1k.png",
+        "md5": "aa135c96c714cedf3e7e63dc4b01f8d9",
+        "bytes": 4810056
+      },
+      {
+        "part": "Rough",
+        "format": "jpg",
+        "path": "ArtSource/ThirdParty/PolyHaven/walnut_veneer/walnut_veneer_rough_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/walnut_veneer/walnut_veneer_rough_1k.jpg",
+        "md5": "bc27156b65a17eb96f3aef9548584a66",
+        "bytes": 556628
+      }
+    ]
+  },
+  {
+    "name": "wooden_panels",
+    "creator": "Dimitrios Savva",
+    "source_url": "https://polyhaven.com/a/wooden_panels",
+    "license": "CC0",
+    "license_url": "https://polyhaven.com/license",
+    "attribution_required": false,
+    "download_date_utc": "2026-10-17",
+    "source_format": "jpg, png",
+    "files": [
+      {
+        "part": "Diffuse",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/wooden_panels/wooden_panels_diff_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wooden_panels/wooden_panels_diff_1k.png",
+        "md5": "14dc17bf2baa2c27b483ec95baa2fa72",
+        "bytes": 5229969
+      },
+      {
+        "part": "nor_dx",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/wooden_panels/wooden_panels_nor_dx_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/wooden_panels/wooden_panels_nor_dx_1k.png",
+        "md5": "bf7c84e97f2aa21cdb1330b6fdac1e11",
+        "bytes": 4772821
+      },
+      {
+        "part": "Rough",
+        "format": "jpg",
+        "path": "ArtSource/ThirdParty/PolyHaven/wooden_panels/wooden_panels_rough_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wooden_panels/wooden_panels_rough_1k.jpg",
+        "md5": "fbb5eb0df4b084435bf4dccee903ae81",
+        "bytes": 584707
+      }
+    ]
+  },
+  {
+    "name": "rectangular_parquet",
+    "creator": "Jenelle van Heerden; Sergej Majboroda",
+    "source_url": "https://polyhaven.com/a/rectangular_parquet",
+    "license": "CC0",
+    "license_url": "https://polyhaven.com/license",
+    "attribution_required": false,
+    "download_date_utc": "2026-10-17",
+    "source_format": "jpg, png",
+    "files": [
+      {
+        "part": "Diffuse",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/rectangular_parquet/rectangular_parquet_diff_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rectangular_parquet/rectangular_parquet_diff_1k.png",
+        "md5": "aa8bb7447cadf375f729a982109ba1da",
+        "bytes": 5275958
+      },
+      {
+        "part": "nor_dx",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/rectangular_parquet/rectangular_parquet_nor_dx_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rectangular_parquet/rectangular_parquet_nor_dx_1k.png",
+        "md5": "b439feb63cfc0dafaff67fc0f102c274",
+        "bytes": 4769311
+      },
+      {
+        "part": "Rough",
+        "format": "jpg",
+        "path": "ArtSource/ThirdParty/PolyHaven/rectangular_parquet/rectangular_parquet_rough_1k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rectangular_parquet/rectangular_parquet_rough_1k.jpg",
+        "md5": "cde871f934bbe5f225a88791d48bb7b5",
+        "bytes": 393057
+      }
+    ]
+  },
+  {
+    "name": "modern_arm_chair_01",
+    "creator": "Vibrant Nordic",
+    "source_url": "https://polyhaven.com/a/modern_arm_chair_01",
+    "license": "CC0",
+    "license_url": "https://polyhaven.com/license",
+    "attribution_required": false,
+    "download_date_utc": "2026-10-17",
+    "source_format": "fbx, png",
+    "files": [
+      {
+        "part": "fbx",
+        "format": "fbx",
+        "path": "ArtSource/ThirdParty/PolyHaven/modern_arm_chair_01/modern_arm_chair_01_1k.fbx",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/1k/modern_arm_chair_01/modern_arm_chair_01_1k.fbx",
+        "md5": "4d0f7ecd1274b28776e013f5a7a4e2c9",
+        "bytes": 300028
+      },
+      {
+        "part": "legs_diff",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/modern_arm_chair_01/modern_arm_chair_01_legs_diff_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/modern_arm_chair_01/modern_arm_chair_01_legs_diff_1k.png",
+        "md5": "6c89b1133fdbbe865687aa9a0f574fd8",
+        "bytes": 2832680
+      },
+      {
+        "part": "legs_nor_dx",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/modern_arm_chair_01/modern_arm_chair_01_legs_nor_dx_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/modern_arm_chair_01/modern_arm_chair_01_legs_nor_dx_1k.png",
+        "md5": "440dc8d0d6f3af30c342b54fc8d40476",
+        "bytes": 2968517
+      },
+      {
+        "part": "legs_rough",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/modern_arm_chair_01/modern_arm_chair_01_legs_rough_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/modern_arm_chair_01/modern_arm_chair_01_legs_rough_1k.png",
+        "md5": "e508222c711063862c66b4626d446455",
+        "bytes": 1009274
+      },
+      {
+        "part": "pillow_diff",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/modern_arm_chair_01/modern_arm_chair_01_pillow_diff_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/modern_arm_chair_01/modern_arm_chair_01_pillow_diff_1k.png",
+        "md5": "8b2da02e62c4aa18768347b485b93f05",
+        "bytes": 2077828
+      },
+      {
+        "part": "pillow_nor_dx",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/modern_arm_chair_01/modern_arm_chair_01_pillow_nor_dx_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/modern_arm_chair_01/modern_arm_chair_01_pillow_nor_dx_1k.png",
+        "md5": "780bb840aee9c02f110affb48cd4691b",
+        "bytes": 2211418
+      },
+      {
+        "part": "pillow_rough",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/modern_arm_chair_01/modern_arm_chair_01_pillow_rough_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/modern_arm_chair_01/modern_arm_chair_01_pillow_rough_1k.png",
+        "md5": "096e983517d50f1be01dc41e6358e724",
+        "bytes": 776559
+      }
+    ]
+  },
+  {
+    "name": "industrial_wall_sconce",
+    "creator": "Ulan Cabanilla",
+    "source_url": "https://polyhaven.com/a/industrial_wall_sconce",
+    "license": "CC0",
+    "license_url": "https://polyhaven.com/license",
+    "attribution_required": false,
+    "download_date_utc": "2026-10-17",
+    "source_format": "fbx, png",
+    "files": [
+      {
+        "part": "fbx",
+        "format": "fbx",
+        "path": "ArtSource/ThirdParty/PolyHaven/industrial_wall_sconce/industrial_wall_sconce_1k.fbx",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/1k/industrial_wall_sconce/industrial_wall_sconce_1k.fbx",
+        "md5": "9685c06f0af4d74495eea4b4a826722b",
+        "bytes": 305436
+      },
+      {
+        "part": "Diffuse",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/industrial_wall_sconce/industrial_wall_sconce_diff_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/industrial_wall_sconce/industrial_wall_sconce_diff_1k.png",
+        "md5": "29b488bc35ddc3512166139609ab755e",
+        "bytes": 902515
+      },
+      {
+        "part": "nor_dx",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/industrial_wall_sconce/industrial_wall_sconce_nor_dx_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/industrial_wall_sconce/industrial_wall_sconce_nor_dx_1k.png",
+        "md5": "af47d4bccd6ce893eac8c76512d7e544",
+        "bytes": 3072044
+      },
+      {
+        "part": "Rough",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/industrial_wall_sconce/industrial_wall_sconce_rough_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/industrial_wall_sconce/industrial_wall_sconce_rough_1k.png",
+        "md5": "43f1b1bd465ac4f474e6f2030567d998",
+        "bytes": 1181235
+      },
+      {
+        "part": "bulb_diff",
+        "format": "png",
+        "path": "ArtSource/ThirdParty/PolyHaven/industrial_wall_sconce/industrial_wall_sconce_bulb_diff_1k.png",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/industrial_wall_sconce/industrial_wall_sconce_bulb_diff_1k.png",
+        "md5": "8efc1a6181fa9b99ee41864949a1e584",
+        "bytes": 593199
+      }
+    ]
+  }
+]

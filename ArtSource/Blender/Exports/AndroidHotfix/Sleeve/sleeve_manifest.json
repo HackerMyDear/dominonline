@@ -1,0 +1,137 @@
+{
+  "purpose": "Only local owner arms. Source skin-cloth overlap and short underarm shell; no animation or material changes.",
+  "lods": [
+    {
+      "lod": 0,
+      "source": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Working\\HeavyVisualPass\\SK_Ref_ShuffleArms.blend",
+      "source_sha256": "1909f834ade243e3afb60bb95ad5c95567a33eb237f6fd696d633cc03d3d0627",
+      "before": {
+        "CC_Base_Body": {
+          "vertices": 2238,
+          "triangles": 4468,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        },
+        "UnderarmCloth": {
+          "vertices": 514,
+          "triangles": 1020,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        },
+        "TrendyLongSleevesShirt_v01_7902_Shape": {
+          "vertices": 1160,
+          "triangles": 2336,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        }
+      },
+      "after": {
+        "CC_Base_Body": {
+          "vertices": 1517,
+          "triangles": 3026,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        },
+        "UnderarmCloth": {
+          "vertices": 752,
+          "triangles": 1496,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        },
+        "TrendyLongSleevesShirt_v01_7902_Shape": {
+          "vertices": 1160,
+          "triangles": 2336,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        }
+      },
+      "continuous_underlayer": {
+        "offset_cm": 0.42,
+        "ends_before_forearm_parameter": 1.01,
+        "skin_retained_from_forearm_parameter": 0.98,
+        "wrist_cap_triangles": 42,
+        "weights": "Original skin weights; matched deformation"
+      },
+      "hidden_skin_faces_removed": 1485,
+      "unchanged_retained_hand_vertices": 1515,
+      "closed_wrist_cap_triangles": 43,
+      "bones": 101,
+      "shirt_geometry_weights_uvs_unchanged": true,
+      "retained_hand_positions_weights_unchanged": true,
+      "retained_hand_uvs_unchanged": true,
+      "animations_exported": false
+    },
+    {
+      "lod": 1,
+      "source": "C:\\Users\\Senan Ehmedov\\Documents\\Unreal Projects\\Dominonline\\ArtSource\\Blender\\Working\\HeavyVisualPass\\SK_Ref_ShuffleArms_LOD1.blend",
+      "source_sha256": "6a932c4604c1858da7abcf2cb4e147fb94db71f0e5b0a7dff87dc4d6055a6dfe",
+      "before": {
+        "CC_Base_Body": {
+          "vertices": 1165,
+          "triangles": 2322,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        },
+        "UnderarmCloth": {
+          "vertices": 269,
+          "triangles": 530,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        },
+        "TrendyLongSleevesShirt_v01_7902_Shape": {
+          "vertices": 599,
+          "triangles": 1214,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        }
+      },
+      "after": {
+        "CC_Base_Body": {
+          "vertices": 690,
+          "triangles": 1372,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        },
+        "UnderarmCloth": {
+          "vertices": 498,
+          "triangles": 988,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        },
+        "TrendyLongSleevesShirt_v01_7902_Shape": {
+          "vertices": 599,
+          "triangles": 1214,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "zero_area_faces": 0
+        }
+      },
+      "continuous_underlayer": {
+        "offset_cm": 0.42,
+        "ends_before_forearm_parameter": 1.01,
+        "skin_retained_from_forearm_parameter": 0.98,
+        "wrist_cap_triangles": 34,
+        "weights": "Original skin weights; matched deformation"
+      },
+      "hidden_skin_faces_removed": 982,
+      "unchanged_retained_hand_vertices": 688,
+      "closed_wrist_cap_triangles": 32,
+      "bones": 101,
+      "shirt_geometry_weights_uvs_unchanged": true,
+      "retained_hand_positions_weights_unchanged": true,
+      "retained_hand_uvs_unchanged": true,
+      "animations_exported": false
+    }
+  ]
+}

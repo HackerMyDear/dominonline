@@ -1,0 +1,1 @@
+Original 256px portraits rendered from the project in Unreal Engine 5.8.3 on 2026-10-05. No external photograph or generated reference UI is used. V2 local seat0: Seat1=Young/Left, Seat2=Mature/Across, Seat3=Elder/Right. These represent current stylized runtime assets, not photorealistic replacements.

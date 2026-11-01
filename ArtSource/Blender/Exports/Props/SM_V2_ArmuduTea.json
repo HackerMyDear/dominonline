@@ -1,0 +1,18 @@
+{
+  "name": "SM_V2_ArmuduTea",
+  "dimensions_m": [
+    0.08,
+    0.08,
+    0.072
+  ],
+  "pivot": "floor_center",
+  "material_slots": [
+    "M_V2_TeaBrass",
+    "M_V2_TeaGlass",
+    "M_V2_TeaLiquid"
+  ],
+  "uv_channels": [
+    "UV0"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

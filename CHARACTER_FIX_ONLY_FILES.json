@@ -1,0 +1,179 @@
+{
+  "protected_baseline_files_checked": 843,
+  "only_six_existing_character_assets_changed": true,
+  "head_and_index_unchanged": true,
+  "no_staging_or_commit": true,
+  "changed_files": [
+    {
+      "path": "ArtSource/Blender/Exports/Characters/CharacterFixOnly/SK_V2_Seated_Elder.fbx",
+      "status": "added",
+      "sha256": "D77F5EE92AB36FDBCBB17E487EA87CA93FCDFE10503BAC2420766679B0B48B17"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/CharacterFixOnly/SK_V2_Seated_Elder_LOD1.fbx",
+      "status": "added",
+      "sha256": "652C85DEB23C98E8FD3D94BC590B7548DE6A9FD61E4F90BBE16628582EE4491B"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/CharacterFixOnly/SK_V2_Seated_Mature.fbx",
+      "status": "added",
+      "sha256": "651BF2C5E536C600BC1EBFB466C2A51BAB4ED35372D28FDC61E958F4EE8F6DED"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/CharacterFixOnly/SK_V2_Seated_Mature_LOD1.fbx",
+      "status": "added",
+      "sha256": "A0EEA43361ADF096DA69824E9A5374414BA4977B26C154096C2ABC53D2401E4C"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/CharacterFixOnly/SK_V2_Seated_Young.fbx",
+      "status": "added",
+      "sha256": "DD06A3A55C733A9E8BE7C4BE8BC588481FA3491A46D768281897F6D2A5C7344B"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/CharacterFixOnly/SK_V2_Seated_Young_LOD1.fbx",
+      "status": "added",
+      "sha256": "08026C909CEE20F7EA08C578109C890795A284B402C2AD840C412A582E5308AF"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/CharacterFixOnly/T_P0_Elder_Skin.png",
+      "status": "added",
+      "sha256": "FD0C4607B72C162EAEEDD0962BBFE6519FE8F40FD48CB7199034215FBCF7501E"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/CharacterFixOnly/T_P0_Mature_Skin.png",
+      "status": "added",
+      "sha256": "CFE050CFB4120849862793DC9145F19D54059B4383FB4A6893415A8F5F4FAB06"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/CharacterFixOnly/T_P0_Young_Skin.png",
+      "status": "added",
+      "sha256": "DE862F0105720530820D9C1BDFE0A1A34E7A8F9C6A02EBDE5DF4003F9D276178"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/CharacterFixOnly/character_fix_manifest.json",
+      "status": "added",
+      "sha256": "21C0E27E40160DE1FFAC6519E6F7C08686968F7CCD961ADE270C7759FEFDE247"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/character_fix_only_faces.py",
+      "status": "added",
+      "sha256": "2B4168F30DDA97D435978CFDABAC47CA3F91BCF993799095151FD309141B730A"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/character_fix_only_hair.py",
+      "status": "added",
+      "sha256": "8BDE7A574162E86642DEF047A4F4D6C40F5906CBF3A4A538897679FA0B8374FD"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/create_character_fix_only.py",
+      "status": "added",
+      "sha256": "ADB1A775F709CC0E6D3260CA3FFD39A1E008B8F97174D67214406661A476079F"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/import_character_fix_only.py",
+      "status": "added",
+      "sha256": "C81B46D0AC01CEC39E1402B61DBDFD174E0237913A81676DCB6AC28D5D6B5407"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/validate_character_fix_only.py",
+      "status": "added",
+      "sha256": "FA757B81926E0D2037819EFB72122403B38D1561200F7A17BF5E49C24768E68A"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/CharacterFixOnly/SK_V2_Seated_Elder.blend",
+      "status": "added",
+      "sha256": "37A449CD8B76B6443DFA1B83DF38A63666C8C31089F63137233B9D1B44027B6F"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/CharacterFixOnly/SK_V2_Seated_Elder_LOD1.blend",
+      "status": "added",
+      "sha256": "D7336A9876CC0F4B251A84D0CEA77B5513DC1B5205652DA4A4EB47A925A6DD5A"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/CharacterFixOnly/SK_V2_Seated_Mature.blend",
+      "status": "added",
+      "sha256": "EEBDB260CDC4A65E62CB7FE786E3BD90D267483B8F3C70F3025132F833B13AF0"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/CharacterFixOnly/SK_V2_Seated_Mature_LOD1.blend",
+      "status": "added",
+      "sha256": "1FCF6E5F36787D7CD44A14742B801B9170E49D5EC302C4635F381541A0736330"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/CharacterFixOnly/SK_V2_Seated_Young.blend",
+      "status": "added",
+      "sha256": "32EDA8A5CA4D10A99375B67D136DEBBEEA5D3C9CB5B05C723CD5CF4274002187"
+    },
+    {
+      "path": "ArtSource/Blender/Working/Characters/CharacterFixOnly/SK_V2_Seated_Young_LOD1.blend",
+      "status": "added",
+      "sha256": "7D9E3B1973BDA6465B3C7D9D948015939114FE1993D1902E8711594761CA34B9"
+    },
+    {
+      "path": "CHARACTER_FIX_ONLY.md",
+      "status": "added",
+      "sha256": "5215C9B1CDF5A909614B165FC4F1465CC99B94A251845EC359FA345F8867E4AF"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Elder.uasset",
+      "status": "modified",
+      "sha256": "B64AFA099A853D3B8D4187FAC2049A1FB449AE98516F86570F58FAFA9AB15E43"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Mature.uasset",
+      "status": "modified",
+      "sha256": "3ED4244C27B02F945BF7AF2770C0BCC7958BEDC7EBE907D2A619303753956316"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_Young.uasset",
+      "status": "modified",
+      "sha256": "FF6C6338E672051993AD53799DD59E20DF3ED851388306E2C05377A54DE36677"
+    },
+    {
+      "path": "Content/Art/V2/FinalP0Closure2/Characters/Textures/T_P0_Elder_Skin.uasset",
+      "status": "modified",
+      "sha256": "296BEA9778AB378C736EFD33E1C0770DC52966801D921D41B3AC21D3A4AFFB47"
+    },
+    {
+      "path": "Content/Art/V2/FinalP0Closure2/Characters/Textures/T_P0_Mature_Skin.uasset",
+      "status": "modified",
+      "sha256": "94DED4256E566B93E0A55AFE8B94C6BA76F49526B38A5F1378FF1C3711257B27"
+    },
+    {
+      "path": "Content/Art/V2/FinalP0Closure2/Characters/Textures/T_P0_Young_Skin.uasset",
+      "status": "modified",
+      "sha256": "BE85376AC7023D6EFCCF476FAD672D5E666558F47D926150573A31746F54863A"
+    },
+    {
+      "path": "Saved/Validation/CharacterFixOnly/01_YoungFront.png",
+      "status": "added",
+      "sha256": "B2E819392A8AEF19CEF9759ECD91E74146878603B93455BEB6185B023762B365"
+    },
+    {
+      "path": "Saved/Validation/CharacterFixOnly/02_YoungThreeQuarter.png",
+      "status": "added",
+      "sha256": "C81B60DF61D62CC2473FD167E6CCAAB8E3F8583C4F9AB835A9267F57B022314E"
+    },
+    {
+      "path": "Saved/Validation/CharacterFixOnly/03_MatureFront.png",
+      "status": "added",
+      "sha256": "550FD3410BB78D4848E3EAA0E9C2233A1F0818223C8CA1A0FB9D4F621BBCC55D"
+    },
+    {
+      "path": "Saved/Validation/CharacterFixOnly/04_MatureTemple.png",
+      "status": "added",
+      "sha256": "CC006EE113E87C2DF6CA41D69A4DF4550B1A886F8F82E82392EF61C523F4CC64"
+    },
+    {
+      "path": "Saved/Validation/CharacterFixOnly/05_ElderFront.png",
+      "status": "added",
+      "sha256": "658954B4A48F0436CD16C5F5635BCC9DB33BBDA0CA13FF2532CF92AE048C7680"
+    },
+    {
+      "path": "Saved/Validation/CharacterFixOnly/06_AllThree.png",
+      "status": "added",
+      "sha256": "5D077CFCC5FEC12EF402B6746D19A52C6E50E9A67DA0AED48BE8D472BB0C0F2B"
+    }
+  ],
+  "manifest_file": "CHARACTER_FIX_ONLY_FILES.json"
+}

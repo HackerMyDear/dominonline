@@ -1,0 +1,17 @@
+{
+  "name": "SM_V2_TeaCabinet",
+  "triangles": 4068,
+  "slots": [
+    "Gap_Walnut",
+    "Gap_Brass",
+    "Gap_Ceramic",
+    "Gap_Ink"
+  ],
+  "dimensions_m": [
+    0.565500020980835,
+    1.399999976158142,
+    2.3310000896453857
+  ],
+  "pivot": "ground/world origin",
+  "source": "original procedural geometry"
+}

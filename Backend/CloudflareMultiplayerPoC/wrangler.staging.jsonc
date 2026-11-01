@@ -1,0 +1,46 @@
+{
+  "name": "dominonline-multiplayer-staging",
+  "account_id": "2626ba6ac36db4e82f6338fb8b4b56d3",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-10-14",
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MATCHES",
+        "class_name": "MatchDurableObject"
+      },
+      {
+        "name": "PILOT_GUARD",
+        "class_name": "PilotGuard"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "MatchDurableObject"
+      ]
+    },
+    {
+      "tag": "v2-pilot-guard",
+      "new_sqlite_classes": [
+        "PilotGuard"
+      ]
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://hlqwjmijgnodkrzsabpm.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_xciZZNlip84FKQ4kqjUmyQ_kqRfEdII",
+    "PILOT_MAX_ACTIVE_MATCHES": "1"
+  },
+  "observability": {
+    "enabled": false
+  },
+  "build": {
+    "command": "node scripts/pilot-build-check.mjs wrangler.staging.jsonc"
+  }
+}

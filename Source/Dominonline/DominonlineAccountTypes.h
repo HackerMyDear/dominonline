@@ -7,7 +7,9 @@ UENUM(BlueprintType)
 enum class EDominonlineAuthState : uint8
 {
     Unauthenticated, Registering, LoggingIn, AwaitingEmailConfirmation,
-    Authenticated, LoadingProfile, Ready, RefreshingSession, AuthError
+    Authenticated, LoadingProfile, Ready, RefreshingSession, AuthError,
+    VerifyingEmail, ResendingEmail, StartingGoogleSignIn, ExchangingGoogleCode,
+    SigningInAsGuest, OfflineGuest
 };
 
 // Retrieved from the own-role backend RPC; metadata never grants authorization.
@@ -66,6 +68,20 @@ namespace DominonlineAccountProtocol
     DOMINONLINE_API FString SafeError(int32 Status, const FString& Json, bool bSignup = false);
     DOMINONLINE_API FString LoginBody(const FString& Email, const FString& Password);
     DOMINONLINE_API FString SignupBody(const FString& Username, const FString& DisplayName, const FString& Email, const FString& Password);
+    DOMINONLINE_API FString GuestSignupBody(const FString& Username);
     DOMINONLINE_API FString RefreshBody(const FString& RefreshToken);
     DOMINONLINE_API FString PasswordBody(const FString& Password);
+    DOMINONLINE_API bool ValidSignupCode(const FString& Code);
+    DOMINONLINE_API bool RequiresEmailConfirmation(const FString& Json);
+    DOMINONLINE_API FString VerifySignupBody(const FString& Email, const FString& Code);
+    DOMINONLINE_API FString ResendSignupBody(const FString& Email);
+    DOMINONLINE_API FString SafeSignupCodeError(int32 Status, const FString& Json);
+    DOMINONLINE_API bool CreateGooglePkce(FString& State, FString& Verifier, FString& Challenge);
+    DOMINONLINE_API FString GoogleRedirectForState(const FString& RedirectBase, const FString& State);
+    DOMINONLINE_API FString GoogleAuthorizeUrl(const FString& SupabaseUrl, const FString& RedirectBase,
+        const FString& State, const FString& Challenge);
+    DOMINONLINE_API bool ParseGoogleCallback(const FString& CallbackUri, const FString& RedirectBase,
+        const FString& ExpectedState, FString& AuthorizationCode, bool& bCancelled, bool& bProviderError);
+    DOMINONLINE_API FString GoogleCodeExchangeBody(const FString& AuthorizationCode, const FString& Verifier);
+    DOMINONLINE_API FString SafeGoogleExchangeError(int32 Status, const FString& Json);
 }

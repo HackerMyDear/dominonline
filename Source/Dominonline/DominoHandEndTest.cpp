@@ -5,6 +5,8 @@
 #include "DominoPlayerController.h"
 #include "DominoShufflePresentation.h"
 #include "Misc/AutomationTest.h"
+#include "DominoText.h"
+#include "Misc/ScopeExit.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "UObject/UnrealType.h"
@@ -180,6 +182,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoHandEndUITest, "Dominonline.HandEnd.Unit
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FDominoHandEndUITest::RunTest(const FString&)
 {
+    const FString PreviousLanguage=DominoText::GetLanguage();
+    ON_SCOPE_EXIT {DominoText::SetLanguage(PreviousLanguage,FString());};
+    DominoText::SetLanguage(TEXT("en"),FString());
     using namespace DominoHandEndTests;
     UWorld* W = World(); auto* UI = CreateWidget<UDominoHandEndWidget>(W);
     FDominoPublicHandResult R; R.Serial = 1; R.Summary = Resolve(NormalHands(), 12); R.bAwaitingContinue = true; R.ReviewDeadline = 30;
@@ -188,6 +193,9 @@ bool FDominoHandEndUITest::RunTest(const FString&)
     TestTrue(TEXT("Panel shown during review"), UI->IsReviewVisible()); TestEqual(TEXT("All player sections"), UI->GetRenderedPlayerCount(), 4);
     TestEqual(TEXT("Only remaining tiles rendered"), UI->GetRenderedTileCount(), 3);
     TestTrue(TEXT("UI uses official explanation"), UI->GetExplanationText() == R.Summary.ScoringExplanation);
+    DominoText::SetLanguage(TEXT("az"),FString());UI->Present(R,0,0,nullptr);
+    TestTrue(TEXT("Azerbaijani result explanation preserves score"),UI->GetExplanationText().Contains(TEXT("xal"))&&UI->GetExplanationText().Contains(FString::FromInt(R.Summary.AwardedPoints)));
+    DominoText::SetLanguage(TEXT("en"),FString());
     UI->Present(R, 1, 0, nullptr); TestTrue(TEXT("Remote losing perspective"), UI->GetHeaderText().Contains(TEXT("Opponents Won")));
     R.bAwaitingContinue = false; UI->Present(R, 1, 2, nullptr); TestFalse(TEXT("Panel disappears before shuffle/deal"), UI->IsReviewVisible());
     R.Summary = {}; R.bAwaitingContinue = true; UI->Present(R, 1, 2, nullptr); TestFalse(TEXT("No unresolved/private hand disclosure"), UI->IsReviewVisible());
@@ -212,8 +220,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoHandEndVisualTest, "Dominonline.HandEnd.
 bool FDominoHandEndVisualTest::RunTest(const FString&)
 {
     using namespace DominoHandEndTests;
+    if (FParse::Param(FCommandLine::Get(), TEXT("nullrhi")))
+    {
+        AddError(TEXT("HandEnd.Visual.Panel requires a rendered RHI. Run it separately with -RenderOffscreen -d3d11; null-RHI is not a visual test environment."));
+        return false;
+    }
     UWorld* W = World();
-    const FString Directory = FPaths::ProjectSavedDir() / TEXT("HandEndValidation/Screens");
+    // Keep Phase 9 captures separate from the existing user validation screenshots.
+    const FString Directory = FPaths::ProjectSavedDir() / TEXT("Phase9/HandEndValidation/Screens");
     IFileManager::Get().MakeDirectory(*Directory, true);
     struct FCase { FString Name; TArray<TArray<FDominoTile>> Hands; int32 Carry; int32 Seat; };
     const TArray<FCase> Cases = {

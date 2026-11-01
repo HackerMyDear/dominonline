@@ -13,6 +13,8 @@ class UMaterialInterface;
 class USceneComponent;
 class URectLightComponent;
 class UPostProcessComponent;
+class USkeletalMeshComponent;
+class UDominoCafeBackgroundActivity;
 
 USTRUCT(BlueprintType)
 struct FDominoChairTransformV2
@@ -48,6 +50,17 @@ public:
 	int32 GetBlenderHeroChairCount() const;
 	int32 GetFabBackgroundTableCount() const;
 	int32 GetFabBackgroundPatronCount() const;
+	int32 GetAnimatedBackgroundPatronCount() const;
+	static float GetPatronAnimationInterval(float DistanceCm, bool bVisible);
+	UStaticMeshComponent* GetPremiumTableVisual() const { return BlenderHeroTable; }
+	void GetPremiumChairVisuals(TArray<UStaticMeshComponent*>& OutChairs) const;
+	bool IsPremiumTableAligned() const;
+	bool IsPremiumFurnitureCollisionSafe() const;
+	FString GetPremiumVisualDiagnostic() const;
+	int32 GetPremiumLightingQuality() const;
+
+	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
+	TArray<TObjectPtr<USkeletalMeshComponent>> AnimatedBackgroundPatrons;
 
 	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
 	TObjectPtr<USceneComponent> PresentationRoot;
@@ -80,6 +93,8 @@ public:
 	FDominoChairTransformV2 RightChairTransform;
 
 private:
+	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
+	TObjectPtr<UDominoCafeBackgroundActivity> BackgroundActivity;
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> DressingMeshes;
 	TArray<FString> DressingAssetPaths;
@@ -89,11 +104,22 @@ private:
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> MenuChain;
 	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> MenuChainAccents;
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> MenuTableFill;
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> MenuPendantLight;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> MenuPendant;
+	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> TeaServices;
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> TeaServiceFallbacks;
 	void ApplyPresentationAssets();
 	void ApplyChairTransforms();
+	void ApplySharedPremiumChairs();
+	void ApplyPremiumLighting();
+	bool bFrontEndPresentation = false;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> ProceduralHeroFallback;

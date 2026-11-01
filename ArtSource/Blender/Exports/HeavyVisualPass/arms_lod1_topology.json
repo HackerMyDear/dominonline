@@ -1,0 +1,20 @@
+[
+  {
+    "object": "CC_Base_Body",
+    "triangles": 2322,
+    "boundary_edges": 0,
+    "non_manifold_edges": 0
+  },
+  {
+    "object": "TrendyLongSleevesShirt_v01_7902_Shape",
+    "triangles": 1214,
+    "boundary_edges": 0,
+    "non_manifold_edges": 0
+  },
+  {
+    "object": "UnderarmCloth",
+    "triangles": 530,
+    "boundary_edges": 0,
+    "non_manifold_edges": 0
+  }
+]

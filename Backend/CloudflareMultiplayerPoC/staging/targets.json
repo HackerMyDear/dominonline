@@ -1,0 +1,14 @@
+{
+  "projectName": "dominonline-staging",
+  "projectRef": "hlqwjmijgnodkrzsabpm",
+  "supabaseUrl": "https://hlqwjmijgnodkrzsabpm.supabase.co",
+  "cloudflareAccountId": "2626ba6ac36db4e82f6338fb8b4b56d3",
+  "workerName": "dominonline-multiplayer-staging",
+  "workersDevSubdomain": "poslandika",
+  "intendedUsers": [
+    "be3052e4-d8a6-4eaa-a7b0-af1db5a5e6c3",
+    "2308e948-989f-4ff3-b23e-ddec67334fdb",
+    "1c640cfc-da3e-40dc-825b-196dddb51056",
+    "338026bb-c9a2-499b-bc06-31bf3a6adf5d"
+  ]
+}

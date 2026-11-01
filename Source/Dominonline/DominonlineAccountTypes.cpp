@@ -1,7 +1,10 @@
 #include "DominonlineAccountTypes.h"
 #include "Dom/JsonObject.h"
+#include "GenericPlatform/GenericPlatformHttp.h"
+#include "Misc/Base64.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include <openssl/sha.h>
 
 namespace
 {
@@ -43,6 +46,21 @@ namespace
         FString Json;
         FJsonSerializer::Serialize(Obj, TJsonWriterFactory<>::Create(&Json));
         return Json;
+    }
+    FString Base64Url(const uint8* Bytes, int32 Count)
+    {
+        FString Value = FBase64::Encode(Bytes, Count);
+        Value.ReplaceInline(TEXT("+"), TEXT("-"));
+        Value.ReplaceInline(TEXT("/"), TEXT("_"));
+        while (Value.EndsWith(TEXT("="))) Value.LeftChopInline(1);
+        return Value;
+    }
+    bool OAuthToken(const FString& Value, int32 Minimum, int32 Maximum)
+    {
+        if (Value.Len() < Minimum || Value.Len() > Maximum) return false;
+        for (TCHAR Char : Value)
+            if (!FChar::IsAlnum(Char) && Char != '-' && Char != '_' && Char != '.' && Char != '~') return false;
+        return true;
     }
 }
 
@@ -143,7 +161,7 @@ FString DominonlineAccountProtocol::SafeError(int32 Status, const FString& Json,
     if (Code == TEXT("reauthentication_needed") || Code == TEXT("reauthentication_not_valid")) return TEXT("Parolu dəyişmək üçün yenidən daxil olun.");
     if (Status == 429 || Code.Contains(TEXT("rate_limit"))) return TEXT("Çox sayda cəhd edildi. Bir qədər gözləyin.");
     if (Status == 401 || Status == 403) return TEXT("Sessiya etibarlı deyil. Yenidən daxil olun.");
-    return bSignup ? TEXT("Qeydiyyat tamamlanmadı. Məlumatları yoxlayın; istifadəçi adı artıq seçilmiş ola bilər.")
+    return bSignup ? TEXT("Qeydiyyat tamamlanmadı. Məlumatları yoxlayın. Hesabınız artıq təsdiqlənibsə, e-poçt və parolunuzla daxil olun.")
         : TEXT("Hesab xidmətinə qoşulmaq mümkün olmadı. Yenidən cəhd edin.");
 }
 
@@ -156,6 +174,15 @@ FString DominonlineAccountProtocol::SignupBody(const FString& Username, const FS
     auto Obj = MakeShared<FJsonObject>(); Obj->SetStringField(TEXT("email"), Email); Obj->SetStringField(TEXT("password"), Password);
     auto Data = MakeShared<FJsonObject>(); Data->SetStringField(TEXT("username"), Username); Data->SetStringField(TEXT("display_name"), DisplayName.TrimStartAndEnd());
     Obj->SetObjectField(TEXT("data"), Data); return Write(Obj);
+}
+FString DominonlineAccountProtocol::GuestSignupBody(const FString& Username)
+{
+    auto Obj = MakeShared<FJsonObject>();
+    auto Data = MakeShared<FJsonObject>();
+    Data->SetStringField(TEXT("username"), Username);
+    Data->SetStringField(TEXT("display_name"), TEXT("Qonaq"));
+    Obj->SetObjectField(TEXT("data"), Data);
+    return Write(Obj);
 }
 FString DominonlineAccountProtocol::RefreshBody(const FString& RefreshToken)
 {
@@ -222,4 +249,148 @@ bool DominonlineAccountProtocol::ParsePasswordUpdate(const FString& Json, const 
 FString DominonlineAccountProtocol::PasswordBody(const FString& Password)
 {
     auto Obj = MakeShared<FJsonObject>(); Obj->SetStringField(TEXT("password"),Password); return Write(Obj);
+}
+
+bool DominonlineAccountProtocol::ValidSignupCode(const FString& Code)
+{
+    if (Code.Len() != 6) return false;
+    for (TCHAR Digit : Code) if (Digit < '0' || Digit > '9') return false;
+    return true;
+}
+
+bool DominonlineAccountProtocol::RequiresEmailConfirmation(const FString& Json)
+{
+    TSharedPtr<FJsonObject> Root;
+    FString Code;
+    return Object(Json,Root)
+        && (Root->TryGetStringField(TEXT("error_code"),Code) || Root->TryGetStringField(TEXT("code"),Code))
+        && Code == TEXT("email_not_confirmed");
+}
+
+FString DominonlineAccountProtocol::VerifySignupBody(const FString& Email, const FString& Code)
+{
+    auto Obj = MakeShared<FJsonObject>();
+    Obj->SetStringField(TEXT("email"),Email); Obj->SetStringField(TEXT("token"),Code);
+    // The REST signup confirmation contract is intentionally narrower than
+    // type=email, which can also verify passwordless magic-link recovery tokens.
+    Obj->SetStringField(TEXT("type"),TEXT("signup")); return Write(Obj);
+}
+
+FString DominonlineAccountProtocol::ResendSignupBody(const FString& Email)
+{
+    auto Obj = MakeShared<FJsonObject>();
+    Obj->SetStringField(TEXT("email"),Email); Obj->SetStringField(TEXT("type"),TEXT("signup")); return Write(Obj);
+}
+
+FString DominonlineAccountProtocol::SafeSignupCodeError(int32 Status, const FString& Json)
+{
+    if (Status == 0) return TEXT("İnternet bağlantısı kəsildi. Kodu saxlayın və yenidən cəhd edin.");
+    TSharedPtr<FJsonObject> Root;
+    FString Code;
+    if (Object(Json,Root)) { Root->TryGetStringField(TEXT("error_code"),Code); if (Code.IsEmpty()) Root->TryGetStringField(TEXT("code"),Code); }
+    if (Status == 429 || Code.Contains(TEXT("rate_limit"))) return TEXT("Çox sayda cəhd edildi. Gözləyin və sonra yenidən cəhd edin.");
+    // Supabase deliberately uses otp_expired for both wrong and expired tokens.
+    if (Code == TEXT("otp_expired")) return TEXT("Kod düzgün deyil və ya vaxtı bitib. Son məktubdakı kodu yoxlayın, yaxud yeni kod istəyin.");
+    if (Code == TEXT("invalid_otp") || Code == TEXT("validation_failed")) return TEXT("Kod düzgün deyil. E-poçtdakı altırəqəmli kodu daxil edin.");
+    if (Code == TEXT("email_not_confirmed")) return TEXT("E-poçt hələ təsdiqlənməyib. Yeni kod istəyin.");
+    if (Code == TEXT("email_exists") || Code == TEXT("user_already_exists")) return TEXT("Hesabınız artıq təsdiqlənibsə, geri qayıdıb e-poçt və parolunuzla daxil olun.");
+    if (Status == 400 || Status == 401 || Status == 403 || Status == 422)
+        return TEXT("Kod təsdiqlənmədi. Son kodu yoxlayın; hesab artıq təsdiqlənibsə, geri qayıdıb daxil olun.");
+    return TEXT("Təsdiq xidməti əlçatan deyil. Daha sonra yenidən cəhd edin.");
+}
+
+bool DominonlineAccountProtocol::CreateGooglePkce(FString& State, FString& Verifier, FString& Challenge)
+{
+    State = FGuid::NewGuid().ToString(EGuidFormats::Digits) + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Verifier = FGuid::NewGuid().ToString(EGuidFormats::Digits) + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    const FTCHARToUTF8 Utf8(*Verifier);
+    uint8 Digest[SHA256_DIGEST_LENGTH]{};
+    if (!OAuthToken(State, 43, 128) || !OAuthToken(Verifier, 43, 128)
+        || SHA256(reinterpret_cast<const unsigned char*>(Utf8.Get()), Utf8.Length(), Digest) == nullptr)
+    {
+        State.Empty(); Verifier.Empty(); Challenge.Empty(); return false;
+    }
+    Challenge = Base64Url(Digest, UE_ARRAY_COUNT(Digest));
+    return OAuthToken(Challenge, 43, 128);
+}
+
+FString DominonlineAccountProtocol::GoogleRedirectForState(const FString& RedirectBase, const FString& State)
+{
+    if (!RedirectBase.Equals(TEXT("com.yourcompany.dominonline.auth://oauth/callback"), ESearchCase::CaseSensitive)
+        || !OAuthToken(State, 43, 128)) return FString();
+    return RedirectBase + TEXT("/") + State;
+}
+
+FString DominonlineAccountProtocol::GoogleAuthorizeUrl(const FString& SupabaseUrl, const FString& RedirectBase,
+    const FString& State, const FString& Challenge)
+{
+    const FString Redirect = GoogleRedirectForState(RedirectBase, State);
+    if (SupabaseUrl.IsEmpty() || Redirect.IsEmpty() || !OAuthToken(Challenge, 43, 128)) return FString();
+    return SupabaseUrl + TEXT("/auth/v1/authorize?provider=google&redirect_to=")
+        + FGenericPlatformHttp::UrlEncode(Redirect)
+        + TEXT("&code_challenge=") + FGenericPlatformHttp::UrlEncode(Challenge)
+        + TEXT("&code_challenge_method=s256&scopes=") + FGenericPlatformHttp::UrlEncode(TEXT("openid email profile"));
+}
+
+bool DominonlineAccountProtocol::ParseGoogleCallback(const FString& CallbackUri, const FString& RedirectBase,
+    const FString& ExpectedState, FString& AuthorizationCode, bool& bCancelled, bool& bProviderError)
+{
+    AuthorizationCode.Empty(); bCancelled = false; bProviderError = false;
+    const FString Expected = GoogleRedirectForState(RedirectBase, ExpectedState);
+    if (Expected.IsEmpty() || CallbackUri.Len() > 8192) return false;
+    const int32 QueryIndex = CallbackUri.Find(TEXT("?"),ESearchCase::CaseSensitive,ESearchDir::FromStart);
+    const int32 FragmentIndex = CallbackUri.Find(TEXT("#"),ESearchCase::CaseSensitive,ESearchDir::FromStart);
+    if ((QueryIndex == INDEX_NONE) == (FragmentIndex == INDEX_NONE)) return false;
+    const bool bFragment = FragmentIndex != INDEX_NONE;
+    const int32 SeparatorIndex = bFragment ? FragmentIndex : QueryIndex;
+    const FString Path = CallbackUri.Left(SeparatorIndex);
+    const FString Query = CallbackUri.Mid(SeparatorIndex+1);
+    if (!Path.Equals(Expected, ESearchCase::CaseSensitive) || Query.IsEmpty()) return false;
+
+    TMap<FString,FString> Values;
+    TArray<FString> Pairs;
+    Query.ParseIntoArray(Pairs, TEXT("&"), true);
+    for (const FString& Pair : Pairs)
+    {
+        FString Key, Value;
+        if (!Pair.Split(TEXT("="), &Key, &Value, ESearchCase::CaseSensitive, ESearchDir::FromStart)) return false;
+        Key = FGenericPlatformHttp::UrlDecode(Key); Value = FGenericPlatformHttp::UrlDecode(Value);
+        if (Key.IsEmpty() || Values.Contains(Key)) return false;
+        Values.Add(Key, Value);
+    }
+    if (const FString* Error = Values.Find(TEXT("error")))
+    {
+        if (Error->IsEmpty() || Error->Len() > 128) return false;
+        bCancelled = Error->Equals(TEXT("access_denied"), ESearchCase::IgnoreCase)
+            || Error->Equals(TEXT("cancelled"), ESearchCase::IgnoreCase);
+        bProviderError = !bCancelled; return true;
+    }
+    const FString* Code = Values.Find(TEXT("code"));
+    if (bFragment || !Code || !OAuthToken(*Code, 8, 2048)) return false;
+    AuthorizationCode = *Code; return true;
+}
+
+FString DominonlineAccountProtocol::GoogleCodeExchangeBody(const FString& AuthorizationCode, const FString& Verifier)
+{
+    if (!OAuthToken(AuthorizationCode, 8, 2048) || !OAuthToken(Verifier, 43, 128)) return FString();
+    auto Obj = MakeShared<FJsonObject>();
+    Obj->SetStringField(TEXT("auth_code"), AuthorizationCode);
+    Obj->SetStringField(TEXT("code_verifier"), Verifier);
+    return Write(Obj);
+}
+
+FString DominonlineAccountProtocol::SafeGoogleExchangeError(int32 Status, const FString& Json)
+{
+    if (Status == 0) return TEXT("İnternet bağlantısını yoxlayın.");
+    TSharedPtr<FJsonObject> Root;
+    FString Code;
+    if (Object(Json, Root))
+    {
+        Root->TryGetStringField(TEXT("error_code"), Code);
+        if (Code.IsEmpty()) Root->TryGetStringField(TEXT("code"), Code);
+    }
+    if (Status == 429 || Code.Contains(TEXT("rate_limit"))) return TEXT("Çox sayda giriş cəhdi edildi. Bir qədər gözləyin.");
+    if (Code == TEXT("flow_state_expired") || Code == TEXT("bad_code_verifier") || Code == TEXT("invalid_grant"))
+        return TEXT("Google giriş sorğusunun vaxtı bitib. Yenidən cəhd edin.");
+    return TEXT("Google hesabına qoşulmaq mümkün olmadı.");
 }

@@ -1,0 +1,1088 @@
+import { DurableObject } from "cloudflare:workers";
+import {
+  apply,
+  createMatch,
+  finalResult,
+  onDeadline,
+  resumeTimers,
+  privateState,
+  publicState,
+  type Match,
+  type Action,
+} from "./MatchEngine";
+import { parseEnvelope } from "../protocol/validation";
+import { readLimited } from "../protocol/validation";
+import type { Env } from "../worker";
+import {
+  authorize,
+  guard,
+  permitted,
+  MATCH_TTL,
+  INACTIVITY_TTL,
+  MAX_RECEIPTS,
+  PilotError,
+  policy,
+  pilotActive,
+  parkAlarm,
+  PAUSED_ALARM,
+} from "../pilot/policy";
+
+type Attachment = {
+  user: string;
+  expiresAt: number;
+  session: string;
+  window: number;
+  count: number;
+  secondWindow: number;
+  secondCount: number;
+  lease: string;
+};
+const response = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), {
+    status,
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+    },
+  });
+const error = (code: string, status = 400) =>
+  response(
+    { v: 1, type: "error", error: code, serverTime: Date.now() },
+    status,
+  );
+const hash = async (token: string) =>
+  Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)),
+    ),
+    (x) => x.toString(16).padStart(2, "0"),
+  ).join("");
+const randomToken = () => {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+};
+function difference(before: Match, after: Match): Record<string, unknown> {
+  const a = publicState(before) as Record<string, unknown>,
+    b = publicState(after) as Record<string, unknown>,
+    patch: Record<string, unknown> = {};
+  for (const key of Object.keys(b))
+    if (key !== "board" && JSON.stringify(a[key]) !== JSON.stringify(b[key]))
+      patch[key] = b[key];
+  if (after.board.length === before.board.length + 1)
+    patch.placement =
+      after.board.find((t) => t.sequence === before.sequence) ?? null;
+  else if (JSON.stringify(after.board) !== JSON.stringify(before.board))
+    patch.board = after.board;
+  return patch;
+}
+export class MatchDurableObject extends DurableObject<Env> {
+  private paused = false;
+  protected now() {
+    return Date.now();
+  }
+  private async pause() {
+    this.paused = true;
+    await parkAlarm(this.ctx.storage);
+  }
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    // Capture metadata before alarm() starts: getAlarm() is null inside a
+    // running alarm unless that invocation has itself set another alarm.
+    ctx.blockConcurrencyWhile(async () => {
+      this.paused = (await ctx.storage.getAlarm()) === PAUSED_ALARM;
+    });
+    if (pilotActive(env) && this.schemaExists()) this.initializeSchema();
+  }
+  private schemaExists() {
+    return (
+      this.ctx.storage.sql
+        .exec(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name='state'",
+        )
+        .toArray().length > 0
+    );
+  }
+  private initializeSchema() {
+    policy(this.env);
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL, inactive_expires INTEGER NOT NULL DEFAULT 0)",
+    );
+    if (
+      !this.ctx.storage.sql
+        .exec("PRAGMA table_info(state)")
+        .toArray()
+        .some((r: any) => r.name === "inactive_expires")
+    )
+      this.ctx.storage.sql.exec(
+        "ALTER TABLE state ADD COLUMN inactive_expires INTEGER NOT NULL DEFAULT 0",
+      );
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS requests (user TEXT NOT NULL, move_id TEXT NOT NULL, input TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(user,move_id))",
+    );
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS tickets (hash TEXT PRIMARY KEY, user TEXT NOT NULL, expires INTEGER NOT NULL, auth_expires INTEGER NOT NULL)",
+    );
+    if (
+      !this.ctx.storage.sql
+        .exec("PRAGMA table_info(tickets)")
+        .toArray()
+        .some((r: any) => r.name === "auth_expires")
+    )
+      this.ctx.storage.sql.exec(
+        "ALTER TABLE tickets ADD COLUMN auth_expires INTEGER NOT NULL DEFAULT 0",
+      );
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS events (version INTEGER PRIMARY KEY, payload TEXT NOT NULL)",
+    );
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS finalizations (id TEXT PRIMARY KEY, payload TEXT NOT NULL)",
+    );
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS sessions (user TEXT PRIMARY KEY, session TEXT NOT NULL)",
+    );
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS quota (id INTEGER PRIMARY KEY CHECK(id=1), receipts INTEGER NOT NULL)",
+    );
+    if (
+      !this.ctx.storage.sql
+        .exec("SELECT receipts FROM quota WHERE id=1")
+        .toArray().length
+    )
+      this.ctx.storage.sql.exec(
+        "INSERT INTO quota(id,receipts) SELECT 1,COUNT(*) FROM requests",
+      );
+  }
+  private read(): Match | null {
+    if (!this.schemaExists()) return null;
+    const row = this.ctx.storage.sql
+      .exec("SELECT payload FROM state WHERE id=1")
+      .toArray()[0] as { payload: string } | undefined;
+    return row ? (JSON.parse(row.payload) as Match) : null;
+  }
+  private inactiveDeadline(): number {
+    if (!this.schemaExists()) return 0;
+    const row = this.ctx.storage.sql
+      .exec("SELECT inactive_expires FROM state WHERE id=1")
+      .toArray()[0] as { inactive_expires?: number } | undefined;
+    return typeof row?.inactive_expires === "number" &&
+      Number.isFinite(row.inactive_expires) &&
+      row.inactive_expires > 0
+      ? row.inactive_expires
+      : 0;
+  }
+  private nextInactive(m: Match, now: number): number {
+    return m.status === "completed" || m.status === "abandoned"
+      ? 0
+      : now + INACTIVITY_TTL;
+  }
+  private touchActivity(m: Match, now: number) {
+    if (!this.schemaExists()) return;
+    this.ctx.storage.sql.exec(
+      "UPDATE state SET inactive_expires=? WHERE id=1",
+      this.nextInactive(m, now),
+    );
+  }
+  private async schedule(m: Match) {
+    if (!pilotActive(this.env)) {
+      await this.pause();
+      return;
+    }
+    const now = this.now();
+    const time =
+      m.status === "playing"
+        ? m.deadline
+        : m.status === "extension_vote"
+          ? m.voteDeadline
+          : m.status === "round_completed"
+            ? m.deadline
+            : m.expiresAt;
+    const inactive = this.inactiveDeadline();
+    const inactiveTarget =
+      inactive > 0 && m.status !== "completed" && m.status !== "abandoned"
+        ? inactive
+        : Infinity;
+    const expiries = this.ctx
+      .getWebSockets()
+      .map(
+        (ws) =>
+          (ws.deserializeAttachment() as Attachment | null)?.expiresAt ??
+          Infinity,
+      )
+      .filter((t) => t > now);
+    await this.ctx.storage.setAlarm(
+      Math.max(
+        now + 1,
+        Math.min(time ?? m.expiresAt, m.expiresAt, inactiveTarget, ...expiries),
+      ),
+    );
+    this.paused = false;
+  }
+  private async release(ws: WebSocket) {
+    if (!pilotActive(this.env)) {
+      await this.pause();
+      return;
+    }
+    const a = ws.deserializeAttachment() as Attachment | null;
+    if (a?.lease)
+      await guard(this.env, { op: "disconnect", user: a.user, lease: a.lease });
+  }
+  private async finish(m: Match) {
+    if (!pilotActive(this.env)) return;
+    if (["completed", "abandoned"].includes(m.status))
+      await guard(this.env, {
+        op: "finish",
+        matchId: m.id,
+        completed: m.status === "completed",
+      });
+  }
+  private ensureMember(m: Match, user: string) {
+    if (!m.players.some((p) => p.userId === user)) throw Error("not_member");
+  }
+  private send(ws: WebSocket, value: unknown) {
+    try {
+      ws.send(JSON.stringify(value));
+    } catch {
+      /* disconnected */
+    }
+  }
+  private broadcast(before: Match, after: Match, moveId: string | null) {
+    if (!pilotActive(this.env)) return;
+    const event = {
+      v: 1,
+      type: "event",
+      matchId: after.id,
+      stateVersion: after.version,
+      moveId,
+      serverTime: Date.now(),
+      patch: difference(before, after),
+    };
+    const dealt =
+      after.status === "playing" &&
+      after.board.length === 0 &&
+      (before.round !== after.round ||
+        before.status !== "playing" ||
+        JSON.stringify(before.hands) !== JSON.stringify(after.hands));
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment() as Attachment | null;
+      if (!a) continue;
+      if (!permitted(this.env, a.user)) {
+        ws.close(4003, "pilot_forbidden");
+        continue;
+      }
+      if (a.expiresAt <= Date.now()) {
+        ws.close(4001, "auth_expired");
+        continue;
+      }
+      const latest = this.ctx.storage.sql
+        .exec("SELECT session FROM sessions WHERE user=?", a.user)
+        .toArray()[0] as { session: string } | undefined;
+      if (latest?.session !== a.session) continue;
+      if (!after.players.some((p) => p.userId === a.user)) {
+        ws.close(4003, "not_member");
+        continue;
+      }
+      this.send(ws, event);
+      if (dealt || JSON.stringify(before.players) !== JSON.stringify(after.players) || before.owner !== after.owner)
+        this.send(ws, {
+          v: 1,
+          type: "private_snapshot",
+          matchId: after.id,
+          stateVersion: after.version,
+          serverTime: Date.now(),
+          payload: privateState(after, a.user),
+        });
+    }
+  }
+  private async resumeIfParked(user: string, expiresAt: number) {
+    let failure: unknown;
+    await this.ctx.blockConcurrencyWhile(async () => {
+      // Expected admission errors must leave the concurrency gate normally;
+      // throwing from blockConcurrencyWhile resets the object.
+      try {
+        authorize(this.env, user);
+        if (!this.schemaExists()) return;
+        this.initializeSchema();
+        if (
+          (await this.ctx.storage.getAlarm()) !== PAUSED_ALARM &&
+          !this.paused
+        )
+          return;
+        authorize(this.env, user);
+        if (expiresAt <= Date.now()) throw Error("auth_expired");
+        const pausedMatch = this.read();
+        if (pausedMatch) {
+          this.ensureMember(pausedMatch, user);
+          if (!["completed", "abandoned"].includes(pausedMatch.status))
+            await guard(this.env, {
+              op: "resume",
+              user,
+              matchId: pausedMatch.id,
+            });
+        }
+        let resumed: Match | null = null;
+        await this.ctx.storage.transaction(async () => {
+          authorize(this.env, user);
+          const now = this.now();
+          if (expiresAt <= now) throw Error("auth_expired");
+          const before = this.read();
+          if (!before) return;
+          this.ensureMember(before, user);
+          resumed = resumeTimers(before, now);
+          this.ctx.storage.sql.exec(
+            "UPDATE state SET payload=?,inactive_expires=? WHERE id=1",
+            JSON.stringify(resumed),
+            this.nextInactive(resumed, now),
+          );
+          this.ctx.storage.sql.exec(
+            "INSERT INTO events(version,payload) VALUES(?,?)",
+            resumed.version,
+            JSON.stringify({
+              patch: difference(before, resumed),
+              moveId: null,
+            }),
+          );
+          if (resumed.version > 256)
+            this.ctx.storage.sql.exec(
+              "DELETE FROM events WHERE version<?",
+              resumed.version - 256,
+            );
+          await this.schedule(resumed);
+        });
+        this.paused = false;
+      } catch (e) {
+        failure = e;
+      }
+    });
+    if (failure !== undefined) throw failure;
+  }
+  private async mutate(
+    user: string,
+    envelope: { moveId: string; expectedVersion: number; action: Action },
+    expiresAt: number,
+    session?: string,
+    joinCurrentRevision = false,
+    displayName = "",
+  ) {
+    let before!: Match,
+      after!: Match,
+      duplicate = false,
+      membershipResume = false,
+      result!: Record<string, unknown>;
+    await this.ctx.storage.transaction(async () => {
+      authorize(this.env, user);
+      const now = this.now();
+      if (expiresAt <= now) throw Error("auth_expired");
+      if (session) {
+        const latest = this.ctx.storage.sql
+          .exec("SELECT session FROM sessions WHERE user=?", user)
+          .toArray()[0] as { session: string } | undefined;
+        if (latest?.session !== session) throw Error("session_superseded");
+      }
+      before = this.read()!;
+      if (!before) throw Error("not_found");
+      if (envelope.action.type !== "join_match")
+        this.ensureMember(before, user);
+      const input = JSON.stringify(
+        Object.fromEntries(
+          Object.entries(envelope.action).sort(([a], [b]) =>
+            a.localeCompare(b),
+          ),
+        ),
+      );
+      const old = this.ctx.storage.sql
+        .exec(
+          "SELECT input,result FROM requests WHERE user=? AND move_id=?",
+          user,
+          envelope.moveId,
+        )
+        .toArray()[0] as { input: string; result: string } | undefined;
+      if (old) {
+        if (old.input !== input) throw Error("move_id_conflict");
+        result = JSON.parse(old.result);
+        duplicate = true;
+        return;
+      }
+      if (
+        Number(
+          this.ctx.storage.sql
+            .exec("SELECT receipts FROM quota WHERE id=1")
+            .one().receipts,
+        ) >= MAX_RECEIPTS
+      )
+        throw Error("resource_limit");
+      if (before.version !== envelope.expectedVersion && !(joinCurrentRevision && envelope.action.type === "join_match"))
+        throw Error("stale_version");
+      // Menu re-entry by an existing authenticated member restores the same
+      // seat via the normal ticket/snapshot path, including an active match.
+      // It creates a bounded canonical receipt without another game revision.
+      membershipResume=joinCurrentRevision&&envelope.action.type==="join_match"&&
+        before.expiresAt>now&&before.status!=="abandoned"&&before.players.some(p=>p.userId===user);
+      after = membershipResume?before:apply(before, user, envelope.action, now);
+      if(!membershipResume&&envelope.action.type==="join_match"&&displayName){const player=after.players.find(p=>p.userId===user);if(player)player.displayName=displayName;}
+      result = {
+        v: 1,
+        type: "ack",
+        matchId: after.id,
+        stateVersion: after.version,
+        moveId: envelope.moveId,
+        serverTime: now,
+      };
+      if(!membershipResume)this.ctx.storage.sql.exec(
+        "UPDATE state SET payload=?,inactive_expires=? WHERE id=1",
+        JSON.stringify(after),
+        this.nextInactive(after, now),
+      );
+      else this.touchActivity(before, now);
+      this.ctx.storage.sql.exec(
+        "INSERT INTO requests(user,move_id,input,result) VALUES(?,?,?,?)",
+        user,
+        envelope.moveId,
+        input,
+        JSON.stringify(result),
+      );
+      this.ctx.storage.sql.exec(
+        "UPDATE quota SET receipts=receipts+1 WHERE id=1",
+      );
+      if(membershipResume){
+        await this.schedule(before);
+        return;
+      }
+      this.ctx.storage.sql.exec(
+        "INSERT INTO events(version,payload) VALUES(?,?)",
+        after.version,
+        JSON.stringify({
+          patch: difference(before, after),
+          moveId: envelope.moveId,
+        }),
+      );
+      if (after.version > 256)
+        this.ctx.storage.sql.exec(
+          "DELETE FROM events WHERE version<?",
+          after.version - 256,
+        );
+      if (after.status === "completed") {
+        const final = finalResult(after);
+        this.ctx.storage.sql.exec(
+          "INSERT OR IGNORE INTO finalizations(id,payload) VALUES(?,?)",
+          after.finalizationId,
+          JSON.stringify(final),
+        );
+      }
+      await this.schedule(after);
+    });
+    if (!duplicate&&!membershipResume) {
+      this.broadcast(before, after, envelope.moveId);
+      await this.finish(after);
+    }
+    return { ...result, duplicate };
+  }
+  async fetch(request: Request): Promise<Response> {
+    let pendingConnection: { user: string; lease: string } | null = null;
+    let pendingSocket: WebSocket | null = null;
+    const url = new URL(request.url),
+      user = request.headers.get("x-user") ?? "",
+      matchId = request.headers.get("x-match") ?? "",
+      expiresAt = Number(request.headers.get("x-exp"));
+    try {
+      if (
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          user,
+        )
+      )
+        return error("unauthenticated", 401);
+      if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now())
+        return error("auth_expired", 401);
+      authorize(this.env, user);
+      await this.resumeIfParked(user, expiresAt);
+      authorize(this.env, user);
+      if (expiresAt <= Date.now()) throw Error("auth_expired");
+      if (url.pathname === "/create" && request.method === "POST") {
+        if (!/^[-0-9a-f]{36}$/i.test(user) || !/^[0-9a-f]{32}$/.test(matchId))
+          return error("invalid_identity");
+        let m!: Match;
+        await this.ctx.storage.transaction(async () => {
+          authorize(this.env, user);
+          const now = this.now();
+          if (expiresAt <= now) throw Error("auth_expired");
+          this.initializeSchema();
+          if (this.read()) throw Error("already_exists");
+          m = createMatch(matchId, user, now);
+          const name=decodeURIComponent(request.headers.get("x-display-name")??"").replace(/[\p{C}]/gu," ").trim().slice(0,32);
+          if(name)m.players[0].displayName=name;
+          m.expiresAt = now + MATCH_TTL;
+          this.ctx.storage.sql.exec(
+            "INSERT INTO state(id,payload,inactive_expires) VALUES(1,?,?)",
+            JSON.stringify(m),
+            this.nextInactive(m, now),
+          );
+          await this.schedule(m);
+        });
+        return response({
+          v: 1,
+          type: "created",
+          matchId: m.id,
+          stateVersion: m.version,
+          serverTime: Date.now(),
+        });
+      }
+      if (url.pathname === "/ws") {
+        if (!this.read()) return error("not_found", 404);
+        const ticket = request.headers.get("X-WebSocket-Ticket") ?? "",
+          digest = await hash(ticket);
+        return await this.ctx.blockConcurrencyWhile(async () => {
+          const auth = await this.ctx.storage.transaction(async () => {
+            authorize(this.env, user);
+            const row = this.ctx.storage.sql
+              .exec(
+                "SELECT user,expires,auth_expires FROM tickets WHERE hash=?",
+                digest,
+              )
+              .toArray()[0] as
+              | { user: string; expires: number; auth_expires: number }
+              | undefined;
+            if (row && row.user === user)
+              this.ctx.storage.sql.exec(
+                "DELETE FROM tickets WHERE hash=?",
+                digest,
+              );
+            return row &&
+              row.user === user &&
+              expiresAt > Date.now() &&
+              row.expires > Date.now() &&
+              row.auth_expires > Date.now()
+              ? row
+              : null;
+          });
+          if (!auth) return error("invalid_ticket", 401);
+          const m = this.read();
+          if (!m) return error("not_found", 404);
+          this.ensureMember(m, auth.user);
+          const connection = await guard(this.env, {
+            op: "connect",
+            user: auth.user,
+            matchId: m.id,
+            expiresAt: Math.min(auth.auth_expires, expiresAt, m.expiresAt),
+          });
+          pendingConnection = { user: auth.user, lease: connection.lease };
+          authorize(this.env, user);
+          if (Math.min(auth.auth_expires, expiresAt) <= Date.now())
+            throw Error("auth_expired");
+          const pair = new WebSocketPair(),
+            [client, server] = Object.values(pair);
+          pendingSocket = server;
+          for (const old of this.ctx.getWebSockets()) {
+            const a = old.deserializeAttachment() as Attachment | null;
+            if (a?.user === auth.user) old.close(4002, "superseded");
+          }
+          const session = crypto.randomUUID();
+          this.ctx.storage.sql.exec(
+            "INSERT INTO sessions(user,session) VALUES(?,?) ON CONFLICT(user) DO UPDATE SET session=excluded.session",
+            auth.user,
+            session,
+          );
+          this.ctx.acceptWebSocket(server);
+          const wsNow = this.now();
+          server.serializeAttachment({
+            user: auth.user,
+            expiresAt: Math.min(auth.auth_expires, expiresAt, m.expiresAt),
+            session,
+            window: wsNow,
+            count: 0,
+            secondWindow: wsNow,
+            secondCount: 0,
+            lease: connection.lease,
+          } satisfies Attachment);
+          this.touchActivity(m, wsNow);
+          await this.schedule(m);
+          this.send(server, {
+            v: 1,
+            type: "snapshot",
+            matchId: m.id,
+            stateVersion: m.version,
+            serverTime: wsNow,
+            payload: privateState(m, auth.user),
+          });
+          pendingConnection = null;
+          return new Response(null, { status: 101, webSocket: client });
+        });
+      }
+      if (!/^[-0-9a-f]{36}$/i.test(user)) return error("unauthenticated", 401);
+      const m = this.read();
+      if (url.pathname === "/lobby-preview" && request.method === "GET") {
+        // Private Worker binding only; no membership, names, hands, results or
+        // credentials are exposed by the authenticated room browser.
+        const previewNow = this.now();
+        const inactive = this.inactiveDeadline();
+        const activeWatchdog = inactive === 0 || inactive > previewNow;
+        const resume = !!m && m.players.some(p => p.userId === user);
+        return response({ joinable: !!m && m.expiresAt > previewNow && activeWatchdog &&
+          !["completed", "abandoned"].includes(m.status) && (resume ||
+          ["waiting", "lobby_ready"].includes(m.status) && m.players.length < 4),
+          players: m?.players.length ?? 0, resume });
+      }
+      if (!m) return error("not_found", 404);
+      if (url.pathname === "/join" && request.method === "POST") {
+        const envelope = parseEnvelope(JSON.parse(await readLimited(request)));
+        if (envelope.action.type !== "join_match") return error("malformed_message", 400);
+        // Membership joins are serialized against the latest revision inside mutate.
+        // Gameplay retains the mandatory client revision fence.
+        const name=decodeURIComponent(request.headers.get("x-display-name")??"").replace(/[\p{C}]/gu," ").trim().slice(0,32);
+        const result = await this.mutate(user, envelope, expiresAt, undefined, true, name);
+        return response(result);
+      }
+      if (url.pathname === "/result" && request.method === "GET") {
+        this.ensureMember(m, user);
+        if (m.status !== "completed" || !m.finalizationId)
+          return error("result_not_ready", 409);
+        const row = this.ctx.storage.sql
+          .exec(
+            "SELECT payload FROM finalizations WHERE id=?",
+            m.finalizationId,
+          )
+          .toArray()[0] as { payload: string } | undefined;
+        if (!row) return error("result_unavailable", 503);
+        // Read the atomic authority outbox. No submitted scores, XP or Coins are
+        // accepted. A client receipt is not an authorization to persist rewards.
+        return response({
+          v: 1,
+          type: "result",
+          matchId: m.id,
+          stateVersion: m.version,
+          serverTime: Date.now(),
+          rewardPersistence: "blocked",
+          payload: JSON.parse(row.payload),
+        });
+      }
+      if (url.pathname === "/snapshot" && request.method === "GET") {
+        this.ensureMember(m, user);
+        return response({
+          v: 1,
+          type: "snapshot",
+          matchId: m.id,
+          stateVersion: m.version,
+          serverTime: Date.now(),
+          payload: privateState(m, user),
+        });
+      }
+      if (url.pathname === "/ticket" && request.method === "POST") {
+        this.ensureMember(m, user);
+        const ticketNow = this.now();
+        const token = randomToken(),
+          digest = await hash(token),
+          authExpires = Number(request.headers.get("x-exp")),
+          expires = ticketNow + 60000;
+        if (!Number.isFinite(authExpires) || authExpires <= ticketNow)
+          return error("auth_expired", 401);
+        authorize(this.env, user);
+        this.ctx.storage.sql.exec(
+          "DELETE FROM tickets WHERE expires<? OR user=?",
+          ticketNow,
+          user,
+        );
+        this.ctx.storage.sql.exec(
+          "INSERT INTO tickets(hash,user,expires,auth_expires) VALUES(?,?,?,?)",
+          digest,
+          user,
+          expires,
+          authExpires,
+        );
+        this.touchActivity(m, ticketNow);
+        await this.schedule(m);
+        return response({
+          v: 1,
+          type: "ticket",
+          ticket: token,
+          expiresAt: expires,
+        });
+      }
+      if (url.pathname === "/action" && request.method === "POST") {
+        await guard(this.env, { op: "gameplay", user });
+        const body = await readLimited(request);
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(body);
+        } catch {
+          return error("malformed_message");
+        }
+        const result = await this.mutate(
+          user,
+          parseEnvelope(parsed),
+          expiresAt,
+        );
+        return response(result);
+      }
+      return error("not_found", 404);
+    } catch (e) {
+      // Assignments occur inside blockConcurrencyWhile's async callback.
+      const failedConnection = pendingConnection as {
+        user: string;
+        lease: string;
+      } | null;
+      const failedSocket = pendingSocket as WebSocket | null;
+      if (failedConnection) {
+        failedSocket?.close(1011, "upgrade_failed");
+        try {
+          await guard(this.env, { op: "disconnect", ...failedConnection });
+        } catch {
+          /* conservative lease TTL if coordinator unavailable */
+        }
+      }
+      if (e instanceof PilotError)
+        return response(
+          { v: 1, type: "error", error: e.code, serverTime: Date.now() },
+          e.status,
+        );
+      const code = e instanceof Error ? e.message : "internal_error";
+      const safe = [
+        "not_member",
+        "pilot_forbidden",
+        "pilot_disabled",
+        "pilot_config_invalid",
+        "resource_limit",
+        "no_state_change",
+        "auth_expired",
+        "session_superseded",
+        "already_member",
+        "already_continued",
+        "already_exists",
+        "not_found",
+        "move_id_conflict",
+        "stale_version",
+        "invalid_phase",
+        "match_expired",
+        "not_seated",
+        "match_full",
+        "seat_taken",
+        "invalid_seat",
+        "invalid_ready",
+        "owner_required",
+        "lobby_not_ready",
+        "invalid_target",
+        "not_your_turn",
+        "turn_expired",
+        "tile_not_owned",
+        "invalid_side",
+        "required_double",
+        "illegal_placement",
+        "tie_lock_forbidden",
+        "legal_move_exists",
+        "invalid_vote",
+        "already_voted",
+        "malformed_message",
+        "message_too_large",
+      ].includes(code)
+        ? code
+        : "internal_error";
+      return error(
+        safe,
+        safe === "pilot_forbidden"
+          ? 403
+          : ["pilot_disabled", "pilot_config_invalid"].includes(safe)
+            ? 503
+            : safe === "resource_limit"
+              ? 429
+              : safe === "internal_error"
+                ? 500
+                : safe === "auth_expired"
+                  ? 401
+                  : safe === "session_superseded"
+                    ? 403
+                    : safe === "not_member"
+                      ? 403
+                      : safe === "not_found"
+                        ? 404
+                        : safe === "stale_version"
+                          ? 409
+                          : safe === "message_too_large"
+                            ? 413
+                            : 400,
+      );
+    }
+  }
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    if (!pilotActive(this.env)) {
+      await this.pause();
+      return ws.close(4003, "pilot_forbidden");
+    }
+    if (this.paused || (await this.ctx.storage.getAlarm()) === PAUSED_ALARM)
+      return ws.close(1013, "resume_required");
+    if (!pilotActive(this.env)) {
+      await this.pause();
+      return ws.close(4003, "pilot_forbidden");
+    }
+    if (!this.read()) return ws.close(4004, "not_found");
+    const a = ws.deserializeAttachment() as Attachment | null;
+    if (!a) return ws.close(4003, "invalid_session");
+    if (!permitted(this.env, a.user)) return ws.close(4003, "pilot_forbidden");
+    const latest = this.ctx.storage.sql
+      .exec("SELECT session FROM sessions WHERE user=?", a.user)
+      .toArray()[0] as { session: string } | undefined;
+    if (latest?.session !== a.session) return ws.close(4002, "superseded");
+    const now = this.now();
+    if (a.expiresAt <= now) return ws.close(4001, "auth_expired");
+    if (
+      typeof message !== "string" ||
+      new TextEncoder().encode(message).byteLength > 4096
+    )
+      return ws.close(1009, "message_too_large");
+    if (now - a.window >= 60000) {
+      a.window = now;
+      a.count = 0;
+    }
+    if (now - a.secondWindow >= 1000) {
+      a.secondWindow = now;
+      a.secondCount = 0;
+    }
+    a.count++;
+    a.secondCount++;
+    ws.serializeAttachment(a);
+    if (a.count > 120 || a.secondCount > 8)
+      return ws.close(4008, "rate_limited");
+    try {
+      await guard(this.env, {
+        op: "lease_check",
+        user: a.user,
+        lease: a.lease,
+      });
+      await guard(this.env, { op: "gameplay", user: a.user });
+      // Admission RPCs yield: recheck before serving even a read-only snapshot.
+      const currentSession = this.ctx.storage.sql
+        .exec("SELECT session FROM sessions WHERE user=?", a.user)
+        .toArray()[0] as { session: string } | undefined;
+      if (currentSession?.session !== a.session)
+        return ws.close(4002, "superseded");
+      if (a.expiresAt <= this.now()) return ws.close(4001, "auth_expired");
+      if (!permitted(this.env, a.user))
+        return ws.close(4003, "pilot_forbidden");
+      if (message === "ping") {
+        const currentMatch = this.read();
+        if (currentMatch) {
+          this.touchActivity(currentMatch, this.now());
+          await this.schedule(currentMatch);
+        }
+        ws.send("pong");
+        return;
+      }
+      const data = JSON.parse(message) as Record<string, unknown>;
+      if (data.v === 1 && data.type === "get_snapshot") {
+        const m = this.read();
+        if (!m) return ws.close(4004, "not_found");
+        this.ensureMember(m, a.user);
+        this.touchActivity(m, this.now());
+        await this.schedule(m);
+        return this.send(ws, {
+          v: 1,
+          type: "snapshot",
+          matchId: m.id,
+          stateVersion: m.version,
+          serverTime: this.now(),
+          payload: privateState(m, a.user),
+        });
+      }
+      const result = await this.mutate(
+        a.user,
+        parseEnvelope(data),
+        a.expiresAt,
+        a.session,
+      );
+      this.send(ws, result);
+    } catch (e) {
+      if (!pilotActive(this.env)) {
+        await this.pause();
+        return ws.close(4003, "pilot_forbidden");
+      }
+      const code = e instanceof Error ? e.message : "malformed_message";
+      const safe = [
+        "not_member",
+        "pilot_forbidden",
+        "resource_limit",
+        "no_state_change",
+        "auth_expired",
+        "session_superseded",
+        "already_member",
+        "already_continued",
+        "move_id_conflict",
+        "stale_version",
+        "invalid_phase",
+        "match_expired",
+        "not_seated",
+        "match_full",
+        "seat_taken",
+        "invalid_seat",
+        "invalid_ready",
+        "owner_required",
+        "lobby_not_ready",
+        "invalid_target",
+        "not_your_turn",
+        "turn_expired",
+        "tile_not_owned",
+        "invalid_side",
+        "required_double",
+        "illegal_placement",
+        "tie_lock_forbidden",
+        "legal_move_exists",
+        "invalid_vote",
+        "already_voted",
+        "malformed_message",
+      ].includes(code)
+        ? code
+        : "malformed_message";
+      if (e instanceof PilotError) {
+        this.send(ws, {
+          v: 1,
+          type: "error",
+          error: e.code,
+          serverTime: Date.now(),
+        });
+        if (e.status === 429) ws.close(4008, "rate_limited");
+        else ws.close(1013, "pilot_unavailable");
+        return;
+      }
+      this.send(ws, {
+        v: 1,
+        type: "error",
+        error: safe,
+        serverTime: Date.now(),
+      });
+    }
+  }
+  async webSocketClose(
+    ws: WebSocket,
+    _code: number,
+    _reason: string,
+    _wasClean: boolean,
+  ) {
+    // Complete the close handshake; never reflect a peer-supplied reason.
+    try {
+      ws.close(1000, "connection_closed");
+    } catch {
+      /* already closed */
+    }
+    await this.release(ws);
+    if (pilotActive(this.env) && !this.paused) {
+      const m = this.read();
+      if (m) await this.schedule(m);
+    }
+  }
+  async webSocketError(ws: WebSocket, _error: unknown) {
+    ws.close(1011, "transport_error");
+    await this.release(ws);
+    if (pilotActive(this.env) && !this.paused) {
+      const m = this.read();
+      if (m) await this.schedule(m);
+    }
+  }
+  async alarm() {
+    if (!pilotActive(this.env)) {
+      await this.pause();
+      return;
+    }
+    if (this.paused || (await this.ctx.storage.getAlarm()) === PAUSED_ALARM) {
+      await this.pause();
+      return;
+    }
+    let before: Match | null = null,
+      after: Match | null = null,
+      terminatedByInactivity = false;
+    await this.ctx.blockConcurrencyWhile(async () => {
+      if (!pilotActive(this.env)) {
+        await this.pause();
+        return;
+      }
+      const alarmNow = this.now();
+      for (const ws of this.ctx.getWebSockets()) {
+        const a = ws.deserializeAttachment() as Attachment | null;
+        if (!a || a.expiresAt <= alarmNow || !permitted(this.env, a.user)) {
+          ws.close(4001, "session_expired");
+          await this.release(ws);
+        }
+      }
+      if (!pilotActive(this.env)) {
+        await this.pause();
+        return;
+      }
+      await this.ctx.storage.transaction(async () => {
+        policy(this.env);
+        const now = this.now();
+        const current = this.read();
+        if (!current) return;
+        before = current;
+        if (
+          now >= current.expiresAt &&
+          (current.status === "completed" || current.status === "abandoned")
+        )
+          return;
+        const inactive = this.inactiveDeadline();
+        if (
+          current.status !== "completed" &&
+          current.status !== "abandoned" &&
+          inactive > 0 &&
+          now >= inactive
+        ) {
+          terminatedByInactivity = true;
+          after = {
+            ...current,
+            status: "abandoned",
+            turn: null,
+            deadline: null,
+            vote: [null, null, null, null],
+            voteDeadline: null,
+            expiresAt: now + 3600000,
+            version: current.version + 1,
+          };
+        } else {
+          after = onDeadline(current, now);
+        }
+        if (after) {
+          const nextInact =
+            after.status === "completed" || after.status === "abandoned"
+              ? 0
+              : inactive;
+          this.ctx.storage.sql.exec(
+            "UPDATE state SET payload=?,inactive_expires=? WHERE id=1",
+            JSON.stringify(after),
+            nextInact,
+          );
+          this.ctx.storage.sql.exec(
+            "INSERT INTO events(version,payload) VALUES(?,?)",
+            after.version,
+            JSON.stringify({ patch: difference(current, after), moveId: null }),
+          );
+          if (after.version > 256)
+            this.ctx.storage.sql.exec(
+              "DELETE FROM events WHERE version<?",
+              after.version - 256,
+            );
+          if (after.status === "completed") {
+            this.ctx.storage.sql.exec(
+              "INSERT OR IGNORE INTO finalizations(id,payload) VALUES(?,?)",
+              after.finalizationId,
+              JSON.stringify(finalResult(after)),
+            );
+          }
+        }
+        await this.schedule(after ?? current);
+      });
+      if (
+        pilotActive(this.env) &&
+        before &&
+        this.now() >= before.expiresAt &&
+        (before.status === "completed" || before.status === "abandoned")
+      ) {
+        for (const ws of this.ctx.getWebSockets()) ws.close(4004, "expired");
+        await this.ctx.storage.deleteAll();
+      }
+    });
+    if (before && after) {
+      this.broadcast(before, after, null);
+      if (terminatedByInactivity) {
+        for (const ws of this.ctx.getWebSockets()) {
+          ws.close(4004, "inactivity_timeout");
+          await this.release(ws);
+        }
+      }
+      await this.finish(after);
+    }
+  }
+}

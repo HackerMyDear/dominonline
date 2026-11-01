@@ -81,15 +81,41 @@ struct FDominoPublicHandResult
 };
 
 /** Replicated public projection of the server-authoritative domino flow. */
+USTRUCT(BlueprintType)
+struct FDominoInitial13PublicState
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly) bool bAvailable = false;
+	UPROPERTY(BlueprintReadOnly) bool bActive = false;
+	UPROPERTY(BlueprintReadOnly) bool bFirstOfficialScoreCommitted = false;
+	UPROPERTY(BlueprintReadOnly) int32 OfficialTeamA = 0;
+	UPROPERTY(BlueprintReadOnly) int32 OfficialTeamB = 0;
+	UPROPERTY(BlueprintReadOnly) int32 PhantomTeam = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly) int32 PhantomPoints = 0;
+	UPROPERTY(BlueprintReadOnly) int32 ConsecutiveHands = 0;
+	UPROPERTY(BlueprintReadOnly) int64 LastProcessedHandId = 0;
+	UPROPERTY(BlueprintReadOnly) int32 LastScoringTeam = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly) int32 LastHandAward = 0;
+	UPROPERTY(BlueprintReadOnly) int32 LastOfficialAward = 0;
+	UPROPERTY(BlueprintReadOnly) FString LastTransitionReason;
+};
+
 UCLASS()
 class DOMINONLINE_API ADominoGameState : public AGameStateBase
 {
 	GENERATED_BODY()
 
 public:
+	/** UDP reconnect extension v1. These identifiers/revisions are server-owned. */
+	UPROPERTY(Replicated) FString ReconnectRoomId;
+	UPROPERTY(Replicated) FString AuthoritativeMatchId;
+	UPROPERTY(Replicated) int64 AuthoritativeRevision = 0;
 	ADominoGameState();
 	UPROPERTY(Replicated, BlueprintReadOnly, Category="Domino|Presentation")
 	FDominoPublicHandResult LastHandResult;
+	/** Atomic diagnostic projection; written only by GameMode, never score authority. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Domino|Initial13")
+	FDominoInitial13PublicState Initial13;
 
 	virtual void GetLifetimeReplicatedProps(
 		TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -111,6 +137,8 @@ public:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Board")
 	int32 PlayedTileCount = 0;
+	/** Advances only after an authoritative manual or timed pass succeeds. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Domino|Flow") int32 ConfirmedPassSerial = 0;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Score")
 	int32 TeamASetScore = 0;
@@ -165,6 +193,9 @@ public:
 	/** Number of currently connected controllers holding valid gameplay seats. */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Lobby")
 	int32 LobbyPlayerCount = 0;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Domino|Lobby") bool bSeatSelectionLobby = false;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Domino|Lobby") TArray<FString> LobbySeatNames;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Domino|Lobby") TArray<bool> LobbySeatReady;
 
 	/** Four public occupancy flags. Active-match seats remain occupied while a bot substitutes. */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Domino|Lobby")

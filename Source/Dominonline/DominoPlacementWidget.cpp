@@ -1,5 +1,11 @@
 #include "DominoPlacementWidget.h"
 #include "DominoPrototypeHUDWidget.h"
+#include "DominoPlayerController.h"
+#include "Domino3DPrototype.h"
+#include "DominoBoardLayout.h"
+#include "Blueprint/SlateBlueprintLibrary.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
 #include "DominoPresentationAudio.h"
 #include "Rendering/DrawElements.h"
 #include "Framework/Application/SlateApplication.h"
@@ -19,51 +25,47 @@ public:
         return Event.GetEffectingButton() == EKeys::LeftMouseButton ? Activate(Geometry,Event) : FReply::Unhandled();
     }
     virtual FReply OnTouchStarted(const FGeometry& Geometry, const FPointerEvent& Event) override
-    { return Activate(Geometry,Event); }
+    {
+        if(Event.GetPointerIndex()!=0 || !Owner.IsValid()) {bTouchPending=false;return FReply::Unhandled();}
+        const FVector2D Point=Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition());
+        if(UDominoPlacementWidget::FindNearestSide(Owner->GetTargets(),Point)==INDEX_NONE) return FReply::Unhandled();
+        TouchStart=Event.GetScreenSpacePosition(); bTouchPending=true;
+        return FReply::Handled().CaptureMouse(SharedThis(this));
+    }
+    virtual FReply OnTouchMoved(const FGeometry&, const FPointerEvent& Event) override
+    {
+        if(FVector2D::Distance(TouchStart,Event.GetScreenSpacePosition())>12.f) bTouchPending=false;
+        return FReply::Handled();
+    }
+    virtual FReply OnTouchEnded(const FGeometry& Geometry,const FPointerEvent& Event) override
+    {
+        if(Owner.IsValid())
+        {
+            const auto* PC=Cast<ADominoPlayerController>(Owner->GetWorld()?Owner->GetWorld()->GetFirstPlayerController():nullptr);
+            if(bTouchPending && (!PC || !PC->IsCameraGestureActive())) Activate(Geometry,Event);
+        }
+        bTouchPending=false; return FReply::Handled().ReleaseMouseCapture();
+    }
     virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
         FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle& Style, bool) const override
     {
         if (!Owner.IsValid()) return Layer;
-        const auto Resource = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*FCoreStyle::Get().GetBrush("WhiteBrush"));
         for (const auto& Target : Owner->GetTargets())
         {
             if (Target.Corners.Num()!=4) continue;
             const FLinearColor Green(.23f, .95f, .61f, .95f);
-            TArray<FSlateVertex> Vertices;
-            for (FVector2D P : Target.Corners)
-                Vertices.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(
-                    Geometry.GetAccumulatedRenderTransform(), FVector2f(P), FVector2f(.5f,.5f),
-                    (FLinearColor(.58f,.85f,.65f,.65f) * Style.GetColorAndOpacityTint()).ToFColor(true)));
-            TArray<SlateIndex> Indices{0,1,2,0,2,3};
-            FSlateDrawElement::MakeCustomVerts(Elements,Layer,Resource,Vertices,Indices,nullptr,0,0);
             TArray<FVector2D> Outline=Target.Corners; Outline.Add(Target.Corners[0]);
             FSlateDrawElement::MakeLines(Elements,Layer+1,Geometry.ToPaintGeometry(),Outline,
                 ESlateDrawEffect::None,Green,true,2.2f);
-            // Bilinear coordinates preserve perspective, orientation and the selected tile's pips.
-            auto Point=[&](float U,float V)
-            { return FMath::Lerp(FMath::Lerp(Target.Corners[0],Target.Corners[1],U),
-                FMath::Lerp(Target.Corners[3],Target.Corners[2],U),V); };
-            TArray<FVector2D> Divider{Point(.5f,.08f),Point(.5f,.92f)};
-            FSlateDrawElement::MakeLines(Elements,Layer+2,Geometry.ToPaintGeometry(),Divider,
-                ESlateDrawEffect::None,FLinearColor(.06f,.22f,.12f,.85f),true,1.2f);
-            static const FSlateRoundedBoxBrush Dot(FLinearColor(.015f,.08f,.03f),2.f);
-            for (int32 Half=0;Half<2;++Half)
-                for (int32 Row=0;Row<3;++Row) for (int32 Col=0;Col<3;++Col)
-                {
-                    const int32 Count=Half==0?Target.NegativePip:Target.PositivePip;
-                    const bool Corner=Row!=1&&Col!=1, Diagonal=(Row==0&&Col==0)||(Row==2&&Col==2), Center=Row==1&&Col==1;
-                    if (!((Count==1&&Center)||(Count==2&&Diagonal)||(Count==3&&(Diagonal||Center))||
-                        (Count==4&&Corner)||(Count==5&&(Corner||Center))||(Count==6&&Col!=1))) continue;
-                    const FVector2D P=Point(.125f+Half*.5f+Row*.125f,.2f+Col*.3f);
-                    FSlateDrawElement::MakeBox(Elements,Layer+3,
-                        Geometry.ToPaintGeometry(FVector2D(2.6f,2.6f),FSlateLayoutTransform(P-FVector2D(1.3f))),
-                        &Dot,ESlateDrawEffect::None,Dot.GetTint(Style));
-                }
+            // The ivory face, pips and divider are rendered by the same actor
+            // as a confirmed board tile. Slate supplies only the legal outline.
         }
-        return Layer+3;
+        return Layer+1;
     }
 private:
     TWeakObjectPtr<UDominoPlacementWidget> Owner;
+    FVector2D TouchStart=FVector2D::ZeroVector;
+    bool bTouchPending=false;
     FReply Activate(const FGeometry& Geometry,const FPointerEvent& Event)
     {
         return Owner.IsValid() && Owner->TapAtLocalPosition(Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition()))
@@ -75,8 +77,119 @@ void UDominoPlacementWidget::Configure(UDominoPrototypeHUDWidget* InOwner) { Own
 void UDominoPlacementWidget::SetTargets(TArray<FDominoPlacementTarget> InTargets)
 {
     Targets=MoveTemp(InTargets);
+    PreviewActors.SetNum(2);
+    for (ADominoTileActor* Actor : PreviewActors) if (IsValid(Actor)) Actor->SetActorHiddenInGame(true);
+    for (const auto& Target : Targets)
+    {
+        if (!GetWorld() || !PreviewActors.IsValidIndex(Target.Side) || Target.Corners.Num()!=4
+            || !Target.SelectedTile.IsValid() || !FDominoTile::IsValidPip(Target.NegativePip)
+            || !FDominoTile::IsValidPip(Target.PositivePip)
+            || !(Target.SelectedTile==FDominoTile(Target.NegativePip,Target.PositivePip))
+            || Target.WorldTransform.ContainsNaN()) continue;
+        ADominoTileActor* Actor=PreviewActors[Target.Side];
+        if (!IsValid(Actor))
+        {
+            Actor=SpawnPreviewActor();
+            PreviewActors[Target.Side]=Actor;
+            if (!Actor) continue;
+        }
+        Actor->SetSelected(false);
+        Actor->SetPips(Target.NegativePip,Target.PositivePip);
+        Actor->SetActorTransform(Target.WorldTransform);
+        Actor->SetActorHiddenInGame(false);
+    }
     SetVisibility(Targets.IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
+    if (bDragging) RefreshDragPreview();
     if (auto Cached=GetCachedWidget()) Cached->Invalidate(EInvalidateWidgetReason::Paint);
+}
+ADominoTileActor* UDominoPlacementWidget::SpawnPreviewActor()
+{
+    if (!GetWorld()) return nullptr;
+    FActorSpawnParameters Spawn; Spawn.ObjectFlags |= RF_Transient;
+    auto* Actor=GetWorld()->SpawnActor<ADominoTileActor>(Spawn);
+    if (Actor)
+    {
+        Actor->SetReplicates(false);
+        Actor->SetActorEnableCollision(false);
+        Actor->TileMesh->SetCastShadow(false);
+        Actor->PackFaceMesh->SetCastShadow(false);
+    }
+    return Actor;
+}
+void UDominoPlacementWidget::SetDragPreview(const FDominoTile& Tile, const FVector2D& AbsolutePosition)
+{
+    if (!Tile.IsValid() || !FMath::IsFinite(AbsolutePosition.X) || !FMath::IsFinite(AbsolutePosition.Y))
+    { ClearDragPreview(); return; }
+    bDragging=true; DraggedTile=Tile; DragAbsolutePosition=AbsolutePosition;
+    RefreshDragPreview();
+}
+void UDominoPlacementWidget::ClearDragPreview()
+{
+    if (IsValid(DragPreviewActor)) DragPreviewActor->SetActorHiddenInGame(true);
+    if (!bDragging) return;
+    bDragging=false;
+    SetTargets(Targets); // Restore stationary end faces after the held tile is cleared.
+}
+void UDominoPlacementWidget::RefreshDragPreview()
+{
+    for (ADominoTileActor* Actor : PreviewActors) if (IsValid(Actor)) Actor->SetActorHiddenInGame(true);
+    if (IsValid(DragPreviewActor)) DragPreviewActor->SetActorHiddenInGame(true);
+    auto* PC=Cast<ADominoPlayerController>(OwnerHUD ? OwnerHUD->GetOwningPlayer() : nullptr);
+    if (!PC && GetWorld()) PC=Cast<ADominoPlayerController>(GetWorld()->GetFirstPlayerController());
+    const auto* Board=PC ? PC->GetBoardVisualizer() : nullptr;
+    if (!bDragging || !Board) return;
+
+    FTransform Pose; int32 Negative=DraggedTile.Left, Positive=DraggedTile.Right;
+    const int32 Side=FindNearestSide(Targets,GetCachedGeometry().AbsoluteToLocal(DragAbsolutePosition));
+    const auto* Target=Targets.FindByPredicate([&](const auto& T){return T.Side==Side && T.SelectedTile==DraggedTile;});
+    if (Target)
+    {
+        Pose=Target->WorldTransform; Negative=Target->NegativePip; Positive=Target->PositivePip;
+    }
+    else
+    {
+        // Use the board's opening pose to obtain the exact felt plane, scale and
+        // double orientation. Only its location follows the cursor's world ray.
+        if (!Board->GetPlacementPreview({},DraggedTile,0,Pose,Negative,Positive)) return;
+        FVector2D Pixels,ViewportPosition;
+        USlateBlueprintLibrary::AbsoluteToViewport(this,DragAbsolutePosition,Pixels,ViewportPosition);
+        FVector Origin,Direction;
+        if (!PC->DeprojectScreenPositionToWorld(Pixels.X,Pixels.Y,Origin,Direction)) return;
+        const FVector Normal=Board->GetActorUpVector();
+        const double Denominator=FVector::DotProduct(Direction,Normal);
+        if (FMath::Abs(Denominator)<UE_SMALL_NUMBER) return;
+        const double Distance=FVector::DotProduct(Pose.GetLocation()-Origin,Normal)/Denominator;
+        if (Distance<0) return;
+        const FTransform BoardTransform=Board->GetActorTransform();
+        FVector Local=BoardTransform.InverseTransformPosition(Origin+Direction*Distance);
+        const auto Settings=ADominoBoardVisualizer::GetV2ReadabilitySettings();
+        Local.X=FMath::Clamp(Local.X,-Settings.SafeXExtent,Settings.SafeXExtent);
+        Local.Y=FMath::Clamp(Local.Y,-Settings.SafeYExtent,Settings.SafeYExtent);
+        Pose.SetLocation(BoardTransform.TransformPosition(Local));
+    }
+    if (!IsValid(DragPreviewActor))
+    {
+        DragPreviewActor=SpawnPreviewActor();
+        if (DragPreviewActor) DragPreviewActor->Tags.Add(FName(TEXT("DominoDragPreview")));
+    }
+    if (!DragPreviewActor) return;
+    DragPreviewActor->SetSelected(false);
+    DragPreviewActor->SetPips(Negative,Positive);
+    DragPreviewActor->SetActorTransform(Pose);
+    DragPreviewActor->SetActorHiddenInGame(false);
+}
+ADominoTileActor* UDominoPlacementWidget::GetPreviewActor(int32 Side) const
+{
+    return PreviewActors.IsValidIndex(Side) ? PreviewActors[Side].Get() : nullptr;
+}
+void UDominoPlacementWidget::ReleaseSlateResources(bool bReleaseChildren)
+{
+    bDragging=false;
+    if (IsValid(DragPreviewActor)) DragPreviewActor->Destroy();
+    DragPreviewActor=nullptr;
+    for (ADominoTileActor* Actor : PreviewActors) if (IsValid(Actor)) Actor->Destroy();
+    PreviewActors.Reset();
+    Super::ReleaseSlateResources(bReleaseChildren);
 }
 int32 UDominoPlacementWidget::FindNearestSide(const TArray<FDominoPlacementTarget>& InTargets,
     FVector2D Position,float Radius)

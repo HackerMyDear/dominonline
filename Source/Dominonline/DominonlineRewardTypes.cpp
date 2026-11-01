@@ -64,3 +64,52 @@ FString DominonlineRewardProtocol::SafeError(int32 Status,const FString& Json)
  if(Message.Equals(TEXT("reward_rule_disabled"),ESearchCase::CaseSensitive)) return TEXT("Bu mükafat hazırda aktiv deyil.");
  return DominonlineAccountProtocol::SafeError(Status,Json);
 }
+
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+FDominonlineRewardPreviewData DominonlineRewardPreview::Build(EDominonlineRewardPreviewKind Kind)
+{
+	FDominonlineRewardPreviewData Data;
+	switch (Kind)
+	{
+	case EDominonlineRewardPreviewKind::Victory:
+		Data.bVictory = true;
+		Data.PlayerScore = 107;
+		Data.OpponentScore = 88;
+		Data.XPGained = 50;
+		Data.CoinsGained = 20;
+		Data.TotalXPAfter = Data.XPBefore + Data.XPGained;
+		Data.ProgressToNextLevel = static_cast<float>(Data.TotalXPAfter) / static_cast<float>(Data.NextLevelXP);
+		Data.XPRemainingToNextLevel = Data.NextLevelXP - Data.TotalXPAfter;
+		break;
+	case EDominonlineRewardPreviewKind::Defeat:
+		Data.bVictory = false;
+		Data.PlayerScore = 88;
+		Data.OpponentScore = 107;
+		Data.XPGained = 20;
+		Data.CoinsGained = 5;
+		Data.TotalXPAfter = Data.XPBefore + Data.XPGained;
+		Data.ProgressToNextLevel = static_cast<float>(Data.TotalXPAfter) / static_cast<float>(Data.NextLevelXP);
+		Data.XPRemainingToNextLevel = Data.NextLevelXP - Data.TotalXPAfter;
+		break;
+	case EDominonlineRewardPreviewKind::LevelUp:
+		Data.bVictory = true;
+		Data.bLevelUp = true;
+		Data.PlayerScore = 107;
+		Data.OpponentScore = 88;
+		Data.XPBefore = 90;
+		Data.XPGained = 50;
+		Data.TotalXPAfter = Data.XPBefore + Data.XPGained;
+		Data.LevelAfter = 2;
+		Data.LevelStartXPAfter = 100;
+		Data.NextLevelXP = 200;
+		Data.CoinsGained = 20;
+		Data.ProgressToNextLevel = static_cast<float>(Data.TotalXPAfter - Data.LevelStartXPAfter) /
+			static_cast<float>(Data.NextLevelXP - Data.LevelStartXPAfter);
+		Data.XPRemainingToNextLevel = Data.NextLevelXP - Data.TotalXPAfter;
+		break;
+	default:
+		break;
+	}
+	return Data;
+}
+#endif

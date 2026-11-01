@@ -58,6 +58,7 @@ private:
     int32 LastPlayedCount = 0;
     int32 LastScoreA = 0, LastScoreB = 0, LastWinsA = 0, LastWinsB = 0;
     int32 LastPassSeat = INDEX_NONE;
+    int32 LastConfirmedPassSerial = 0;
     float LastPassEndTime = 0.f;
     bool bLastPassing = false;
     bool bLastMatchComplete = false;

@@ -10,12 +10,16 @@ public class Dominonline : ModuleRules
 	
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "RHI", "RenderCore", "HTTP", "Json", "PacketHandler", "DominonlineTransport" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "RHI", "RenderCore", "HTTP", "Json", "WebSockets", "PacketHandler", "DominonlineTransport", "SSL", "Sockets", "ApplicationCore", "MoviePlayer" });
+		if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("UnrealEd"); // Editor-only PIE interaction regression.
+		AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");
 		if (Target.Platform == UnrealTargetPlatform.Win64) PublicSystemLibraries.Add("Crypt32.lib");
 		if (Target.Platform == UnrealTargetPlatform.Android)
 		{
 			PrivateDependencyModuleNames.Add("Launch");
 			AdditionalPropertiesForReceipt.Add("AndroidPlugin", System.IO.Path.Combine(ModuleDirectory, "DominonlineAccount_Android.xml"));
+			AdditionalPropertiesForReceipt.Add("AndroidPlugin", System.IO.Path.Combine(ModuleDirectory, "DominonlineBrand_Android.xml"));
+			AdditionalPropertiesForReceipt.Add("AndroidPlugin", System.IO.Path.Combine(ModuleDirectory, "DominonlineNetwork_Android.xml"));
 		}
 
 		// Uncomment if you are using Slate UI

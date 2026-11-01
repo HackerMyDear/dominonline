@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "DominoTurnState.h"
+#include "DominoTieCarryState.h"
 #include "Math/RandomStream.h"
 
 /** Why an auto-move operation failed. */
@@ -78,4 +79,18 @@ struct DOMINONLINE_API FDominoAutoMoveRules
 		int32 ActingPlayerIndex,
 		bool bNormalTimeoutExpired,
 		const FRandomStream& RandomStream);
+
+	/**
+	 * Execute a timeout move while filtering candidates through the active
+	 * tie-carry immediate-lock rule. The caller's authoritative gate remains in
+	 * place after selection as a final validation.
+	 */
+	static FDominoAutoMoveResult Execute(
+		FDominoTurnState& TurnState,
+		FDominoBoard& Board,
+		TArray<TArray<FDominoTile>>& AllHands,
+		int32 ActingPlayerIndex,
+		bool bNormalTimeoutExpired,
+		const FRandomStream& RandomStream,
+		const FDominoTieCarryState& TieCarryState);
 };

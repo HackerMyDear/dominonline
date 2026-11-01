@@ -1,0 +1,37 @@
+{
+  "name": "dominonline-cloudflare-multiplayer-poc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pretest": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-native.ps1",
+    "check": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.ts\"",
+    "dev": "wrangler dev --local",
+    "load": "node --import tsx scripts/load.ts",
+    "load:dev": "node scripts/load-dev.mjs",
+    "pilot:check": "node scripts/pilot-build-check.mjs",
+    "fixture:dev": "node scripts/fixture-dev.mjs"
+  },
+  "dependencies": {
+    "jose": "^6.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261014.1",
+    "@types/node": "^24.0.0",
+    "esbuild": "0.28.2",
+    "miniflare": "4.20260730.0",
+    "prettier": "^3.6.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "undici": "7.29.1",
+    "wrangler": "^4.151.0",
+    "ws": "8.21.0"
+  },
+  "overrides": {
+    "miniflare@4.20260730.0": {
+      "undici": "7.29.1",
+      "sharp": "0.35.5"
+    }
+  }
+}

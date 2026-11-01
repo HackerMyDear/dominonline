@@ -1,0 +1,27 @@
+[
+  {
+    "clip": "Idle_Young",
+    "lowest_elbow_wrist_cm": 81.49995422363281,
+    "bones": 101
+  },
+  {
+    "clip": "Idle_Mature",
+    "lowest_elbow_wrist_cm": 81.49995422363281,
+    "bones": 101
+  },
+  {
+    "clip": "Idle_Elder",
+    "lowest_elbow_wrist_cm": 81.49995422363281,
+    "bones": 101
+  },
+  {
+    "clip": "PlayDomino",
+    "lowest_elbow_wrist_cm": 81.49998474121094,
+    "bones": 101
+  },
+  {
+    "clip": "Shuffle",
+    "lowest_elbow_wrist_cm": 81.49998474121094,
+    "bones": 101
+  }
+]

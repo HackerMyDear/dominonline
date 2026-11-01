@@ -1,6 +1,8 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoPrototypeHUDWidget.h"
+#include "DominoText.h"
+#include "HAL/PlatformTime.h"
 
 #include "DominoBoard.h"
 #include "DominoExtensionVoteRules.h"
@@ -9,7 +11,12 @@
 #include "DominoPresentationStyle.h"
 #include "DominoTileFaceWidget.h"
 #include "DominoHandEndWidget.h"
+#include "DominoMatchEndWidget.h"
+#include "DominoPlacementWidget.h"
+#include "Components/ButtonSlot.h"
 #include "DominoPresentationAudio.h"
+#include "DominoTransportSubsystem.h"
+#include "DominoTransportProtocol.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
@@ -19,6 +26,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 
 namespace DominoPrototypeHUDPrivate
 {
@@ -110,8 +118,8 @@ void UDominoPrototypeTileButton::Configure(
 		{
 			DominoPresentationStyle::Button(this);
 			FButtonStyle TileStyle = GetStyle();
-			TileStyle.SetNormalPadding(FMargin(6.f, 2.f));
-			TileStyle.SetPressedPadding(FMargin(6.f, 3.f, 6.f, 1.f));
+			TileStyle.SetNormalPadding(FMargin(0.f));
+			TileStyle.SetPressedPadding(FMargin(0.f, 1.f, 0.f, -1.f));
 			TileStyle.SetNormal(FSlateRoundedBoxBrush(FLinearColor::Transparent, 7.f));
 			TileStyle.SetHovered(FSlateRoundedBoxBrush(DominoPresentationStyle::Green.CopyWithNewOpacity(0.6f), 7.f,
 				DominoPresentationStyle::Brass.CopyWithNewOpacity(0.5f), 1.f));
@@ -121,13 +129,14 @@ void UDominoPrototypeTileButton::Configure(
 			UDominoTileFaceWidget* Face = NewObject<UDominoTileFaceWidget>(this);
 			Face->Configure(Hand[InHandIndex].Left, Hand[InHandIndex].Right, bSelected);
 			SetContent(Face);
+			if(auto* FaceSlot=Cast<UButtonSlot>(Face->Slot)) FaceSlot->SetPadding(FMargin(10.f,4.f));
 		}
 	}
 }
 
 void UDominoPrototypeTileButton::HandleClicked()
 {
-	if (OwnerWidget)
+	if (OwnerWidget && !OwnerWidget->ShouldSuppressHandClick())
 	{
 		OwnerWidget->TrySelectHandIndex(HandIndex);
 	}
@@ -154,12 +163,27 @@ void UDominoPrototypeHUDWidget::InitializeWithState(
 	ADominoPlayerState* InPlayerState)
 {
 	OwningDominoController = InController;
-	DominoGameState = InGameState;
-	DominoPlayerState = InPlayerState;
+	UdpGameState = InGameState;
+	UdpPlayerState = InPlayerState;
+	if (TransportSubsystem)
+	{
+		TransportSubsystem->OnTransportStateChanged.RemoveDynamic(this, &ThisClass::HandleTransportStateChanged);
+		if (RemoteMatchViewChangedHandle.IsValid()) TransportSubsystem->OnRemoteMatchViewChanged.Remove(RemoteMatchViewChangedHandle);
+	}
+	RemoteMatchViewChangedHandle.Reset();
+	TransportSubsystem = InController && InController->GetGameInstance()
+		? InController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>()
+		: nullptr;
+	if (TransportSubsystem)
+	{
+		TransportSubsystem->OnTransportStateChanged.AddDynamic(this, &ThisClass::HandleTransportStateChanged);
+		RemoteMatchViewChangedHandle = TransportSubsystem->OnRemoteMatchViewChanged.AddUObject(this, &ThisClass::HandleRemoteMatchViewChanged);
+	}
 	ObservedFeedbackRevision = InController
 		? InController->GetActionFeedbackRevision()
 		: INDEX_NONE;
 	RefreshFromReplicatedState();
+	UpdateTransportStatus();
 }
 
 TSharedRef<SWidget> UDominoPrototypeHUDWidget::RebuildWidget()
@@ -173,9 +197,83 @@ TSharedRef<SWidget> UDominoPrototypeHUDWidget::RebuildWidget()
 			auto* HandEndSlot = Root->AddChildToCanvas(HandEndPanel);
 			HandEndSlot->SetAnchors(FAnchors(0, 0, 1, 1)); HandEndSlot->SetOffsets(FMargin(0)); HandEndSlot->SetZOrder(1000);
 			HandEndPanel->SetVisibility(ESlateVisibility::Collapsed);
+			MatchEndPanel = WidgetTree->ConstructWidget<UDominoMatchEndWidget>(UDominoMatchEndWidget::StaticClass(), TEXT("MatchEndScreen"));
+			auto* MatchEndSlot = Root->AddChildToCanvas(MatchEndPanel);
+			MatchEndSlot->SetAnchors(FAnchors(0, 0, 1, 1)); MatchEndSlot->SetOffsets(FMargin(0)); MatchEndSlot->SetZOrder(1100);
 		}
 	}
 	return Super::RebuildWidget();
+}
+
+void UDominoPrototypeHUDWidget::NativeDestruct()
+{
+	CancelHandGesture();
+	if (PlacementTargets) PlacementTargets->SetTargets({});
+	if (TransportSubsystem)
+	{
+		TransportSubsystem->OnTransportStateChanged.RemoveDynamic(this, &ThisClass::HandleTransportStateChanged);
+		if (RemoteMatchViewChangedHandle.IsValid()) TransportSubsystem->OnRemoteMatchViewChanged.Remove(RemoteMatchViewChangedHandle);
+	}
+	RemoteMatchViewChangedHandle.Reset();
+	TransportSubsystem = nullptr;
+	Super::NativeDestruct();
+}
+
+void UDominoPrototypeHUDWidget::UpdateTransportStatus()
+{
+	if (!ConnectionStatusTextBlock) return;
+	if (!TransportSubsystem && GetWorld() && GetWorld()->GetGameInstance())
+	{
+		TransportSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
+		if (TransportSubsystem)
+		{
+			TransportSubsystem->OnTransportStateChanged.AddDynamic(this, &ThisClass::HandleTransportStateChanged);
+			RemoteMatchViewChangedHandle = TransportSubsystem->OnRemoteMatchViewChanged.AddUObject(this, &ThisClass::HandleRemoteMatchViewChanged);
+		}
+	}
+	const bool bShow = TransportSubsystem && TransportSubsystem->ShouldDisplayTransportStatus();
+	ConnectionStatusTextBlock->SetVisibility(bShow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (bShow) UpdateRemoteMatchStatus();
+}
+
+void UDominoPrototypeHUDWidget::HandleRemoteMatchViewChanged(const FDominoRemoteMatchView& View)
+{
+	(void)View;
+	UpdateRemoteMatchStatus();
+}
+
+void UDominoPrototypeHUDWidget::UpdateRemoteMatchStatus()
+{
+	if (!ConnectionStatusTextBlock || !TransportSubsystem || !TransportSubsystem->ShouldDisplayTransportStatus()) return;
+	const FDominoRemoteMatchView& View = TransportSubsystem->GetRemoteMatchView();
+	if (!View.bValid || View.LocalSeat < 0 || View.LocalSeat > 3 || View.SetScores.Num() != 2)
+	{
+		ConnectionStatusTextBlock->SetText(TransportSubsystem->GetTransportStatusText());
+		return;
+	}
+	FString PhaseKey = TEXT("Waiting for players");
+	if (View.Status == TEXT("playing")) PhaseKey = View.Turn == View.LocalSeat ? TEXT("Your turn") : TEXT("Waiting for player %d");
+	else if (View.Status == TEXT("round_completed")) PhaseKey = TEXT("Round finished");
+	else if (View.Status == TEXT("completed")) PhaseKey = TEXT("Match finished");
+	else if (View.Status == TEXT("extension_vote")) PhaseKey = TEXT("Extension vote");
+	const FString Phase = View.Status == TEXT("playing") && View.Turn != View.LocalSeat
+		? DominoText::Format(PhaseKey, View.Turn + 1)
+		: DominoText::String(PhaseKey);
+	const int32 OurTeam = DominoTransportProtocol::TeamForSeat(View.LocalSeat);
+	const int32 OtherTeam = OurTeam == 0 ? 1 : 0;
+	ConnectionStatusTextBlock->SetText(DominoText::Text(DominoText::Format(
+		TEXT("%s · %s · Seat %d · Turn %d · %d:%d"), *TransportSubsystem->GetTransportStatusText().ToString(), *Phase, View.LocalSeat + 1,
+		View.Turn == INDEX_NONE ? 0 : View.Turn + 1, View.SetScores[OurTeam], View.SetScores[OtherTeam])));
+}
+
+void UDominoPrototypeHUDWidget::HandleTransportStateChanged(EDominoTransportState State, const FText& Status)
+{
+	(void)State;
+	(void)Status;
+	if (!ConnectionStatusTextBlock) return;
+	const bool bShow = TransportSubsystem && TransportSubsystem->ShouldDisplayTransportStatus();
+	ConnectionStatusTextBlock->SetVisibility(bShow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (bShow) UpdateRemoteMatchStatus();
 }
 
 void UDominoPrototypeHUDWidget::NativeTick(
@@ -183,7 +281,25 @@ void UDominoPrototypeHUDWidget::NativeTick(
 	float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	RefreshFromReplicatedState();
+	const FVector2D Size = MyGeometry.GetLocalSize();
+	UpdateResponsiveLayout(FIntPoint(FMath::RoundToInt(Size.X), FMath::RoundToInt(Size.Y)));
+	TickHandGesture();
+	// The seat on turn breathes gently so the eye finds it without reading.
+	const float Breath = 1.f + .035f * FMath::Sin(static_cast<float>(FPlatformTime::Seconds()) * 4.f);
+	for (int32 Seat = 0; Seat < SeatPanelBorders.Num(); ++Seat)
+		if (SeatPanelBorders[Seat]) SeatPanelBorders[Seat]->SetRenderScale(FVector2D(Seat == PulsingSeat ? Breath : 1.f));
+	if (ScorePanelTextBlock)
+	{
+		const float Pop = FMath::Clamp(static_cast<float>(FPlatformTime::Seconds() - ScorePopStart) / .6f, 0.f, 1.f);
+		ScorePanelTextBlock->SetRenderTransformPivot(FVector2D(.5f, .5f));
+		ScorePanelTextBlock->SetRenderScale(FVector2D(1.f + .18f * FMath::Sin(Pop * PI)));
+	}
+	StateRefreshAccumulator += FMath::Max(0.f, InDeltaTime);
+	if (StateRefreshAccumulator >= 0.1f)
+	{
+		StateRefreshAccumulator = FMath::Fmod(StateRefreshAccumulator, 0.1f);
+		RefreshFromReplicatedState();
+	}
 }
 
 void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
@@ -194,7 +310,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 	{
 		if (UTextBlock* ViewLabel = Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("DominonlineSubBrand"))))
 		{
-			ViewLabel->SetText(FText::FromString(OwningDominoController->GetViewMode() == EDominoViewMode::ClassicTable
+			ViewLabel->SetText(DominoText::Text(OwningDominoController->GetViewMode() == EDominoViewMode::ClassicTable
 				? TEXT("CLASSIC TABLE") : TEXT("SEATED VIEW")));
 		}
 	}
@@ -202,25 +318,23 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 	{
 		if (UTextBlock* Label = Cast<UTextBlock>(ViewModeButton->GetContent()))
 		{
-			Label->SetText(FText::FromString(
+			Label->SetText(DominoText::Text(
 				OwningDominoController->GetViewMode() == EDominoViewMode::ClassicTable
 					? (bCafeLayout ? TEXT("Seated") : TEXT("Seated View")) : (bCafeLayout ? TEXT("Table") : TEXT("Table View"))));
 		}
 	}
-	// ---- Resolve live pointers ----
-	if (OwningDominoController)
-	{
-		if (!DominoGameState && OwningDominoController->GetWorld())
-		{
-			DominoGameState =
-				OwningDominoController->GetWorld()->GetGameState<ADominoGameState>();
-		}
-		if (ADominoPlayerState* CurrentPlayerState =
-			OwningDominoController->GetPlayerState<ADominoPlayerState>())
-		{
-			DominoPlayerState = CurrentPlayerState;
-		}
-
+	// Resolve the selected transport into read-only presentation values.
+    if(OwningDominoController && OwningDominoController->IsCloudOnline())
+    {DominoGameState=OwningDominoController->GetPresentationState();DominoPlayerState=OwningDominoController->GetPresentationPlayer();}
+    else
+    {
+        if(!UdpGameState && OwningDominoController && OwningDominoController->GetWorld())UdpGameState=OwningDominoController->GetWorld()->GetGameState<ADominoGameState>();
+        if(OwningDominoController)if(auto* P=OwningDominoController->GetPlayerState<ADominoPlayerState>())UdpPlayerState=P;
+        if(UdpGameState){PresentationState.FromUdp(*UdpGameState);DominoGameState=&PresentationState;}else DominoGameState=nullptr;
+        if(UdpPlayerState){PresentationPlayer.FromUdp(*UdpPlayerState);DominoPlayerState=&PresentationPlayer;}else DominoPlayerState=nullptr;
+    }
+    if(OwningDominoController)
+    {
 		const int32 FeedbackRevision =
 			OwningDominoController->GetActionFeedbackRevision();
 		if (FeedbackRevision != ObservedFeedbackRevision)
@@ -237,12 +351,16 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 	const TArray<FDominoTile> NewPrivateHand = DominoPlayerState
 		? DominoPlayerState->PrivateHand
 		: TArray<FDominoTile>{};
-	const bool bHandChanged = DisplayedPrivateHand != NewPrivateHand;
+	if(TransportSubsystem && OwningDominoController && OwningDominoController->IsCloudOnline()
+        && TransportSubsystem->GetRemoteActionLifecycle()==EDominoRemoteActionLifecycle::Rejected)bPlacementRequestPending=false;
+    const bool bHandChanged = DisplayedPrivateHand != NewPrivateHand;
 	if (bHandChanged)
 	{
+		ReconcileHandPresentation(NewPrivateHand);
 		DisplayedPrivateHand = NewPrivateHand;
 		bPlacementRequestPending = false;
 		SelectedHandIndex = INDEX_NONE;
+		if (HandGesture != EHandGesture::Idle) CancelHandGesture();
 	}
 
 	// Build private hand summary string (kept for legacy test compatibility).
@@ -268,7 +386,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 			DominoGameState->GameplayPhase == EDominoGameplayPhase::WaitingForOpeningMove
 			|| DominoGameState->GameplayPhase == EDominoGameplayPhase::TurnInProgress;
 
-		bGameplayInputEnabled = bInputPhase
+		bGameplayInputEnabled = DominoGameState->bInputSynchronized && bInputPhase
 			&& (!OwningDominoController || !OwningDominoController->IsGameplayPresentationBusy())
 			&& LocalSeat >= 0 && LocalSeat < 4
 			&& LocalSeat == DominoGameState->CurrentPlayerIndex
@@ -402,10 +520,10 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 			if (SeatPanelTextBlocks.IsValidIndex(SeatIdx) && SeatPanelTextBlocks[SeatIdx])
 			{
 				const FString VisibleSeatLine = bCafeV2
-					? FString::Printf(TEXT("%s  |  %d"), SeatIdx == LocalSeat ? TEXT("You") :
-						(SeatIdx == (LocalSeat + 1) % 4 ? TEXT("Left") : SeatIdx == (LocalSeat + 2) % 4 ? TEXT("Across") : TEXT("Right")), PublicCount)
+					? FString::Printf(TEXT("%s  |  %d"), SeatIdx == LocalSeat ? *DominoText::String(TEXT("You")) :
+						(SeatIdx == (LocalSeat + 1) % 4 ? *DominoText::String(TEXT("Left")) : SeatIdx == (LocalSeat + 2) % 4 ? *DominoText::String(TEXT("Across")) : *DominoText::String(TEXT("Right"))), PublicCount)
 					: SeatPanelLine;
-				SeatPanelTextBlocks[SeatIdx]->SetText(FText::FromString(VisibleSeatLine));
+				SeatPanelTextBlocks[SeatIdx]->SetText(DominoText::Text(VisibleSeatLine));
 				SeatPanelTextBlocks[SeatIdx]->SetColorAndOpacity(FSlateColor(
 					SeatIdx == DominoGameState->CurrentPlayerIndex
 						? DominoPresentationStyle::AmberHighlight
@@ -437,7 +555,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 			TEXT("Lobby humans: %d    Seats ready: %d / 4    Can start: %s"),
 			DominoGameState->LobbyPlayerCount,
 			OccupiedLobbySeats,
-			DominoGameState->bCanStartMatch ? TEXT("Yes") : TEXT("No"));
+			DominoGameState->bCanStartMatch ? *DominoText::String(TEXT("Yes")) : *DominoText::String(TEXT("No")));
 
 		// --- Legacy monolithic game summary (kept for test compatibility) ---
 		GameSummaryText = FString::Printf(
@@ -461,27 +579,27 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		// --- Update widget text ---
 		if (TurnIndicatorTextBlock)
 		{
-			TurnIndicatorTextBlock->SetText(FText::FromString(TurnIndicatorText));
+			TurnIndicatorTextBlock->SetText(DominoText::Text(TurnIndicatorText));
 			TurnIndicatorTextBlock->SetColorAndOpacity(bLocalPlayerTurn
 				? FSlateColor(DominoPresentationStyle::AmberHighlight)
 				: FSlateColor(DominoPresentationStyle::Ivory));
 		}
 		if (PhaseTextBlock)
 		{
-			PhaseTextBlock->SetText(FText::FromString(
+			PhaseTextBlock->SetText(DominoText::Text(
 				DominoPrototypeHUDPrivate::GameplayPhaseText(DominoGameState->GameplayPhase)));
 		}
 		if (ScorePanelTextBlock)
 		{
-			ScorePanelTextBlock->SetText(FText::FromString(ScorePanelText));
+			ScorePanelTextBlock->SetText(DominoText::Text(ScorePanelText));
 		}
 		if (BoardTextBlock)
 		{
-			BoardTextBlock->SetText(FText::FromString(BoardLine));
+			BoardTextBlock->SetText(DominoText::Text(BoardLine));
 		}
 		if (TimerTextBlock)
 		{
-			TimerTextBlock->SetText(FText::FromString(TimerSummaryText));
+			TimerTextBlock->SetText(DominoText::Text(TimerSummaryText));
 
 			// Warm accents keep timed actions distinct from the felt table.
 			FLinearColor TimerColor = DominoPresentationStyle::Muted;
@@ -501,11 +619,11 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		}
 		if (SeatTextBlock)
 		{
-			SeatTextBlock->SetText(FText::FromString(SeatSummaryText));
+			SeatTextBlock->SetText(DominoText::Text(SeatSummaryText));
 		}
 		if (HandTextBlock)
 		{
-			HandTextBlock->SetText(FText::FromString(
+			HandTextBlock->SetText(DominoText::Text(
 				FString::Printf(TEXT("Your hand (%d tiles)"), DisplayedPrivateHand.Num())));
 		}
 
@@ -528,7 +646,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 			{
 				LegalText.Reset();
 			}
-			LegalMoveTextBlock->SetText(FText::FromString(LegalText));
+			LegalMoveTextBlock->SetText(DominoText::Text(LegalText));
 		}
 
 		// Pass state label.
@@ -543,18 +661,18 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 			{
 				PassText = TEXT("Current player has no legal move");
 			}
-			PassStateTextBlock->SetText(FText::FromString(PassText));
+			PassStateTextBlock->SetText(DominoText::Text(PassText));
 			PassStateTextBlock->SetColorAndOpacity(
 				FSlateColor(DominoPresentationStyle::AmberHighlight));
 		}
 
 		if (LobbyTextBlock)
 		{
-			LobbyTextBlock->SetText(FText::FromString(LobbySummaryText));
+			LobbyTextBlock->SetText(DominoText::Text(LobbySummaryText));
 		}
 		if (GameTextBlock)
 		{
-			GameTextBlock->SetText(FText::FromString(GameSummaryText));
+			GameTextBlock->SetText(DominoText::Text(GameSummaryText));
 		}
 
 		// Action buttons.
@@ -577,9 +695,8 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		}
 		if (PassButton)
 		{
-			// Passing is presented as an automatic timed action.
-			PassButton->SetIsEnabled(false);
-			PassButton->SetVisibility(ESlateVisibility::Collapsed);
+			PassButton->SetIsEnabled(bLocalPlayerTurn && bPassRequired && bGameplayInputEnabled);
+			PassButton->SetVisibility(bInputPhase ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 
 		if (VotePanel)
@@ -596,8 +713,7 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		}
 		if (VotePromptTextBlock)
 		{
-			VotePromptTextBlock->SetText(FText::FromString(FString::Printf(
-				TEXT("Extend match to %d wins?  %s"),
+			VotePromptTextBlock->SetText(DominoText::Text(DominoText::Format(TEXT("Extend match to %d wins?  %s"),
 				DominoGameState->ProposedMatchTarget, *TimerSummaryText)));
 		}
 
@@ -666,11 +782,11 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 
 		if (LobbyTextBlock)
 		{
-			LobbyTextBlock->SetText(FText::FromString(LobbySummaryText));
+			LobbyTextBlock->SetText(DominoText::Text(LobbySummaryText));
 		}
 		if (TurnIndicatorTextBlock)
 		{
-			TurnIndicatorTextBlock->SetText(FText::FromString(TurnIndicatorText));
+			TurnIndicatorTextBlock->SetText(DominoText::Text(TurnIndicatorText));
 		}
 		if (VotePanel)
 		{
@@ -692,6 +808,23 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		if (DominoGameState) HandEndPanel->Present(DominoGameState->LastHandResult, DominoPlayerState ? DominoPlayerState->SeatIndex : INDEX_NONE,
 			DominoGameState->GetServerWorldTimeSeconds(), OwningDominoController);
 		else HandEndPanel->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (MatchEndPanel)
+	{
+		// The final screen waits for the last hand's review to be dismissed, then stays until the player leaves.
+		const bool bShow = DominoGameState && DominoGameState->GameplayPhase == EDominoGameplayPhase::MatchComplete
+			&& DominoGameState->WinningTeamIndex != INDEX_NONE && !(HandEndPanel && HandEndPanel->IsReviewVisible());
+		const int32 LocalTeam = DominoPlayerState && DominoPlayerState->SeatIndex >= 0 ? DominoPlayerState->SeatIndex % 2 : 0;
+		const bool bA = LocalTeam == 0;
+		const bool bWon = DominoGameState && DominoGameState->WinningTeamIndex == LocalTeam;
+		const int32 Unlocked = bShow && OwningDominoController ? OwningDominoController->RecordComputerMatchResult(bWon) : INDEX_NONE;
+		MatchEndPanel->Present(bShow, bWon,
+			DominoGameState ? (bA ? DominoGameState->TeamAMatchWins : DominoGameState->TeamBMatchWins) : 0,
+			DominoGameState ? (bA ? DominoGameState->TeamBMatchWins : DominoGameState->TeamAMatchWins) : 0,
+			DominoGameState ? (bA ? DominoGameState->TeamASetScore : DominoGameState->TeamBSetScore) : 0,
+			DominoGameState ? (bA ? DominoGameState->TeamBSetScore : DominoGameState->TeamASetScore) : 0,
+			GetWorld() && GetWorld()->GetNetMode() == NM_Standalone,
+			OwningDominoController ? OwningDominoController->GetComputerMatchLevel() : 0, Unlocked, OwningDominoController);
 	}
 }
 
@@ -751,19 +884,25 @@ void UDominoPrototypeHUDWidget::RebuildHandButtons()
 		return;
 	}
 	HandButtonBox->ClearChildren();
-	for (int32 HandIndex = 0; HandIndex < DisplayedPrivateHand.Num(); ++HandIndex)
+	for (int32 SlotIndex = 0; SlotIndex < HandPresentationOrder.Num(); ++SlotIndex)
 	{
+		const int32 HandIndex = HandPresentationOrder[SlotIndex];
+		if (!DisplayedPrivateHand.IsValidIndex(HandIndex)) continue;
 		const FDominoTile& Tile = DisplayedPrivateHand[HandIndex];
 		UDominoPrototypeTileButton* TileButton =
 			WidgetTree->ConstructWidget<UDominoPrototypeTileButton>();
 		TileButton->Configure(
 			this,
 			HandIndex,
-			FText::FromString(FString::Printf(TEXT("[%d|%d]"), Tile.Left, Tile.Right)),
+			DominoText::Text(FString::Printf(TEXT("[%d|%d]"), Tile.Left, Tile.Right)),
 			HandIndex == SelectedHandIndex);
 		TileButton->SetIsEnabled(
 			DominoGameState
 			&& DominoGameState->GameplayPhase != EDominoGameplayPhase::MatchComplete);
+		if (HandGesture == EHandGesture::Reorder && HandIndex == GestureTargetIndex)
+			TileButton->SetRenderScale(FVector2D(1.12f, 1.12f));
+		if (HandGesture != EHandGesture::Idle && HandIndex == GestureHandIndex)
+			TileButton->SetRenderOpacity(.55f);
 
 		// Add a small visual slot padding between tiles.
 		UHorizontalBoxSlot* TileSlot =
@@ -773,6 +912,198 @@ void UDominoPrototypeHUDWidget::RebuildHandButtons()
 			TileSlot->SetPadding(bCafeLayout ? FMargin(4.f, 9.f, 4.f, 0.f) : FMargin(4.f, 2.f));
 		}
 	}
+}
+
+void UDominoPrototypeHUDWidget::ReconcileHandPresentation(const TArray<FDominoTile>& NewHand)
+{
+	TArray<int32> NewOrder;
+	TArray<bool> Used;
+	Used.Init(false, NewHand.Num());
+	for (int32 OldIndex : HandPresentationOrder)
+	{
+		if (!DisplayedPrivateHand.IsValidIndex(OldIndex)) continue;
+		for (int32 NewIndex = 0; NewIndex < NewHand.Num(); ++NewIndex)
+		{
+			if (!Used[NewIndex] && NewHand[NewIndex] == DisplayedPrivateHand[OldIndex])
+			{
+				Used[NewIndex] = true;
+				NewOrder.Add(NewIndex);
+				break;
+			}
+		}
+	}
+	for (int32 NewIndex = 0; NewIndex < NewHand.Num(); ++NewIndex)
+		if (!Used[NewIndex]) NewOrder.Add(NewIndex);
+	HandPresentationOrder = MoveTemp(NewOrder);
+}
+
+int32 UDominoPrototypeHUDWidget::GetPresentationSlotForHandIndex(int32 HandIndex) const
+{
+	return HandPresentationOrder.Find(HandIndex);
+}
+
+bool UDominoPrototypeHUDWidget::ReorderHandLocally(int32 HandIndex, int32 TargetHandIndex, bool bAfterTarget)
+{
+	if (!DisplayedPrivateHand.IsValidIndex(HandIndex) || !DisplayedPrivateHand.IsValidIndex(TargetHandIndex)) return false;
+	const int32 From = HandPresentationOrder.Find(HandIndex);
+	if (From == INDEX_NONE || HandIndex == TargetHandIndex) return false;
+	HandPresentationOrder.RemoveAt(From);
+	const int32 To = HandPresentationOrder.Find(TargetHandIndex);
+	HandPresentationOrder.Insert(HandIndex, To == INDEX_NONE ? HandPresentationOrder.Num() : To + (bAfterTarget ? 1 : 0));
+	RebuildHandButtons();
+	return true;
+}
+
+FString UDominoPrototypeHUDWidget::GetHandGestureStateName() const
+{
+	switch (HandGesture)
+	{
+	case EHandGesture::Pressed: return TEXT("PRESSED");
+	case EHandGesture::Reorder: return TEXT("REORDER");
+	case EHandGesture::BoardDrag: return TEXT("BOARD DRAG");
+	default: return TEXT("IDLE");
+	}
+}
+
+EDominoHandDragDecision UDominoPrototypeHUDWidget::ClassifyDrag(const FVector2D& Travel)
+{
+	if (Travel.Size() < 14.f) return EDominoHandDragDecision::None;
+	if (Travel.Y < -24.f && FMath::Abs(Travel.Y) > FMath::Abs(Travel.X) * 1.15f)
+		return EDominoHandDragDecision::BoardPlacement;
+	if (FMath::Abs(Travel.X) > FMath::Abs(Travel.Y) * 1.15f)
+		return EDominoHandDragDecision::Reorder;
+	return EDominoHandDragDecision::None;
+}
+
+void UDominoPrototypeHUDWidget::CancelHandGesture()
+{
+	if (PlacementTargets) PlacementTargets->ClearDragPreview();
+	if (HandGesture == EHandGesture::BoardDrag && SelectedHandIndex == GestureHandIndex)
+		SelectedHandIndex = GesturePreviousSelection;
+	HandGesture = EHandGesture::Idle;
+	GestureHandIndex = INDEX_NONE;
+	GestureTargetIndex = INDEX_NONE;
+	if (HandButtonBox) RebuildHandButtons();
+	if (bCafeLayout) UpdateTablePlacementTargets();
+}
+
+void UDominoPrototypeHUDWidget::UpdateHandDragVisual()
+{
+	if (!PlacementTargets) return;
+	if (HandGesture != EHandGesture::BoardDrag || !bGameplayInputEnabled ||
+		!DisplayedPrivateHand.IsValidIndex(GestureHandIndex) ||
+		DisplayedPrivateHand[GestureHandIndex].Left != GestureTile.Left ||
+		DisplayedPrivateHand[GestureHandIndex].Right != GestureTile.Right)
+	{ PlacementTargets->ClearDragPreview(); return; }
+	PlacementTargets->SetDragPreview(GestureTile,GesturePosition);
+}
+
+void UDominoPrototypeHUDWidget::TickHandGesture()
+{
+	if (HandGesture != EHandGesture::Idle && (!bCafeLayout || !OwningDominoController
+		|| GetVisibility() != ESlateVisibility::Visible || bSettingsVisible
+		|| OwningDominoController->IsGameplayPresentationBusy()
+		|| !DisplayedPrivateHand.IsValidIndex(GestureHandIndex)
+		|| DisplayedPrivateHand[GestureHandIndex].Left != GestureTile.Left
+		|| DisplayedPrivateHand[GestureHandIndex].Right != GestureTile.Right)) CancelHandPointer();
+}
+
+bool UDominoPrototypeHUDWidget::BeginHandPointer(const FVector2D& AbsolutePosition)
+{
+	if (!bCafeLayout || !OwningDominoController || !HandButtonBox || bSettingsVisible
+		|| OwningDominoController->IsGameplayPresentationBusy() || HandGesture != EHandGesture::Idle) return false;
+	for (int32 HandSlot = 0; HandSlot < HandButtonBox->GetChildrenCount(); ++HandSlot)
+	{
+		const UWidget* Tile = HandButtonBox->GetChildAt(HandSlot);
+		if (!Tile || !Tile->GetCachedGeometry().IsUnderLocation(AbsolutePosition)
+			|| !HandPresentationOrder.IsValidIndex(HandSlot)) continue;
+		const int32 HandIndex=HandPresentationOrder[HandSlot];
+		if (!DisplayedPrivateHand.IsValidIndex(HandIndex)) return false;
+		bSuppressHandClick = false;
+		HandGesture = EHandGesture::Pressed;
+		GestureHandIndex = HandIndex;
+		GestureTile = DisplayedPrivateHand[GestureHandIndex];
+		GestureTargetIndex = GestureHandIndex;
+		GesturePreviousSelection = SelectedHandIndex;
+		GestureStart = AbsolutePosition;
+		GesturePosition = AbsolutePosition;
+		return true;
+	}
+	return false;
+}
+
+void UDominoPrototypeHUDWidget::MoveHandPointer(const FVector2D& AbsolutePosition)
+{
+	if (HandGesture == EHandGesture::Idle) return;
+	GesturePosition = AbsolutePosition;
+	if (HandGesture == EHandGesture::Pressed)
+	{
+		const EDominoHandDragDecision Decision = ClassifyDrag(AbsolutePosition - GestureStart);
+		if (Decision == EDominoHandDragDecision::BoardPlacement)
+		{
+			HandGesture = EHandGesture::BoardDrag;
+			LastDropValidation = TEXT("DRAGGING");
+			SelectedHandIndex = GestureHandIndex;
+			RefreshFromReplicatedState();
+		}
+		else if (Decision == EDominoHandDragDecision::Reorder) HandGesture = EHandGesture::Reorder;
+		if (HandGesture != EHandGesture::Pressed) { bSuppressHandClick = true; RebuildHandButtons(); }
+	}
+	if (HandGesture == EHandGesture::Reorder)
+	{
+		int32 Nearest = GestureTargetIndex;
+		float Best = TNumericLimits<float>::Max();
+		for (int32 HandSlot = 0; HandSlot < HandButtonBox->GetChildrenCount(); ++HandSlot)
+		{
+			const UWidget* Tile = HandButtonBox->GetChildAt(HandSlot);
+			if (!Tile || !HandPresentationOrder.IsValidIndex(HandSlot)) continue;
+			const FGeometry& Geometry = Tile->GetCachedGeometry();
+			const float Distance = FMath::Abs(AbsolutePosition.X - Geometry.LocalToAbsolute(Geometry.GetLocalSize() * .5f).X);
+			if (Distance < Best) { Best = Distance; Nearest = HandPresentationOrder[HandSlot]; }
+		}
+		if (Nearest != GestureTargetIndex) { GestureTargetIndex = Nearest; RebuildHandButtons(); }
+	}
+	else if (HandGesture == EHandGesture::BoardDrag) UpdateHandDragVisual();
+}
+
+void UDominoPrototypeHUDWidget::EndHandPointer(const FVector2D& AbsolutePosition)
+{
+	if (HandGesture == EHandGesture::Idle) return;
+	MoveHandPointer(AbsolutePosition);
+	if (HandGesture == EHandGesture::Pressed)
+	{
+		const int32 TappedIndex = GestureHandIndex;
+		CancelHandGesture();
+		TrySelectHandIndex(TappedIndex);
+		return;
+	}
+	if (HandGesture == EHandGesture::Reorder)
+	{
+		bool bAfterTarget = false;
+		const int32 TargetSlot = HandPresentationOrder.Find(GestureTargetIndex);
+		if (UWidget* Target = TargetSlot != INDEX_NONE ? HandButtonBox->GetChildAt(TargetSlot) : nullptr)
+		{
+			const FGeometry& Geometry = Target->GetCachedGeometry();
+			bAfterTarget = AbsolutePosition.X > Geometry.LocalToAbsolute(Geometry.GetLocalSize() * .5f).X;
+		}
+		ReorderHandLocally(GestureHandIndex, GestureTargetIndex, bAfterTarget);
+		LastDropValidation = TEXT("LOCAL REORDER");
+	}
+	else if (HandGesture == EHandGesture::BoardDrag)
+	{
+		const FVector2D Local = PlacementTargets
+			? PlacementTargets->GetCachedGeometry().AbsoluteToLocal(AbsolutePosition) : FVector2D::ZeroVector;
+		const bool bSubmitted = PlacementTargets && PlacementTargets->TapAtLocalPosition(Local);
+		if (bSubmitted) { ++DragSubmittedMoveCount; LastDropValidation = TEXT("SUBMITTED"); }
+		else { LastDropValidation = TEXT("INVALID / CANCELLED"); SelectedHandIndex = GesturePreviousSelection; }
+	}
+	CancelHandGesture();
+}
+
+void UDominoPrototypeHUDWidget::CancelHandPointer()
+{
+	if (HandGesture == EHandGesture::BoardDrag) LastDropValidation = TEXT("CANCELLED");
+	if (HandGesture != EHandGesture::Idle) CancelHandGesture();
 }
 
 // ---------------------------------------------------------------------------
@@ -817,7 +1148,7 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 			// Keep score/turn controls, but free the across player's face and reduce
 			// redundant seat-card density. V1 retains its existing prototype layout.
 			if (Name == TEXT("MatchScorePanel")) CanvasSlot->SetSize(FVector2D(350, 96));
-			if (Name == TEXT("TurnPanel")) CanvasSlot->SetSize(FVector2D(230, 118));
+			if (Name == TEXT("TurnPanel")) CanvasSlot->SetSize(FVector2D(230, 148));
 			if (Name.ToString().StartsWith(TEXT("SeatPanel")))
 			{
 				CanvasSlot->SetSize(FVector2D(170, 42));
@@ -857,8 +1188,10 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 		UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
 		DominoPresentationStyle::Button(Button);
 		UTextBlock* ButtonLabel = WidgetTree->ConstructWidget<UTextBlock>();
-		ButtonLabel->SetText(FText::FromString(Label));
+		ButtonLabel->SetText(DominoText::Text(Label));
 		ButtonLabel->SetColorAndOpacity(FSlateColor(Ivory));
+		if (Name == TEXT("PlayLeft") || Name == TEXT("PlayRight"))
+			ButtonLabel->SetColorAndOpacity(FSlateColor::UseForeground());
 		ButtonLabel->SetJustification(ETextJustify::Center);
 		FSlateFontInfo Font = ButtonLabel->GetFont();
 		Font.Size = 17;
@@ -875,9 +1208,9 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 		FVector2D::ZeroVector, FVector2D(20.f, 18.f), FVector2D(270.f, 66.f),
 		TitleBorder, WalnutPanel);
 	UTextBlock* Brand = AddText(TitlePanel, TEXT("DominonlineBrand"), 30, Ivory);
-	Brand->SetText(FText::FromString(TEXT("DOMINONLINE")));
+	Brand->SetText(DominoText::Text(TEXT("DOMINONLINE")));
 	UTextBlock* BrandSub = AddText(TitlePanel, TEXT("DominonlineSubBrand"), 11, Gold);
-	BrandSub->SetText(FText::FromString(TEXT("CLASSIC TABLE")));
+	BrandSub->SetText(DominoText::Text(TEXT("CLASSIC TABLE")));
 
 	UBorder* TurnBorder = nullptr;
 	UVerticalBox* TurnPanel = AddPanel(TEXT("TurnPanel"), FAnchors(0.f, 0.f),
@@ -886,6 +1219,8 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 	TurnIndicatorTextBlock = AddText(TurnPanel, TEXT("TurnIndicator"), 25, Ivory);
 	PhaseTextBlock = AddText(TurnPanel, TEXT("PhaseStatus"), 14, Muted);
 	TimerTextBlock = AddText(TurnPanel, TEXT("TimerStatus"), 23, Gold);
+	ConnectionStatusTextBlock = AddText(TurnPanel, TEXT("ConnectionStatus"), 11, Muted);
+	ConnectionStatusTextBlock->SetVisibility(ESlateVisibility::Collapsed);
 
 	UBorder* ScoreBorder = nullptr;
 	UVerticalBox* ScorePanel = AddPanel(TEXT("MatchScorePanel"), FAnchors(0.5f, 0.f),
@@ -1013,6 +1348,7 @@ void UDominoPrototypeHUDWidget::BuildClassicWidgetTree()
 
 	RefreshFromReplicatedState();
 	RebuildHandButtons();
+	UpdateTransportStatus();
 }
 
 // Public interaction API
@@ -1025,7 +1361,7 @@ bool UDominoPrototypeHUDWidget::TrySelectHandIndex(int32 HandIndex)
 	{
 		SelectedHandIndex = INDEX_NONE;
 		RefreshFromReplicatedState();
-		SetFeedbackText(TEXT("Select a valid tile"));
+        SetFeedbackText(HandIndex==INDEX_NONE?FString():FString(TEXT("Select a valid tile")));
 		if (HandButtonBox)
 		{
 			RebuildHandButtons();
@@ -1137,18 +1473,35 @@ void UDominoPrototypeHUDWidget::SetFeedbackText(
 	const FString& Message,
 	bool bSuccess)
 {
-	FeedbackText = bSuccess
-		? FString::Printf(TEXT("OK: %s"), *Message)
-		: Message;
+	FeedbackSource=Message;
+	FeedbackText = Message.IsEmpty() ? FString() : bSuccess
+		? FString::Printf(TEXT("OK: %s"), *DominoText::String(Message))
+		: DominoText::String(Message);
 	bFeedbackWasSuccessful = bSuccess;
 	FeedbackUntil = GetWorld() ? GetWorld()->GetTimeSeconds() + 2.5f : 0.f;
-	if (bCafeLayout && !bSuccess) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::InvalidAction);
+	if (bCafeLayout && !bSuccess && !Message.IsEmpty()) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::InvalidAction);
 	if (FeedbackTextBlock)
 	{
-		FeedbackTextBlock->SetText(FText::FromString(FeedbackText));
+		FeedbackTextBlock->SetText(DominoText::Text(FeedbackText));
+		if(bCafeLayout) FeedbackTextBlock->SetVisibility(FeedbackText.IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
 		FeedbackTextBlock->SetColorAndOpacity(bSuccess
 			? FSlateColor(DominoPresentationStyle::AmberHighlight)
 			: FSlateColor(DominoPresentationStyle::DangerText));
+	}
+}
+
+void UDominoPrototypeHUDWidget::SetRoomInviteCode(const FString& NewRoomCode, const FString& RoomName)
+{
+	RoomInviteCode = NewRoomCode;
+	RoomInviteName=RoomName;
+	RoomInvitation = DominoText::Format(TEXT("Room name: %s\nInvite code: %s\nOpen Join Friend and enter the code and password."), *RoomName, *RoomInviteCode);
+	if (RoomInviteCodeText)
+	{
+		RoomInviteCodeText->SetText(DominoText::Text(DominoText::Format(TEXT("OTAQ: %s  ·  KOD: %s\nDostun Dosta qoşul bölməsində otağı seçib parolu yazsın."), *RoomName, *RoomInviteCode)));
+	}
+	if (RoomInviteBorder)
+	{
+		RoomInviteBorder->SetVisibility(RoomInviteCode.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	}
 }
 

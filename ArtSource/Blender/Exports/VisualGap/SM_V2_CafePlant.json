@@ -1,0 +1,16 @@
+{
+  "name": "SM_V2_CafePlant",
+  "triangles": 1152,
+  "slots": [
+    "Gap_Ceramic.003",
+    "Gap_Ink.002",
+    "Gap_Leaf"
+  ],
+  "dimensions_m": [
+    0.4418024718761444,
+    0.4384491443634033,
+    1.15207839012146
+  ],
+  "pivot": "ground/world origin",
+  "source": "original procedural geometry"
+}

@@ -1,0 +1,35 @@
+# Third-party asset credits — Premium Menu 3.1
+
+This file records the assets newly downloaded and imported for ART-004 on
+2026-10-17. All five assets below came from Poly Haven at 1K source resolution.
+Poly Haven publishes its assets under [CC0](https://polyhaven.com/license),
+which permits commercial game use and does not require attribution. Creator
+names are retained here as voluntary credit. The project does not call the
+Poly Haven API at runtime.
+
+| Asset | Creator | Source | Source files | Unreal destination | Attribution |
+| --- | --- | --- | --- | --- | --- |
+| Walnut Veneer | Jenelle van Heerden | [Poly Haven](https://polyhaven.com/a/walnut_veneer) | 1K PNG diffuse and DirectX normal; 1K JPG roughness | `/Game/Art/V2/Premium31/Materials/M_PM31_Walnut` and `Textures/T_PM31_Walnut_*` | None required (CC0) |
+| Wooden Panels | Dimitrios Savva | [Poly Haven](https://polyhaven.com/a/wooden_panels) | 1K PNG diffuse and DirectX normal; 1K JPG roughness | `/Game/Art/V2/Premium31/Materials/M_PM31_WallPanel` and `Textures/T_PM31_WallPanel_*` | None required (CC0) |
+| Rectangular Parquet | Jenelle van Heerden; Sergej Majboroda | [Poly Haven](https://polyhaven.com/a/rectangular_parquet) | 1K PNG diffuse and DirectX normal; 1K JPG roughness | `/Game/Art/V2/Premium31/Materials/M_PM31_Parquet` and `Textures/T_PM31_Parquet_*` | None required (CC0) |
+| Modern Arm Chair 01 | Vibrant Nordic | [Poly Haven](https://polyhaven.com/a/modern_arm_chair_01) | 1K FBX; 1K PNG diffuse, DirectX normal and roughness for legs and pillow | `/Game/Art/V2/Premium31/Meshes/SM_PM31_LoungeChair`, two materials and six textures | None required (CC0) |
+| Industrial Wall Sconce | Ulan Cabanilla | [Poly Haven](https://polyhaven.com/a/industrial_wall_sconce) | 1K FBX; 1K PNG diffuse, DirectX normal, roughness and bulb diffuse | `/Game/Art/V2/Premium31/Meshes/SM_PM31_WallSconce`, two materials and four textures | None required (CC0) |
+
+The exact download URLs, file hashes, sizes, and source-file paths are in
+[`ArtSource/ThirdParty/PolyHaven/provenance.json`](ArtSource/ThirdParty/PolyHaven/provenance.json).
+The Unreal import manifest is in `Saved/PremiumMenu31/import_manifest.json`.
+Previously present Fab and project-authored assets were not newly downloaded or
+relicensed in this pass.
+
+Poly Haven's [Dark Wood](https://polyhaven.com/a/dark_wood) was also downloaded
+and evaluated (Dario Barresi, Dimitrios Savva and Rico Cilliers, CC0), then
+replaced by the walnut veneer in the final Unreal materials. Its source files
+remain in `ArtSource/ThirdParty/PolyHaven/dark_wood` for provenance; no final
+3.1 material references them.
+
+## Stitch menu typography
+
+- Epilogue Bold and Plus Jakarta Sans Regular, from the official Google Fonts repository. Both are distributed under the SIL Open Font License 1.1.
+- Sources, original variable fonts, static runtime instances and licenses: `ArtSource/Fonts/Stitch/`.
+- Inline Unreal FontFace assets: `Content/UI/V2/Fonts/Stitch/`.
+- The Stitch home background, carpet edge and menu symbols are resolution-independent project-native vector artwork; the existing Dominonline logo is reused.

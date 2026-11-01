@@ -12,13 +12,14 @@ class DOMINONLINE_API UDominonlineAccountSettings : public UObject
 public:
     UPROPERTY(Config) FString SupabaseUrl;
     UPROPERTY(Config) FString PublishableKey;
+    UPROPERTY(Config) FString GoogleOAuthRedirect;
     UPROPERTY(Config) int32 MinimumPasswordLength = 8;
     static const UDominonlineAccountSettings& Get();
     bool IsValid() const;
 };
 
-enum class EDominonlineAccountRequest : uint8 { Signup, Login, Refresh, Profile, Logout, Role, Progression, ChangePassword, RewardLookup, RewardClaim, CosmeticsSnapshot, CosmeticsPurchase, CosmeticsEquip, CosmeticsUnequip, GiftLookup, GiftSend, GiftHistory, GiftRead, TournamentList, TournamentDetails, TournamentJoin, TournamentWithdraw, TournamentAdmin, TournamentFinalize, TournamentGenerate, TournamentRewardRetry, TournamentDispute, TournamentOperations, TournamentTeamCreate, TournamentTeamInvite, TournamentTeamRespond, TournamentTeamManage, TournamentTeamRegister, TournamentCheckIn, TournamentMatchReady, TournamentOperationsAdmin, TournamentTeamSearch, TournamentNotifications, TournamentNotificationRead, MatchRouting, MatchJoin };
-struct FDominonlineHttpResult { bool bConnected = false; int32 Status = 0; FString Json; };
+enum class EDominonlineAccountRequest : uint8 { Signup, Login, Refresh, Profile, Logout, Role, Progression, ChangePassword, RewardLookup, RewardClaim, CosmeticsSnapshot, CosmeticsPurchase, CosmeticsEquip, CosmeticsUnequip, GiftLookup, GiftSend, GiftHistory, GiftRead, TournamentList, TournamentDetails, TournamentJoin, TournamentWithdraw, TournamentAdmin, TournamentFinalize, TournamentGenerate, TournamentRewardRetry, TournamentDispute, TournamentOperations, TournamentTeamCreate, TournamentTeamInvite, TournamentTeamRespond, TournamentTeamManage, TournamentTeamRegister, TournamentCheckIn, TournamentMatchReady, TournamentOperationsAdmin, TournamentTeamSearch, TournamentNotifications, TournamentNotificationRead, MatchRouting, MatchJoin, VerifySignup, ResendSignup, GoogleCodeExchange, GuestSignup, FriendRoomCreate, FriendRoomList, FriendRoomJoin, FriendRoomUpdate, FriendRoomClose };
+struct FDominonlineHttpResult { bool bConnected = false; int32 Status = 0; FString Json; int32 RetryAfterSeconds = 0; };
 using FDominonlineHttpCompletion = TFunction<void(const FDominonlineHttpResult&)>;
 
 class IDominonlineAccountTransport
@@ -37,11 +38,28 @@ public:
     virtual bool Save(const FString& RefreshToken) = 0;
     virtual bool Clear() = 0;
 };
+// Short-lived OAuth state and PKCE verifier use a separate protected slot.
+class IDominonlineOAuthFlowStore
+{
+public:
+    virtual ~IDominonlineOAuthFlowStore() = default;
+    virtual bool Load(FString& Record) = 0;
+    virtual bool Save(const FString& Record) = 0;
+    virtual bool Clear() = 0;
+};
+class IDominonlineOAuthBrowser
+{
+public:
+    virtual ~IDominonlineOAuthBrowser() = default;
+    virtual bool Open(const FString& AuthorizationUrl) = 0;
+};
 
 namespace DominonlineAccountServices
 {
     DOMINONLINE_API TSharedRef<IDominonlineAccountTransport> Http(const UDominonlineAccountSettings& Settings);
     DOMINONLINE_API TSharedRef<IDominonlineSessionStore> ProtectedStore();
+    DOMINONLINE_API TSharedRef<IDominonlineOAuthFlowStore> ProtectedOAuthStore();
+    DOMINONLINE_API TSharedRef<IDominonlineOAuthBrowser> SystemBrowser(const UDominonlineAccountSettings& Settings);
 #if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
     // An isolated encrypted slot; tests never read or overwrite the player's session.
     DOMINONLINE_API TSharedRef<IDominonlineSessionStore> ProtectedTestStore(const FGuid& Slot);

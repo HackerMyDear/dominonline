@@ -3,14 +3,18 @@
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
 #include "Components/ComboBoxString.h"
+#include "DominoMenuLayerGuard.h"
 #include "DominonlineTournamentWidget.generated.h"
 class UDominonlineTournamentWidget;
+class UDominonlineAccountSubsystem;
 class UDominonlineTournamentSubsystem;
 class UVerticalBox;
 class UTextBlock;
 class UEditableTextBox;
 class UComboBoxString;
 class UScrollBox;
+class USizeBox;
+class UBorder;
 class UDominonlineTournamentOperationsSubsystem;
 UCLASS()
 class DOMINONLINE_API UDominonlineTournamentChoice:public UComboBoxString
@@ -37,12 +41,16 @@ class DOMINONLINE_API UDominonlineTournamentWidget:public UUserWidget
 public:
  void Configure(bool Admin);
  void Act(const FString& Action,const FString& Value=FString());
+ bool IsPortraitPresentation() const{return bPortraitLayout;}
 protected:
  TSharedRef<SWidget> RebuildWidget() override;
  void NativeConstruct() override;
  void NativeTick(const FGeometry& Geometry,float Delta) override;
  void NativeDestruct() override;
+ FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
 private:
+ FDominoMenuLayerGuard MenuLayerGuard;
+ UPROPERTY(Transient) TObjectPtr<UDominonlineAccountSubsystem> AccountSession;
  UPROPERTY(Transient) TObjectPtr<UDominonlineTournamentSubsystem> Tournaments;
  UPROPERTY(Transient) TObjectPtr<UDominonlineTournamentOperationsSubsystem> Operations;
  UPROPERTY(Transient) TObjectPtr<class UDominonlineMatchRoutingSubsystem> Routing;
@@ -51,6 +59,12 @@ private:
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Heading;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Status;
  UPROPERTY(Transient) TObjectPtr<UScrollBox> Scroll;
+ UPROPERTY(Transient) TObjectPtr<USizeBox> DesignSize;
+ UPROPERTY(Transient) TObjectPtr<UBorder> LayoutPanel;
+ TMap<TWeakObjectPtr<UWidget>,int32> BaseFontSizes;
+ FIntPoint LastLayoutViewport=FIntPoint::ZeroValue;
+ bool bPortraitLayout=false;
+ void UpdateResponsiveLayout(FIntPoint Viewport);
  UPROPERTY(Transient) TMap<FString,TObjectPtr<UEditableTextBox>> Inputs;
  UPROPERTY(Transient) TMap<FString,TObjectPtr<UComboBoxString>> Choices;
  bool bAdmin=false;FString View=TEXT("list"),Selected,RewardId,PlacementId,Filter;
@@ -58,8 +72,10 @@ private:
  TMap<FString,FString> ChoiceValues;
  FString ConfirmationAction;int64 QuotedFee=0;
  void Build();
+ bool EnsureSessionReady();
  bool OperationsView();
  bool OperationsAction(const FString& Action,const FString& Value);
+ void UserText(const FString& S,int32 Size=20);
  void Text(const FString& Value,int32 Size=20);
  void Button(const FString& Label,const FString& Action,const FString& Value=FString(),bool Enabled=true);
  void Field(const FString& Key,const FString& Label,const FString& Value);
@@ -73,6 +89,8 @@ private:
  UFUNCTION() void Refresh();
 #if WITH_DEV_AUTOMATION_TESTS
 public:
+ friend struct FDominoMaster105GuestAccessor;
+ friend struct FDominoAutonomousPerfectionAccessor;
  FString ViewForTest() const{return View;}
  void FillForTest(const FString& Key,const FString& Text);
  int32 RowCountForTest() const;

@@ -20,7 +20,7 @@ bool FDominoMainMenuTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	TestEqual(TEXT("Main menu exposes six required primary actions"), Menu->GetPrimaryActionCount(), 6);
+	TestEqual(TEXT("Fallback menu exposes its six explicit computer, online, LAN, and utility routes"), Menu->GetPrimaryActionCount(), 6);
 	TestFalse(TEXT("Main menu starts on the root panel"), Menu->IsShowingSubPanel());
 	TestTrue(TEXT("Main menu panel state starts empty"), Menu->GetLastPanelName().IsEmpty());
 	return true;

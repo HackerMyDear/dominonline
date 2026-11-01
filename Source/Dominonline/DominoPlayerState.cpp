@@ -14,8 +14,11 @@ void ADominoPlayerState::GetLifetimeReplicatedProps(
 	TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(ADominoPlayerState, OwnerRevision, COND_OwnerOnly);
 
 	DOREPLIFETIME(ADominoPlayerState, SeatIndex);
+	DOREPLIFETIME(ADominoPlayerState, bLobbyReady);
+	DOREPLIFETIME(ADominoPlayerState, bLobbyHost);
 	DOREPLIFETIME(ADominoPlayerState, DominoTeamIndex);
 	DOREPLIFETIME(ADominoPlayerState, bSeatConnected);
 	DOREPLIFETIME(ADominoPlayerState, bBotControlled);

@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoAutoMoveRules.h"
+#include "DominoImmediateLockRules.h"
 #include "Misc/AutomationTest.h"
 #include "Math/RandomStream.h"
 
@@ -260,6 +261,52 @@ bool FDominoAutoMoveTest::RunTest(const FString& Parameters)
 
 		TestFalse(TEXT("InvalidTile: Fails"), R.IsSuccess());
 		TestEqual(TEXT("InvalidTile: Reason"), R.Failure, EDominoAutoMoveFailure::InvalidTileInHand);
+	}
+
+	// -------------------------------------------------------------------------
+	// active tie carry filters a forbidden locking timeout choice
+	// -------------------------------------------------------------------------
+	{
+		FDominoBoard Board;
+		Board.PlaceFirstTile(FDominoTile(1, 2));
+		TArray<TArray<FDominoTile>> Hands;
+		Hands.SetNum(FDominoTurnState::PlayerCount);
+		Hands[0] = {FDominoTile(1, 3), FDominoTile(1, 4)};
+		Hands[1].Add(FDominoTile(3, 5));
+		Hands[2].Add(FDominoTile(5, 6));
+		Hands[3].Add(FDominoTile(0, 0));
+		FDominoTieCarryState Carry;
+		Carry.ApplyTieCandidate(12);
+		FDominoTurnState TurnState;
+		TurnState.Initialize(0);
+		FRandomStream RandomStream(0);
+
+		const FDominoAutoMoveResult R = FDominoAutoMoveRules::Execute(
+			TurnState, Board, Hands, 0, true, RandomStream, Carry);
+		TestTrue(TEXT("Tie-carry timeout chooses a permitted move"), R.IsSuccess());
+		TestEqual(TEXT("Only the non-locking tile remains eligible"), R.LegalMoveOptionCount, 1);
+		TestEqual(TEXT("The locking alternative is filtered out"), R.SelectedTileIndex, 0);
+		FDominoImmediateLockCandidate Candidate;
+		Candidate.HandTileIndex = R.SelectedTileIndex;
+		Candidate.Side = R.SelectedSide;
+		FDominoBoard GateBoard;
+		GateBoard.PlaceFirstTile(FDominoTile(1, 2));
+		TArray<TArray<FDominoTile>> GateHands;
+		GateHands.SetNum(FDominoTurnState::PlayerCount);
+		GateHands[0] = {FDominoTile(1, 3), FDominoTile(1, 4)};
+		GateHands[1].Add(FDominoTile(3, 5));
+		GateHands[2].Add(FDominoTile(5, 6));
+		GateHands[3].Add(FDominoTile(0, 0));
+		const FDominoImmediateLockMoveResult Gate = FDominoImmediateLockRules::Evaluate(
+			GateBoard, GateHands, 0, Candidate, Carry);
+		TestTrue(TEXT("Selected timeout move passes authoritative tie gate"), Gate.IsSuccess() && Gate.bCandidateAllowed);
+		FDominoImmediateLockCandidate ForbiddenCandidate;
+		ForbiddenCandidate.HandTileIndex = 1;
+		ForbiddenCandidate.Side = EDominoBoardSide::Left;
+		const FDominoImmediateLockMoveResult Forbidden = FDominoImmediateLockRules::Evaluate(
+			GateBoard, GateHands, 0, ForbiddenCandidate, Carry);
+		TestTrue(TEXT("Fixture reproduces an unnecessary immediate lock"), Forbidden.IsSuccess() && Forbidden.bCandidateImmediatelyLocks);
+		TestFalse(TEXT("Existing non-locking move makes that timeout choice forbidden"), Forbidden.bCandidateAllowed);
 	}
 
 	return true;

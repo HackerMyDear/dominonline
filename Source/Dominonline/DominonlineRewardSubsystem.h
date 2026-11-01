@@ -6,6 +6,7 @@
 #include "DominonlineRewardSubsystem.generated.h"
 class UDominonlineAccountSubsystem;
 class UDominonlineRewardWidget;
+class UDominonlineRewardPreviewPanel;
 class IHttpRequest;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDominonlineRewardChanged,EDominonlineRewardState,State);
 UCLASS()
@@ -30,12 +31,28 @@ public:
  UFUNCTION(BlueprintPure) bool IsBusy() const { return State==EDominonlineRewardState::LoadingEvent || State==EDominonlineRewardState::Claiming; }
  UFUNCTION(BlueprintPure) bool IsAdOptionAvailable() const { return bAdProviderIntegrated && Event.bAdAvailable && Event.bEnabled; }
  UPROPERTY(BlueprintAssignable) FDominonlineRewardChanged OnRewardChanged;
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+ bool OpenDeveloperPreviewPanel();
+ bool ShowDeveloperPreview(EDominonlineRewardPreviewKind Kind);
+ void ResetDeveloperPreview();
+ bool IsDeveloperPreviewActive() const { return bDeveloperPreviewActive; }
+#endif
 #if WITH_DEV_AUTOMATION_TESTS
  void InstallAccountForTest(UDominonlineAccountSubsystem* InAccount,bool bTestAdProvider=false);
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+ bool StartDeveloperPreviewForTest(EDominonlineRewardPreviewKind Kind);
+#endif
 #endif
 private:
  UPROPERTY(Transient) TObjectPtr<UDominonlineAccountSubsystem> Account;
  UPROPERTY(Transient) TObjectPtr<UDominonlineRewardWidget> Presentation;
+ UPROPERTY(Transient) TObjectPtr<UDominonlineRewardPreviewPanel> DeveloperPanel;
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+ FDominonlineRewardPreviewData DeveloperPreviewData;
+ bool bDeveloperPreviewActive=false;
+ bool IsDeveloperPreviewContextAllowed() const;
+ bool StartDeveloperPreview(EDominonlineRewardPreviewKind Kind,bool bRequirePIEContext,bool bPresentWidget);
+#endif
  EDominonlineRewardState State=EDominonlineRewardState::Idle;
  FDominonlineRewardEvent Event;
  FDominonlineRewardResult Result;

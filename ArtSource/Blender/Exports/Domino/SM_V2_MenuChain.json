@@ -1,0 +1,17 @@
+{
+  "name": "SM_V2_MenuChain",
+  "dimensions_m": [
+    0.425,
+    0.05,
+    0.009325
+  ],
+  "pivot": "center",
+  "material_slots": [
+    "M_V2_MenuIvory",
+    "M_V2_MenuPips"
+  ],
+  "uv_channels": [
+    "UV0"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

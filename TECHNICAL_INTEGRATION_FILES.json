@@ -1,0 +1,897 @@
+{
+  "scope": "Delta from the frozen pass baseline. Self hash is deliberately omitted; final_inventory.json records both report hashes. Generated Binaries/Intermediate excluded.",
+  "starting_head": "6d485edb4f20bd26218822541e8c2d1b9603726b",
+  "source_and_asset_changes": [
+    {
+      "path": "ArtSource/Blender/Exports/Characters/TechnicalIntegration/A_V2_Idle_Elder.fbx",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "7c8e7d87ab6064bfb33f18ab5da424b8b8c6811dd547b6d7960b89200c927052",
+      "bytes": 1989148,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/TechnicalIntegration/A_V2_Idle_Elder.fbx"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/TechnicalIntegration/A_V2_Idle_Mature.fbx",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "98a53e6fb2a0adaddc6698dfe62ffa6225403e8de4041371a11b75d97824b197",
+      "bytes": 1860620,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/TechnicalIntegration/A_V2_Idle_Mature.fbx"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/TechnicalIntegration/A_V2_Idle_Young.fbx",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "8cecad6f0335f8b862a18fa2294ae0c4ec40cb70546536a35edcfc9409afb7cc",
+      "bytes": 1766988,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/TechnicalIntegration/A_V2_Idle_Young.fbx"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/TechnicalIntegration/A_V2_PlayDomino.fbx",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "18efebbd496d84048402f79a3d207f8e3f81a36bef758d6c753188e63ca46c14",
+      "bytes": 844956,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/TechnicalIntegration/A_V2_PlayDomino.fbx"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/TechnicalIntegration/A_V2_Shuffle.fbx",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "690e8d96e3661ab092b5fe09a6cc95c2ed2c09401203a32e1ba608f6f73055de",
+      "bytes": 1006412,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/TechnicalIntegration/A_V2_Shuffle.fbx"
+    },
+    {
+      "path": "ArtSource/Blender/Exports/Characters/TechnicalIntegration/manifest.json",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "913531ac6707a97f1db296bf699afdfb50dc75c64ccbbe46f5b25ee076f89bbd",
+      "bytes": 963,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Exports/Characters/TechnicalIntegration/manifest.json"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/create_technical_integration_poses.py",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "167e7c3abd6767810106ef6d8ed50812f52fc31de3645d7ecbcc1038e25188a1",
+      "bytes": 2513,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/create_technical_integration_poses.py"
+    },
+    {
+      "path": "ArtSource/Blender/Scripts/import_technical_integration_poses.py",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "06f88605875d3f14490f55b9cc02bf98cd51b4e7597d0d79974647b660d7be33",
+      "bytes": 1563,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/ArtSource/Blender/Scripts/import_technical_integration_poses.py"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Animations/A_V2_Idle_Elder.uasset",
+      "change": "modified",
+      "starting_sha256": "b8ab2d2aded7b51277f0072c12a69592aa3fa425b18e43c9caf196d5db32b9ef",
+      "sha256": "93fdfd5d14830b880fc8a9a0764a5a1724844eb582cdbded94a87888721453ae",
+      "bytes": 609171,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Animations/A_V2_Idle_Elder.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Animations/A_V2_Idle_Mature.uasset",
+      "change": "modified",
+      "starting_sha256": "c6f3b603ce9161eb7528e7d7cb992031073043f87966ab62f80ee40da1bae619",
+      "sha256": "443311e38a0fd649996f3c954becd1478b93f3b245e2df049866a50d601ae7ed",
+      "bytes": 582314,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Animations/A_V2_Idle_Mature.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Animations/A_V2_Idle_Young.uasset",
+      "change": "modified",
+      "starting_sha256": "81732642a35dc7c6d8c12c2144a98065d2d148006acb3102c0c776b853942748",
+      "sha256": "2b2c87d64f9111ce2a1ff5245849687b3a447e11f59a3248b69dc02ea41d0338",
+      "bytes": 563123,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Animations/A_V2_Idle_Young.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Animations/A_V2_PlayDomino.uasset",
+      "change": "modified",
+      "starting_sha256": "f864be7b747d0376afb9e6de67934047dcba1a78c2b59974e6bbec509e37be02",
+      "sha256": "4c1dc44d9ff59ef091cf6fe07475fc50b30e7d3e01ab56c4e64933bcb1d2ea82",
+      "bytes": 343994,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Animations/A_V2_PlayDomino.uasset"
+    },
+    {
+      "path": "Content/Art/V2/Characters/MainOpponents/Animations/A_V2_Shuffle.uasset",
+      "change": "modified",
+      "starting_sha256": "716252d72163321ad414e388333a33a2d6c00971b41ae5a95c9c3991cf8ba75c",
+      "sha256": "d4a6043885f59fc8ec433880c38499070d99cd57a9d5d4c224df569b43cdb3aa",
+      "bytes": 374441,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Content/Art/V2/Characters/MainOpponents/Animations/A_V2_Shuffle.uasset"
+    },
+    {
+      "path": "Source/Dominonline/Domino3DPrototype.cpp",
+      "change": "modified",
+      "starting_sha256": "2e1bf2afce170dfff0f5aa080de290edd05850e6031cdf105448cb293aa3e576",
+      "sha256": "6e6f083b84e4692d1ce5468c4dcaf3d818800e079a4998b5470cecb4058d11aa",
+      "bytes": 22707,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/Domino3DPrototype.cpp"
+    },
+    {
+      "path": "Source/Dominonline/Domino3DPrototype.h",
+      "change": "modified",
+      "starting_sha256": "fe133f33e3b214d11991d29e4bbdddf61a135efcd593f9d5ad9fc3d579e592e0",
+      "sha256": "bd2f96a04c30890dea44ec65089e815d4b32100c464e68f816421334cd007744",
+      "bytes": 3551,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/Domino3DPrototype.h"
+    },
+    {
+      "path": "Source/Dominonline/DominoCafeHUD.cpp",
+      "change": "modified",
+      "starting_sha256": "9c0ac508414e02faffd59808893a2d179c4155f92df8908aae5939e6142d7de0",
+      "sha256": "54183737e0fc9d8ecb580e19e3461c8c18369bc15bab1149b364a6172fdc16cf",
+      "bytes": 26748,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoCafeHUD.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoCharacterPresentation.cpp",
+      "change": "modified",
+      "starting_sha256": "a8cc6bdf5d3320f1464bd8e30c0aff12c8bad70bd93e114171cf66f96ce7231f",
+      "sha256": "d87ea6bd94144b26981474642e5b36ac86658abaad46b957f97cf57998755048",
+      "bytes": 26041,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoCharacterPresentation.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoCharacterPresentationTest.cpp",
+      "change": "modified",
+      "starting_sha256": "ee76ff75d082fb328879b3354678ebba847d4604327c245c6d7fb6073db360d8",
+      "sha256": "96add6e7827e12b71be6e1fcc2c9d40666fe8ace5c2bc894958a8d37c61dc86c",
+      "bytes": 18145,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoCharacterPresentationTest.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoGameMode.cpp",
+      "change": "modified",
+      "starting_sha256": "ddb49d9bee9fddfa7f9395a405f79330103e1a8da895d785bbebd3880ec25776",
+      "sha256": "09284bc70baf5356656142b6c06cda8cde79be258b6f7ff311fe05e90c10642f",
+      "bytes": 42882,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoGameMode.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoGameMode.h",
+      "change": "modified",
+      "starting_sha256": "f3ce1a83b303adda1bebcbe2ba73a0111eb9b01a8b81c00d51f50cebd8cb4c1c",
+      "sha256": "b363cc503d26703fbeec57f45d1b97e7bb1ce1b2c5f101f8aa1445172a2f770c",
+      "bytes": 8080,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoGameMode.h"
+    },
+    {
+      "path": "Source/Dominonline/DominoGameState.h",
+      "change": "modified",
+      "starting_sha256": "32ff245cfe70dd1d98d01485cbcd63bd9e9e9fb165396c4baae6ae8586269025",
+      "sha256": "2cfa32aa687c17180150b6f901b8a2d455ce07e6c475d8e387932b5d027d7a2a",
+      "bytes": 6342,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoGameState.h"
+    },
+    {
+      "path": "Source/Dominonline/DominoMainMenuWidget.cpp",
+      "change": "modified",
+      "starting_sha256": "6566eb898729f7731e4e96d4dbeeba3dd5bc040f443c55c287e9e71294beb35e",
+      "sha256": "5fd9929f96c29c8d6cfccc9d47c34d3bdef9b7ba859f94d31972cdfeb54f6d45",
+      "bytes": 13118,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoMainMenuWidget.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoPlacementWidget.cpp",
+      "change": "modified",
+      "starting_sha256": "b3538666bd2738af6cc35c89fd8d76ec0743ecd5f531cf93ee0c09af515718b8",
+      "sha256": "7fd8b108d6bee974b98442b0979a7ee348c305833f20be9a6ea43977cab476f9",
+      "bytes": 6675,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoPlacementWidget.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoPlacementWidget.h",
+      "change": "modified",
+      "starting_sha256": "7dc3bc8b36c5088dfb3c8c21d87c53ab6c9f6e3cb0bc29e2a08e12af6e0914ea",
+      "sha256": "75a5d8136d366e286e51700950cfd3954dc19a9485312347b5ae73c5da9299df",
+      "bytes": 1432,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoPlacementWidget.h"
+    },
+    {
+      "path": "Source/Dominonline/DominoPlayerController.cpp",
+      "change": "modified",
+      "starting_sha256": "51d8a1ac8c34cce914425f097a5c26b97a22014f56a17a658454d6919c9e355b",
+      "sha256": "edc89b1af998924baea168169d424915789128eb75e65b22fc5f8c6e5cab07f5",
+      "bytes": 27389,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoPlayerController.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoPresentationAudio.cpp",
+      "change": "modified",
+      "starting_sha256": "a25203ccec59859bacf5b6f3ba2942ef3a7eea116fe01a1c53fdc5961811b3dc",
+      "sha256": "f631725eb864ecce3abdb99de7f864fbdbaebc2e33bda1ddebd8589879bed9ec",
+      "bytes": 12204,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoPresentationAudio.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoPresentationAudio.h",
+      "change": "modified",
+      "starting_sha256": "3b88c90070d8cacab83f80efa420298679a73157789fe6992a117bd104e1cb88",
+      "sha256": "0e99aad9c125af8ec26045b8c20767dc0ca5596b963cb9acc8d4627aa3dc03f6",
+      "bytes": 5253,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoPresentationAudio.h"
+    },
+    {
+      "path": "Source/Dominonline/DominoPresentationTiming.h",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "97effdf5fdb29dd3d3572c605663612bfa70dbfd783977d700f8108f36ae4140",
+      "bytes": 357,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoPresentationTiming.h"
+    },
+    {
+      "path": "Source/Dominonline/DominoPrototypeHUDWidget.cpp",
+      "change": "modified",
+      "starting_sha256": "3888b72fb7a4d98724028e8f0724779eed547c72800c2f82058cda3e5d88a82d",
+      "sha256": "3c58a5ba16f1ed4528e079bde5a0c8441dc3cb025a2e636534c49c85afb1df29",
+      "bytes": 49075,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoPrototypeHUDWidget.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoPrototypeHUDWidget.h",
+      "change": "modified",
+      "starting_sha256": "a1c9c3d58b2f5f026b2cb1a487c52c526cdf1812c704bdef2569d60280d1075e",
+      "sha256": "1b12784b55c9acaaf08bfb996d55f567432ce884c54dda23c3413c7579aa1c87",
+      "bytes": 8098,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoPrototypeHUDWidget.h"
+    },
+    {
+      "path": "Source/Dominonline/DominoShufflePresentation.cpp",
+      "change": "modified",
+      "starting_sha256": "a64977ccbd2d808511b84cf651f55b066769714ddb54305a7ad2ad4736b79524",
+      "sha256": "cc9590f02c81089d09dd1e5885d47f292ff6ea157af5fcc891142df1e23d094e",
+      "bytes": 8468,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoShufflePresentation.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoShufflePresentation.h",
+      "change": "modified",
+      "starting_sha256": "052fc578fbe04c49cd39689e7d8060b4f2e4d9e231dd05d9aabafa09300b23bf",
+      "sha256": "10dff1f611dce4783c729ae1d20c7461eef6b0493d6174d5c7abdb127104252e",
+      "bytes": 1792,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoShufflePresentation.h"
+    },
+    {
+      "path": "Source/Dominonline/DominoShufflePresentationTest.cpp",
+      "change": "modified",
+      "starting_sha256": "079943b79735d0f8c7eb6682137c47adb107939154868a1afca81b7f838660e6",
+      "sha256": "e5bf63f0d181dc611540cf97d68a15bd90bd84964bd9a69d792cb060d8ea3e31",
+      "bytes": 8533,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoShufflePresentationTest.cpp"
+    },
+    {
+      "path": "Source/Dominonline/DominoTechnicalIntegrationTest.cpp",
+      "change": "new",
+      "starting_sha256": null,
+      "sha256": "d427cec2d0855bf641f1b67a8a00622bb4edc7f00da194e825aa5ddfddecccc1",
+      "bytes": 8876,
+      "absolute_path": "C:/Users/Senan Ehmedov/Documents/Unreal Projects/Dominonline/Source/Dominonline/DominoTechnicalIntegrationTest.cpp"
+    },
+    {
+      "path": "TECHNICAL_INTEGRATION_PASS.md",
+      "change": "new",
+      "sha256": "0800ebba856943444163a8392d21b3062f6ca2e02fb4f212af44e2e9a941da15"
+    },
+    {
+      "path": "TECHNICAL_INTEGRATION_FILES.json",
+      "change": "new",
+      "sha256": null
+    }
+  ],
+  "new_saved_evidence": [
+    {
+      "path": "Saved/Validation/TechnicalIntegration/01_ClassicPlacement.png",
+      "bytes": 1264358,
+      "sha256": "85da2fc346df13cf2883675651db6df66454e15f8ccae83a8b684ee900881fe8"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/02_LeftDestination.png",
+      "bytes": 1268552,
+      "sha256": "678ff29a305a4f7a3aae6dd4af48680bea7e4ca866131fdc517b235436f1aee6"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/03_RightDestination.png",
+      "bytes": 1264557,
+      "sha256": "8d378c38edbe917f9ed7ce4442d61018e19afee60113c9a6f76ecbd20e709f2d"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/04_BothDestinations.png",
+      "bytes": 1272006,
+      "sha256": "303d5080fa8fbade2bc48f8813daf5406a64da51768cd90efbef51a07db86c90"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/05_RightSeatArms.png",
+      "bytes": 1362630,
+      "sha256": "bf17a2adc9fd0ae66ceb5936a9aed2ad483b58b0984f4848724e1e5c57b8513f"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/06_Shuffle.png",
+      "bytes": 1409178,
+      "sha256": "1b7cd8a150c243b5b071d4951d9e4cd2acebd1048f5fcd2c9b300a0e24027b30"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/07_ResultPreserved.png",
+      "bytes": 1365217,
+      "sha256": "3ee27da44bd29c05736c1bbb34f4cc67136a040b63fdff536f6367d30a9acefd"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/08_ResultToShuffle.png",
+      "bytes": 1402671,
+      "sha256": "6bdc4d75a3e44de08325234e8db547d109732f1f7fba1ca06bbb2be63b571ebc"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/09_MobileHUD.png",
+      "bytes": 757145,
+      "sha256": "532533ecb179afc02d03c7432d571bc28f62f0493804c379fb58423c6df0ce0f"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/10_LongBoard.png",
+      "bytes": 1259000,
+      "sha256": "0b82a56f3d425f12dec27ee3e91aa4f42a21d6592a1a14fcad1cfa7907d0ebfc"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/__pycache__/audit_inventory.cpython-312.pyc",
+      "bytes": 18118,
+      "sha256": "e76ffe783242277256669bbebd016210d851fcd7a8fd7eda205dc3609cf1ed03"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/ActiveOutput.wav",
+      "bytes": 999468,
+      "sha256": "ad84d3549706273ba3b3077cdafebfd0c20eb7da0865a06e41e09512042bc622"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/audio_active_check.json",
+      "bytes": 1257,
+      "sha256": "f0017eac86b80a6be0812cfe112446d8c88e154d9429621e455e1c0a8c231e29"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/audio_active_check.py",
+      "bytes": 2473,
+      "sha256": "f2e31e8115e6e3d54308f5751d8ba2fc2ee74a331af20aabebed5a9edefbead4"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/audio_metrics.json",
+      "bytes": 196,
+      "sha256": "9b140d473ce71e9731845fc6aae6b96b6182258961e403f7309c13191fe9f988"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/audio_runtime_check.py",
+      "bytes": 3842,
+      "sha256": "191c3e57fa333f8160692406e519bae2779cf3fa91fc63dc204ceebc80a46d3a"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/audio_runtime_check_error.txt",
+      "bytes": 63,
+      "sha256": "b8d28b501827a756843d674fb326bbd9d287f773ce5f2bae896d8e65f09c8b7a"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/audit_inventory.py",
+      "bytes": 9415,
+      "sha256": "46a4b9fcd1f89a05c67fe57361f8a62e2ebaa470b1417998b59645f3df922ca4"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/Automation/index.html",
+      "bytes": 23356,
+      "sha256": "175cb8553a1df1d901f371e50f9846d2e3f7d86030c04aa9bbbb838ed708f6c6"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/Automation/index.json",
+      "bytes": 28346,
+      "sha256": "8214f9807936cbd8adaf31aa8a469776708e423a3bf41f095475ccf9a39c07dd"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/automation-backup-2026.10.05-13.51.41.log",
+      "bytes": 381971,
+      "sha256": "e77d466e1261b817e90167d0434365160322bbe18c3f06f33e5d892678c0d25e"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/automation-backup-2026.10.05-14.05.10.log",
+      "bytes": 379870,
+      "sha256": "b81381c48dd0a2d95175b263cfe0e44a6be321fbd81274cd403c2d19d030ad84"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/automation.log",
+      "bytes": 380197,
+      "sha256": "9db4150c5e473370e46996ba5a7fb8e457976e5954ea25e1fe28e9d05d30178c"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/automation_before_help_text.log",
+      "bytes": 379870,
+      "sha256": "b81381c48dd0a2d95175b263cfe0e44a6be321fbd81274cd403c2d19d030ad84"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/automation_initial_failures.log",
+      "bytes": 381971,
+      "sha256": "e77d466e1261b817e90167d0434365160322bbe18c3f06f33e5d892678c0d25e"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/automation_pid.txt",
+      "bytes": 6,
+      "sha256": "a5f40e3ab4f24ded7e7ee035463b35cf1a99b1fc37357a080d7f433bee601912"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/AutomationBeforeHelpText/index.html",
+      "bytes": 23356,
+      "sha256": "175cb8553a1df1d901f371e50f9846d2e3f7d86030c04aa9bbbb838ed708f6c6"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/AutomationBeforeHelpText/index.json",
+      "bytes": 28341,
+      "sha256": "75a44d1d2e5478f75fa94d26ab0ea7392f9842488fb184c357ac4cb601ebf747"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/AutomationInitialFailures/index.html",
+      "bytes": 23356,
+      "sha256": "175cb8553a1df1d901f371e50f9846d2e3f7d86030c04aa9bbbb838ed708f6c6"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/AutomationInitialFailures/index.json",
+      "bytes": 32312,
+      "sha256": "e3eb84a233f31281785ec87e3e38b32be037dc1715f019ea10e395b2290db529"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/AutomationV1/index.html",
+      "bytes": 23356,
+      "sha256": "175cb8553a1df1d901f371e50f9846d2e3f7d86030c04aa9bbbb838ed708f6c6"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/AutomationV1/index.json",
+      "bytes": 1120,
+      "sha256": "7bd9757d7e4385a9fac328c60bfd814f222c00ae63b3f82036ac08f69596eab7"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/backup_path.txt",
+      "bytes": 109,
+      "sha256": "8ab03912cdbd60ec0673c8930a33bb77bfb74c2167654d2170aca766ce9cf7c2"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/blender.log",
+      "bytes": 2057,
+      "sha256": "460739808906054674e177834db0e017cbfb44d32d2b7d8d40e4b8b9bf57c02a"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/blender_sampling.log",
+      "bytes": 8922,
+      "sha256": "aee3ecd7148d73a8eea765e9ae37ded8891d6131228c2acf46c1cdb17d410fd1"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/bridge.py",
+      "bytes": 1293,
+      "sha256": "8d7e966bf41dab1bff12a60a4ec1a0feba58ebdf0f1415af8a555686bd1e5be2"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/build.log",
+      "bytes": 4198,
+      "sha256": "8a728ad363d9eceb94ff21cd059996c5d04d4a9a6ed40818ede371fd0b710787"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/build_initial.log",
+      "bytes": 6352,
+      "sha256": "cee0455e5b772f67df70352413fed34d2c5bad8203157c993fcd23f929cf58b0"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/build_runtime_baseline.log",
+      "bytes": 4431,
+      "sha256": "3bba287140e98c8e9f226cbab0a3f382a9b267954ab68f85b10a4eb5888fa8f1"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/ClassicArms.png",
+      "bytes": 1232034,
+      "sha256": "3f3acc002eef8e51800cf49a9900ba49282c011ccbb81fbd46fbc5fc845684e4"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/editor.log",
+      "bytes": 329866,
+      "sha256": "d4637bfbdefcda70edecab4aa895c8ae1dfc323079c80353648b4b6dda0451a1"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/editor_job_01_import.done",
+      "bytes": 296,
+      "sha256": "bf3083f033140885c74f4c8e7072ff095852278e0c447e2c3bfff48562c217ce"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/editor_job_01_import.result",
+      "bytes": 621,
+      "sha256": "ee632e0d198204db05d0db7c8fec5b2b4619442e4fa1a5d9a873b3f4c54c7a03"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/editor_job_02_import.done",
+      "bytes": 418,
+      "sha256": "4b0fc6705cda6c843fff33e3d6cd11013b79c1086ee7c9c64197b8c44943ffac"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/editor_job_02_import.result",
+      "bytes": 57,
+      "sha256": "179fe517cbb2dc9552974d2e5f677ff72c5b4e647412d87e063bab9f58b68faf"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/editor_pid.txt",
+      "bytes": 7,
+      "sha256": "a04c37efb9f7d600af438a53c5d94e307381edf41729fddb785d59e34a79773a"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/editor_ready.txt",
+      "bytes": 5,
+      "sha256": "b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/evidence_summary.json",
+      "bytes": 14847,
+      "sha256": "1877c010106f27bedf1baccbb95df88535ba15769085392f797722d7155949c1"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/finalize_report.py",
+      "bytes": 19533,
+      "sha256": "6f2b64d869412f33437f21931f669a919985db392545481b74626a349108fc99"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/FinalMatch.png",
+      "bytes": 1255741,
+      "sha256": "2a180c94bb456d865f3040ccce4fb66f3b47eb9b18c06ce1387304ab495ebf33"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/full_match.log",
+      "bytes": 294725,
+      "sha256": "b3bacf1ea879a703641f8a35d8cc96b68891bcd3877fd678935d010dfa93ebf7"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game.log",
+      "bytes": 257778,
+      "sha256": "30065f97a6f2cfc869bfcdc37e5c9b675f6216a9c7d4fffa722b6fd81c4e7538"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_01_audio.done",
+      "bytes": 214,
+      "sha256": "cf4eae3d65570986a4ff4e878b1b718088c0817caeaa6bb3c0b9a62748be9de9"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_01_audio.result",
+      "bytes": 54,
+      "sha256": "c31d2ca5c4ded3a24fc2fd904ab66a26fa4ca439351ab24eb1fc7047d06ae271"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_02_runtime.done",
+      "bytes": 220,
+      "sha256": "709f417a3c197dcf36dce2cbce8677aa9752d4cce88f25b61d54a4330563c7be"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_02_runtime.result",
+      "bytes": 56,
+      "sha256": "13cd6316d0f2df825b9252af137277e194d1d922d2569459052571e45c2b03e5"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_03_capture_queue.done",
+      "bytes": 197,
+      "sha256": "fa75b03ffdf1bd12f9337d1624de16ca1ee60c22514b101e1e0d1f7f5641ce4a"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_03_capture_queue.result",
+      "bytes": 62,
+      "sha256": "1f82e25fb0dc8bb6b951fc22b9ff8231527ea509bd6c38c5bb1b3d768a2602df"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_04_performance.done",
+      "bytes": 190,
+      "sha256": "7640966946ac55edcf075f7aaf002c2c64b8c6f190c874cef9c014da9ecb8882"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_04_performance.result",
+      "bytes": 60,
+      "sha256": "4dae2092744e8852fb8a56bc79496bc078d47a534f796dde8274b801c9bda9c9"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_05_viewport.done",
+      "bytes": 681,
+      "sha256": "f24effa80505ba12d6c4c522ee2dd968edd8c25492cb623c99cb63a2ffec2858"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_05_viewport.result",
+      "bytes": 567,
+      "sha256": "4459efab9bdfc327702fc4291356139041ebab5079e8d7b4b7a5fdd9991b7877"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_06_capture_fix.done",
+      "bytes": 893,
+      "sha256": "c327afc31a4da612f99111230bc4a1bada1d59d0e2453652c1aca7c15bebd597"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_06_capture_fix.result",
+      "bytes": 60,
+      "sha256": "82ffbba91f56921dcd089634b8df8f726766a54143dc675adaab95bca0895883"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_07_viewport.done",
+      "bytes": 692,
+      "sha256": "680ff38b9e59af23cd1001ebb20286f8b9ee81c2867420f2e223bdd3102df509"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_07_viewport.result",
+      "bytes": 572,
+      "sha256": "062c8b6bfaa298170d0fbc6cad5a35f7fd9861dd69eb92fb4b30ad67e3bc35b0"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_09_mobile.done",
+      "bytes": 194,
+      "sha256": "63f506fcab82143c0f74e4a358026e79166004ad40bd34231877dd2694b41e43"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_09_mobile.result",
+      "bytes": 55,
+      "sha256": "017ab178120b04474925492af71a0562b491034f2a79cd558184df3582e74bec"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_10_audio_active.done",
+      "bytes": 199,
+      "sha256": "beee222135547443b541a8efa79f46c02ec5b6ae1d0263c1b76321a384ede06e"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_10_audio_active.result",
+      "bytes": 61,
+      "sha256": "64c4bb1f8ae81accf7e9643e847214375dd8bd9d9767eb4947e40e90855b6eec"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_11_mobile_captures.done",
+      "bytes": 522,
+      "sha256": "4c594504a6e59a10e7423ce6548e350dbea6fe31ccf1eff18daef0d38a4ca1bf"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_11_mobile_captures.result",
+      "bytes": 64,
+      "sha256": "a2c457fc2a7a232470f962b20d555dc7065a06b35c791e3096b32215e52672c2"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_12_lod_pose.done",
+      "bytes": 784,
+      "sha256": "113ab1abd19efc1a8f3bf48229a757981889c6007a374d10543943f6f59fb531"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_12_lod_pose.result",
+      "bytes": 57,
+      "sha256": "6fa851645c5f0c49260fa36fe35cb035297e06c266c16ff7b802129c0cf0aa06"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_13_native_lod.done",
+      "bytes": 547,
+      "sha256": "673f5f70745c7c70b92d38c12c82fa867523530e48ec53d33e73545cd50199cb"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_13_native_lod.result",
+      "bytes": 59,
+      "sha256": "1170b9ef1366c6795ad183175bc533e04eb7e8376774f9f966089a515fcae961"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_14_selection.done",
+      "bytes": 197,
+      "sha256": "a4c79101a22bc309bf958c26309b67f8c4c636bc8bec8e1b2b49e02b31df6206"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_job_14_selection.result",
+      "bytes": 58,
+      "sha256": "a6866affc0f650adc73e473ce391a4017973a1c0cc3a009654591654ce7e1452"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_pid.txt",
+      "bytes": 7,
+      "sha256": "9a16b9cdcf774596e6baad8644543883f60806ae926b046bdf0d9516b8477839"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/game_ready.txt",
+      "bytes": 5,
+      "sha256": "b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/ImmersiveForward.png",
+      "bytes": 1247020,
+      "sha256": "6f0a51b55fe2217ace023729feaab72c6b9eeaaa0c7b838a51425764ca5a7e83"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/imported_animations.json",
+      "bytes": 434,
+      "sha256": "5e5c14794dd55d6cae3763d50ecbc07bc43f7af22134505098f4cbbe125f2d7e"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/01_ClassicPlacement.png",
+      "bytes": 1240968,
+      "sha256": "04968a09bb5d0bea03481a0b6e3b72ae625b1b7084f698470f37c0603a6203c8"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/02_LeftDestination.png",
+      "bytes": 1268993,
+      "sha256": "280ccbffca5866501fe6ade298c243fea0a3304516f25364669ab10c8df67434"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/03_RightDestination.png",
+      "bytes": 1257256,
+      "sha256": "28a37d27bd374ddef41435f2ceebc1e570394b02980a119cdc1ec59e421963b3"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/04_BothDestinations.png",
+      "bytes": 1271011,
+      "sha256": "54dde508fd260723a7001edb1d12113da2253307f044d7194cec3e6c95cf1e59"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/09_MobileHUD.png",
+      "bytes": 711599,
+      "sha256": "c31009be3d4c4e18436af282c87a89d7e6415bba6f0cc5cb7873d7df0d931163"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/early_09_MobileHUD.png",
+      "bytes": 717890,
+      "sha256": "538e323f811fb6da896b97682b1599e9ebbd396f09e082236b8275cb77844193"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/early_LOD0_Forward.png",
+      "bytes": 788161,
+      "sha256": "39eae84804b86d39f26e65e9ec501743563a21392527e191f7d65ddb3ac60758"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/early_LOD1_Forward.png",
+      "bytes": 723910,
+      "sha256": "1984ff2271f3e5169d2d0cf0910fe321b5e9ec81a941e857b25791f0f1942623"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/early_LOD1_Right.png",
+      "bytes": 719241,
+      "sha256": "542aa947f219f28b062d4860c2923ece60635309f1d1ab702f4c7a6be08388b1"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/early_mobile_lod_validation.json",
+      "bytes": 3598,
+      "sha256": "d39a25572e5d38c1aa56074e14dc5cea31b632331a95dd119027638fae1c39db"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/editor_property_reset_09_MobileHUD.png",
+      "bytes": 744179,
+      "sha256": "be1a6afc19e6a953cb83169bbd7708b0389482bb253b95f8e36086cd2ac84713"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/editor_property_reset_LOD0_Forward.png",
+      "bytes": 782742,
+      "sha256": "ed14041333bcba153a5fae47bdc23d8f35c07b8a9190f694ab89e6839cb952b2"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/editor_property_reset_LOD1_Forward.png",
+      "bytes": 788673,
+      "sha256": "e8b4f5156920aff5bd5d6f888be9e85cba2df0a58d3af50cf3842d1f637d117e"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/editor_property_reset_LOD1_Right.png",
+      "bytes": 723057,
+      "sha256": "1507ad17f7f9a4e0f026c836f0124907cdc696a0a5b1ae0e15a1bb1af731d706"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/editor_property_reset_mobile_lod_validation.json",
+      "bytes": 3599,
+      "sha256": "3aed7f5bf42198a5530aef1f47df138496dbf8dc31707793898e2b3bf17f1462"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/InitialCaptureHarnessIssues/game_job_08_viewport.json",
+      "bytes": 778,
+      "sha256": "e334c0e76613304c8234b2ffab749e35079b4c1564a9745e7c91add65f430626"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/inspect_blender_sampling.py",
+      "bytes": 697,
+      "sha256": "c9dcdf2b2d38d93ddc8443b3f2cbb93d47292a244863229ea35ec081fe9ccce7"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/launch.ps1",
+      "bytes": 1677,
+      "sha256": "995f6b6c10b9a2e3d3ca744002ef9956c9a6069dd4a62a42f238b726bd8f981e"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/LOD0_Forward.png",
+      "bytes": 784179,
+      "sha256": "b8759eaba226505a9d6e33737d35fdf8e944b09bb6cfb166734918a59a6c10e0"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/LOD1_Forward.png",
+      "bytes": 785483,
+      "sha256": "476c6bb931b46c36687177098230c54dbe072210e7a24b4851de1be5bf4c2d99"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/LOD1_Right.png",
+      "bytes": 733093,
+      "sha256": "dc9f5c961c9ea724de16f2d4d16453d23c961252d652a321cc01f3436b12461f"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/lod_pose_probe.json",
+      "bytes": 2235,
+      "sha256": "3ac7208f38129611d9cc3fd204a7649fd77dd1fe179dfc02e03bec9f4420e93c"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/mobile.log",
+      "bytes": 257778,
+      "sha256": "30065f97a6f2cfc869bfcdc37e5c9b675f6216a9c7d4fffa722b6fd81c4e7538"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/mobile_lod_validation.json",
+      "bytes": 3598,
+      "sha256": "32adb8c167c037c0bb23a2a858e3a9eae00df6b14025536e4b0b1d87fe8f302a"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/mobile_lod_validation.py",
+      "bytes": 6188,
+      "sha256": "bf1a7a9d8a2357dfc5de014c0e7c1db7b8ce5ba1c5e506414b60bd5b4dfde26b"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/performance.json",
+      "bytes": 11549,
+      "sha256": "f779967e51d6c005d485d69074ba64d75b99d5d900ec7246eb618999311f6b80"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/performance_audit.py",
+      "bytes": 3547,
+      "sha256": "9bff7d06a10ee9a14130552c5a0efe156b4a319c89a8c6b83acc61b86630b48f"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/performance_scene.json",
+      "bytes": 58429,
+      "sha256": "758061574876d985d15b761f506c497a795b2cedd52d27f90c7752fe1b793528"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/performance_scene.py",
+      "bytes": 1986,
+      "sha256": "da98ff78713d326462b74db685bd69270ef27787b6044010f389f68ff351802c"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/restore_saved.py",
+      "bytes": 1261,
+      "sha256": "aac53160598ceb858616a29b94a3f41fcd638f24012b698b2b135e72c73b696d"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/runtime_capture_queue.py",
+      "bytes": 510,
+      "sha256": "af7e9f41860c0afa29b3d822ddded4b9f739713a40507fee692a8279099c4b91"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/runtime_validation.json",
+      "bytes": 178829,
+      "sha256": "790633d31432475e3d73b6ff67cf33486d516b35fc2df4327c1845edeaac800c"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/runtime_validation.py",
+      "bytes": 13056,
+      "sha256": "f0880e6cfdcb1bf66132115dadc4b95ee70309dfc5be62ce14b877489c41db5a"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/saved_restore_verification.json",
+      "bytes": 1555,
+      "sha256": "493acd81f0a6edefab63e7b14223dab84d8860542ae0ed436e2f41fad26ec5aa"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/selection_view_check.json",
+      "bytes": 336,
+      "sha256": "7b0225e656610ca5c7272ef7b314e3e0c198ed9338b86758abf0e28e229b5813"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/selection_view_check.py",
+      "bytes": 3237,
+      "sha256": "2c91ede284ec1befb2b373818a3ce5582f3d07705c920ccb4589ee286b4c3b18"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/starting_inventory.json",
+      "bytes": 748378,
+      "sha256": "1d5b33947fa585b456c0a53c33d7cfbb6fdb78385e9b8833b4729651afcd4fd9"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/v1.log",
+      "bytes": 219318,
+      "sha256": "59a248bbbbd8a1c30b13505416e9ed3e0390e15daadbb9c1e6d7879c83c2eafa"
+    },
+    {
+      "path": "Saved/Validation/TechnicalIntegration/v1_pid.txt",
+      "bytes": 7,
+      "sha256": "af1f0b53bbc5431d0218c7c26d045c00624c9c539a37afc2020bf41cdcc12c80"
+    }
+  ],
+  "historical_saved_verified": 2048,
+  "historical_saved_failures": []
+}

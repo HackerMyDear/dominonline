@@ -64,6 +64,10 @@ void ADominoShufflePresentation::StartInitial(int32 Seat)
 }
 void ADominoShufflePresentation::Observe(const ADominoGameState& State)
 {
+    FDominoPresentationState V;V.FromUdp(State);Observe(V);
+}
+void ADominoShufflePresentation::Observe(const FDominoPresentationState& State)
+{
     if (Stage == EDominoShuffleStage::AwaitingDeal &&
         (State.GameplayPhase == EDominoGameplayPhase::WaitingForOpeningMove || State.GameplayPhase == EDominoGameplayPhase::TurnInProgress
         || State.GameplayPhase == EDominoGameplayPhase::ExtensionVote || State.bMatchComplete)) Cancel();

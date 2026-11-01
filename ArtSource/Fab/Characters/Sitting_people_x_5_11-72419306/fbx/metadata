@@ -1,0 +1,153 @@
+{
+	"assetNamespace": "fab",
+	"listing":
+	{
+		"averageRating": 0,
+		"createdAt": "",
+		"description": "<p>Low poly 3D models for background.</p><p>Can be used in games and renders.</p><p>Name: Sitting people x 5 11</p><p>Type: 3D model</p><p>Format: 3Ds Max 2021  .max (21+) Blender: Cycles + Eevee  .blend (4.0+)</p><p>Export: FBX, OBJ (MAT) GLTF, GLB, USDZ</p><p>Polys:  347296</p><p>Render: Scanline, Corona</p><p>XForm: Yes</p><p>Matrix texture classes: Standard (Scanline) Corona(10)</p><p>Units: centimeters</p><p>Rigging: (No)</p><p>Animation: (No)</p><p>Texture resolution: 2K</p><p>Texture format: JPG (dif, bump )</p><p>+ Does not require additional plugins;</p><p>+ Textures included;</p><p>+ All objects are sensibly separated and named;</p><p>+ All materials are named correctly;</p>",
+		"isAiForbidden": false,
+		"isAiGenerated": false,
+		"lastUpdatedAt": "",
+		"listingType": "3d-model",
+		"media": "https://media.fab.com/image_previews/gallery_images/bcc34a3f-fbbc-423d-91be-355a3c9fd9d6/87eeb68c-6fc1-425a-98a5-40ccaee25aef.jpg",
+		"publishedAt": "2026-07-28T14:20:36.045356Z",
+		"reviewCount": 0,
+		"thumbnail": "https://media.fab.com/image_previews/gallery_images/b611650b-46ae-42f1-920e-5f3918aff06a/5b817f16-c5b7-47d9-984a-7201877f6ac4.jpg",
+		"title": "Sitting people x 5 11",
+		"uid": "72419306-c842-4ba6-8a73-6b8e26fa0950",
+		"updatedAt": "",
+		"user":
+		{
+			"coverImageUrl": "https://cdn1.epicgames.com/fab/seller/o-6ykmpjr968a9y936jtjgvrd6z5dbe4/cover/b1f2f7ae.jpg",
+			"profileImageUrl": "https://cdn1.epicgames.com/fab/seller/o-6ykmpjr968a9y936jtjgvrd6z5dbe4/profileImage/blob-500x500-867bfa6e3653542ac2e521943f02e597.jpg",
+			"sellerName": "Geraldvdmk",
+			"uid": "b7e2fb98-d4fe-4816-b17d-ec8736d23aef"
+		},
+		"tags": [
+			{
+				"name": "Men",
+				"slug": "men",
+				"uid": "3e1dfad9-0228-4a6a-b737-68c7c5e590ea"
+			},
+			{
+				"name": "People",
+				"slug": "people",
+				"uid": "3e66387c-d35f-4d0a-8758-2ec63ad924f0"
+			},
+			{
+				"name": "Man",
+				"slug": "man",
+				"uid": "5e99785b-683a-42a7-9ecd-f705bf73c752"
+			},
+			{
+				"name": "Child",
+				"slug": "child",
+				"uid": "90901b48-2bee-4249-af7d-38d132298253"
+			},
+			{
+				"name": "Woman",
+				"slug": "woman",
+				"uid": "a4504020-702c-4468-8046-0a5c9c6edadf"
+			},
+			{
+				"name": "Kid",
+				"slug": "kid",
+				"uid": "c8b0ed7a-4c2c-4e3d-a11c-14c688df23c5"
+			},
+			{
+				"name": "Crowd",
+				"slug": "crowd",
+				"uid": "ce025208-7fd8-435b-ab21-0fb455eabd49"
+			}
+		],
+		"category":
+		{
+			"name": "Humans",
+			"path": "characters-creatures/humans",
+			"slug": "characters-creatures--humans",
+			"uid": "0a4f7590-4376-400b-a6e4-c7a658cbab47"
+		},
+		"assetFormats": [
+			{
+				"assetFormatType":
+				{
+					"name": "FBX",
+					"groupName": "3D Exchange Formats",
+					"code": "fbx",
+					"icon": "cube",
+					"extensions": [
+						"fbx"
+					]
+				}
+			},
+			{
+				"assetFormatType":
+				{
+					"name": "Converted Files",
+					"groupName": "",
+					"code": "converted-files",
+					"icon": "cube",
+					"extensions": [
+						"gltf",
+						"glb",
+						"usdz"
+					]
+				}
+			},
+			{
+				"assetFormatType":
+				{
+					"name": "OBJ",
+					"groupName": "3D Exchange Formats",
+					"code": "obj",
+					"icon": "cube",
+					"extensions": [
+						"obj"
+					]
+				}
+			},
+			{
+				"assetFormatType":
+				{
+					"name": "3ds Max",
+					"groupName": "3D DCC Formats",
+					"code": "3ds-max",
+					"icon": "3ds-max",
+					"extensions": [
+						"max"
+					]
+				}
+			},
+			{
+				"assetFormatType":
+				{
+					"name": "Blender",
+					"groupName": "3D DCC Formats",
+					"code": "blender",
+					"icon": "blender",
+					"extensions": [
+						"blend"
+					]
+				}
+			}
+		],
+		"_PluginMetas":
+		{
+			"apiDataVersion": "0.0.1",
+			"entitlementUid": "98f8276b-1b38-45a3-b369-3a8c776b0bee",
+			"cacheSize": 0,
+			"downloaded": []
+		}
+	},
+	"target": "UE_5.8",
+	"quality": "",
+	"format": "fbx",
+	"fileId": "6cade8a0-dbef-466d-a61a-6cc759e50267",
+	"platformIncluded": "",
+	"distributionPointBaseUrls": [],
+	"distributionMethod": "",
+	"entitlementUid": "98f8276b-1b38-45a3-b369-3a8c776b0bee",
+	"invertedNormal": false,
+	"isConverted": false,
+	"isQuixel": false
+}

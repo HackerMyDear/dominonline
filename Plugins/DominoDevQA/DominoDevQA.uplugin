@@ -1,0 +1,17 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "TEMP-MASTER10.3",
+  "FriendlyName": "Temporary Domino Mobile QA",
+  "Description": "Disposable Development-only QA UI. Delete this plugin and its project reference before release.",
+  "EnabledByDefault": false,
+  "CanContainContent": false,
+  "Modules": [{
+    "Name": "DominoDevQA",
+    "Type": "RuntimeNoCommandlet",
+    "LoadingPhase": "PostEngineInit",
+    "TargetConfigurationAllowList": ["Development"],
+    "TargetAllowList": ["Game", "Editor"],
+    "PlatformAllowList": ["Win64", "Android"]
+  }]
+}

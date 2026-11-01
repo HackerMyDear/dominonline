@@ -1,0 +1,110 @@
+{
+  "source_preserved": true,
+  "new_rest_bones": 0,
+  "variants": [
+    {
+      "identity": "Young",
+      "bones": 101,
+      "triangles_lod0_dcc": 34721,
+      "hair_triangles": 1984,
+      "opaque_slots": [
+        "M_Stage5_Skin",
+        "M_Stage5_Upper",
+        "M_Stage5_Lower",
+        "M_Stage5_Hair",
+        "M_Stage5_Eyes"
+      ],
+      "mesh_material_response": "smooth normals; restrained normal strength; separate roughness/pore response",
+      "hair": "side swept part"
+    },
+    {
+      "identity": "Mature",
+      "bones": 101,
+      "triangles_lod0_dcc": 33505,
+      "hair_triangles": 768,
+      "opaque_slots": [
+        "M_Stage5_Skin",
+        "M_Stage5_Upper",
+        "M_Stage5_Lower",
+        "M_Stage5_Hair",
+        "M_Stage5_Eyes"
+      ],
+      "mesh_material_response": "smooth normals; restrained normal strength; separate roughness/pore response",
+      "hair": "receding side/back scalp"
+    },
+    {
+      "identity": "Elder",
+      "bones": 101,
+      "triangles_lod0_dcc": 34657,
+      "hair_triangles": 768,
+      "opaque_slots": [
+        "M_Stage5_Skin",
+        "M_Stage5_Upper",
+        "M_Stage5_Lower",
+        "M_Stage5_Hair",
+        "M_Stage5_Eyes"
+      ],
+      "mesh_material_response": "smooth normals; restrained normal strength; separate roughness/pore response",
+      "hair": "grey sides under shaped cloth flat cap"
+    }
+  ],
+  "animations": [
+    {
+      "clip": "Idle_Young",
+      "duration_seconds": 6.7,
+      "bones": 101,
+      "min_weighted_arm_surface_inside_rim_cm": 78.99250793457031,
+      "minimum_wrist_height_cm": 82.35000610351562,
+      "rim_top_cm": 76,
+      "all_frames_checked": 202,
+      "weighted_vertex_samples": 311726
+    },
+    {
+      "clip": "Idle_Mature",
+      "duration_seconds": 7.3,
+      "bones": 101,
+      "min_weighted_arm_surface_inside_rim_cm": 78.95462036132812,
+      "minimum_wrist_height_cm": 82.35000610351562,
+      "rim_top_cm": 76,
+      "all_frames_checked": 220,
+      "weighted_vertex_samples": 340753
+    },
+    {
+      "clip": "PlayDomino",
+      "duration_seconds": 0.9,
+      "bones": 101,
+      "min_weighted_arm_surface_inside_rim_cm": 76.74322509765625,
+      "minimum_wrist_height_cm": 82.35076904296875,
+      "rim_top_cm": 76,
+      "all_frames_checked": 28,
+      "weighted_vertex_samples": 53974
+    },
+    {
+      "clip": "Shuffle",
+      "duration_seconds": 2.2,
+      "bones": 101,
+      "min_weighted_arm_surface_inside_rim_cm": 76.95205688476562,
+      "minimum_wrist_height_cm": 82.56991577148438,
+      "rim_top_cm": 76,
+      "all_frames_checked": 67,
+      "weighted_vertex_samples": 149543
+    },
+    {
+      "clip": "Idle_Elder",
+      "duration_seconds": 8.1,
+      "bones": 101,
+      "min_weighted_arm_surface_inside_rim_cm": 78.99452209472656,
+      "minimum_wrist_height_cm": 82.35002136230469,
+      "rim_top_cm": 76,
+      "all_frames_checked": 244,
+      "weighted_vertex_samples": 376187
+    }
+  ],
+  "palm_pose": "palms facing down, relaxed fingers, elbows near body",
+  "contact_timing_seconds": {
+    "release": 0.42,
+    "authoritative_reveal": 0.65,
+    "play_duration": 0.9,
+    "shuffle_duration": 2.2
+  }
+}

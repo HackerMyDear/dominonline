@@ -2,36 +2,62 @@
 
 ## Current release gate — 2026-10-10
 
-Project `cgrwidizrbruqaturueb`; game build **dominonline-2**, admission protocol **2**, required engine **UE 5.8.3**. Checkpoint `0d04330` remains HEAD. No commit is part of this work.
+Project `cgrwidizrbruqaturueb`; game build **dominonline-2**, admission protocol **2**, required engine **UE 5.8.3**. This follow-up started at existing HEAD `72ff6e873080850fc970e749497809b58f5990bd` (`feat: secure dedicated sessions and add recovery handling`). No commit is part of this follow-up. The earlier checkpoint and test runs remain historical evidence in `PRODUCTION_SERVER_UNBLOCK_REPORT.md`; the current 28-item status is in `PACKAGED_SERVER_BUILD_REPORT.md`.
 
 **A source-built cooked Server package is still unavailable.** Installed engine: `C:\Program Files\Epic Games\UE_5.8`, `Build.version` 5.8.3, changelist 58210709, compatible changelist 55116800, branch `++UE5+Release-5.8`; `Engine/Build/InstalledBuild.txt` exists. The actual `DominonlineServer Win64 Development` attempt fails with “Server targets are not currently supported from this engine distribution.” An Editor `-server` process is development evidence only. It does not satisfy this release gate.
 
-No separate source checkout was found under the Epic installation, Documents/source directories or D:/E:/G:/H:/I: roots; a subsequent full C: source-marker scan also found only the Launcher installation. Noninteractive Git access to `EpicGames/UnrealEngine` returns Repository not found. This proves local Git cannot acquire it; it does not prove whether the user's Epic/GitHub accounts are linked. The Launcher installation and `.uproject` engine association have been preserved.
+No matching source checkout is confirmed by the current audit; its search coverage and limitations are recorded in `PACKAGED_SERVER_BUILD_REPORT.md`. The source-engine registry has zero registered paths and the proposed `H:\Unreal\UE_5.8.3` directory does not exist. Noninteractive HTTPS Git access to `EpicGames/UnrealEngine` returns Repository not found (exit 128). SSH stops at strict host-key verification; no host trust or credential configuration was changed. These results do not establish whether the user's Epic/GitHub accounts are linked. The Launcher installation and `.uproject` engine association `5.8` have been preserved.
 
-No server cook/archive, `DominonlineServer.exe`, deployment directory, artifact size, standalone startup, packaged handshake or packaged reconnect/crash PASS is claimed. Full evidence/status is in `PRODUCTION_SERVER_UNBLOCK_REPORT.md` and ignored `Saved/ProductionServerValidation/`.
+No server cook/archive, `DominonlineServer.exe`, deployment directory, artifact size, standalone startup, packaged handshake or packaged reconnect/crash PASS is claimed. The existing package script was exercised against Launcher during this follow-up: it rejected the engine before creating any artifact. Fresh audit evidence is in ignored `Saved/PackagedServerValidation/`; previous development test evidence is in `Saved/ProductionServerValidation/`.
 
 ## Matching source acquisition and setup
 
 Follow [Epic account linking](https://www.unrealengine.com/ue-on-github), [source acquisition](https://dev.epicgames.com/documentation/en-us/unreal-engine/downloading-source-code-in-unreal-engine), [source build](https://dev.epicgames.com/documentation/en-us/unreal-engine/building-unreal-engine-from-source), and [dedicated server prerequisites](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-dedicated-servers-in-unreal-engine).
 
 1. Link the licensed Epic account to GitHub, accept the EpicGames organization invitation, and authenticate Git using the OS credential manager. Never put a PAT in a URL or project file.
-2. Verify access and the exact release tag: `git ls-remote https://github.com/EpicGames/UnrealEngine.git refs/tags/5.8.3-release`. That tag cannot currently be verified from this machine. If unavailable, obtain Epic's exact 5.8.3 release source/ref; do not substitute `release`, `ue5-main`, 5.8.0 or another patch.
+2. Verify access and the exact release tag: `git ls-remote --exit-code --tags https://github.com/EpicGames/UnrealEngine.git refs/tags/5.8.3-release`. Check for an actual matching ref/hash; without `--exit-code`, a successful empty result does not validate a tag. That tag cannot currently be verified from this machine. If unavailable, obtain Epic's exact 5.8.3 release source/ref; do not substitute `release`, `ue5-main`, 5.8.0 or another patch.
 3. Clone the verified tag side by side, for example `git clone --depth 1 --branch 5.8.3-release https://github.com/EpicGames/UnrealEngine.git H:\Unreal\UE_5.8.3`. This is a proposed path, not an existing installation. Inspect `Engine/Build/Build.version` and record the source commit.
 4. In that checkout run `Setup.bat`, then `GenerateProjectFiles.bat`. Avoid excluding Android dependencies if the source tree will build Android clients. Launcher Android tooling remains independently usable.
 5. Build the matching Editor/cook tools: `Engine\Build\BatchFiles\Build.bat UnrealEditor Win64 Development -WaitMutex -MaxParallelActions=2`. The Visual Studio solution equivalent is Development Editor / Win64 / UE5. Build ShaderCompileWorker and UnrealPak if not already produced/available. Generate project files for this project with the source engine's batch script; explicit `-Project` build commands below avoid changing the Launcher association.
 
-**Disk budget:** plan 300–500 GiB free for source/dependencies, Editor and Server intermediates, symbols, caches and staged archives. This is a conservative engineering budget, not a measured 5.8.3 requirement; measure after Setup and after builds. Audit free space: C: 21.1 GiB, D: 71.1, H: 195.0. None meets that budget. E:/G:/I: are FAT32-backed cloud drives and are unsuitable for this build workflow. Do not delete the Launcher install to make space. Local RAM is 15.79 GiB; two compilation actions limit memory pressure. More RAM and an adequately sized NTFS SSD improve feasibility.
+**Disk budget:** plan 300–500 GiB free for source/dependencies, Editor and Server intermediates, symbols, caches and staged archives. This is a conservative engineering budget, not a measured 5.8.3 minimum; measure after Setup and after builds. Fresh free space at 2026-10-10 09:17 UTC: C: **17.19 GiB**, D: **71.15**, H: **178.96**. None meets that planning budget. E:/G:/I: are FAT32-backed cloud drives (12.04/16.33/11.43 GiB free) and are unsuitable for this build workflow. Provision adequate local NTFS storage before using the proposed H: paths. Do not delete the Launcher install to make space. Local RAM is 15.79 GiB; two compilation actions limit memory pressure.
 
 **Toolchain:** installed VS 2026 Community 18.10 and Build Tools 18.8; the actual Win64 compiler selected is MSVC 14.51.36257 with Windows SDK 10.0.26100.0. UBT accepts it with a non-preferred compiler warning. The matching engine's `Engine/Config/Windows/Windows_SDK.json` prefers 14.50.35717–14.50.x or 14.44.35207–14.44.x, but bans 14.50 through 35722 and 14.44 through 35210. Use **14.50.35723+** or **14.44.35211+** within those families for the source build. Windows SDK minimum is 10.0.19041.0. Source-engine compilation has not been verified with any compiler here.
 
+`vswhere` confirms Desktop development with C++ on VS 2026 Community and the x64/x86 compiler component on Community and Build Tools. **Game development with C++ is not registered on any instance**, and Unreal IDE/debugger components are absent; complete the matching source release's recommended components before attempting its Editor build. Managed Desktop and .NET Framework 4.6.2 targeting pack are registered on the older VS 2022 17.3 instance, which is below the local UE minimum VS 2022 17.8. Installed Windows SDKs are 10.0.19041.0 and 10.0.26100.0. Only MSVC family 14.51.36231 was found on the current VS 2026 installations; do not infer that a preferred compiler is already available.
+
+Git **2.55.0.windows.5**, Git LFS **3.7.1**, Python **3.14.7**, and system .NET SDKs **6.0.402 / 10.0.102 / 10.0.401** are present. Launcher `GetDotnetPath.bat` selects bundled .NET **10.0**, with SDK **10.0.203**; the source checkout must supply/validate its own matching dependencies through `Setup.bat`. Git LFS availability does not prove that Epic dependency downloads or NuGet restore have succeeded. No installer, global environment setting, Git credential, workload or SDK was changed in this follow-up.
+
 ## Build, cook and artifact contract
 
-From a prepared source engine:
+There is currently **no actual source-engine, artifact or Server executable path**. `H:\Unreal\UE_5.8.3` and `H:\DominonlineArtifacts\UE_5.8.3-Development-Server` below are proposed destinations, conditional on source access and adequate storage. Do not execute them against Launcher. Validate the actual source commit and exact `Build.version` before setup.
+
+Engine commands from the verified source root (not executed in this follow-up):
+
+```powershell
+Set-Location -LiteralPath 'H:\Unreal\UE_5.8.3'
+& .\Setup.bat
+& .\GenerateProjectFiles.bat
+& .\Engine\Build\BatchFiles\Build.bat UnrealEditor Win64 Development -WaitMutex -MaxParallelActions=2
+& .\Engine\Build\BatchFiles\Build.bat ShaderCompileWorker Win64 Development -WaitMutex -MaxParallelActions=2
+& .\Engine\Build\BatchFiles\Build.bat UnrealPak Win64 Development -WaitMutex -MaxParallelActions=2
+```
+
+Check each exit code before proceeding. Use explicit paths to the source engine for project builds; leave `.uproject` association `5.8` available for Launcher. From a prepared source engine, the exact Server build and combined cook/stage/archive commands are:
 
 ```powershell
 & 'H:\Unreal\UE_5.8.3\Engine\Build\BatchFiles\Build.bat' DominonlineServer Win64 Development '-Project=C:\Users\Senan Ehmedov\Documents\Unreal Projects\Dominonline\Dominonline.uproject' -WaitMutex -NoHotReloadFromIDE -MaxParallelActions=2
 & 'H:\Unreal\UE_5.8.3\Engine\Build\BatchFiles\RunUAT.bat' BuildCookRun '-project=C:\Users\Senan Ehmedov\Documents\Unreal Projects\Dominonline\Dominonline.uproject' -noP4 -unattended -build -cook -stage -pak -prereqs -archive -server -noclient -serverplatform=Win64 -serverconfig=Development -target=DominonlineServer '-map=/Game/Maps/CafeGameplay_V2' '-archivedirectory=H:\DominonlineArtifacts\UE_5.8.3-Development-Server'
 ```
+
+Here `-cook` is the server cook command and `-stage -pak -prereqs -archive` performs staging/packaging in that same UAT invocation. Both remain unexecuted. Preferred invocation from the project root, including the offline verification gate:
+
+```powershell
+& .\tools\package_dedicated_server.ps1 -SourceEngine 'H:\Unreal\UE_5.8.3' -ArtifactDirectory 'H:\DominonlineArtifacts\UE_5.8.3-Development-Server'
+python .\tools\verify_server_artifact.py 'H:\DominonlineArtifacts\UE_5.8.3-Development-Server' --engine-root 'H:\Unreal\UE_5.8.3'
+```
+
+The script already invokes the verifier; the second command is the explicit operator rerun. Discover the archive's actual layout after successful UAT. The expected runtime executable is `H:\DominonlineArtifacts\UE_5.8.3-Development-Server\WindowsServer\Dominonline\Binaries\Win64\DominonlineServer.exe`; **this file does not currently exist and this layout has not been observed**. Use the runtime path reported in the verifier manifest for subsequent launch.
 
 The selected map and reachable dependencies are cooked for Server. This does not change client cooking configuration or asset content. A future server-specific map/module split can reduce visual dependencies further without altering gameplay rules.
 
@@ -40,6 +66,14 @@ Preferred entrypoint: `tools/package_dedicated_server.ps1 -SourceEngine <actual-
 Deploy the **whole UAT WindowsServer directory**, including the launcher, `Dominonline/Binaries/Win64`, Engine runtime dependencies, cooked PAK/config data and prerequisites selected by UAT. Do not hand-copy only the EXE. Store writable runtime Saved/outbox data on persistent storage outside the immutable archive. Inject secrets at launch. No Auth sessions, SQL files, private keys, local test material, source directories or allocator credentials belong in the archive. Offline text scanning is one gate; binary inspection and real packaged secret scans still require the artifact.
 
 ## Startup and networking
+
+Once the real artifact has passed verification, launch the disposable local match through the existing allocator, supplying the discovered runtime executable (no `--editor-server`):
+
+```powershell
+python .\tools\server_allocator.py --local-development --match-id '<disposable-match-uuid>' --server-exe 'H:\DominonlineArtifacts\UE_5.8.3-Development-Server\WindowsServer\Dominonline\Binaries\Win64\DominonlineServer.exe' --port 7787 --timeout 420
+```
+
+This is a future command template, not a successful launch. The fixture UUID and scoped proof must come from a real allocation; inventing them cannot validate startup. `supabase/tests/test_secure_server_live.ps1` currently hardcodes Editor server/client processes. Its historical 39/25/27 checks must be repeated with genuine packaged processes after engine setup and artifact production; running it unchanged cannot satisfy the packaged gate.
 
 ```text
 DominonlineServer.exe /Game/Maps/CafeGameplay_V2 -unattended -NoSound -NullRHI -port=7777
@@ -95,7 +129,7 @@ The AES-GCM plugin supports Android. Existing Android UPL/Keystore configuration
 
 Run backend rollback checks with `supabase/tests/dedicated_match_sessions.sql`. Native development drills: `supabase/tests/test_secure_server_live.ps1 -AllowFixtureSeed -Scenario Complete`, `PreMatchCrash`, or `InProgressCrash`. They seed only guarded disposable identities/tournaments, use separate native processes, verify cleanup and preserve the real Admin/protected session. They use Launcher Editor `-server/-game` until a matching packaged artifact is available. Do not interpret them as standalone/package certification. The dev completion hook is fixture-gated and absent in Shipping; it proves result delivery, not a manually played match.
 
-Current results: dedicated backend **102 checks**, existing tournament/match/operations **70/56/57**, Unreal regression **57 passed with zero warnings/failures**; Win64 Editor/Game builds and latest Android native compile/link passed. Native completion/reconnect **39**, pre-match crash/restart **25**, in-progress crash **27** checks passed, all with zero fixture remnants. Completion verifies natural native server/allocator exit codes **0 / 0** and scans issued tokens/AES keys against logs. Backend outage recovery, WAN captures and actual packaged-client/server certification remain pending.
+Previous implementation evidence: dedicated backend **102 checks**, tournament/match/operations **70/56/57**; Win64 Editor/Game builds and Android native compile/link passed. Editor-based completion/reconnect **39**, pre-match crash/restart **25**, in-progress crash **27** checks passed with zero fixture remnants. Completion observed development server/allocator exit codes **0 / 0** and scanned issued tokens/AES keys against logs. The current follow-up reran the **57** Win64 unit regressions against existing compiled Launcher Editor binaries at **2026-10-10 09:22:14 UTC**: all passed, zero test warnings/failures/not-run, process exit **0**. No fresh project/engine build was performed. Backend outage recovery, WAN captures and actual packaged-client/server certification remain pending.
 
 Remaining production gates: matching source access and adequate disk; source engine and actual Server build; cook/package; packaged client/server encrypted flow and negative probes; WAN/packet-loss captures and secret/telemetry audit; validated hosting/firewall; production sweeper/persistent outbox/review procedures. No AWS GameLift, Kubernetes, Agones, autoscaling or billing was added. The requested next task **CLOUD HOSTING + AUTO SCALING + PRODUCTION MATCHMAKING** is appropriate only after these package/encryption gates pass.
 

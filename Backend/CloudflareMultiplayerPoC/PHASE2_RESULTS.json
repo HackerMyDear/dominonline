@@ -1,0 +1,201 @@
+{
+  "date": "2026-10-14",
+  "scope": "local_only_no_deployment",
+  "baseline": {
+    "tests": 16,
+    "pass": 16,
+    "fail": 0
+  },
+  "final": {
+    "tests": 35,
+    "pass": 35,
+    "fail": 0,
+    "skipped": 0,
+    "originalTestsRetained": 16,
+    "newTestGroups": 19,
+    "typecheck": "passed",
+    "durationMs": 2146.6344,
+    "nativeBuild": "passed",
+    "evidence": ".verification/phase2-tests.log"
+  },
+  "differential": {
+    "matchedComparisons": 1586,
+    "expectedTimeoutDiscrepancies": 1,
+    "groups": 6,
+    "nativeTranslationUnits": 17,
+    "completeUnrealEngineExecuted": false,
+    "enginePrngBitParityClaimed": false
+  },
+  "environment": {
+    "node": "24.19.0",
+    "npm": "11.17.0",
+    "msvc": "14.44.35207",
+    "wrangler": "4.151.0",
+    "reliabilityMiniflare": "4.20260730.0",
+    "reliabilityWorkerdDate": "2026-07-30",
+    "wranglerCompatibilityDate": "2026-10-14"
+  },
+  "fullMatch": {
+    "kind": "local_full_match",
+    "matchId": "9470ccac0cbf498ea1add1b7df31b6ec",
+    "actions": 678,
+    "rounds": 23,
+    "rejected": 0,
+    "matchWins": [
+      0,
+      3
+    ],
+    "winner": 1,
+    "finalizationId": "9470ccac0cbf498ea1add1b7df31b6ec:final:v1"
+  },
+  "alarm": {
+    "kind": "local_alarm",
+    "before": 12,
+    "after": 13,
+    "boardTiles": 1,
+    "passed": true
+  },
+  "load": {
+    "kind": "local_synthetic",
+    "matchesRequested": 50,
+    "matchesCreated": 50,
+    "joins": 150,
+    "connectedClients": 200,
+    "acceptedActions": 650,
+    "duplicates": 50,
+    "staleRejected": 50,
+    "illegalRejected": 50,
+    "raceOneAccepted": 1,
+    "reconnects": 50,
+    "errors": 0,
+    "moveLatencyMs": {
+      "p50": 18.17,
+      "p95": 24.86,
+      "p99": 45.93
+    },
+    "actionLatencyMs": {
+      "p50": 18.17,
+      "p95": 52.78,
+      "p99": 77.77
+    },
+    "propagationMs": {
+      "p50": 17.05,
+      "p95": 22.35,
+      "p99": 40.93
+    },
+    "wallMs": 10881.1
+  },
+  "limitations": [
+    "Loopback synthetic UUIDs bypass hosted Supabase in load/full-match tests",
+    "Production entrypoint tests use generated local JWTs and mocked JWKS",
+    "50 load matches play one measured move each, not 50 completed matches",
+    "No deployed internet latency, remote hibernation, billing or physical Android measurements",
+    "Actual unchanged C++ domain code executes through test-only Unreal API shim; GameMode orchestration is mirrored and statically inspected",
+    "Some differential fixtures are sparse domain states, not full reachable match histories"
+  ],
+  "restrictions": {
+    "deployed": false,
+    "liveSupabaseModified": false,
+    "unrealModified": false,
+    "clientAdapterImplemented": false,
+    "androidBuilt": false,
+    "gitStagedOrCommitted": false
+  },
+  "inspectedSourceSnapshot": [
+    {
+      "source": "Source/Dominonline/DominoBoard.cpp",
+      "sha256": "05f47de617b98bae15b26eb96ee42deafd22126cfcc14f958c878837f53ea5db",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoTurnState.cpp",
+      "sha256": "e4c37bf0826a25012344c905bc8e3f61dfd2468ae83ab5042f814cbfb1e3940d",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoDealer.cpp",
+      "sha256": "0e136ab4fb82f3562e94d84566f633017b43276e5e8729752242556cb766a3f3",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoStartRule.cpp",
+      "sha256": "9e903c097375d993aa2b5b220664e11c9cbac745aa0d71996925fee79f1928a8",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoHandStartRules.cpp",
+      "sha256": "7936eb993bb9336fb0902826fc234e3ee1f7ac0284d5c345f857c202fcaab918",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoFirstResponseRules.cpp",
+      "sha256": "cf446ea9dbac207fdb1aa877140b6454f48119892e74620805fa7a3d8347645d",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoTurnTimerRules.cpp",
+      "sha256": "d9af05e282f6c613f5931851f889a176467a8f40c4217cb8aa27f53beb0d3369",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoAutoMoveRules.cpp",
+      "sha256": "a007be23db2fa14b8c2a62b9602078ae27cd3de0046617455f16d9ddb48f708d",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoAutoPassRules.cpp",
+      "sha256": "376d7cf481fc7cfee27117f38b5e3220d4e8da1da488d5bb45c22bde9a0ed6ec",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoImmediateLockRules.cpp",
+      "sha256": "c829084b808ffb056b1b3549751d60542effaf53fc128175fdacef9e7cd8a54a",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoNormalHandRules.cpp",
+      "sha256": "7aa950b3d0396e72c7d316fcd0c1e801d1f28e0d18972890334143b1fd3b4b05",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoLockRules.cpp",
+      "sha256": "e77055ee84aa5101a9470b74c31a9a911403c3aa37336b0fd5efd127304d8fca",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoTieCarryState.cpp",
+      "sha256": "4bab59a0e83399eec393ac984ba70565b1c049692a3fc8f4a85f7dec07b1481e",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoHandOutcomeRules.cpp",
+      "sha256": "a67ad2909cc986596774cc5bcc67cca687406b4b4f61a6d827dc998d7e51c3dd",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoSetScoreState.cpp",
+      "sha256": "c565bec310f21018db57a828927abfc85b2eb9c662ffafd3377f6bd89d99f24e",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoSetResultRules.cpp",
+      "sha256": "5752756b0d72638c2e2aa06b05241cab334e6632971b9ad29205130a38740d2e",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoMatchState.cpp",
+      "sha256": "286564b68a1e1ead653cbc37a4e4657f2b6c4c674085b95af699f333d258c499",
+      "execution": "native_domain_code_via_shim"
+    },
+    {
+      "source": "Source/Dominonline/DominoGameMode.cpp",
+      "sha256": "03f99f78ad759e00529bd14583a4d4f472a2b19c12190fd8df94d7e1c758435d",
+      "execution": "static_inspection_and_harness_mirror"
+    }
+  ],
+  "changedFiles": {
+    "modified": 20,
+    "added": 12,
+    "list": "PHASE2_CHANGED_FILES.md"
+  }
+}

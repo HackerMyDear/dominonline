@@ -1,0 +1,19 @@
+{
+  "original_procedural_source": true,
+  "sounds": [
+    {
+      "name": "SW_V2_ShuffleScrape",
+      "duration": 1.6,
+      "channels": 1,
+      "sample_rate": 24000,
+      "peak_pcm": 3762
+    },
+    {
+      "name": "SW_V2_ShuffleSettle",
+      "duration": 0.23,
+      "channels": 1,
+      "sample_rate": 24000,
+      "peak_pcm": 2504
+    }
+  ]
+}
