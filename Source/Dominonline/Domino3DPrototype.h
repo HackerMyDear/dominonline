@@ -106,6 +106,8 @@ public:
 	void DeferTileReveal(int32 Sequence, float Seconds);
 	void SetPresentationHistory(const TArray<FDominoPublicBoardTile>* History, bool bInHideBoard);
 	static struct FDominoBoardLayoutSettings GetV2ReadabilitySettings();
+	/** Public visual footprint, including the landing/recenter transition. No hand data. */
+	FBox GetPresentationBounds() const;
 	bool GetPlacementPreview(const TArray<FDominoPublicBoardTile>& History,
 		const struct FDominoTile& Tile, int32 Side, FTransform& OutTransform,
 		int32& OutNegativePip, int32& OutPositivePip) const;

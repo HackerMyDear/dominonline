@@ -398,6 +398,19 @@ void ADominoCharacterPresentation::UpdateV2Motion(float DeltaTime)
 		}
 		if (ReactionElapsed >= ReactionDuration) CurrentReaction = EDominoCharacterReaction::None;
 	}
+	if (HasAuthoredIdentity() && !bOwnerShuffleArmsOnly)
+	{
+		// Geometry-only facial states consume the same public turn/result cues
+		// as posture. No bot decision, hand identity or replicated state is added.
+		const bool bJoy=CurrentReaction==EDominoCharacterReaction::Win;
+		const bool bDisappointed=CurrentReaction==EDominoCharacterReaction::Loss || CurrentReaction==EDominoCharacterReaction::Pass;
+		const bool bThink=bActiveTurn && !bJoy && !bDisappointed && CurrentReaction!=EDominoCharacterReaction::Play;
+		for (const TPair<FName,float> Face : {
+			TPair<FName,float>(TEXT("V3D_Think"),bThink?.7f:0.f),
+			TPair<FName,float>(TEXT("V3D_Joy"),bJoy?.85f:0.f),
+			TPair<FName,float>(TEXT("V3D_Disappointed"),bDisappointed?.8f:0.f)})
+			CharacterMesh->SetMorphTarget(Face.Key,FMath::FInterpTo(CharacterMesh->GetMorphTarget(Face.Key),Face.Value,DeltaTime,6.f));
+	}
 	if (bAuthoredIdle)
 	{
 		// Restrain presentation reactions. Rotate about the pelvis to retain its

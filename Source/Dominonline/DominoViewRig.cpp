@@ -1,6 +1,8 @@
 #include "DominoViewRig.h"
 #include "DominoTablePresentation.h"
 #include "DominoMobilePresentation.h"
+#include "Domino3DPrototype.h"
+#include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
@@ -221,6 +223,65 @@ void ADominoViewRig::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 			}
 			OutResult.FOV=FMath::Clamp(FMath::RadiansToDegrees(2.f*FMath::Atan(RequiredTan)),OutResult.FOV,120.f);
 		}
+		// Default overhead framing must follow the enlarged public chain too;
+		// previously this happened only after pressing the explicit Fit action.
+		// Fit the baseline first, then navigate relative to that fitted view.
+		// Disabling fit on the first pinch/pan would jump to the old component pose.
+		if (ViewMode==EDominoViewMode::ClassicTable && !bFitBounds)
+		{
+			FBox Bounds(ForceInit);
+			for (TActorIterator<ADominoBoardVisualizer> It(GetWorld());It;++It)
+				if (!It->IsHidden()) Bounds+=It->GetPresentationBounds();
+			if (Bounds.IsValid)
+			{
+				const FVector2D Design=DominoMobilePresentation::HudDesignSize(PresentationViewport);
+				// Also keep the development corner button clear of the last tile.
+				const float SafeH=1.f-96.f/Design.X;
+				const float SafeTop=1.f-2.f*172.f/Design.Y;
+				const float SafeBottom=1.f-2.f*212.f/Design.Y;
+				const float Aspect=float(PresentationViewport.X)/PresentationViewport.Y;
+				const float Reference=bPortraitPresentation?PortraitFOVReference(OutResult.AspectRatio):Aspect;
+				const float Tan=FMath::Tan(FMath::DegreesToRadians(OutResult.FOV*.5f));
+				const float TanV=Tan/Reference, TanH=TanV*Aspect;
+				const FVector Forward=OutResult.Rotation.Vector();
+				const FVector Right=OutResult.Rotation.RotateVector(FVector::YAxisVector);
+				const FVector Up=OutResult.Rotation.RotateVector(FVector::ZAxisVector);
+				float Backoff=0.f;
+				for (int32 I=0;I<8;++I)
+				{
+					const FVector Corner((I&1)?Bounds.Max.X:Bounds.Min.X,(I&2)?Bounds.Max.Y:Bounds.Min.Y,(I&4)?Bounds.Max.Z:Bounds.Min.Z);
+					const FVector Delta=Corner-OutResult.Location;
+					const float Depth=FVector::DotProduct(Delta,Forward), Vertical=FVector::DotProduct(Delta,Up);
+					Backoff=FMath::Max(Backoff,FMath::Abs(FVector::DotProduct(Delta,Right))/(TanH*SafeH)-Depth);
+					Backoff=FMath::Max(Backoff,FMath::Abs(Vertical)/(TanV*(Vertical>=0?SafeTop:SafeBottom))-Depth);
+				}
+				// Dolly up/back first; respect the existing room/ceiling limits.
+				FVector Candidate=GetActorTransform().InverseTransformPosition(OutResult.Location-Forward*Backoff);
+				Candidate.X=FMath::Clamp(Candidate.X,-370.f,490.f);
+				Candidate.Y=FMath::Clamp(Candidate.Y,-470.f,470.f);
+				Candidate.Z=FMath::Clamp(Candidate.Z,108.f,290.f);
+				OutResult.Location=GetActorTransform().TransformPosition(Candidate);
+				float RequiredTan=Tan;
+				for (int32 I=0;I<8;++I)
+				{
+					const FVector Corner((I&1)?Bounds.Max.X:Bounds.Min.X,(I&2)?Bounds.Max.Y:Bounds.Min.Y,(I&4)?Bounds.Max.Z:Bounds.Min.Z);
+					const FVector Delta=Corner-OutResult.Location;
+					const float Depth=FMath::Max(1.f,FVector::DotProduct(Delta,Forward)), Vertical=FVector::DotProduct(Delta,Up);
+					RequiredTan=FMath::Max(RequiredTan,FMath::Abs(FVector::DotProduct(Delta,Right))*Reference/(Depth*Aspect*SafeH));
+					RequiredTan=FMath::Max(RequiredTan,FMath::Abs(Vertical)*Reference/(Depth*(Vertical>=0?SafeTop:SafeBottom)));
+				}
+				OutResult.FOV=FMath::Clamp(FMath::RadiansToDegrees(2.f*FMath::Atan(RequiredTan)),OutResult.FOV,120.f);
+			}
+			FVector Navigated=GetActorTransform().InverseTransformPosition(OutResult.Location);
+			const FVector Pivot(0,0,75.8f);
+			Navigated=Pivot+(Navigated-Pivot)*NavigationZoom+FVector(NavigationPan.X,NavigationPan.Y,0);
+			Navigated.X=FMath::Clamp(Navigated.X,-370.f,490.f);
+			Navigated.Y=FMath::Clamp(Navigated.Y,-470.f,470.f);
+			Navigated.Z=FMath::Clamp(Navigated.Z,108.f,290.f);
+			OutResult.Location=GetActorTransform().TransformPosition(Navigated);
+			if(GetWorld()->SweepSingleByChannel(Hit,Focus,OutResult.Location,FQuat::Identity,ECC_WorldStatic,FCollisionShape::MakeSphere(4.f),Query))
+				OutResult.Location=Hit.Location;
+		}
 	}
 
 	// Only the menu view receives ambient drift. The component transforms and
@@ -338,11 +399,11 @@ void ADominoViewRig::UpdateCameraComposition()
 		ClassicCamera->SetFieldOfView(bFrontEndComposition ? 72.f : 64.f);
 		// Fit faces and near-edge tea props between the upper HUD and lower
 		// touch rack; pitching downward alone crops the partner's head.
-		ImmersiveBaseLocation = FVector(-175.f, 0.f, 156.f);
-		ImmersiveBaseRotation = FRotator(-22.f, 0.f, 0.f);
+		ImmersiveBaseLocation = bFrontEndComposition ? FVector(-175.f,0.f,156.f) : FVector(-128.f,0.f,158.f);
+		ImmersiveBaseRotation = bFrontEndComposition ? FRotator(-22.f,0.f,0.f) : FRotator(-25.f,0.f,0.f);
 		const float Aspect = float(PresentationViewport.X) / PresentationViewport.Y;
 		const float WidePhone = bFrontEndComposition ? 0.f : FMath::Clamp((Aspect - 1.9f) / .32f, 0.f, 1.f);
-		ImmersiveCamera->SetFieldOfView(FMath::Lerp(100.f, 88.f, WidePhone));
+		ImmersiveCamera->SetFieldOfView(bFrontEndComposition?100.f:FMath::Lerp(94.f,84.f,WidePhone));
 	}
 	ApplyCameraOrbit();
 }
@@ -377,7 +438,10 @@ void ADominoViewRig::ApplyCameraOrbit()
 		{
 			const FVector Pan(NavigationPan.X,NavigationPan.Y,0);
 			const FVector Pivot(0,0,75.8f);
-			Location=Pivot+(Location-Pivot)*NavigationZoom+Pan;
+			// Default overhead navigation is applied after automatic fitting in
+			// CalcCamera. Explicit Fit and seated cameras keep their existing path.
+			if (Camera!=ClassicCamera.Get() || bFitBounds)
+				Location=Pivot+(Location-Pivot)*NavigationZoom+Pan;
 			if(bFitBounds && NavigationBounds.IsValid)
 			{
 				const FVector Center=NavigationBounds.GetCenter();
@@ -408,9 +472,21 @@ void ADominoViewRig::ApplyCameraOrbit()
 	ClassicCamera->SetRelativeRotation(ClassicRotation);
 
 	FRotator ImmersiveRotation = ImmersiveBaseRotation;
+	FVector ImmersiveLocation=ImmersiveBaseLocation;
+	if (!bFrontEndComposition && !bPortraitPresentation && !bFitBounds)
+	{
+		// Side looks need the established wider framing to keep near-edge tea
+		// props out of the touch rack. Forward play keeps the closer composition.
+		const float Look=FMath::SmoothStep(0.f,24.f,FMath::Abs(AppliedYaw));
+		const float Aspect=float(PresentationViewport.X)/PresentationViewport.Y;
+		const float Wide=FMath::Clamp((Aspect-1.9f)/.32f,0.f,1.f);
+		ImmersiveLocation=FMath::Lerp(ImmersiveBaseLocation,FVector(-175.f,0.f,156.f),Look);
+		ImmersiveRotation.Pitch=FMath::Lerp(ImmersiveBaseRotation.Pitch,-22.f,Look);
+		ImmersiveCamera->SetFieldOfView(FMath::Lerp(FMath::Lerp(94.f,84.f,Wide),FMath::Lerp(100.f,88.f,Wide),Look));
+	}
 	if(bFitBounds) ImmersiveRotation.Pitch=-78.f;
 	ImmersiveRotation.Yaw += AppliedYaw;
-	ImmersiveLookPivot->SetRelativeLocation(Navigate(ImmersiveBaseLocation,ImmersiveRotation,ImmersiveCamera));
+	ImmersiveLookPivot->SetRelativeLocation(Navigate(ImmersiveLocation,ImmersiveRotation,ImmersiveCamera));
 	ImmersiveLookPivot->SetRelativeRotation(ImmersiveRotation);
 }
 

@@ -758,3 +758,20 @@ void ADominoBoardVisualizer::SetPresentationHistory(const TArray<FDominoPublicBo
 	for (const auto& Pair : TilesBySequence) if (ADominoTileActor* Tile = Pair.Value.Get())
 		Tile->SetActorHiddenInGame(bInHideBoard || RevealTimes.Contains(Pair.Key));
 }
+
+FBox ADominoBoardVisualizer::GetPresentationBounds() const
+{
+	FBox Bounds(ForceInit);
+	if (bHideBoard || !GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2"))) return Bounds;
+	TArray<FDominoBoardTileLayout> Layout;
+	if (!FDominoBoardLayout::Calculate(bOverrideHistory ? OverrideHistory : LastPlayedHistory, Layout, V2BoardSettings())) return Bounds;
+	const FVector Offset=CurrentCenterOffset();
+	for (const auto& Tile : Layout) for (int32 I=0;I<8;++I)
+	{
+		const FVector Corner=Tile.Position+FVector((I&1)?Tile.HalfExtent.X:-Tile.HalfExtent.X,
+			(I&2)?Tile.HalfExtent.Y:-Tile.HalfExtent.Y,(I&4)?79.f:74.9f);
+		Bounds+=GetActorTransform().TransformPosition(Corner);
+		Bounds+=GetActorTransform().TransformPosition(Corner+Offset);
+	}
+	return Bounds;
+}
