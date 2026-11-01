@@ -136,7 +136,7 @@ Mənbə: Codex-in son Capture çəkilişi (`Rendered-20261101T124322Z-…`), GAM
 | U10 | "GERİ" düymələri ekrandan ekrana fərqli ölçüdədir | Hesab ekranında böyük, Onlayn/Oyun növləri/Ayarlar ekranlarında kiçik. Eyni komponent olmalıdır. | Claude |
 | U11 | Kateqoriya başlıqları ("SƏS", "DİL") və "Səs 80%" yazısı çox kiçikdir | Əsas ayarlarda 854×480-də ~9 px olur. | Claude |
 | U12 | Onlayn otaq siyahısı adi mətn sətirləridir | "Otaq 2 · 4/4 oyunçu · QAYIT" iki sətrə bölünür. Doluluq və status üçün chip, düymə ayrıca olmalıdır. | Claude |
-| U13 | Portrait-da seat panelləri asimmetrikdir | Sol və Sağ yuxarıda, Ortaq isə Sol-un altındadır. Ortaq yuxarıda, ortada (rəqib rəfinin üstündə) daha məntiqli olardı. | Claude |
+| U13 | Portrait-da seat panelləri asimmetrikdir | Sol və Sağ yuxarıda, Ortaq isə Sol-un altındadır. Ortaq yuxarıda, ortada (rəqib rəfinin üstündə) daha məntiqli olardı. | Codex (A4 ilə birlikdə, `CODEX_SPRINT3_PROMPT.md`) |
 
 #### Yoxlanıb, problem yoxdur
 - DEV düyməsi/paneli: plugin yalnız `Development` konfiqurasiyasında yüklənir. Kod `!UE_BUILD_SHIPPING` ilə qorunur, Shipping-də görünmür.
@@ -161,3 +161,29 @@ Hesabatı VISUAL3D_SPRINT3_REPORT.md-yə yaz: əvvəl/sonra şəkilləri, test l
 | U7 | Edildi | Əsas menyu → Ayarlar → **HAQQINDA** bölməsində versiya və kreditlər var: Freesound CC BY attribution, Poly Haven CC0 və OFL şriftləri. Versiya `GeneralProjectSettings.ProjectVersion`-dan oxunur. Config-də versiya təyin olunmayıb, ona görə engine-in standart dəyəri `1.0.0.0` göstərilir. Buraxılışdan əvvəl real versiya təyin edilməlidir (Config, istifadəçinin qərarı). |
 | U11 | Qismən | Əsas ayarlarda "SƏS", "DİL" başlıqları 15→18, "Səs 80%" yazısı 16→18. |
 | U4 | **Dəyişdirilmədi, telefonda yoxlanmalı** | 854×480 renderdəki kiçik yazı piksel ölçüsüdür, fiziki ölçü deyil. Əvvəl istifadəçi real telefonda HUD ikonlarını "böyük" adlandırmışdı. Ona görə geniş telefonda HUD bilərəkdən 800 hündürlüklü canvas ilə kiçik göstərilir. Bu qərarı dəyişmədim. Telefonda yalnız ən kiçik yazılar yoxlanmalıdır: "Açıq uclar", seat panelləri, "ƏLİNİZDƏ / 7 DAŞ". |
+
+### 6.5 P2 statusu (Claude, commit e4f43c2-dən sonra)
+
+| # | Status | Edilən |
+|---|---|---|
+| U8 | Edildi | Çayxana HUD-unda "Keç" yalnız istifadə oluna biləndə görünür: öz növbən, uyğun daş yoxdur, giriş aktivdir. Qalan vaxt gizlidir. Klassik HUD dəyişmədi. Test: `CafeV2.ProductHUD` adi gedişdə gizli olduğunu, Pass rejimində görünən və aktiv olduğunu yoxlayır. |
+| U9 | Edildi | Oyun növü kartlarında ikonun ətrafındakı daxili çərçivə götürüldü, ikon birbaşa kartın üstündədir. İkonlar da dəyişdi: Yerli şəbəkə üçün "insanlar" (əvvəl qıfıl idi), Onlayn üçün "qlobus". |
+| U10 | Qismən | Menyu panelindəki GERİ Hesab ekranındakı kimi qalın brend şriftindədir (16 → Bold 19). Hesab ekranında GERİ hələ də böyük görünür. Səbəb düymə deyil: Hesab paneli portrait-da bütövlükdə daha böyük miqyasla çəkilir, başlıq da ("HESAB") böyükdür. Bu, panel miqyası məsələsidir, ayrıca qərar tələb edir. |
+| U12 | Edildi | Onlayn otaq sətri: solda "Otaq N", yanında oyunçu sayı çipi (dolu otaq qızılı), sağda ayrıca QOŞUL/QAYIT düyməsi. Sətir iki sətrə bölünmür. Test (`AndroidHotfix` render) indi sətrin bütün yazılarını yoxlayır: otaq ID-si görünmür, "/4" var. |
+| U13 | Codex-də | `CODEX_SPRINT3_PROMPT.md` (A4 ilə birlikdə). |
+
+Yoxlama: build Succeeded; UX 39/39; Regression 55/55; əlaqəli unit testlər 29/29; UX capture PASS, 50 şəkil (`Saved/Master10_2/Rendered-20261101T164147Z-5ce55319350d475ab63b6daed9e73b43`); GAME002B PASS, 69 PNG (`Saved/GAME002B/Rendered_20261101_164554`). Telefonda: HƏLƏ YOXLANMAYIB.
+
+## 7. İş bölgüsü və Codex növbəsi (2026-11-01)
+
+**Rollar:** kodu Claude da, Codex də yazır və iş fayl sərhədlərinə görə bölünür. Bundan əlavə Claude audit edir, qərar verir və Codex-in işini qəbul edir. Sahibə aid addımlar istifadəçidədir: keystore, Supabase paneli, Play Console və telefon testi.
+
+| Sıra | Tapşırıq | İcraçı | Fayl |
+|---|---|---|---|
+| 0 | A4 (portrait oturaq zəncir) + U13 (Ortaq paneli) | Codex | `CODEX_SPRINT3_PROMPT.md` |
+| 1 | U10: menyu panellərində vahid miqyas | Codex | `CODEX_SPRINT4_PROMPT.md` |
+| 2 | Hesab silmə təsdiq ekranının render yoxlaması | Codex | `CODEX_SPRINT4_PROMPT.md` |
+| 3 | Shipping AAB paketi (imzasız), DevQA-nın Shipping-də olmadığının sübutu | Codex | `CODEX_SPRINT4_PROMPT.md` |
+| — | Supabase redirect + silmə funksiyası, keystore, veb səhifələr, Play Console, telefon | İstifadəçi | `GOOGLE_PLAY_BETA_CHECKLIST.md` |
+
+Hazırda edilib (Claude): versiya `1.0.0-beta.1`, paket adı `com.poslandika.dominonline`, oyunda və vebdə hesab silmə, məxfilik siyasətinin qaralaması. Yoxlama: build Succeeded; Account.Unit 14/14; Regression 56/56; UX 39/39. Live hesab testləri real Supabase-ə qoşulduğu üçün işə salınmadı.

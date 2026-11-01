@@ -76,7 +76,7 @@ TStatId UDominonlineAccountSubsystem::GetStatId() const { RETURN_QUICK_DECLARE_C
 UWorld* UDominonlineAccountSubsystem::GetTickableGameObjectWorld() const { return GetWorld(); }
 bool UDominonlineAccountSubsystem::IsBusy() const
 {
-    return bChangingPassword || State == EDominonlineAuthState::Registering || State == EDominonlineAuthState::LoggingIn
+    return bChangingPassword || bDeletingAccount || State == EDominonlineAuthState::Registering || State == EDominonlineAuthState::LoggingIn
         || State == EDominonlineAuthState::Authenticated || State == EDominonlineAuthState::LoadingProfile
         || State == EDominonlineAuthState::RefreshingSession || State == EDominonlineAuthState::VerifyingEmail
         || State == EDominonlineAuthState::ResendingEmail || State == EDominonlineAuthState::StartingGoogleSignIn
@@ -93,7 +93,7 @@ void UDominonlineAccountSubsystem::CancelRequest()
 }
 bool UDominonlineAccountSubsystem::ClearLocalSession()
 {
-    CancelRequest(); Session.Clear(); ClearBackendPresentation(); bChangingPassword = false; bSessionPersisted = false; RefreshAttempts = 0; ClearTransientRefreshRetry();
+    CancelRequest(); Session.Clear(); ClearBackendPresentation(); bChangingPassword = false; bDeletingAccount = false; bSessionPersisted = false; RefreshAttempts = 0; ClearTransientRefreshRetry();
     PendingConfirmationEmail.Empty(); NextSignupResendTime = 0.;
     bSignupVerifiedThisSession = false; bGoogleAuthenticatedThisSession = false;
     return !Store.IsValid() || Store->Clear();
@@ -530,6 +530,30 @@ void UDominonlineAccountSubsystem::ChangePassword(const FString& NewPassword, co
         SetState(EDominonlineAuthState::Ready,TEXT("Parol yeniləndi."));
     });
 }
+void UDominonlineAccountSubsystem::DeleteAccount()
+{
+    if (IsBusy()) return;
+    if (!IsReady())
+    { SetState(EDominonlineAuthState::AuthError,TEXT("Hesabı silmək üçün hesabınıza daxil olun.")); return; }
+    if (Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
+    { RefreshAttempts = 0; BeginRefresh(); return; }
+    bDeletingAccount = true; SetState(EDominonlineAuthState::Ready,TEXT("Hesab silinir…"));
+    // The fixed confirmation token makes the server refuse any call that did not come from the confirm step.
+    Send(EDominonlineAccountRequest::DeleteAccount,TEXT("{\"confirmation\":\"DELETE_MY_ACCOUNT\"}"),[this](const FDominonlineHttpResult& Result)
+    {
+        bDeletingAccount = false;
+        if (Result.Status == 401)
+        { ClearLocalSession(); SetState(EDominonlineAuthState::AuthError,DominonlineAccountProtocol::SafeError(Result.Status,Result.Json)); return; }
+        if (Result.bConnected && Result.Json.Contains(TEXT("admin_account")))
+        { SetState(EDominonlineAuthState::Ready,TEXT("Admin hesabı buradan silinmir. Əvvəlcə admin rolunu başqa adminə ötürün.")); return; }
+        if (!Result.bConnected || Result.Status < 200 || Result.Status >= 300 || !Result.Json.Contains(TEXT("\"deleted\"")))
+        { SetState(EDominonlineAuthState::Ready,TEXT("Hesab silinmədi. İnternet bağlantısını yoxlayıb yenidən cəhd edin.")); return; }
+        ClearPendingGoogleFlow();
+        const bool bCleared = ClearLocalSession();
+        SetState(EDominonlineAuthState::Unauthenticated,bCleared ? TEXT("Hesabınız və bütün məlumatlarınız silindi.")
+            : TEXT("Hesab silindi, lakin cihazdakı sessiya silinmədi. Tətbiqi yenidən açın."));
+    });
+}
 void UDominonlineAccountSubsystem::RetryConnection()
 {
     ClearTransientRefreshRetry();
@@ -560,7 +584,7 @@ void UDominonlineAccountSubsystem::InstallGoogleTestServices(TSharedRef<IDominon
 {
     ClearPendingGoogleFlow(false); OAuthStore = InStore; OAuthBrowser = InBrowser;
     SupabaseUrl = TEXT("https://cgrwidizrbruqaturueb.supabase.co");
-    GoogleRedirectBase = TEXT("com.yourcompany.dominonline.auth://oauth/callback");
+    GoogleRedirectBase = TEXT("com.poslandika.dominonline.auth://oauth/callback");
 }
 void UDominonlineAccountSubsystem::RunTransientRefreshRetryForTest()
 {

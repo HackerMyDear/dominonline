@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dominonline hesabını sil</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { --bg:#1c110a; --panel:#2a3d33; --rim:#c9a95a; --gold:#f2ca50; --ink:#f5ded1; --muted:#d0c5af; --danger:#ffb4a8; --burgundy:#5c0d00; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:520px; margin:0 auto; padding:32px 16px 48px; }
+  h1 { color:var(--gold); font-size:26px; margin:0 0 8px; }
+  h2 { color:var(--gold); font-size:18px; margin:24px 0 8px; }
+  .panel { background:var(--panel); border:1px solid var(--rim); border-radius:14px; padding:20px; margin-top:16px; }
+  label { display:block; margin:12px 0 4px; color:var(--muted); }
+  input[type=email], input[type=password] { width:100%; padding:12px; border-radius:10px; border:1px solid var(--rim); background:#14251d; color:var(--ink); font-size:16px; }
+  button { width:100%; margin-top:16px; padding:14px; border-radius:12px; border:1px solid var(--rim); background:transparent; color:var(--ink); font-size:16px; font-weight:700; cursor:pointer; }
+  button.primary { background:var(--gold); color:#3c2f00; border-color:var(--gold); }
+  button.danger { background:var(--burgundy); border-color:var(--danger); }
+  button:disabled { opacity:.5; cursor:default; }
+  .check { display:flex; gap:10px; align-items:flex-start; margin-top:16px; }
+  .check input { margin-top:5px; }
+  .msg { margin-top:16px; color:var(--danger); min-height:1.5em; }
+  .ok { color:#96d4af; }
+  ul { padding-left:20px; color:var(--muted); }
+  small { color:var(--muted); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hesabı sil</h1>
+  <p>Dominonline hesabınızı və serverdəki bütün məlumatlarınızı burada həmişəlik silə bilərsiniz. Eyni əməliyyat oyunda da var: <b>Hesab → HESABI SİL</b>.</p>
+  <p><small>Delete your Dominonline account and all of its server data. Sign in, confirm, and the account is removed immediately.</small></p>
+
+  <h2>Nə silinir</h2>
+  <ul>
+    <li>Hesab, e-poçt və istifadəçi adı</li>
+    <li>Səviyyə, XP, Coin və bütün tranzaksiyalar</li>
+    <li>Kosmetika, hədiyyələr, dost otaqları, turnir qeydiyyatları</li>
+  </ul>
+  <p><small>Turnir jurnallarında əməliyyatın özü qalır, amma sizinlə əlaqəsi silinir. Silinmə dərhal baş verir və geri qaytarılmır.</small></p>
+
+  <section class="panel" id="signin">
+    <label for="email">E-poçt</label>
+    <input id="email" type="email" autocomplete="email">
+    <label for="password">Parol</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <button class="primary" id="signin-btn">Daxil ol</button>
+    <button id="google-btn">Google ilə daxil ol</button>
+  </section>
+
+  <section class="panel" id="confirm" hidden>
+    <p>Daxil olduğunuz hesab: <b id="who"></b></p>
+    <div class="check"><input type="checkbox" id="agree"><label for="agree" style="margin:0">Hesabımın və bütün məlumatlarımın həmişəlik silinəcəyini başa düşürəm.</label></div>
+    <button class="danger" id="delete-btn" disabled>HESABI HƏMİŞƏLİK SİL</button>
+    <button id="signout-btn">Hesabdan çıx</button>
+  </section>
+
+  <p class="msg" id="msg" role="status"></p>
+
+  <h2>Daxil ola bilmirsiniz?</h2>
+  <p><small>Parolunuzu unutmusunuzsa və ya qonaq hesabı istifadə etmisinizsə, hesabın silinməsi üçün <a style="color:var(--gold)" href="mailto:{{CONTACT_EMAIL}}?subject=Dominonline%20hesab%C4%B1n%20silinm%C9%99si">{{CONTACT_EMAIL}}</a> ünvanına yazın. Oyundakı istifadəçi adınızı göstərin. Müraciət 30 gün ərzində icra edilir.</small></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+  // Public project URL and publishable key, the same values the game ships with (Config/DefaultAccount.ini).
+  const client = supabase.createClient("https://cgrwidizrbruqaturueb.supabase.co", "sb_publishable_BohzzBRrBFmqvSYSiVihLQ_yndIxqXK",
+    { auth: { persistSession: false, detectSessionInUrl: true, flowType: "pkce" } });
+  const $ = id => document.getElementById(id);
+  const say = (text, ok) => { $("msg").textContent = text; $("msg").className = ok ? "msg ok" : "msg"; };
+
+  async function show() {
+    const { data } = await client.auth.getSession();
+    const user = data.session && data.session.user;
+    $("signin").hidden = !!user;
+    $("confirm").hidden = !user;
+    if (user) $("who").textContent = user.email || "qonaq hesabı";
+  }
+
+  $("signin-btn").onclick = async () => {
+    say("");
+    const { error } = await client.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+    $("password").value = "";
+    if (error) return say("Daxil olmaq alınmadı. E-poçtu və parolu yoxlayın.");
+    show();
+  };
+  $("google-btn").onclick = () => client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+  $("agree").onchange = e => { $("delete-btn").disabled = !e.target.checked; };
+  $("signout-btn").onclick = async () => { await client.auth.signOut(); say(""); show(); };
+  $("delete-btn").onclick = async () => {
+    $("delete-btn").disabled = true;
+    const { data, error } = await client.rpc("delete_my_account", { confirmation: "DELETE_MY_ACCOUNT" });
+    if (error) {
+      $("delete-btn").disabled = false;
+      return say(String(error.message).includes("admin_account")
+        ? "Admin hesabı buradan silinmir. Əvvəlcə admin rolunu başqa adminə ötürün."
+        : "Hesab silinmədi. Bir az sonra yenidən cəhd edin.");
+    }
+    await client.auth.signOut({ scope: "local" });
+    $("signin").hidden = true; $("confirm").hidden = true;
+    say(data && data.deleted ? "Hesabınız və bütün məlumatlarınız silindi." : "Hesab silindi.", true);
+  };
+  show();
+</script>
+</body>
+</html>

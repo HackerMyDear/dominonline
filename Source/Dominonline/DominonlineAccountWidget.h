@@ -82,6 +82,8 @@ private:
     UPROPERTY(Transient) TObjectPtr<UEditableTextBox> NewPassword;
     UPROPERTY(Transient) TObjectPtr<UEditableTextBox> NewConfirmation;
     UPROPERTY(Transient) TObjectPtr<UButton> PasswordSubmit;
+    UPROPERTY(Transient) TObjectPtr<UVerticalBox> DeleteForm;
+    UPROPERTY(Transient) TObjectPtr<UButton> DeleteSubmit;
     UPROPERTY(Transient) TObjectPtr<UScrollBox> AuthScroll;
     UPROPERTY(Transient) TObjectPtr<UScrollBox> UtilityScroll;
     UPROPERTY(Transient) TObjectPtr<USizeBox> AuthCardFrame;
@@ -116,6 +118,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UTextBlock> NewConfirmationVisibilityLabel;
     bool bAdminScreen = false;
     bool bPasswordScreen = false;
+    bool bDeleteScreen = false;
     bool bProfileScreen = false;
     bool bMenuSummaryVisible = true;
     bool bPortraitLayout = false;
@@ -159,6 +162,8 @@ private:
     UFUNCTION() void HandleRetry();
     UFUNCTION() void HandleAdminEntry();
     UFUNCTION() void HandlePasswordSettings();
+    UFUNCTION() void HandleDeleteSettings();
+    UFUNCTION() void HandleDeleteSubmit();
     UFUNCTION() void HandlePasswordSubmit();
     UFUNCTION() void HandleUtilityBack();
     UFUNCTION() void HandleProfileMenu();

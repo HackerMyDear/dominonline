@@ -225,7 +225,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         UVerticalBox* Card = WidgetTree->ConstructWidget<UVerticalBox>(); Control->SetContent(Card);
         if(auto* ContentSlot=Cast<UButtonSlot>(Card->Slot))ContentSlot->SetHorizontalAlignment(HAlign_Fill);
         UBorder* Visual = WidgetTree->ConstructWidget<UBorder>();
-        Visual->SetBrush(FSlateRoundedBoxBrush(GlassSheet.CopyWithNewOpacity(.20f), 12.f, GlassRim, 1.f));
+        Visual->SetBrush(FSlateNoResource());
         Visual->SetPadding(FMargin(8.f));
         USizeBox* VisualSize = WidgetTree->ConstructWidget<USizeBox>(); VisualSize->SetHeightOverride(72.f); VisualSize->SetContent(Visual);
         Card->AddChildToVerticalBox(VisualSize)->SetPadding(FMargin(0.f,0.f,0.f,9.f));
@@ -262,10 +262,10 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     PlayMode(TEXT("PlayComputerMode"), TEXT("KOMPÜTERLƏ OYNA"), TEXT("İnternetsiz oyun"),
         EDominoPresentationGlyph::Computer, LoungeEmerald)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePlayVsComputerClicked);
     HostModeButton = PlayMode(TEXT("PlayLanMode"), TEXT("YERLİ ŞƏBƏKƏ"), TEXT("Wi-Fi (LAN) ilə dostlarınla"),
-        EDominoPresentationGlyph::Lock, LoungeWalnut);
+        EDominoPresentationGlyph::People, LoungeWalnut);
     HostModeButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleLanClicked);
     OnlineModeButton = PlayMode(TEXT("PlayOnlineMode"),TEXT("ONLAYN OYUN"),TEXT("İnternetlə dostlarınla oyna"),
-        EDominoPresentationGlyph::People,LoungeEmerald);
+        EDominoPresentationGlyph::Globe,LoungeEmerald);
     OnlineModeButton->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleOnlineClicked);
     PlayModeControls->SetVisibility(ESlateVisibility::Collapsed);
 
@@ -427,7 +427,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
 
     UButton* Back = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("MenuModalBack")); LoungeButton(Back, false, true);
     PanelBackButton = Back;
-    UTextBlock* BackLabel = WidgetTree->ConstructWidget<UTextBlock>(); Text(BackLabel, 16, LoungeIvory);
+    UTextBlock* BackLabel = WidgetTree->ConstructWidget<UTextBlock>(); BrandText(BackLabel, 19); BackLabel->SetColorAndOpacity(LoungeIvory);
     BackLabel->SetText(DominoText::Text(TEXT("GERİ"))); Back->SetContent(BackLabel);
     USizeBox* BackSize=WidgetTree->ConstructWidget<USizeBox>(); BackSize->SetMinDesiredHeight(96.f); BackSize->SetMinDesiredWidth(120.f); BackSize->SetContent(Back);
     PageHeader->AddChildToHorizontalBox(BackSize)->SetVerticalAlignment(VAlign_Center);

@@ -24,6 +24,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Components/TextBlock.h"
+#include "Blueprint/WidgetTree.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -238,7 +239,11 @@ namespace DominoAndroidHotfixVisual
                         auto* Size=CastChecked<USizeBox>(List->GetChildAt(I));auto* Row=CastChecked<UDominoFriendRoomButton>(Size->GetContent());
                         Test->TestTrue(TEXT("One-tap room action is bound"),Row->OnRoomChosen.IsBound());
                         Test->TestTrue(TEXT("Room action retains a 44-pixel target in every captured viewport"),Row->GetCachedGeometry().GetAbsoluteSize().Y>=44.f);
-                        Test->TestFalse(TEXT("Opaque backend IDs are absent from room captions"),CastChecked<UTextBlock>(Row->GetContent())->GetText().ToString().Contains(TEXT("0123456789")));
+                        // Rows hold a title, a seat chip and an action pill; check every caption in the row.
+                        FString Caption;
+                        UWidgetTree::ForWidgetAndChildren(Row->GetContent(),[&Caption](UWidget* W){if(auto* T=Cast<UTextBlock>(W))Caption+=T->GetText().ToString()+TEXT(" ");});
+                        Test->TestTrue(TEXT("Room row shows its title, seat count and action"),Caption.Contains(TEXT("/4"))&&Caption.Len()>8);
+                        Test->TestFalse(TEXT("Opaque backend IDs are absent from room captions"),Caption.Contains(TEXT("0123456789")));
                     }
                 }
                 if (Mode == 1)

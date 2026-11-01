@@ -9,7 +9,7 @@ $ErrorActionPreference='Stop'
 $projectRoot=Split-Path -Parent $PSScriptRoot
 if(-not $ApkPath){$ApkPath=Join-Path $projectRoot 'Saved\Master10_7_TranslucentMenu\AndroidDevelopment_20261030\Dominonline-arm64.apk'}
 $expectedHash='0515C699B47F332B0CB5AA9027AC5468BA888AF9577CA57038F42ACC500F1593'
-$package='com.YourCompany.Dominonline'
+$package='com.poslandika.dominonline'
 $runRoot=Join-Path $projectRoot ('Saved\Master10_6_MobileLightingBalance\Android-'+[DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')+'-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $runRoot|Out-Null
 $result=[ordered]@{utc=[DateTime]::UtcNow.ToString('o');status='BLOCKED';apkIntegrity='UNTESTED';packageMetadata='UNTESTED';signature='UNTESTED';stagingSourceIsolation='UNTESTED';installation='UNTESTED';launch='UNTESTED';logCapture='UNTESTED';failureCode='';operatorObservations=[ordered]@{login='UNTESTED';guest='UNTESTED';dragPreview='UNTESTED';onlineReconnect='UNTESTED'};observationSource='operator attestation, not automatic proof';eventCounts=[ordered]@{}}
@@ -27,7 +27,7 @@ try{
     foreach($sdk in $sdkRoots){$aapt=Get-ChildItem -LiteralPath (Join-Path $sdk 'build-tools') -Directory|Sort-Object Name -Descending|ForEach-Object {Join-Path $_.FullName 'aapt.exe'}|Where-Object {Test-Path -LiteralPath $_}|Select-Object -First 1;if($aapt){break}}
     if(-not $aapt){throw 'android_build_tools_missing'}
     $badging=Invoke-AndroidTool -File $aapt -ToolArgs @('dump','badging',$ApkPath)
-    if($badging.ExitCode -ne 0 -or $badging.Text -notmatch "package: name='com\.YourCompany\.Dominonline' versionCode='1' versionName='1\.0'" -or
+    if($badging.ExitCode -ne 0 -or $badging.Text -notmatch "package: name='com\.poslandika\.dominonline' versionCode='1' versionName='1\.0\.0-beta\.1'" -or
        $badging.Text -notmatch "native-code: 'arm64-v8a'" -or $badging.Text -notmatch "targetSdkVersion:'36'" -or
        $badging.Text -notmatch "launchable-activity: name='([A-Za-z0-9_.]+)'" ){throw 'apk_metadata_mismatch'}
     $activity=$Matches[1]

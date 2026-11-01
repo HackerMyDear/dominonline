@@ -110,7 +110,7 @@
               <action android:name="android.intent.action.VIEW" />
               <category android:name="android.intent.category.DEFAULT" />
               <category android:name="android.intent.category.BROWSABLE" />
-              <data android:scheme="com.yourcompany.dominonline.auth" android:host="oauth" android:pathPrefix="/callback/" />
+              <data android:scheme="com.poslandika.dominonline.auth" android:host="oauth" android:pathPrefix="/callback/" />
             </intent-filter>
           </addElements>
         </true>

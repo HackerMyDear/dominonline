@@ -21,7 +21,7 @@ if(!$ExecuteAuthorizedBuild){
         command=$uat
         arguments=$buildArgs
         output=$archive
-        identity='com.YourCompany.Dominonline'
+        identity='com.poslandika.dominonline'
         architecture='arm64 only'
         configuration='Development, ASTC, APK, not distribution'
     }|ConvertTo-Json -Depth 3

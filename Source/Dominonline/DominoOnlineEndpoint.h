@@ -10,7 +10,7 @@ namespace DominoOnlineEndpoint
     inline constexpr TCHAR CompiledStagingBaseUrl[] = TEXT("https://dominonline-multiplayer-staging.poslandika.workers.dev");
     inline constexpr TCHAR CompiledStagingSupabaseUrl[] = TEXT("https://hlqwjmijgnodkrzsabpm.supabase.co");
     inline constexpr TCHAR CompiledStagingSupabasePublishableKey[] = TEXT("sb_publishable_xciZZNlip84FKQ4kqjUmyQ_kqRfEdII");
-    inline constexpr TCHAR CompiledStagingGoogleOAuthRedirect[] = TEXT("com.yourcompany.dominonline.auth://oauth/callback");
+    inline constexpr TCHAR CompiledStagingGoogleOAuthRedirect[] = TEXT("com.poslandika.dominonline.auth://oauth/callback");
     inline constexpr int32 CompiledStagingMinimumPasswordLength = 8;
 
     DOMINONLINE_API bool IsAllowed(const FString& Url, const FString& Environment,

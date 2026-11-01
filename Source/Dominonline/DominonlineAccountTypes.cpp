@@ -316,7 +316,7 @@ bool DominonlineAccountProtocol::CreateGooglePkce(FString& State, FString& Verif
 
 FString DominonlineAccountProtocol::GoogleRedirectForState(const FString& RedirectBase, const FString& State)
 {
-    if (!RedirectBase.Equals(TEXT("com.yourcompany.dominonline.auth://oauth/callback"), ESearchCase::CaseSensitive)
+    if (!RedirectBase.Equals(TEXT("com.poslandika.dominonline.auth://oauth/callback"), ESearchCase::CaseSensitive)
         || !OAuthToken(State, 43, 128)) return FString();
     return RedirectBase + TEXT("/") + State;
 }

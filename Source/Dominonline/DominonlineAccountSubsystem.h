@@ -41,6 +41,8 @@ public:
     UFUNCTION(BlueprintCallable) void FetchOwnProfile();
     UFUNCTION(BlueprintCallable) void RetryConnection();
     UFUNCTION(BlueprintCallable) void ChangePassword(const FString& NewPassword, const FString& Confirmation);
+    /** Permanently deletes the signed-in account and all of its server data (Google Play deletion policy). */
+    UFUNCTION(BlueprintCallable) void DeleteAccount();
     UFUNCTION(BlueprintPure) EDominonlineAuthState GetAuthState() const { return State; }
     UFUNCTION(BlueprintPure) bool IsReady() const { return State == EDominonlineAuthState::Ready && bHasProfile && bRoleVerified && bHasProgression; }
     UFUNCTION(BlueprintPure) bool IsOfflineGuest() const { return State == EDominonlineAuthState::OfflineGuest; }
@@ -53,6 +55,7 @@ public:
     UFUNCTION(BlueprintPure) FDominonlineLevelProgression GetProgression() const { return Progression; }
     UFUNCTION(BlueprintPure) bool CanUseRequiredLevel(int32 RequiredLevel) const { return IsReady() && RequiredLevel >= 1 && Profile.Level >= RequiredLevel; }
     UFUNCTION(BlueprintPure) bool IsPasswordChangeInProgress() const { return bChangingPassword; }
+    UFUNCTION(BlueprintPure) bool IsAccountDeletionInProgress() const { return bDeletingAccount; }
     UFUNCTION(BlueprintPure) FString GetUserMessage() const { return UserMessage; }
     UFUNCTION(BlueprintPure) bool IsSessionPersisted() const { return bSessionPersisted; }
     UPROPERTY(BlueprintAssignable) FDominonlineAuthStateChanged OnAuthStateChanged;
@@ -94,6 +97,7 @@ private:
     bool bRoleVerified = false;
     bool bHasProgression = false;
     bool bChangingPassword = false;
+    bool bDeletingAccount = false;
     bool bSessionPersisted = false;
     bool bSignupVerifiedThisSession = false;
     bool bGoogleAuthenticatedThisSession = false;

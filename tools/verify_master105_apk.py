@@ -151,7 +151,7 @@ def verify(apk: Path, output: Path, result: dict) -> None:
     result.update(apk=str(apk), bytes=apk.stat().st_size, sha256=filehash(apk))
     aapt, align, signer, java = sdk_tools()
     badging = command([aapt, "dump", "badging", apk], "aapt_badging_failed")
-    for expression in (r"package: name='com\.YourCompany\.Dominonline' versionCode='1' versionName='1\.0'",
+    for expression in (r"package: name='com\.poslandika\.dominonline' versionCode='1' versionName='1\.0\.0-beta\.1'",
                        r"sdkVersion:'26'", r"targetSdkVersion:'36'", r"application-debuggable",
                        r"native-code: 'arm64-v8a'\s*(?:\r?\n|$)",
                        r"launchable-activity: name='com\.epicgames\.unreal\.SplashActivity'"):
@@ -159,7 +159,7 @@ def verify(apk: Path, output: Path, result: dict) -> None:
     for permission in ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"):
         require("name='" + permission + "'" in badging, "android_network_permission_missing")
     checks["packageMetadata"] = "PASS"
-    result.update(package="com.YourCompany.Dominonline", versionCode=1, versionName="1.0",
+    result.update(package="com.poslandika.dominonline", versionCode=1, versionName="1.0.0-beta.1",
                   configuration="Development", minSdk=26, targetSdk=36, abi="arm64-v8a",
                   debuggable=True)
     command([java, "-jar", signer, "verify", "--verbose", apk], "apk_signature_invalid")

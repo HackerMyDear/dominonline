@@ -128,7 +128,7 @@ bool UDominonlineAccountSettings::IsValid() const
 #endif
         return DominoOnlineEndpoint::IsAllowedByCurrentBuild(WorkerUrl)
             && DominoOnlineEndpoint::HasExactStagingProvider(SupabaseUrl,PublishableKey)
-            && GoogleOAuthRedirect == TEXT("com.yourcompany.dominonline.auth://oauth/callback")
+            && GoogleOAuthRedirect == TEXT("com.poslandika.dominonline.auth://oauth/callback")
             && MinimumPasswordLength >= 6 && MinimumPasswordLength <= 128;
 #else
         return false;
@@ -137,7 +137,7 @@ bool UDominonlineAccountSettings::IsValid() const
     return SupabaseUrl == TEXT("https://cgrwidizrbruqaturueb.supabase.co")
         && PublishableKey.StartsWith(TEXT("sb_publishable_")) && !PublishableKey.Contains(TEXT("\n"))
         && !PublishableKey.Contains(TEXT("\r"))
-        && GoogleOAuthRedirect == TEXT("com.yourcompany.dominonline.auth://oauth/callback")
+        && GoogleOAuthRedirect == TEXT("com.poslandika.dominonline.auth://oauth/callback")
         && MinimumPasswordLength >= 6 && MinimumPasswordLength <= 128;
 #endif
 }
@@ -157,6 +157,7 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::Role: return TEXT("/rest/v1/rpc/get_my_role");
     case EDominonlineAccountRequest::Progression: return TEXT("/rest/v1/rpc/get_my_progression");
     case EDominonlineAccountRequest::ChangePassword: return TEXT("/auth/v1/user");
+    case EDominonlineAccountRequest::DeleteAccount: return TEXT("/rest/v1/rpc/delete_my_account");
     case EDominonlineAccountRequest::FriendRoomCreate: return TEXT("/rest/v1/rpc/create_friend_room");
     case EDominonlineAccountRequest::FriendRoomList: return TEXT("/rest/v1/rpc/list_friend_rooms");
     case EDominonlineAccountRequest::FriendRoomJoin: return TEXT("/rest/v1/rpc/join_friend_room");

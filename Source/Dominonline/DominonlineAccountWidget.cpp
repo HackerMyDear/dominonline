@@ -448,6 +448,8 @@ void UDominonlineAccountWidget::Build()
     ProfileUtilityAdminEntry = AccountAction(TEXT("ADMİN")); ProfileUtilityContent->AddChildToVerticalBox(ProfileUtilityAdminEntry)->SetPadding(FMargin(0,3)); ProfileUtilityAdminEntry->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminEntry);
     auto* UtilityPasswordSettings = AccountAction(TEXT("PAROLU DƏYİŞ")); ProfileUtilityContent->AddChildToVerticalBox(UtilityPasswordSettings)->SetPadding(FMargin(0,3)); UtilityPasswordSettings->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandlePasswordSettings);
     auto* UtilityLogout = AccountAction(TEXT("HESABDAN ÇIX")); ProfileUtilityContent->AddChildToVerticalBox(UtilityLogout)->SetPadding(FMargin(0,3)); UtilityLogout->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleLogout);
+    auto* UtilityDelete = AccountAction(TEXT("HESABI SİL")); ProfileUtilityContent->AddChildToVerticalBox(UtilityDelete)->SetPadding(FMargin(0,12,0,3)); UtilityDelete->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleDeleteSettings);
+    if (auto* DeleteCaption = Cast<UTextBlock>(UtilityDelete->GetContent())) DeleteCaption->SetColorAndOpacity(DominoPresentationStyle::DangerText);
     AdminPlaceholders = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(AdminPlaceholders);
     // Presentation placeholders only; privileged operations must later reauthorize on the backend.
     auto* AdminTournaments=Button(TEXT("TURNİRLƏRİ İDARƏ ET"));AdminPlaceholders->AddChildToVerticalBox(AdminTournaments)->SetPadding(FMargin(0,5));
@@ -477,6 +479,12 @@ void UDominonlineAccountWidget::Build()
     PasswordSubmit = Button(TEXT("PAROLU YENİLƏ")); PasswordForm->AddChildToVerticalBox(PasswordSubmit)->SetPadding(FMargin(0,16));
     StyleAccountPrimary(PasswordSubmit);
     PasswordSubmit->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandlePasswordSubmit);
+    // Account deletion: one warning and one destructive confirm; the server also requires the confirm token.
+    DeleteForm = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(DeleteForm);
+    DeleteForm->AddChildToVerticalBox(Label(TEXT("Hesabınız həmişəlik silinəcək: profil, səviyyə və XP, Coin, kosmetika, hədiyyələr, otaqlar və turnir qeydiyyatları. Bu əməliyyat geri qaytarılmır."),18,Ivory))->SetPadding(FMargin(0,6));
+    DeleteSubmit = Button(TEXT("HESABI HƏMİŞƏLİK SİL")); DominoPresentationStyle::DestructiveButton(DeleteSubmit);
+    DeleteForm->AddChildToVerticalBox(DeleteSubmit)->SetPadding(FMargin(0,16));
+    DeleteSubmit->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleDeleteSubmit);
     UtilityMessage = Label(FString(),18,Ivory); UtilityContent->AddChildToVerticalBox(UtilityMessage)->SetPadding(FMargin(0,12));
     auto* UtilityBack = Button(TEXT("GERİ")); UtilityBackAction=UtilityBack;
     auto* UtilityBackSize = WidgetTree->ConstructWidget<USizeBox>();
@@ -504,16 +512,18 @@ void UDominonlineAccountWidget::Refresh()
 #if WITH_DEV_AUTOMATION_TESTS
     bOtp = bOtp || bOtpPreviewForTest;
 #endif
-    if (!bReady) { bAdminScreen = false; bPasswordScreen = false; bProfileScreen = false; NewPassword->SetText(FText::GetEmpty()); NewConfirmation->SetText(FText::GetEmpty()); }
+    if (!bReady) { bAdminScreen = false; bPasswordScreen = false; bDeleteScreen = false; bProfileScreen = false; NewPassword->SetText(FText::GetEmpty()); NewConfirmation->SetText(FText::GetEmpty()); }
     if (!bCanAdmin) bAdminScreen = false;
     AdminEntry->SetVisibility(bCanAdmin ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     ProfileUtilityAdminEntry->SetVisibility(bCanAdmin ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-    UtilityGate->SetVisibility(bReady && (bAdminScreen || bPasswordScreen || bProfileScreen) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    UtilityGate->SetVisibility(bReady && (bAdminScreen || bPasswordScreen || bDeleteScreen || bProfileScreen) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     AdminPlaceholders->SetVisibility(bAdminScreen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     PasswordForm->SetVisibility(bPasswordScreen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     ProfileUtilityContent->SetVisibility(bProfileScreen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     PasswordForm->SetIsEnabled(!bBusy); PasswordSubmit->SetIsEnabled(bReady && !bBusy);
-    UtilityTitle->SetText(DominoText::Text(bAdminScreen ? TEXT("ADMİN") : bProfileScreen ? TEXT("HESAB") : TEXT("PAROLU DƏYİŞ")));
+    DeleteForm->SetVisibility(bDeleteScreen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    DeleteSubmit->SetIsEnabled(bReady && !bBusy);
+    UtilityTitle->SetText(DominoText::Text(bAdminScreen ? TEXT("ADMİN") : bProfileScreen ? TEXT("HESAB") : bDeleteScreen ? TEXT("HESABI SİL") : TEXT("PAROLU DƏYİŞ")));
     UtilityMessage->SetText(DominoText::Text(bAdminScreen ? TEXT("İdarəetmə bölmələri hazırlanır.")
         : Account ? Account->GetUserMessage() : FString()));
     Gate->SetVisibility(bReady || bOfflineGuest ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
@@ -690,6 +700,16 @@ void UDominonlineAccountWidget::HandlePasswordSettings()
     if (!Account || !Account->IsReady() || Account->IsBusy()) return;
     HandleUtilityBack(); bPasswordScreen = true; Refresh();
 }
+void UDominonlineAccountWidget::HandleDeleteSettings()
+{
+    if (!Account || !Account->IsReady() || Account->IsBusy()) return;
+    HandleUtilityBack(); bDeleteScreen = true; Refresh();
+}
+void UDominonlineAccountWidget::HandleDeleteSubmit()
+{
+    if (!Account || !Account->IsReady() || Account->IsBusy()) return;
+    Account->DeleteAccount(); Refresh();
+}
 void UDominonlineAccountWidget::HandlePasswordSubmit()
 {
     if (!Account || !Account->IsReady() || Account->IsBusy()) return;
@@ -701,7 +721,7 @@ void UDominonlineAccountWidget::HandlePasswordSubmit()
 }
 void UDominonlineAccountWidget::HandleUtilityBack()
 {
-    bAdminScreen = false; bPasswordScreen = false; bProfileScreen = false;
+    bAdminScreen = false; bPasswordScreen = false; bDeleteScreen = false; bProfileScreen = false;
     NewPassword->SetText(FText::GetEmpty()); NewConfirmation->SetText(FText::GetEmpty()); ResetPasswordVisibility(); Refresh();
     if (UtilityScroll) UtilityScroll->SetScrollOffset(0.f);
 }
@@ -718,7 +738,7 @@ void UDominonlineAccountWidget::HandleProfileSettings()
 
 FReply UDominonlineAccountWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
 {
-    if(Event.GetKey()==EKeys::Escape && (bProfileScreen || bPasswordScreen || bAdminScreen))
+    if(Event.GetKey()==EKeys::Escape && (bProfileScreen || bPasswordScreen || bDeleteScreen || bAdminScreen))
     { HandleUtilityBack(); if(ProfileMenuEntry)ProfileMenuEntry->SetKeyboardFocus(); return FReply::Handled(); }
     return Super::NativeOnPreviewKeyDown(Geometry,Event);
 }

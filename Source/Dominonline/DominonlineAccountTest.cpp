@@ -75,7 +75,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountGoogleProtocolTest,"Dominonline.Account
 bool FAccountGoogleProtocolTest::RunTest(const FString&)
 {
     using namespace DominonlineAccountProtocol;
-    const FString RedirectBase = TEXT("com.yourcompany.dominonline.auth://oauth/callback");
+    const FString RedirectBase = TEXT("com.poslandika.dominonline.auth://oauth/callback");
     FString State, Verifier, Challenge;
     TestTrue(TEXT("PKCE material generated"),CreateGooglePkce(State,Verifier,Challenge));
     TestTrue(TEXT("Verifier and state carry strong bounded entropy"),State.Len()==64 && Verifier.Len()==64 && Challenge.Len()==43);
@@ -174,7 +174,7 @@ bool FAccountOfflineGuestTest::RunTest(const FString&)
     TestTrue(TEXT("Guest entry clears a prior protected refresh record"), F.Store->Refresh.IsEmpty());
     TestEqual(TEXT("Guest entry sends no Auth or multiplayer request"), F.Http->Sent, 0);
     F.Account->HandleGoogleCallbackForTest(
-        TEXT("com.yourcompany.dominonline.auth://oauth/callback/stale-flow?code=fixture-code"));
+        TEXT("com.poslandika.dominonline.auth://oauth/callback/stale-flow?code=fixture-code"));
     TestTrue(TEXT("Late OAuth callback cannot replace the offline guest"), F.Account->IsOfflineGuest());
     TestEqual(TEXT("Late OAuth callback sends no exchange"), F.Http->Sent, 0);
     F.Account->RestoreSavedSession();
@@ -462,6 +462,32 @@ bool FAccountPasswordTest::RunTest(const FString&)
     F.Account->ChangePassword(TEXT("new-fixture-password"),TEXT("new-fixture-password")); F.Account->Logout();
     F.Http->Reply(200,TEXT("{\"id\":\"11111111-1111-4111-8111-111111111111\"}"));
     TestFalse(TEXT("Late password response cannot resurrect logout"),F.Account->IsReady() || F.Account->HasSession());
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountDeletionTest,"Dominonline.Account.Unit.SelfServiceDeletion",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountDeletionTest::RunTest(const FString&)
+{
+    FFixture F;
+    F.Account->DeleteAccount();
+    TestEqual(TEXT("Signed-out deletion sends nothing"),F.Http->Sent,0);
+    F.Ready();
+    const int32 Before=F.Http->Sent;
+    F.Account->DeleteAccount();
+    TestEqual(TEXT("Deletion calls the own-account RPC"),F.Http->Pending[0].Kind,EDominonlineAccountRequest::DeleteAccount);
+    TestTrue(TEXT("Deletion carries the server confirm token"),F.Http->Pending[0].Body.Contains(TEXT("DELETE_MY_ACCOUNT")));
+    TestTrue(TEXT("Deletion is serialized"),F.Account->IsAccountDeletionInProgress() && F.Account->IsBusy());
+    F.Account->DeleteAccount();
+    TestEqual(TEXT("Duplicate deletion suppressed"),F.Http->Sent,Before+1);
+    F.Http->Reply(403,TEXT("{\"code\":\"42501\",\"message\":\"admin_account\"}"));
+    TestTrue(TEXT("Admin refusal keeps the account signed in"),F.Account->IsReady() && !F.Account->IsBusy() && F.Account->GetUserMessage().Contains(TEXT("Admin")));
+    F.Account->DeleteAccount();
+    F.Http->Reply(0,FString(),false);
+    TestTrue(TEXT("Offline failure keeps the account"),F.Account->IsReady() && F.Account->HasSession());
+    F.Account->DeleteAccount();
+    F.Http->Reply(200,TEXT("{\"deleted\":true}"));
+    TestTrue(TEXT("Deleted account signs out and forgets the session"),!F.Account->IsReady() && !F.Account->HasSession() && F.Store->Refresh.IsEmpty());
+    TestTrue(TEXT("Deletion is confirmed to the player"),F.Account->GetUserMessage().Contains(TEXT("silindi")));
     return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountSignupOtpProtocolTest,"Dominonline.Account.Unit.SignupOtpProtocol",

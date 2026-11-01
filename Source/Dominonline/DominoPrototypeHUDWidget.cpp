@@ -716,8 +716,10 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 		}
 		if (PassButton)
 		{
-			PassButton->SetIsEnabled(bLocalPlayerTurn && bPassRequired && bGameplayInputEnabled);
-			PassButton->SetVisibility(bInputPhase ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+			const bool bCanPass = bLocalPlayerTurn && bPassRequired && bGameplayInputEnabled;
+			PassButton->SetIsEnabled(bCanPass);
+			// The cafe table auto-passes, so a permanently greyed Pass only took the action slot; show it when it works.
+			PassButton->SetVisibility(bInputPhase && (!bCafeLayout || bCanPass) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 
 		if (VotePanel)

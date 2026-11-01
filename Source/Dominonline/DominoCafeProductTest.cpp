@@ -57,8 +57,11 @@ bool FDominoCafeHUDStateTest::RunTest(const FString& Parameters)
         Widget->TrySelectHandIndex(0);
         TestTrue(TEXT("Legal left direction remains enabled in the redesigned UI"), Left->GetIsEnabled());
         TestFalse(TEXT("Illegal right direction stays disabled"), Right->GetIsEnabled());
+        UButton* Pass = Cast<UButton>(Widget->GetWidgetFromName(TEXT("Pass")));
+        TestTrue(TEXT("Cafe hides the unusable Pass button during a normal move"), Pass && Pass->GetVisibility() == ESlateVisibility::Collapsed);
         State->CurrentTimerMode = EDominoPublicTimerMode::Pass; Widget->RefreshFromReplicatedState();
         TestFalse(TEXT("Auto-pass disables placement"), Left->GetIsEnabled());
+        TestTrue(TEXT("Cafe Pass button appears, enabled, when passing is possible"), Pass && Pass->GetVisibility() == ESlateVisibility::Visible && Pass->GetIsEnabled());
         State->TeamBSetScore = 55; State->PlayedTileCount = 0; // Immediate redeal.
         Widget->RefreshFromReplicatedState();
         TestTrue(TEXT("Score delta remains visible after immediate redeal"), Result->GetVisibility() == ESlateVisibility::HitTestInvisible);

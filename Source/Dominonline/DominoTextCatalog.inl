@@ -1102,6 +1102,9 @@
 {TEXT("Room invitation copied. Friends can join from the room list."),TEXT("Otaq dəvəti kopyalandı. Dostların otaq siyahısından qoşula bilər.")},
 {TEXT("OK: %s"),TEXT("UĞURLU: %s")},
 {TEXT("Room %d · %d/4 players · RETURN"),TEXT("Otaq %d · %d/4 oyunçu · QAYIT")},
+{TEXT("Room %d"),TEXT("Otaq %d")},
+{TEXT("%d/4 players"),TEXT("%d/4 oyunçu")},
+{TEXT("RETURN"),TEXT("QAYIT")},
 
 {TEXT("Seat %d\n%s\n%s"),TEXT("Yer %d\n%s\n%s")},
 {TEXT("Empty seat"),TEXT("Boş yer")},

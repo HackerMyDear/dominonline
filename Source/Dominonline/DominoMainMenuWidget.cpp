@@ -1305,9 +1305,28 @@ void UDominoMainMenuWidget::RefreshOnlineRoomControls()
     {
         auto* Row=WidgetTree->ConstructWidget<UDominoFriendRoomButton>();Row->InitializeRoom(Room.MatchId);
         Row->OnRoomChosen.AddDynamic(this,&UDominoMainMenuWidget::HandleOnlineRoomSelected);
-        DominoPresentationStyle::Button(Row);auto* Label=WidgetTree->ConstructWidget<UTextBlock>();DominoPresentationStyle::Text(Label,18);
-        Label->SetAutoWrapText(true);Label->SetText(DominoText::Text(DominoText::Format(Room.bResume?TEXT("Room %d · %d/4 players · RETURN"):TEXT("Room %d · %d/4 players · JOIN"),++Index,Room.Players)));
-        Row->SetContent(Label);auto* Size=WidgetTree->ConstructWidget<USizeBox>();Size->SetMinDesiredHeight(96.f);Size->SetContent(Row);
+        DominoPresentationStyle::Button(Row);
+        auto* Line=WidgetTree->ConstructWidget<UHorizontalBox>();Row->SetContent(Line);
+        if(auto* LineSlot=Cast<UButtonSlot>(Line->Slot)){LineSlot->SetHorizontalAlignment(HAlign_Fill);LineSlot->SetPadding(FMargin(12,0));}
+        auto* Label=WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),*FString::Printf(TEXT("OnlineRoomTitle%d"),Index));
+        DominoPresentationStyle::BrandText(Label,20);Label->SetColorAndOpacity(DominoPresentationStyle::Ivory);
+        Label->SetText(DominoText::Text(DominoText::Format(TEXT("Room %d"),++Index)));
+        auto* LabelSlot=Line->AddChildToHorizontalBox(Label);LabelSlot->SetVerticalAlignment(VAlign_Center);LabelSlot->SetPadding(FMargin(4,0,10,0));
+        // Seat chip: gold once the table is full, so a waiting room reads apart from a ready one.
+        const bool bFull=Room.Players>=4;
+        auto* Chip=WidgetTree->ConstructWidget<UBorder>();
+        Chip->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("000000"),.22f),12.f,bFull?DominoPresentationStyle::AntiqueGold:DominoPresentationStyle::Muted,1.f));
+        Chip->SetPadding(FMargin(10,3));
+        auto* ChipText=WidgetTree->ConstructWidget<UTextBlock>();DominoPresentationStyle::Text(ChipText,15,bFull?DominoPresentationStyle::AntiqueGold:DominoPresentationStyle::Muted);
+        ChipText->SetText(DominoText::Text(DominoText::Format(TEXT("%d/4 players"),Room.Players)));Chip->SetContent(ChipText);
+        auto* ChipSlot=Line->AddChildToHorizontalBox(Chip);ChipSlot->SetVerticalAlignment(VAlign_Center);
+        ChipSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));ChipSlot->SetHorizontalAlignment(HAlign_Left);
+        auto* Action=WidgetTree->ConstructWidget<UBorder>();
+        Action->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::AntiqueGold,10.f));Action->SetPadding(FMargin(14,6));
+        auto* ActionText=WidgetTree->ConstructWidget<UTextBlock>();DominoPresentationStyle::BrandText(ActionText,16);ActionText->SetColorAndOpacity(DominoPresentationStyle::OnGold);
+        ActionText->SetText(DominoText::Text(Room.bResume?TEXT("RETURN"):TEXT("JOIN")));Action->SetContent(ActionText);
+        Line->AddChildToHorizontalBox(Action)->SetVerticalAlignment(VAlign_Center);
+        auto* Size=WidgetTree->ConstructWidget<USizeBox>();Size->SetMinDesiredHeight(96.f);Size->SetContent(Row);
         OnlineRoomList->AddChildToVerticalBox(Size)->SetPadding(FMargin(0,6));OnlineRoomButtons.Add(Row);
         Row->SetIsEnabled(T->GetTransportMode()==EDominoTransportMode::Udp);
     }
