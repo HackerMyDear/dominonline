@@ -7,9 +7,12 @@ namespace DominoOnlineEndpoint
     // Public staging pins are available only to the reviewed Windows and Android
     // Development targets. Shipping, Test and other platforms reject them in
     // IsAllowedByCurrentBuild.
-    inline constexpr TCHAR CompiledStagingBaseUrl[] = TEXT("https://dominonline-multiplayer-staging.poslandika.workers.dev");
-    inline constexpr TCHAR CompiledStagingSupabaseUrl[] = TEXT("https://hlqwjmijgnodkrzsabpm.supabase.co");
-    inline constexpr TCHAR CompiledStagingSupabasePublishableKey[] = TEXT("sb_publishable_xciZZNlip84FKQ4kqjUmyQ_kqRfEdII");
+    // Since 2026-11-02 these "staging" pins point at the production project and its
+    // production Worker, so the beta APK shares accounts with the website. The names
+    // are kept to avoid churning every call site; the pairing rule is unchanged.
+    inline constexpr TCHAR CompiledStagingBaseUrl[] = TEXT("https://dominonline-secure-pilot.poslandika.workers.dev");
+    inline constexpr TCHAR CompiledStagingSupabaseUrl[] = TEXT("https://cgrwidizrbruqaturueb.supabase.co");
+    inline constexpr TCHAR CompiledStagingSupabasePublishableKey[] = TEXT("sb_publishable_BohzzBRrBFmqvSYSiVihLQ_yndIxqXK");
     inline constexpr TCHAR CompiledStagingGoogleOAuthRedirect[] = TEXT("com.poslandika.dominonline.auth://oauth/callback");
     inline constexpr int32 CompiledStagingMinimumPasswordLength = 8;
 

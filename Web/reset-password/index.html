@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yeni parol — Dominonline</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<main class="wrap narrow">
+  <h1>Yeni parol</h1>
+  <section class="panel">
+    <form id="form">
+      <label for="p1">Yeni parol</label>
+      <input id="p1" type="password" autocomplete="new-password" required minlength="8">
+      <label for="p2">Təkrarla</label>
+      <input id="p2" type="password" autocomplete="new-password" required minlength="8">
+      <button class="btn primary block" type="submit">Parolu yenilə</button>
+    </form>
+    <p class="msg" id="msg" role="status"></p>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/site.js?v=2"></script>
+<script>
+  const { client, $, say } = site;
+  $("form").onsubmit = async e => {
+    e.preventDefault();
+    const p = $("p1").value;
+    if (p.length < 8) return say($("msg"), "Parol ən azı 8 simvol olmalıdır.");
+    if (p !== $("p2").value) return say($("msg"), "Parollar eyni deyil.");
+    if (!(await site.session())) return say($("msg"), "Link köhnəlib. Giriş səhifəsindən yenisini istə.");
+    const { error } = await client.auth.updateUser({ password: p });
+    $("p1").value = $("p2").value = "";
+    if (error) return say($("msg"), "Parolu yeniləmək alınmadı. Daha güclü parol seç.");
+    say($("msg"), "Parol yeniləndi. Yeni parolla oyunda da daxil ola bilərsən.", true);
+    setTimeout(() => location.replace("/profile/"), 1500);
+  };
+</script>
+</body>
+</html>

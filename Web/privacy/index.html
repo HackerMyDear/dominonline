@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dominonline məxfilik siyasəti</title>
+<link rel="stylesheet" href="/assets/site.css">
 <style>
   :root { --bg:#1c110a; --gold:#f2ca50; --ink:#f5ded1; --muted:#d0c5af; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -16,7 +17,7 @@
   table { width:100%; border-collapse:collapse; font-size:15px; }
   th, td { text-align:left; vertical-align:top; padding:8px; border-bottom:1px solid #4a3a2c; }
   th { color:var(--gold); }
-  .wrap { overflow-x:auto; }
+  .tablewrap { overflow-x:auto; }
 </style>
 </head>
 <body>
@@ -27,11 +28,12 @@
   <p>Bu siyasət Android üçün <b>Dominonline</b> domino oyununun ("oyun") hansı məlumatları topladığını, nə üçün istifadə etdiyini və onları necə silə biləcəyinizi izah edir. Oyunu {{DEVELOPER_NAME}} ("biz") hazırlayır. Əlaqə: <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>.</p>
 
   <h2>1. Topladığımız məlumatlar</h2>
-  <div class="wrap"><table>
+  <div class="tablewrap"><table>
     <tr><th>Məlumat</th><th>Nə vaxt</th><th>Nə üçün</th></tr>
     <tr><td>E-poçt ünvanı və parol</td><td>E-poçtla qeydiyyatdan keçəndə</td><td>Hesaba giriş. Parolu biz görmürük, o yalnız şifrələnmiş (hash) şəkildə saxlanılır.</td></tr>
     <tr><td>Google hesabının e-poçtu və adı</td><td>"Google ilə daxil ol" seçəndə</td><td>Hesaba giriş</td></tr>
     <tr><td>İstifadəçi adı və görünən ad</td><td>Hesab yaradılanda</td><td>Digər oyunçulara göstərmək</td></tr>
+    <tr><td>İstifadəçi adı, görünən ad, səviyyə və XP</td><td>Ən yaxşı 50 oyunçu sırasına düşəndə</td><td>Saytdakı açıq reytinq cədvəli. E-poçt və Coin göstərilmir.</td></tr>
     <tr><td>Oyun irəliləyişi: səviyyə, XP, Coin, kosmetika, hədiyyələr, turnir və otaq iştirakı</td><td>Oynadıqca</td><td>Oyunun funksiyaları və hesabınızın vəziyyətini saxlamaq</td></tr>
     <tr><td>Onlayn oyunun gedişləri və oturduğunuz yer</td><td>Onlayn oyun zamanı</td><td>Matçı idarə etmək və nəticəni hesabınıza yazmaq</td></tr>
     <tr><td>IP ünvanı və texniki sorğu jurnalları</td><td>Serverə hər qoşulmada</td><td>Xidməti təhlükəsiz və işlək saxlamaq. Bu jurnalları xidmət təminatçılarımız qısa müddət saxlayır.</td></tr>
@@ -56,7 +58,7 @@
   <p>Məlumatlarınızı hesabınız açıq qaldığı müddətdə saxlayırıq. Hesabı istənilən vaxt silə bilərsiniz:</p>
   <ul>
     <li>Oyunda: <b>Hesab → HESABI SİL</b></li>
-    <li>Vebdə: <a href="{{DELETION_URL}}">{{DELETION_URL}}</a></li>
+    <li>Vebdə: <a href="/account-deletion/">{{DELETION_URL}}</a></li>
     <li>E-poçtla: <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a> (30 gün ərzində)</li>
   </ul>
   <p>Silinmə dərhal baş verir: hesab, profil, irəliləyiş, Coin, kosmetika, hədiyyələr və otaqlar silinir. Turnir jurnallarında əməliyyatın özü qalır, amma sizinlə əlaqəsi silinir. Texniki jurnallar təminatçıların öz saxlama müddəti bitəndə silinir.</p>
@@ -73,5 +75,8 @@
   <hr style="border-color:#4a3a2c; margin:32px 0">
   <p class="muted"><small>English summary: Dominonline stores your email (or Google email and name), username, and game progress (level, XP, coins, cosmetics, gifts, tournaments, rooms) with Supabase, and runs online matches on Cloudflare. We do not sell data, show ads, or use analytics SDKs. Offline guest play sends no personal data. Delete your account in the game (Account → Delete account), at {{DELETION_URL}}, or by emailing {{CONTACT_EMAIL}}.</small></p>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/site.js?v=2"></script>
 </body>
 </html>

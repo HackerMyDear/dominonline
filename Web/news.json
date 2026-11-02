@@ -1,0 +1,23 @@
+[
+  {
+    "id": "beta",
+    "date": "2026-11-02",
+    "tag": "Beta",
+    "title": "Dominonline beta testinə başladı",
+    "body": "Android üçün ilk beta versiyası hazırdır. Hesab yarat, dost otağında oyna və tapdığın səhvləri Telegram qrupunda bizə yaz."
+  },
+  {
+    "id": "sound-and-haptics",
+    "date": "2026-11-01",
+    "tag": "Yenilik",
+    "title": "Səs, vibrasiya və kafe atmosferi",
+    "body": "Növbə siqnalı, geri sayım səsi, vibrasiya və kafe fon səsi əlavə olundu. Səs ayarları bir yerdə birləşdirildi."
+  },
+  {
+    "id": "computer-levels",
+    "date": "2026-10-30",
+    "tag": "Yenilik",
+    "title": "Kompüterə qarşı 7 çətinlik səviyyəsi",
+    "body": "Yeni başlayanlardan ustalara qədər 7 kompüter rəqibi. Onlayn oyundan əvvəl məşq üçün idealdır."
+  }
+]

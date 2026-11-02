@@ -8,9 +8,9 @@
     </trust-anchors>
   </base-config>
   <domain-config cleartextTrafficPermitted="false">
-    <domain includeSubdomains="false">dominonline-multiplayer-staging.poslandika.workers.dev</domain>
+    <domain includeSubdomains="false">dominonline-secure-pilot.poslandika.workers.dev</domain>
     <domain includeSubdomains="true">workers.dev</domain>
-    <domain includeSubdomains="false">hlqwjmijgnodkrzsabpm.supabase.co</domain>
+    <domain includeSubdomains="false">cgrwidizrbruqaturueb.supabase.co</domain>
     <domain includeSubdomains="true">supabase.co</domain>
     <trust-anchors>
       <certificates src="system" />

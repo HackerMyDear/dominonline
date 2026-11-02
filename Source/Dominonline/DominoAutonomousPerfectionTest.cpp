@@ -363,8 +363,8 @@ bool FDominoAutonomousPerfectionPhase1TransportTest::RunTest(const FString&)
 	TestFalse(TEXT("Android network security config forbids cleartext traffic"), NetSecXml.Contains(TEXT("cleartextTrafficPermitted=\"true\"")));
 	TestTrue(TEXT("Android network security config permits Cloudflare Workers subdomains"), NetSecXml.Contains(TEXT("<domain includeSubdomains=\"true\">workers.dev</domain>")));
 	TestTrue(TEXT("Android network security config permits Supabase subdomains"), NetSecXml.Contains(TEXT("<domain includeSubdomains=\"true\">supabase.co</domain>")));
-	TestTrue(TEXT("Android network security config pins exact staging Worker domain"), NetSecXml.Contains(TEXT("dominonline-multiplayer-staging.poslandika.workers.dev")));
-	TestTrue(TEXT("Android network security config pins exact staging Supabase domain"), NetSecXml.Contains(TEXT("hlqwjmijgnodkrzsabpm.supabase.co")));
+	TestTrue(TEXT("Android network security config pins exact production Worker domain"), NetSecXml.Contains(TEXT("dominonline-secure-pilot.poslandika.workers.dev")));
+	TestTrue(TEXT("Android network security config pins exact production Supabase domain"), NetSecXml.Contains(TEXT("cgrwidizrbruqaturueb.supabase.co")));
 
 	TestTrue(TEXT("Exponential backoff schedule step 1 = 1s"), FMath::IsNearlyEqual(FDominoAutonomousPerfectionAccessor::Backoff(1), 1.0, 0.01));
 	TestTrue(TEXT("Exponential backoff schedule step 2 = 2s"), FMath::IsNearlyEqual(FDominoAutonomousPerfectionAccessor::Backoff(2), 2.0, 0.01));

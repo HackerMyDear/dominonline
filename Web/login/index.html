@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daxil ol — Dominonline</title>
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<main class="wrap narrow">
+  <h1>Hesab</h1>
+  <p class="muted">Oyunda və saytda eyni hesabdır. Burada yaratdığın hesabla oyuna da daxil ola bilərsən.</p>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-login" aria-selected="true">Daxil ol</button>
+      <button role="tab" id="tab-register" aria-selected="false">Qeydiyyat</button>
+    </div>
+
+    <form id="login-form" autocomplete="on">
+      <label for="l-email">E-poçt</label>
+      <input id="l-email" type="email" autocomplete="email" required>
+      <label for="l-pass">Parol</label>
+      <input id="l-pass" type="password" autocomplete="current-password" required>
+      <button class="btn primary block" type="submit">Daxil ol</button>
+      <p class="hint"><a href="#" id="forgot">Parolu unutmusan?</a></p>
+    </form>
+
+    <form id="register-form" hidden autocomplete="on">
+      <label for="r-username">İstifadəçi adı</label>
+      <input id="r-username" type="text" autocomplete="username" required pattern="[A-Za-z0-9_]{3,20}" maxlength="20">
+      <div class="hint">3–20 simvol: latın hərfləri, rəqəm və _</div>
+      <label for="r-display">Görünən ad</label>
+      <input id="r-display" type="text" autocomplete="nickname" required maxlength="64">
+      <label for="r-email">E-poçt</label>
+      <input id="r-email" type="email" autocomplete="email" required>
+      <label for="r-pass">Parol</label>
+      <input id="r-pass" type="password" autocomplete="new-password" required minlength="8">
+      <label for="r-pass2">Parolu təkrarla</label>
+      <input id="r-pass2" type="password" autocomplete="new-password" required minlength="8">
+      <p class="hint">Qeydiyyatdan keçməklə <a href="/terms/">istifadə qaydalarını</a> və <a href="/privacy/">məxfilik siyasətini</a> qəbul edirsən.</p>
+      <button class="btn primary block" type="submit">Hesab yarat</button>
+    </form>
+
+    <div class="divider">və ya</div>
+    <button class="btn block" id="google">Google ilə davam et</button>
+    <p class="msg" id="msg" role="status"></p>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/site.js?v=2"></script>
+<script>
+  const { client, $, say } = site;
+  const msg = $("msg");
+
+  function tab(register) {
+    $("tab-login").setAttribute("aria-selected", !register);
+    $("tab-register").setAttribute("aria-selected", register);
+    $("login-form").hidden = register;
+    $("register-form").hidden = !register;
+    say(msg, "");
+  }
+  $("tab-login").onclick = () => tab(false);
+  $("tab-register").onclick = () => tab(true);
+  if (location.hash === "#register") tab(true);
+
+  // Supabase returns OAuth / email-link failures as ?error=…&error_description=… (or in the hash).
+  const back = new URLSearchParams(location.search + "&" + location.hash.slice(1));
+  if (back.get("error")) {
+    say(msg, back.get("error") === "access_denied"
+      ? "Google girişi ləğv olundu və ya icazə verilmədi."
+      : "Giriş alınmadı: " + (back.get("error_description") || back.get("error")));
+    history.replaceState(null, "", location.pathname);
+  }
+
+  // Already signed in (or just returned from Google / an email link) → profile.
+  site.session().then(s => { if (s) location.replace("/profile/"); });
+  client.auth.onAuthStateChange((event, s) => { if (s && event === "SIGNED_IN") location.replace("/profile/"); });
+
+  $("login-form").onsubmit = async e => {
+    e.preventDefault();
+    say(msg, "Yoxlanılır…", true);
+    const { error } = await client.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value });
+    $("l-pass").value = "";
+    if (!error) return location.replace("/profile/");
+    say(msg, /confirm/i.test(error.message)
+      ? "E-poçtun hələ təsdiqlənməyib. Poçt qutundakı linkə keç."
+      : "Daxil olmaq alınmadı. E-poçtu və parolu yoxla.");
+  };
+
+  $("register-form").onsubmit = async e => {
+    e.preventDefault();
+    const username = $("r-username").value.trim(), display = $("r-display").value.trim();
+    const email = $("r-email").value.trim(), pass = $("r-pass").value;
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) return say(msg, "İstifadəçi adı 3–20 simvol olmalıdır: latın hərfləri, rəqəm və _.");
+    if (!display) return say(msg, "Görünən adı yaz.");
+    if (pass.length < 8) return say(msg, "Parol ən azı 8 simvol olmalıdır.");
+    if (pass !== $("r-pass2").value) return say(msg, "Parollar eyni deyil.");
+    say(msg, "Hesab yaradılır…", true);
+    // Same signup metadata as the game; the database trigger creates the profile from it.
+    const { data, error } = await client.auth.signUp({
+      email, password: pass,
+      options: { data: { username, display_name: display }, emailRedirectTo: location.origin + "/login/" }
+    });
+    $("r-pass").value = $("r-pass2").value = "";
+    if (error) {
+      const m = String(error.message);
+      return say(msg, /rate|limit/i.test(m) ? "Çox cəhd oldu. Bir neçə dəqiqə sonra yenidən yoxla."
+        : /username|database|unique|duplicate/i.test(m) ? "Bu istifadəçi adı artıq tutulub. Başqasını seç."
+        : /password/i.test(m) ? "Parol çox zəifdir. Daha uzun və fərqli parol seç."
+        : "Qeydiyyat alınmadı. Məlumatları yoxla və yenidən cəhd et.");
+    }
+    if (data.session) return location.replace("/profile/");
+    say(msg, "Az qaldı! " + email + " ünvanına təsdiq linki göndərdik. Linkə keçəndən sonra daxil ola bilərsən.", true);
+  };
+
+  $("google").onclick = () => client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + "/login/" } });
+
+  $("forgot").onclick = async e => {
+    e.preventDefault();
+    const email = $("l-email").value.trim();
+    if (!email) return say(msg, "Əvvəlcə e-poçt ünvanını yaz.");
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/reset-password/" });
+    say(msg, error ? "Göndərmək alınmadı. Bir az sonra yenidən cəhd et." : "Parolu yeniləmək üçün link e-poçtuna göndərildi.", !error);
+  };
+</script>
+</body>
+</html>

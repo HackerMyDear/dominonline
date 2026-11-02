@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xəbərlər — Dominonline</title>
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<main class="wrap" style="max-width:720px">
+  <h1>Xəbərlər</h1>
+  <p class="muted">Yeniliklər və elanlar. Ən təzə xəbərlər əvvəlcə <a data-link="telegramUrl" target="_blank" rel="noopener">Telegram kanalında</a> çıxır.</p>
+  <div id="list" style="margin-top:28px"><p class="muted">Yüklənir…</p></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/site.js?v=2"></script>
+<script>
+  // Edit /news.json to publish news: newest first, each {id, date, tag, title, body}.
+  const { $, esc } = site;
+  fetch("/news.json").then(r => r.json()).then(items => {
+    $("list").innerHTML = items.map(n => `<article class="news-item" id="${esc(n.id)}">
+      <time datetime="${esc(n.date)}">${esc(n.date)}</time>
+      <h3>${esc(n.title)}${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ""}</h3>
+      <p>${esc(n.body)}</p></article>`).join("");
+    if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  }).catch(() => { $("list").innerHTML = '<p class="muted">Xəbərlər yüklənmədi.</p>'; });
+</script>
+</body>
+</html>

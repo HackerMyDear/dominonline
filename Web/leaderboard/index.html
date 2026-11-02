@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reytinq — Dominonline</title>
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<main class="wrap" style="max-width:720px">
+  <h1>Reytinq</h1>
+  <p class="muted">Ən çox XP toplayan 50 oyunçu. Cədvəl hər oyundan sonra yenilənir.</p>
+  <section class="panel" style="padding:8px 12px">
+    <table>
+      <thead><tr><th>#</th><th>Oyunçu</th><th class="num">Səviyyə</th><th class="num">XP</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="4" class="muted">Yüklənir…</td></tr></tbody>
+    </table>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/site.js?v=2"></script>
+<script>
+  const { client, $, esc } = site;
+  (async () => {
+    const [{ data, error }, s] = await Promise.all([client.rpc("get_leaderboard", { max_rows: 50 }), site.session()]);
+    if (error || !data) return $("rows").innerHTML = '<tr><td colspan="4" class="muted">Reytinq hələ aktiv deyil. Tezliklə!</td></tr>';
+    if (!data.length) return $("rows").innerHTML = '<tr><td colspan="4" class="muted">Hələ heç kim oynamayıb. İlk sən ol!</td></tr>';
+    let me = null;
+    if (s) {
+      const { data: p } = await client.from("profiles").select("username").eq("id", s.user.id).single();
+      me = p && p.username;
+    }
+    $("rows").innerHTML = data.map(r => `<tr class="rank-${r.rank}${r.username === me ? " me" : ""}">
+      <td>${r.rank}</td>
+      <td>${esc(r.display_name)} <small>@${esc(r.username)}</small></td>
+      <td class="num">${r.level}</td>
+      <td class="num">${Number(r.xp).toLocaleString("az-AZ")}</td></tr>`).join("");
+  })();
+</script>
+</body>
+</html>

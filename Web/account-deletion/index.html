@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dominonline hesabını sil</title>
 <meta name="robots" content="noindex">
+<link rel="stylesheet" href="/assets/site.css">
 <style>
   :root { --bg:#1c110a; --panel:#2a3d33; --rim:#c9a95a; --gold:#f2ca50; --ink:#f5ded1; --muted:#d0c5af; --danger:#ffb4a8; --burgundy:#5c0d00; }
   * { box-sizing:border-box; }
@@ -64,10 +65,11 @@
   <p><small>Parolunuzu unutmusunuzsa və ya qonaq hesabı istifadə etmisinizsə, hesabın silinməsi üçün <a style="color:var(--gold)" href="mailto:{{CONTACT_EMAIL}}?subject=Dominonline%20hesab%C4%B1n%20silinm%C9%99si">{{CONTACT_EMAIL}}</a> ünvanına yazın. Oyundakı istifadəçi adınızı göstərin. Müraciət 30 gün ərzində icra edilir.</small></p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/site.js?v=2"></script>
 <script>
-  // Public project URL and publishable key, the same values the game ships with (Config/DefaultAccount.ini).
-  const client = supabase.createClient("https://cgrwidizrbruqaturueb.supabase.co", "sb_publishable_BohzzBRrBFmqvSYSiVihLQ_yndIxqXK",
-    { auth: { persistSession: false, detectSessionInUrl: true, flowType: "pkce" } });
+  // Shares the site session, so a player already signed in on the site goes straight to confirmation.
+  const client = site.client;
   const $ = id => document.getElementById(id);
   const say = (text, ok) => { $("msg").textContent = text; $("msg").className = ok ? "msg ok" : "msg"; };
 

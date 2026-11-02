@@ -24,12 +24,12 @@ bool FDominoMaster9EndpointTest::RunTest(const FString&)
         Allowed(TEXT("http://127.0.0.1:18786"),TEXT(""),TEXT(""),TEXT(""),true,true));
     TestFalse(TEXT("Physical Android has no cleartext fixture bypass"),
         Allowed(TEXT("http://127.0.0.1:18786"),TEXT("LocalDevelopment"),TEXT(""),TEXT("")));
-    TestEqual(TEXT("Staging endpoint is pinned to the verified isolated Worker"),Stage,FString(TEXT("https://dominonline-multiplayer-staging.poslandika.workers.dev")));
-    TestEqual(TEXT("Staging account pin uses the isolated Supabase project"),FString(DominoOnlineEndpoint::CompiledStagingSupabaseUrl),FString(TEXT("https://hlqwjmijgnodkrzsabpm.supabase.co")));
+    TestEqual(TEXT("Android endpoint is pinned to the production Worker"),Stage,FString(TEXT("https://dominonline-secure-pilot.poslandika.workers.dev")));
+    TestEqual(TEXT("Android account pin uses the production Supabase project"),FString(DominoOnlineEndpoint::CompiledStagingSupabaseUrl),FString(TEXT("https://cgrwidizrbruqaturueb.supabase.co")));
     TestTrue(TEXT("Exact staging provider pair is accepted"), DominoOnlineEndpoint::HasExactStagingProvider(
         DominoOnlineEndpoint::CompiledStagingSupabaseUrl,DominoOnlineEndpoint::CompiledStagingSupabasePublishableKey));
-    TestFalse(TEXT("Staging Worker cannot pair with the production Supabase project"),
-        DominoOnlineEndpoint::HasExactStagingProvider(TEXT("https://cgrwidizrbruqaturueb.supabase.co"),DominoOnlineEndpoint::CompiledStagingSupabasePublishableKey));
+    TestFalse(TEXT("Production Worker cannot pair with the old staging Supabase project"),
+        DominoOnlineEndpoint::HasExactStagingProvider(TEXT("https://hlqwjmijgnodkrzsabpm.supabase.co"),DominoOnlineEndpoint::CompiledStagingSupabasePublishableKey));
     TestFalse(TEXT("Staging provider cannot use an arbitrary publishable key"),
         DominoOnlineEndpoint::HasExactStagingProvider(DominoOnlineEndpoint::CompiledStagingSupabaseUrl,TEXT("sb_publishable_not_the_staging_key")));
     return true;
