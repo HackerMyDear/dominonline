@@ -75,7 +75,8 @@ reset role;
 set local role service_role;
 select pg_temp.check_foundation(dominonline_private.resolve_level(0)=1 and dominonline_private.resolve_level(99)=1
     and dominonline_private.resolve_level(100)=2 and dominonline_private.resolve_level(399)=4
-    and dominonline_private.resolve_level(400)=5 and dominonline_private.resolve_level(9223372036854775807)=5,'Deterministic thresholds and bigint maximum');
+    and dominonline_private.resolve_level(400)=5 and dominonline_private.resolve_level(519)=5 and dominonline_private.resolve_level(3250)=20
+    and dominonline_private.resolve_level(9223372036854775807)=20,'Deterministic thresholds and bigint maximum');
 select pg_temp.deny_foundation('select dominonline_private.resolve_level(-1)','22023','Negative XP rejected');
 select pg_temp.deny_foundation('select dominonline_private.resolve_level(null)','22023','Null XP rejected');
 select pg_temp.deny_foundation('delete from public.level_definitions where level=1','23514','Cannot remove base level');
@@ -110,7 +111,7 @@ reset role;
 drop trigger zz_foundation_test_failure on public.profiles;
 select set_config('request.jwt.claims',jsonb_build_object('sub',id,'role','authenticated')::text,true) from foundation_users where label='A';
 set local role authenticated;
-select pg_temp.check_foundation((select level=5 and total_xp=9223372036854775807 and next_level is null and next_level_xp is null from public.get_my_progression()),'Max known level has no next threshold');
+select pg_temp.check_foundation((select level=20 and total_xp=9223372036854775807 and next_level is null and next_level_xp is null from public.get_my_progression()),'Max known level has no next threshold');
 reset role;
 select jsonb_build_object('passed',count(*),'checks',jsonb_agg(label order by label),'fixtures','rolled back') as verification
 from foundation_results;

@@ -37,6 +37,8 @@
 #include "DominonlineQAControlCenter.h"
 #endif
 #include "DominoShufflePresentation.h"
+#include "DominoTableProps.h"
+#include "DominonlineInventorySubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/BlueprintPlatformLibrary.h"
 #include "Misc/CoreDelegates.h"
@@ -141,6 +143,13 @@ void ADominoPlayerController::BeginPlay()
 		{
 			if (ViewRig) ViewRig->SetActorTransform(CafeEnvironmentV2->GetActorTransform());
 			if (BoardVisualizer) BoardVisualizer->SetActorTransform(CafeEnvironmentV2->GetActorTransform());
+			TablePropPresenter = GetWorld()->SpawnActor<ADominoTablePropPresenter>(FVector::ZeroVector, FRotator::ZeroRotator);
+			if (TablePropPresenter)
+			{
+				TablePropPresenter->SetActorTransform(CafeEnvironmentV2->GetActorTransform());
+				TablePropPresenter->SetPresentationHidden(true);
+			}
+			TablePropBotSeed = (uint32)FMath::Rand();
 		}
 	}
 	else
@@ -767,6 +776,7 @@ void ADominoPlayerController::UpdateCharacterPresentation()
 
 	if (!PS || !PS->HasValidSeat() || !GS)
 	{
+		UpdateTablePropPresentation(INDEX_NONE, nullptr);
 		// Clean up if no longer seated or missing state
 		for (auto& KVP : OpponentCharacters)
 		{
@@ -847,7 +857,40 @@ void ADominoPlayerController::UpdateCharacterPresentation()
 		}
 	}
 
+	UpdateTablePropPresentation(LocalSeat, GS);
 	DispatchCharacterPresentationEvents(*GS);
+}
+
+void ADominoPlayerController::UpdateTablePropPresentation(int32 LocalSeat, const FDominoPresentationState* GS)
+{
+	if (!TablePropPresenter || !CafeEnvironmentV2) return;
+	// Seat props replace the environment's two built-in tea glasses during play;
+	// the main-menu table keeps them.
+	const bool bShow = GS && LocalSeat != INDEX_NONE && !bInMainMenu;
+	TablePropPresenter->SetPresentationHidden(!bShow);
+	FDominoTablePropLoadout LocalLoadout;
+	if (const UGameInstance* GameInstance = GetGameInstance())
+		if (const UDominonlineInventorySubsystem* Inventory = GameInstance->GetSubsystem<UDominonlineInventorySubsystem>())
+			LocalLoadout = DominoTableProps::FromInventory(Inventory->GetSnapshot());
+	TArray<UStaticMeshComponent*> EnvironmentMeshes;
+	CafeEnvironmentV2->GetComponents(EnvironmentMeshes);
+	for (UStaticMeshComponent* Mesh : EnvironmentMeshes)
+	{
+		const FString Name = Mesh->GetName();
+		if (Name == TEXT("HeroTea_Armudu") || Name == TEXT("LocalTea_Armudu")) Mesh->SetHiddenInGame(bShow);
+		// The house sugar dish shares the local snack spot.
+		else if (Name == TEXT("LocalSugarDish")) Mesh->SetHiddenInGame(bShow && !LocalLoadout.Snack.IsEmpty());
+	}
+	if (!bShow) return;
+	for (int32 Seat = 0; Seat < 4; ++Seat)
+	{
+		const EDominoTableSeat Relative = DominoTableProps::RelativeSeat(LocalSeat, Seat);
+		if (Relative == EDominoTableSeat::Count) continue;
+		const bool bBot = GS->PublicSeatBotControlled.IsValidIndex(Seat) && GS->PublicSeatBotControlled[Seat];
+		// Remote humans show the house tea until their loadout is shared over the network.
+		TablePropPresenter->ApplySeat(Relative, Seat == LocalSeat ? LocalLoadout
+			: bBot ? DominoTableProps::ForBot(Seat, TablePropBotSeed) : FDominoTablePropLoadout());
+	}
 }
 
 void ADominoPlayerController::DispatchCharacterPresentationEvents(const FDominoPresentationState& GameState)

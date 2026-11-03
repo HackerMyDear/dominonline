@@ -1,0 +1,14 @@
+{
+  "name": "SM_TP_Drink_Cola",
+  "dimensions_m": [
+    0.064,
+    0.064,
+    0.186
+  ],
+  "pivot": "base_center",
+  "triangles": 688,
+  "material_slots": [
+    "M_TP_VertexColor"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

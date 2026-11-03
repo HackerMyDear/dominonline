@@ -1,0 +1,14 @@
+{
+  "name": "SM_TP_Hookah_Gold",
+  "dimensions_m": [
+    0.2921,
+    0.19,
+    0.664
+  ],
+  "pivot": "base_center",
+  "triangles": 1384,
+  "material_slots": [
+    "M_TP_VertexColor"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

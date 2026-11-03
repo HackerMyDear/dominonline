@@ -1,0 +1,14 @@
+{
+  "name": "SM_TP_Drink_Ayran",
+  "dimensions_m": [
+    0.062,
+    0.062,
+    0.11
+  ],
+  "pivot": "base_center",
+  "triangles": 332,
+  "material_slots": [
+    "M_TP_VertexColor"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

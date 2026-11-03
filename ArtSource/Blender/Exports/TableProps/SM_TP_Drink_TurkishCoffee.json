@@ -1,0 +1,14 @@
+{
+  "name": "SM_TP_Drink_TurkishCoffee",
+  "dimensions_m": [
+    0.092,
+    0.092,
+    0.043
+  ],
+  "pivot": "base_center",
+  "triangles": 804,
+  "material_slots": [
+    "M_TP_VertexColor"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

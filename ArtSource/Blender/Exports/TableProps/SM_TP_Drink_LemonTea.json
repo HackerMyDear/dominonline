@@ -1,0 +1,14 @@
+{
+  "name": "SM_TP_Drink_LemonTea",
+  "dimensions_m": [
+    0.0826,
+    0.08,
+    0.0725
+  ],
+  "pivot": "base_center",
+  "triangles": 888,
+  "material_slots": [
+    "M_TP_VertexColor"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

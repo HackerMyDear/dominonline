@@ -1,0 +1,198 @@
+[
+  {
+    "name": "SM_TP_Drink_TeaSet",
+    "dimensions_m": [
+      0.1784,
+      0.096,
+      0.076
+    ],
+    "pivot": "base_center",
+    "triangles": 1508,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Drink_LemonTea",
+    "dimensions_m": [
+      0.0826,
+      0.08,
+      0.0725
+    ],
+    "pivot": "base_center",
+    "triangles": 888,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Drink_TurkishCoffee",
+    "dimensions_m": [
+      0.092,
+      0.092,
+      0.043
+    ],
+    "pivot": "base_center",
+    "triangles": 804,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Drink_Ayran",
+    "dimensions_m": [
+      0.062,
+      0.062,
+      0.11
+    ],
+    "pivot": "base_center",
+    "triangles": 332,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Drink_Cola",
+    "dimensions_m": [
+      0.064,
+      0.064,
+      0.186
+    ],
+    "pivot": "base_center",
+    "triangles": 688,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Drink_OrangeSoda",
+    "dimensions_m": [
+      0.0672,
+      0.0672,
+      0.1227
+    ],
+    "pivot": "base_center",
+    "triangles": 588,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Drink_Energy",
+    "dimensions_m": [
+      0.0542,
+      0.0549,
+      0.1558
+    ],
+    "pivot": "base_center",
+    "triangles": 624,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Snack_Semichka",
+    "dimensions_m": [
+      0.11,
+      0.11,
+      0.034
+    ],
+    "pivot": "base_center",
+    "triangles": 520,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Snack_Nuts",
+    "dimensions_m": [
+      0.11,
+      0.11,
+      0.036
+    ],
+    "pivot": "base_center",
+    "triangles": 520,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Snack_Lokum",
+    "dimensions_m": [
+      0.12,
+      0.12,
+      0.0185
+    ],
+    "pivot": "base_center",
+    "triangles": 264,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Snack_SugarBowl",
+    "dimensions_m": [
+      0.072,
+      0.072,
+      0.062
+    ],
+    "pivot": "base_center",
+    "triangles": 384,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Hookah_Classic",
+    "dimensions_m": [
+      0.2921,
+      0.19,
+      0.664
+    ],
+    "pivot": "base_center",
+    "triangles": 1384,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Hookah_Copper",
+    "dimensions_m": [
+      0.2921,
+      0.19,
+      0.664
+    ],
+    "pivot": "base_center",
+    "triangles": 1384,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Hookah_Gold",
+    "dimensions_m": [
+      0.2921,
+      0.19,
+      0.664
+    ],
+    "pivot": "base_center",
+    "triangles": 1384,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
+  }
+]

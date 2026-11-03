@@ -206,6 +206,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<class ADominoCafeEnvironmentV2> CafeEnvironmentV2;
 
+	/** Per-seat drink/snack/hookah props (V2 only). */
+	UPROPERTY(Transient)
+	TObjectPtr<class ADominoTablePropPresenter> TablePropPresenter;
+	uint32 TablePropBotSeed = 0;
+
 	/** Character presentation actors mapped by their opponent absolute seat index. */
 	UPROPERTY(Transient)
 	TMap<int32, TObjectPtr<ADominoCharacterPresentation>> OpponentCharacters;
@@ -262,6 +267,7 @@ private:
 	void RefreshLocalHandVisuals();
 	void UpdateLocalHandPresentation();
 	void UpdateCharacterPresentation();
+	void UpdateTablePropPresentation(int32 LocalSeat, const FDominoPresentationState* GS);
 	void DispatchCharacterPresentationEvents(const FDominoPresentationState& GameState);
 	void DispatchCharacterPresentationEvents(const class ADominoGameState& GameState);
 	void LookLeft();

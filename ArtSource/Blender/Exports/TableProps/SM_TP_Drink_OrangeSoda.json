@@ -1,0 +1,14 @@
+{
+  "name": "SM_TP_Drink_OrangeSoda",
+  "dimensions_m": [
+    0.0672,
+    0.0672,
+    0.1227
+  ],
+  "pivot": "base_center",
+  "triangles": 588,
+  "material_slots": [
+    "M_TP_VertexColor"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

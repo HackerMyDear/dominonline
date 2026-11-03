@@ -1,0 +1,14 @@
+{
+  "name": "SM_TP_Drink_Energy",
+  "dimensions_m": [
+    0.0542,
+    0.0549,
+    0.1558
+  ],
+  "pivot": "base_center",
+  "triangles": 624,
+  "material_slots": [
+    "M_TP_VertexColor"
+  ],
+  "blender_version": "5.2.1 LTS"
+}

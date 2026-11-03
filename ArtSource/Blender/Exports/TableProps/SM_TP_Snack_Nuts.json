@@ -1,0 +1,14 @@
+{
+  "name": "SM_TP_Snack_Nuts",
+  "dimensions_m": [
+    0.11,
+    0.11,
+    0.036
+  ],
+  "pivot": "base_center",
+  "triangles": 520,
+  "material_slots": [
+    "M_TP_VertexColor"
+  ],
+  "blender_version": "5.2.1 LTS"
+}
