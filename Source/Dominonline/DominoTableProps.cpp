@@ -11,7 +11,7 @@ namespace
 	struct FPropEntry { const TCHAR* Key; EDominoTablePropSlot Slot; const TCHAR* Mesh; };
 
 	// Keys mirror supabase/migrations/20261103140000_table_props_catalog.sql.
-	const FPropEntry Entries[] = {
+	const FPropEntry TablePropEntries[] = {
 		{TEXT("drink_classic_tea"), EDominoTablePropSlot::Drink, TEXT("SM_TP_Drink_TeaSet")},
 		{TEXT("drink_lemon_tea"), EDominoTablePropSlot::Drink, TEXT("SM_TP_Drink_LemonTea")},
 		{TEXT("drink_ayran"), EDominoTablePropSlot::Drink, TEXT("SM_TP_Drink_Ayran")},
@@ -33,7 +33,7 @@ namespace
 
 	const FPropEntry* Find(const FString& Key)
 	{
-		for (const FPropEntry& Entry : Entries) if (Key.Equals(Entry.Key, ESearchCase::CaseSensitive)) return &Entry;
+		for (const FPropEntry& Entry : TablePropEntries) if (Key.Equals(Entry.Key, ESearchCase::CaseSensitive)) return &Entry;
 		return nullptr;
 	}
 	const TCHAR* CategoryFor(EDominoTablePropSlot Slot)
@@ -70,7 +70,7 @@ const TArray<FString>& DominoTableProps::KeysForSlot(EDominoTablePropSlot Slot)
 {
 	static TArray<FString> Keys[(int32)EDominoTablePropSlot::Count];
 	TArray<FString>& Out = Keys[(int32)Slot];
-	if (Out.IsEmpty()) for (const FPropEntry& Entry : Entries) if (Entry.Slot == Slot) Out.Add(Entry.Key);
+	if (Out.IsEmpty()) for (const FPropEntry& Entry : TablePropEntries) if (Entry.Slot == Slot) Out.Add(Entry.Key);
 	return Out;
 }
 
@@ -97,11 +97,10 @@ FTransform DominoTableProps::Placement(EDominoTableSeat Seat, EDominoTablePropSl
 	case EDominoTablePropSlot::Snack: P = D * (HalfTable - Inset - 2.f) - Right * 30.f; break;
 	default:
 	{
-		// On the floor beside the chair, hose turned toward the sitter. Side
-		// seats use the far (+X) side so it never fills the viewer's foreground.
-		const FVector2D Side = (!bAlongX && Right.X < 0.f) ? -Right : Right;
-		P = D * (SeatDistance - 10.f) + Side * 50.f; Z = 0.f;
-		Yaw = FMath::RadiansToDegrees(FMath::Atan2(-Side.Y, -Side.X)); break;
+		// On the floor at the sitter's right hand, hose turned toward them. Every
+		// seat uses its right side, so the four hookahs take the four corners.
+		P = D * (SeatDistance - 10.f) + Right * 66.f; Z = 0.f;
+		Yaw = FMath::RadiansToDegrees(FMath::Atan2(-Right.Y, -Right.X)); break;
 	}
 	}
 	return FTransform(FRotator(0.f, Yaw, 0.f), FVector(P.X, P.Y, Z));

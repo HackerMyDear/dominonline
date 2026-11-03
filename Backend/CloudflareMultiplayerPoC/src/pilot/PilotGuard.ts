@@ -163,7 +163,7 @@ export class PilotGuard extends DurableObject<PilotEnv> {
           else if (data.op === "list") {
             this.budgets([[`list:${data.user}`, 12, 60000]], now);
             result = { ok: true, matches: this.ctx.storage.sql.exec(
-              "SELECT id FROM matches WHERE active=1 AND expires>? ORDER BY id LIMIT 2", now
+              "SELECT id FROM matches WHERE active=1 AND expires>? ORDER BY id LIMIT 20", now
             ).toArray().map(row => row.id) };
           }
           else if (data.op === "join")
@@ -205,7 +205,7 @@ export class PilotGuard extends DurableObject<PilotEnv> {
               [
                 [`create:${data.user}`, 2, 600000],
                 [`created:${data.user}`, 6, 86400000],
-                ["created:global", 12, 86400000],
+                ["created:global", 500, 86400000],
               ],
               now,
             );

@@ -182,6 +182,13 @@ test("user-authorized configuration IDs are data, empty/malformed/wildcard allow
   };
   configured.PILOT_ALLOWLIST.forEach((id: string) => authorize(env, id));
   assert.throws(() => authorize(env, stranger), /pilot_forbidden/);
+  // Open access admits any signed-in account; only literal "true" opens it.
+  authorize({ ...env, PILOT_OPEN_ACCESS: "true", PILOT_ALLOWLIST: "[]" }, stranger);
+  assert.throws(() => authorize({ ...env, PILOT_OPEN_ACCESS: "true\n" }, stranger), /pilot_forbidden/);
+  assert.throws(() => authorize({ ...env, PILOT_OPEN_ACCESS: "true", PILOT_ENABLED: "false" }, stranger), /pilot_disabled/);
+  assert.equal(policy({ ...env, PILOT_MAX_ACTIVE_MATCHES: "20" }).maxMatches, 20);
+  for (const max of ["0", "51", "2.5"])
+    assert.throws(() => policy({ ...env, PILOT_MAX_ACTIVE_MATCHES: max }), /pilot_config_invalid/);
   assert.throws(
     () =>
       authorize(

@@ -8,7 +8,9 @@ New-Item -ItemType Directory -Path $runRoot | Out-Null
 $processes=@()
 try {
     foreach($seat in 0..3){
-        $arguments='"{0}\Dominonline.uproject" -game -NullRHI -unattended -nosound -nop4 -nosplash -NoAutoSave -culture=az -port=19877 -MULTIHOME=127.0.0.1 -DominoNetworkFixture -DominoBrandNetworkValidation -DominoBrandReturnValidation -DominoMaster6Network -DominoMaster7Network -DominoFixtureSeed={3} -DominoNetworkRoot="{1}" -ExecCmds="Domino.TestEncryptedRoom {2}" -abslog="{1}\process{2}.log"' -f $projectRoot,$runRoot,$seat,$Seed
+        # Keep the four NullRHI processes from spinning at uncapped frame rates
+        # while a reconnecting client loads the cafe against a real-time deadline.
+        $arguments='"{0}\Dominonline.uproject" -game -NullRHI -unattended -nosound -nop4 -nosplash -NoAutoSave -culture=az -port=19877 -MULTIHOME=127.0.0.1 -DominoNetworkFixture -DominoBrandNetworkValidation -DominoBrandReturnValidation -DominoMaster6Network -DominoMaster7Network -DominoFixtureSeed={3} -DominoNetworkRoot="{1}" -ExecCmds="t.MaxFPS 45,Domino.TestEncryptedRoom {2}" -abslog="{1}\process{2}.log"' -f $projectRoot,$runRoot,$seat,$Seed
         $processes+=Start-Process -FilePath $Editor -ArgumentList $arguments -WindowStyle Hidden -PassThru -WorkingDirectory $projectRoot
     }
     $processes.Id | Set-Content -LiteralPath (Join-Path $runRoot 'process-ids.txt')

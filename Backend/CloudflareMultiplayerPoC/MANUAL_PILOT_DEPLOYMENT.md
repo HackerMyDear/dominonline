@@ -109,3 +109,12 @@ Cloudflare rollback SQLite məlumatlarını geri çevirmir; DO lifecycle/migrati
 Şəbəkə bağlanarkən köhnə TCP socket bir müddət CLOSING qala bilər. Server session/lease fence köhnə socket-in authenticated əməl etməsini rədd edir; tam remote close/drain davranışı ayrıca test edilməlidir. TTL cleanup və alarm-lar saxlanır. Manual alarm trigger, storage edit/delete və resurs ləğvi ayrıca canlı dəyişiklikdir və bu təlimat onları avtomatik icazələndirmir.
 
 **Burada dayanırıq:** heç bir deploy, secret upload, billing və ya canlı Supabase dəyişikliyi aparılmayıb.
+
+## D. Bütün hesablar üçün açıq rejim (2026-11-04)
+
+- `PILOT_OPEN_ACCESS` secret-i literal `true` olanda daxil olmuş hər Supabase hesabı onlayn oyuna buraxılır. Bu halda `PILOT_ALLOWLIST` nəzərə alınmır. Secret silinsə və ya başqa dəyər alsa, sistem allowlist rejiminə qayıdır.
+- `PILOT_MAX_ACTIVE_MATCHES` 1–50 aralığını qəbul edir. Production-da dəyəri 20-dir. Bütün oyunçular üçün gündəlik limit 500 yeni otaqdır.
+- Otaq siyahısı ən çox 2 qoşula bilən otaq qaytarır, çünki buraxılmış klientlər daha uzun siyahını rədd edir. Klient yenilənəndən sonra bu limit artırıla bilər.
+- Secret-ləri `printf 'true' | wrangler secret put …` ilə yaz. PowerShell `'true' |` dəyərin sonuna sətir sonu əlavə edir və secret `true` kimi tanınmır.
+- Deploy `efb08dd6-ac0e-4f3f-9a8a-7a6f3440a887`-dir (masa əşyaları və açıq rejim). Ondan əvvəlki versiya `51eb54af-e617-4125-b2ff-0e979cef81d3`-dir.
+- Açıq rejimi geri almaq üçün: `wrangler secret delete PILOT_OPEN_ACCESS --config wrangler.pilot.local.jsonc`.

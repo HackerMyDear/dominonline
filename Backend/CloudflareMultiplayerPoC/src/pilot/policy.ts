@@ -3,6 +3,8 @@ export type PilotEnv = {
   PILOT_ALLOWLIST?: string;
   PILOT_IP_HASH_KEY?: string;
   PILOT_MAX_ACTIVE_MATCHES?: string;
+  // Literal "true" admits every signed-in account; the allowlist is then ignored.
+  PILOT_OPEN_ACCESS?: string;
   PILOT_GUARD: DurableObjectNamespace;
 };
 export const UUID =
@@ -10,6 +12,7 @@ export const UUID =
 export const MATCH_TTL = 2 * 3600000;
 export const INACTIVITY_TTL = 3 * 60000;
 export const MAX_RECEIPTS = 4096;
+export const MAX_ACTIVE_MATCHES = 50;
 // Alarm metadata is the only durable write permitted while paused. A parked
 // alarm survives eviction without a new SQL/KV record or a polling loop.
 export const PAUSED_ALARM = Date.UTC(2100, 0, 1);
@@ -44,13 +47,19 @@ export function policy(env: PilotEnv) {
     users.length > 4 ||
     users.some((u) => typeof u !== "string" || !UUID.test(u)) ||
     new Set(users).size !== users.length ||
-    ![1, 2].includes(maxMatches)
+    !(Number.isInteger(maxMatches) && maxMatches >= 1 && maxMatches <= MAX_ACTIVE_MATCHES)
   )
     throw Error("pilot_config_invalid");
-  return { users: users as string[], maxMatches };
+  return {
+    users: users as string[],
+    maxMatches,
+    open: env.PILOT_OPEN_ACCESS === "true",
+  };
 }
 export function authorize(env: PilotEnv, user: string) {
-  if (!policy(env).users.includes(user)) throw Error("pilot_forbidden");
+  const config = policy(env);
+  if (!config.open && !config.users.includes(user))
+    throw Error("pilot_forbidden");
 }
 export function permitted(env: PilotEnv, user: string) {
   try {

@@ -75,6 +75,8 @@ export default {
           if (!preview.ok) throw new PilotError("pilot_unavailable", 503);
           const lobby = await preview.json() as { joinable: boolean; players: number; resume: boolean };
           if (lobby.joinable) rooms.push({ matchId: id, players: lobby.players, capacity: 4, resume: lobby.resume });
+          // Released clients reject a room list longer than two rows.
+          if (rooms.length === 2) break;
         }
         return json({ v: 1, type: "rooms", rooms });
       }

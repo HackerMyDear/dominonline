@@ -75,7 +75,7 @@ Səviyyə əyrisi 20-yə qədər uzadılıb: 6=520 … 10=1100 … 20=3250 XP. 1
 
 ## Hələ yoxlanmayıb
 
-- Qəlyanın yeni yeri: yan oturacaqlarda uzaq (+X) tərəf. Son renderdə botlara qəlyan düşmədi. Yerləşmə yalnız testlə yoxlanıb.
+- ~~Qəlyanın yeri~~ (2026-11-04): hər qəlyan sahibinin sağ əlində, yerdə olur, dörd qəlyan dörd küncü tutur. Render `Saved/TableProps/Rendered_20261103_202502`. Sol oyunçunun qəlyanı oyunçu kamerasının kadrından kənarda qalır.
 - Oyunçunun öz taxdığı əşya real hesabla görünüşdə yoxlanmayıb. Unit testdə `FromInventory` yoxlanıb.
 - Fiziki Android-də görünüş və performans yoxlanmayıb.
 

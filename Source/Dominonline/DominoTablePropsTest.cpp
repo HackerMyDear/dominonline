@@ -69,12 +69,42 @@ bool FDominoTablePropsRulesTest::RunTest(const FString& Parameters)
 	// each prop on its own seat's side, and no two props share a spot.
 	const float HalfX = 56.f * DominoTablePresentation::SizeScale, HalfY = 56.f * 1.3f * DominoTablePresentation::SizeScale;
 	TArray<FVector> Spots;
+	TArray<FBox2D> HookahFootprints;
 	for (int32 Seat = 0; Seat < (int32)EDominoTableSeat::Count; ++Seat)
 		for (int32 S = 0; S < (int32)EDominoTablePropSlot::Count; ++S)
 		{
 			const FVector P = DominoTableProps::Placement((EDominoTableSeat)Seat, (EDominoTablePropSlot)S).GetLocation();
 			const bool bOnTable = FMath::Abs(P.X) < HalfX - 4.f && FMath::Abs(P.Y) < HalfY - 4.f;
-			if (S == (int32)EDominoTablePropSlot::Hookah) TestTrue(TEXT("Hookah on floor off the table"), P.Z == 0.f && !bOnTable);
+			if (S == (int32)EDominoTablePropSlot::Hookah)
+			{
+				const bool bAlongX = Seat == (int32)EDominoTableSeat::Local || Seat == (int32)EDominoTableSeat::Across;
+				const float TableClearance = bAlongX ? FMath::Abs(P.X) - HalfX : FMath::Abs(P.Y) - HalfY;
+				const float ChairOffset = bAlongX ? FMath::Abs(P.Y) : FMath::Abs(P.X);
+				TestTrue(TEXT("Hookah anchor is on the floor with table clearance"), P.Z == 0.f && TableClearance >= 20.f);
+				TestTrue(TEXT("Hookah offset leaves room for the hose beside the chair"), ChairOffset >= 64.f);
+
+				const auto HookahSlot = EDominoTablePropSlot::Hookah;
+				const FTransform Transform = DominoTableProps::Placement(static_cast<EDominoTableSeat>(Seat), HookahSlot);
+				FBox2D Footprint(ForceInit);
+				for (const FString& Key : DominoTableProps::KeysForSlot(HookahSlot))
+				{
+					const auto* Mesh = LoadObject<UStaticMesh>(nullptr, *DominoTableProps::MeshPathForKey(Key, HookahSlot));
+					if (!Mesh) continue; // Asset existence is asserted above.
+					const FBox Bounds = Mesh->GetBoundingBox().TransformBy(Transform);
+					Footprint += FVector2D(Bounds.Min.X, Bounds.Min.Y);
+					Footprint += FVector2D(Bounds.Max.X, Bounds.Max.Y);
+				}
+				for (int32 OtherSeat = 0; OtherSeat < HookahFootprints.Num(); ++OtherSeat)
+				{
+					const auto& Other = HookahFootprints[OtherSeat];
+					const double GapX = FMath::Max3(0.0, Footprint.Min.X - Other.Max.X, Other.Min.X - Footprint.Max.X);
+					const double GapY = FMath::Max3(0.0, Footprint.Min.Y - Other.Max.Y, Other.Min.Y - Footprint.Max.Y);
+					const double Gap = FVector2D(GapX, GapY).Size();
+					TestTrue(*FString::Printf(TEXT("Hookah seats %d and %d have >=45 cm between mesh footprints (%.1f cm)"),
+						OtherSeat, Seat, Gap), Gap >= 45.0);
+				}
+				HookahFootprints.Add(Footprint);
+			}
 			else TestTrue(TEXT("Table prop on the top"), P.Z > 70.f && bOnTable);
 			for (const FVector& Other : Spots) TestTrue(TEXT("Props do not overlap"), FVector::Dist2D(P, Other) > 12.f);
 			Spots.Add(P);
