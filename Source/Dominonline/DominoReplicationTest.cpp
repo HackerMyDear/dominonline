@@ -1,3 +1,5 @@
+// Automation tests only; excluded from Shipping.
+#if WITH_DEV_AUTOMATION_TESTS
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoGameMode.h"
@@ -43,6 +45,11 @@ struct FDominoReplicationTestAccessor
 	static void SpoofMirroredSeat(ADominoPlayerState& PlayerState, int32 SeatIndex)
 	{
 		PlayerState.SeatIndex = SeatIndex;
+	}
+
+	static void Leave(ADominoGameMode& Mode, APlayerController& Controller)
+	{
+		Mode.HandleControllerLeaving(&Controller);
 	}
 
 	static FDominoGameFlowResult ForceRedeal(ADominoGameMode& Mode)
@@ -323,6 +330,33 @@ bool FDominoReplicationTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("25 Public GameState still contains no hidden hand identities"),
 		FindFProperty<FProperty>(ADominoGameState::StaticClass(), TEXT("Hands")));
 
+	TestTrue(TEXT("Table props are replicated"), IsNetProperty(ADominoPlayerState::StaticClass(), TEXT("TableProps")));
+	const FDominoTablePropLoadout Equipped{TEXT("drink_cola"), TEXT("snack_nuts"), TEXT("prop_hookah_gold")};
+	Controllers[1]->SetPlayerState(PlayerStates[1]);
+	// RPCs do not dispatch in this net-driver-less world; exercise the server body directly.
+	TestFalse(TEXT("Table props request for a different seat is rejected"), PlayerStates[1]->TrySetClientTableProps(2, Equipped));
+	TestTrue(TEXT("Table props RPC rejects a different seat"), PlayerStates[1]->GetTableProps() == FDominoTablePropLoadout{});
+	TestTrue(TEXT("Table props request for own seat is accepted"), PlayerStates[1]->TrySetClientTableProps(1, Equipped));
+	FDominoPresentationState Presentation;
+	Presentation.FromUdp(*PublicState);
+	TestTrue(TEXT("Human seat presents public loadout"), Presentation.PublicSeatTableProps[1] == Equipped);
+
+	FDominoReplicationTestAccessor::Leave(*Mode, *Controllers[1]);
+	PublicState->RemovePlayerState(PlayerStates[1]);
+	Presentation.FromUdp(*PublicState);
+	TestTrue(TEXT("Disconnected seat becomes a bot"), Presentation.PublicSeatBotControlled[1]);
+	TestTrue(TEXT("Bot seat drops the human projection"), Presentation.PublicSeatTableProps[1] == FDominoTablePropLoadout{});
+
+	auto* RejoiningController = World->SpawnActor<ADominoPlayerController>();
+	auto* RejoiningState = World->SpawnActor<ADominoPlayerState>();
+	RejoiningController->SetPlayerState(RejoiningState);
+	PublicState->AddPlayerState(RejoiningState);
+	TestTrue(TEXT("Server restores the reconnecting seat"), Mode->TryRestoreDisconnectedSeat(RejoiningController, 1));
+	Presentation.FromUdp(*PublicState);
+	TestFalse(TEXT("Rejoined human clears bot control"), Presentation.PublicSeatBotControlled[1]);
+	TestTrue(TEXT("Rejoined human restores loadout before another submission"), Presentation.PublicSeatTableProps[1] == Equipped);
+
 	DestroyTestWorld(World);
 	return true;
 }
+#endif

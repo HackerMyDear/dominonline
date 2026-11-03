@@ -876,7 +876,11 @@ bool ADominoGameMode::TryRestoreDisconnectedSeat(
 	if (ADominoPlayerState* DominoPlayerState = ResolveDominoPlayerState(Controller))
 	{
 		DominoPlayerState->SeatIndex = SeatIndex;
+		const auto& Saved = DisconnectedTableProps[SeatIndex];
+		DominoPlayerState->SetTableProps(Saved.BackendUserId == DominoPlayerState->BackendUserId
+			? Saved.Loadout : FDominoTablePropLoadout{});
 	}
+	DisconnectedTableProps[SeatIndex] = {};
 	HandlePlayerReconnected(SeatIndex);
 	RefreshPublicGameState();
 	return true;
@@ -1436,6 +1440,8 @@ void ADominoGameMode::HandleControllerLeaving(APlayerController* Controller)
 	}
 	else
 	{
+		if (const auto* State = ResolveDominoPlayerState(Controller))
+			DisconnectedTableProps[SeatIndex] = {State->BackendUserId, State->GetTableProps()};
 		HandlePlayerDisconnected(SeatIndex);
 		ControllerSeats.Remove(Controller);
 	}

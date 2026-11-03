@@ -23,6 +23,25 @@
 
 namespace
 {
+    FDominoTablePropLoadout FixtureTableProps(int32 Seat)
+    {
+        static const TCHAR* Drinks[] = {TEXT("drink_classic_tea"), TEXT("drink_cola"), TEXT("drink_energy"), TEXT("drink_ayran")};
+        return {Drinks[Seat], TEXT("snack_nuts"), TEXT("prop_hookah_copper")};
+    }
+
+    bool ObserveTableProps(const ADominoPlayerController& Controller)
+    {
+        const auto* State = Controller.GetPresentationState();
+        if (!State) return false;
+        for (int32 Seat = 0; Seat < 4; ++Seat)
+        {
+            auto Expected = FixtureTableProps(Seat);
+            if (Seat == 2) Expected.Snack.Reset();
+            if (!(State->PublicSeatTableProps[Seat] == Expected)) return false;
+        }
+        return true;
+    }
+
     struct FNetworkFixture : TSharedFromThis<FNetworkFixture>
     {
         TWeakObjectPtr<UDominonlineSecureGameInstance> Game;
@@ -41,6 +60,7 @@ namespace
         int32 LobbyCompletedTransitions=0;
         int32 LastPlayCount=INDEX_NONE,LastPassSerial=INDEX_NONE;
         bool bMaster5TurnsObserved=false;
+        bool bVerifyTableProps=false;
         bool bNetworkSeen=false;
         int32 Master7Drops=0;
         int32 Master7LastPlayed=INDEX_NONE;
@@ -111,6 +131,7 @@ namespace
                 auto O=MakeShared<FJsonObject>();O->SetNumberField(TEXT("seat"),P?P->SeatIndex:INDEX_NONE);
                 O->SetNumberField(TEXT("epoch"),Game->GetUdpEpoch());O->SetNumberField(TEXT("revision"),S?S->AuthoritativeRevision:0);
                 O->SetBoolField(TEXT("ready"),PC->IsUdpSnapshotReady());O->SetBoolField(TEXT("recovering"),Game->IsUdpRecovering());
+                O->SetBoolField(TEXT("table_props_verified"),ObserveTableProps(*PC));
                 O->SetNumberField(TEXT("netmode"),int32(World->GetNetMode()));O->SetNumberField(TEXT("connected"),S?S->LobbyPlayerCount:0);
                 O->SetNumberField(TEXT("turn"),S?S->CurrentPlayerIndex:INDEX_NONE);O->SetNumberField(TEXT("played"),S?S->PlayedTileCount:0);
                 O->SetNumberField(TEXT("hand_serial"),S?S->LastHandResult.Serial:0);O->SetNumberField(TEXT("phase"),S?int32(S->GameplayPhase):0);
@@ -246,6 +267,12 @@ namespace
             {
                 bLobbyObserved=true;
                 if(Player->SeatIndex!=Seat){PC->ServerRequestLobbySeat(Seat);return true;}
+                if (bVerifyTableProps && Player->bSeatConnected)
+                {
+                    auto Loadout = FixtureTableProps(Seat);
+                    if (Seat == 2) Loadout.Snack = TEXT("drink_cola");
+                    Player->SubmitLocalTableProps(Loadout);
+                }
                 if(!Player->bLobbyReady){PC->ServerSetLobbyReady(true);return true;}
                 bReadyObserved=true;
                 if(Brand && !Brand->IsActive() && Brand->MapLoadCountForTest>InitialMapLoads && Brand->CompletedCountForTest>0)
@@ -267,6 +294,8 @@ namespace
             Result->SetNumberField(TEXT("connected"),Public->LobbyPlayerCount);Result->SetNumberField(TEXT("phase"),static_cast<int32>(Public->GameplayPhase));
             Result->SetBoolField(TEXT("lobby_observed"),bLobbyObserved);Result->SetBoolField(TEXT("ready_observed"),bReadyObserved);
             Result->SetNumberField(TEXT("private_hand_count"),Player->PrivateHand.Num());Result->SetNumberField(TEXT("current_turn"),Public->CurrentPlayerIndex);
+            const bool bTablePropsVerified = bVerifyTableProps && ObserveTableProps(*PC);
+            Result->SetBoolField(TEXT("table_props_verified"),bTablePropsVerified);
             if(bValidateBranding)
             {
                 Result->SetBoolField(TEXT("transition_active"),Brand && Brand->IsActive());
@@ -286,6 +315,7 @@ namespace
             Result->SetArrayField(TEXT("seat_names"),Names);Result->SetArrayField(TEXT("ready"),Ready);Result->SetArrayField(TEXT("occupied"),Occupied);Result->SetArrayField(TEXT("teams"),Teams);
             FFileHelper::SaveStringToFile(DominonlineTournamentProtocol::Write(Result),*(Root/(FString::Printf(TEXT("seat%d.json"),Seat))));
             if(Public->bHandActive && Public->LobbyPlayerCount==4 && Player->PrivateHand.Num()==7 &&
+                (!bVerifyTableProps || bTablePropsVerified) &&
                 (!bValidateBranding || (bLobbyTransitionReleased && bGameplayTransitionReleased)))
             {
                 UE_LOG(LogTemp,Display,TEXT("DOMINO_NETWORK_FIXTURE_SUCCESS seat=%d connected=4 private_hand=7"),Seat);
@@ -304,6 +334,8 @@ namespace
             const int32 Seat=FCString::Atoi(*Args[0]);if(Seat<0||Seat>3)return;
             auto* Secure=Cast<UDominonlineSecureGameInstance>(World->GetGameInstance());if(!Secure)return;
             auto Fixture=MakeShared<FNetworkFixture>();Fixture->Game=Secure;Fixture->Seat=Seat;
+            Fixture->bVerifyTableProps=FParse::Param(FCommandLine::Get(),TEXT("DominoMaster5Network")) ||
+                FParse::Param(FCommandLine::Get(),TEXT("DominoMaster7Network"));
             Fixture->bValidateBranding=FParse::Param(FCommandLine::Get(),TEXT("DominoBrandNetworkValidation"));
             Fixture->bValidateReturn=Fixture->bValidateBranding && FParse::Param(FCommandLine::Get(),TEXT("DominoBrandReturnValidation"));
             Fixture->Root=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("UsabilityValidation/Network"));

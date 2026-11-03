@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "DominoGameState.h"
+#include "DominoTableProps.h"
 #include "DominoTile.h"
 
 class ADominoPlayerState;
@@ -39,6 +40,7 @@ struct DOMINONLINE_API FDominoPresentationState
 	TArray<int32> PublicSeatHandCounts;
 	TArray<bool> PublicSeatConnected;
 	TArray<bool> PublicSeatBotControlled;
+	FDominoTablePropLoadout PublicSeatTableProps[4];
 	int32 LobbyPlayerCount = 0;
 	bool bSeatSelectionLobby = false;
 	TArray<FString> LobbySeatNames;

@@ -74,11 +74,18 @@ def import_mesh(fbx, mat):
     assert mesh, 'import failed: ' + name
     for i in range(len(mesh.get_editor_property('static_materials'))):
         mesh.set_material(i, mat)
+    mesh_api = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    if mesh_api.get_number_verts(mesh, 0) > 3000:
+        # Show pieces (premium hookah): 40% LOD1 once it covers under a third of the screen.
+        lod1 = unreal.EditorScriptingMeshReductionSettings(percent_triangles=.4, screen_size=.3)
+        options = unreal.EditorScriptingMeshReductionOptions(auto_compute_lod_screen_size=False,
+            reduction_settings=[unreal.EditorScriptingMeshReductionSettings(percent_triangles=1., screen_size=1.), lod1])
+        mesh_api.set_lods(mesh, options)
     unreal.EditorAssetLibrary.save_loaded_asset(mesh)
     box = mesh.get_bounding_box()
     size = box.max - box.min
     return {'path': mesh.get_path_name(), 'size_cm': [round(size.x, 2), round(size.y, 2), round(size.z, 2)],
-            'triangles': unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).get_number_verts(mesh, 0)}
+            'vertices_lod0': mesh_api.get_number_verts(mesh, 0), 'lods': mesh_api.get_lod_count(mesh)}
 
 
 def main():
@@ -90,7 +97,7 @@ def main():
         for fbx in sorted(EXPORTS.glob('SM_TP_*.fbx')):
             result['meshes'].append(import_mesh(fbx, mat))
         result['material'] = mat.get_path_name()
-        result['status'] = 'PASS' if len(result['meshes']) == 14 else 'FAILED'
+        result['status'] = 'PASS' if len(result['meshes']) == len(list(EXPORTS.glob('SM_TP_*.fbx'))) else 'FAILED'
     except Exception:
         result['status'] = 'FAILED'
         result['error'] = traceback.format_exc()

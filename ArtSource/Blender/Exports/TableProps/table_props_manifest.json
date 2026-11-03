@@ -194,5 +194,19 @@
       "M_TP_VertexColor"
     ],
     "blender_version": "5.2.1 LTS"
+  },
+  {
+    "name": "SM_TP_Hookah_Royal",
+    "dimensions_m": [
+      0.3957,
+      0.5447,
+      0.798
+    ],
+    "pivot": "base_center",
+    "triangles": 9832,
+    "material_slots": [
+      "M_TP_VertexColor"
+    ],
+    "blender_version": "5.2.1 LTS"
   }
 ]

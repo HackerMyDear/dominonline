@@ -231,6 +231,8 @@ EDominoMatchViewApplyResult FDominoMatchViewModel::ApplySnapshotInternal(
 		if (!ReadInt(Player, TEXT("seat"), Seat) || !Next.Seats.IsValidIndex(Seat)) { OutError = TEXT("invalid_snapshot_seat"); return EDominoMatchViewApplyResult::Rejected; }
 		Next.Seats[Seat].bAssigned = true;
 		Next.Seats[Seat].bReady = Player->GetBoolField(TEXT("ready"));
+		if (!DominoTransportProtocol::ReadTableProps(Player, Next.Seats[Seat].TableProps))
+		{ OutError = TEXT("invalid_snapshot_table_props"); return EDominoMatchViewApplyResult::Rejected; }
 		if(!Player->TryGetStringField(TEXT("displayName"),Next.Seats[Seat].DisplayName))Next.Seats[Seat].DisplayName=FString::Printf(TEXT("Oyunçu %d"),Seat+1);
 	}
 	const TArray<TSharedPtr<FJsonValue>>* BoardValues = nullptr;

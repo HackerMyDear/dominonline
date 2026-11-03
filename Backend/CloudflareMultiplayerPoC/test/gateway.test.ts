@@ -177,9 +177,11 @@ test("production entrypoint verifies a local ES256 JWT before membership and tic
       headers: {
         "CF-Connecting-IP": "127.0.0.1",
         Authorization: `Bearer ${t0}`,
+        "X-Domino-Table-Props": "1",
       },
     })
   ).json()) as any;
+  assert.equal(ticket.tableProps, true);
   const stolen = await mf.dispatchFetch(`https://local/matches/${id}/ws`, {
     headers: {
       "CF-Connecting-IP": "127.0.0.1",

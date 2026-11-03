@@ -23,6 +23,7 @@ void ADominoPlayerState::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(ADominoPlayerState, bSeatConnected);
 	DOREPLIFETIME(ADominoPlayerState, bBotControlled);
 	DOREPLIFETIME(ADominoPlayerState, PublicHandCount);
+	DOREPLIFETIME(ADominoPlayerState, TableProps);
 	DOREPLIFETIME_CONDITION(
 		ADominoPlayerState,
 		PrivateHand,
@@ -63,4 +64,42 @@ void ADominoPlayerState::ClearPrivateHand()
 bool ADominoPlayerState::HasValidSeat() const
 {
 	return FDominoConnectionRules::IsValidPlayerIndex(SeatIndex);
+}
+
+void ADominoPlayerState::SubmitLocalTableProps(const FDominoTablePropLoadout& Loadout)
+{
+	if (!HasValidSeat() || !bSeatConnected || bBotControlled)
+	{
+		LastTablePropsSeat = INDEX_NONE;
+		return;
+	}
+	if (LastTablePropsSeat == SeatIndex && LastSubmittedTableProps == Loadout) return;
+	LastTablePropsSeat = SeatIndex;
+	LastSubmittedTableProps = Loadout;
+	ServerSetTableProps(SeatIndex, Loadout.Drink, Loadout.Snack, Loadout.Hookah);
+}
+
+void ADominoPlayerState::ServerSetTableProps_Implementation(
+	int32 ExpectedSeat, const FString& Drink, const FString& Snack, const FString& Hookah)
+{
+	TrySetClientTableProps(ExpectedSeat, {Drink, Snack, Hookah});
+}
+
+bool ADominoPlayerState::TrySetClientTableProps(int32 ExpectedSeat, const FDominoTablePropLoadout& Loadout)
+{
+	// Only the connected human in the seat the client believes it holds may change it.
+	if (!HasValidSeat() || SeatIndex != ExpectedSeat || !bSeatConnected || bBotControlled) return false;
+	SetTableProps(Loadout);
+	return true;
+}
+
+void ADominoPlayerState::SetTableProps(const FDominoTablePropLoadout& Loadout)
+{
+	if (!HasAuthority()) return;
+	const FDominoTablePropLoadout Clean = SanitizeDominoTableProps(Loadout);
+	if (GetTableProps() == Clean) return;
+	TableProps.Drink = Clean.Drink;
+	TableProps.Snack = Clean.Snack;
+	TableProps.Hookah = Clean.Hookah;
+	ForceNetUpdate();
 }

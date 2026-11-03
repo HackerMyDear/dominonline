@@ -8,6 +8,7 @@ import {
   parseEnvelope,
   validateCreateRequest,
 } from "./protocol/validation";
+import { tablePropsHeader } from "./match/TableProps";
 import {
   authorize,
   guard,
@@ -107,6 +108,7 @@ export default {
           "x-exp": String(auth.expiresAt),
           "x-display-name": encodeURIComponent(auth.displayName??""),
         };
+      if (request.headers.get(tablePropsHeader) === "1") headers[tablePropsHeader] = "1";
       let body: string | undefined;
       if (["action", "join"].includes(endpoint) && request.method === "POST") {
         body = await readLimited(request);

@@ -23,7 +23,7 @@ select pg_temp.inv_check((select bool_and(relrowsecurity) from pg_class where oi
 select pg_temp.inv_check((select count(*)=2 from public.player_inventory v join public.cosmetic_items i on i.id=v.item_id
  where v.user_id in(select id from inventory_users) and i.item_key='name_standard' and v.expires_at is null),'New profiles get permanent Standard ownership');
 select pg_temp.inv_check((select count(*)=2 from public.player_equipped_cosmetics where user_id in(select id from inventory_users) and category='name_style'),'New profiles equip Standard');
-select pg_temp.inv_check((select count(*)=16 from public.cosmetic_items),'Sixteen production catalog items (2 names + 14 table props)');
+select pg_temp.inv_check((select count(*)=17 from public.cosmetic_items),'Seventeen production catalog items (2 names + 15 table props)');
 select pg_temp.inv_check((select required_level=5 and coin_price=1000 and is_giftable and is_purchasable_with_coins from public.cosmetic_items where item_key='name_gold'),'Gold exact Level5 price1000');
 select pg_temp.inv_deny('delete from public.cosmetic_items where item_key=''name_standard''','P0001','Default catalog anchor cannot be deleted');
 select pg_temp.inv_deny('update public.cosmetic_categories set is_active=false where category=''name_style''','P0001','Default category cannot be disabled');
@@ -33,7 +33,7 @@ select pg_temp.inv_deny('select public.purchase_cosmetic_with_coins(''name_gold'
 reset role;
 select set_config('request.jwt.claims',jsonb_build_object('sub',id,'role','authenticated')::text,true) from inventory_users where label='A';
 set local role authenticated;
-select pg_temp.inv_check((select count(*)=16 from public.cosmetic_items),'Client reads active catalog');
+select pg_temp.inv_check((select count(*)=17 from public.cosmetic_items),'Client reads active catalog');
 select pg_temp.inv_check((select count(*)=1 from public.player_inventory),'Client reads own default inventory only');
 select pg_temp.inv_check(not exists(select 1 from public.player_equipped_cosmetics where user_id=(select id from inventory_users where label='B')),'Other equipment invisible');
 select pg_temp.inv_deny('insert into public.player_inventory(user_id,item_id,acquisition_source) select auth.uid(),id,''admin_grant'' from public.cosmetic_items where item_key=''name_gold''','42501','Direct ownership INSERT denied');

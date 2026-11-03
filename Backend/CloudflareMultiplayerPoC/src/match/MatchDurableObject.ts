@@ -10,6 +10,7 @@ import {
   type Match,
   type Action,
 } from "./MatchEngine";
+import { tablePropsHeader } from "./TableProps";
 import { parseEnvelope } from "../protocol/validation";
 import { readLimited } from "../protocol/validation";
 import type { Env } from "../worker";
@@ -36,6 +37,7 @@ type Attachment = {
   secondWindow: number;
   secondCount: number;
   lease: string;
+  tableProps?: boolean;
 };
 const response = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), {
@@ -246,9 +248,11 @@ export class MatchDurableObject extends DurableObject<Env> {
       /* disconnected */
     }
   }
-  private broadcast(before: Match, after: Match, moveId: string | null) {
+  private broadcast(before: Match, after: Match, moveId: string | null, onlySocket?: WebSocket) {
     if (!pilotActive(this.env)) return;
-    const event = {
+    const gameplayChanged = before.version !== after.version;
+    const playersChanged = JSON.stringify(before.players) !== JSON.stringify(after.players);
+    const event = gameplayChanged ? {
       v: 1,
       type: "event",
       matchId: after.id,
@@ -256,7 +260,10 @@ export class MatchDurableObject extends DurableObject<Env> {
       moveId,
       serverTime: Date.now(),
       patch: difference(before, after),
-    };
+    } : null;
+    const legacyEvent = event?.patch.players
+      ? { ...event, patch: { ...event.patch, players: publicState(after, false).players } }
+      : event;
     const dealt =
       after.status === "playing" &&
       after.board.length === 0 &&
@@ -264,6 +271,7 @@ export class MatchDurableObject extends DurableObject<Env> {
         before.status !== "playing" ||
         JSON.stringify(before.hands) !== JSON.stringify(after.hands));
     for (const ws of this.ctx.getWebSockets()) {
+      if (onlySocket && ws !== onlySocket) continue;
       const a = ws.deserializeAttachment() as Attachment | null;
       if (!a) continue;
       if (!permitted(this.env, a.user)) {
@@ -282,15 +290,16 @@ export class MatchDurableObject extends DurableObject<Env> {
         ws.close(4003, "not_member");
         continue;
       }
-      this.send(ws, event);
-      if (dealt || JSON.stringify(before.players) !== JSON.stringify(after.players) || before.owner !== after.owner)
+      if (!gameplayChanged && !a.tableProps) continue;
+      if (event) this.send(ws, a.tableProps ? event : legacyEvent);
+      if (dealt || playersChanged || before.owner !== after.owner || onlySocket)
         this.send(ws, {
           v: 1,
           type: "private_snapshot",
           matchId: after.id,
           stateVersion: after.version,
           serverTime: Date.now(),
-          payload: privateState(after, a.user),
+          payload: privateState(after, a.user, a.tableProps === true),
         });
     }
   }
@@ -383,6 +392,20 @@ export class MatchDurableObject extends DurableObject<Env> {
       if (!before) throw Error("not_found");
       if (envelope.action.type !== "join_match")
         this.ensureMember(before, user);
+      if (envelope.action.type === "set_table_props") {
+        // This is an assignment on the authenticated member, outside the
+        // gameplay revision and receipt budget. A racing departure or match
+        // completion leaves the current state intact.
+        const seated = before.players.some(p => p.userId === user && p.seat !== null);
+        const active = now < before.expiresAt && before.status !== "completed" && before.status !== "abandoned";
+        after = seated && active ? apply(before, user, envelope.action, now) : before;
+        if (after !== before)
+          this.ctx.storage.sql.exec("UPDATE state SET payload=? WHERE id=1", JSON.stringify(after));
+        else duplicate = true;
+        result = { v: 1, type: "ack", matchId: after.id, stateVersion: after.version,
+          moveId: envelope.moveId, serverTime: now };
+        return;
+      }
       const input = JSON.stringify(
         Object.fromEntries(
           Object.entries(envelope.action).sort(([a], [b]) =>
@@ -471,9 +494,9 @@ export class MatchDurableObject extends DurableObject<Env> {
       }
       await this.schedule(after);
     });
-    if (!duplicate&&!membershipResume) {
+    if (!duplicate&&!membershipResume && after !== before) {
       this.broadcast(before, after, envelope.moveId);
-      await this.finish(after);
+      if (before.version !== after.version) await this.finish(after);
     }
     return { ...result, duplicate };
   }
@@ -484,6 +507,7 @@ export class MatchDurableObject extends DurableObject<Env> {
       user = request.headers.get("x-user") ?? "",
       matchId = request.headers.get("x-match") ?? "",
       expiresAt = Number(request.headers.get("x-exp"));
+    const tableProps = request.headers.get(tablePropsHeader) === "1";
     try {
       if (
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -592,6 +616,7 @@ export class MatchDurableObject extends DurableObject<Env> {
             secondWindow: wsNow,
             secondCount: 0,
             lease: connection.lease,
+            tableProps,
           } satisfies Attachment);
           this.touchActivity(m, wsNow);
           await this.schedule(m);
@@ -601,7 +626,7 @@ export class MatchDurableObject extends DurableObject<Env> {
             matchId: m.id,
             stateVersion: m.version,
             serverTime: wsNow,
-            payload: privateState(m, auth.user),
+            payload: privateState(m, auth.user, tableProps),
           });
           pendingConnection = null;
           return new Response(null, { status: 101, webSocket: client });
@@ -662,7 +687,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           matchId: m.id,
           stateVersion: m.version,
           serverTime: Date.now(),
-          payload: privateState(m, user),
+          payload: privateState(m, user, tableProps),
         });
       }
       if (url.pathname === "/ticket" && request.method === "POST") {
@@ -694,6 +719,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           type: "ticket",
           ticket: token,
           expiresAt: expires,
+          ...(tableProps ? { tableProps: true } : {}),
         });
       }
       if (url.pathname === "/action" && request.method === "POST") {
@@ -877,15 +903,21 @@ export class MatchDurableObject extends DurableObject<Env> {
           matchId: m.id,
           stateVersion: m.version,
           serverTime: this.now(),
-          payload: privateState(m, a.user),
+          payload: privateState(m, a.user, a.tableProps === true),
         });
       }
+      const envelope = parseEnvelope(data);
       const result = await this.mutate(
         a.user,
-        parseEnvelope(data),
+        envelope,
         a.expiresAt,
         a.session,
       );
+      if (envelope.action.type === "set_table_props") {
+        const current = result.duplicate ? this.read() : null;
+        if (current) this.broadcast(current, current, null, ws);
+        return;
+      }
       this.send(ws, result);
     } catch (e) {
       if (!pilotActive(this.env)) {

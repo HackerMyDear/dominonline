@@ -15,6 +15,7 @@ import {
   type TileId,
 } from "./DominoRules";
 import {newInitial13,initial13Award,type Initial13} from "./Initial13";
+import { sanitizeTableProps, type TableProps } from "./TableProps";
 
 export type Status =
   | "waiting"
@@ -26,7 +27,7 @@ export type Status =
   | "extension_vote"
   | "completed"
   | "abandoned";
-export type Player = { userId: string; seat: number | null; ready: boolean; displayName?: string };
+export type Player = { userId: string; seat: number | null; ready: boolean; displayName?: string; tableProps?: TableProps };
 export type Match = {
   initial13?: Initial13;
   id: string;
@@ -63,6 +64,7 @@ export type Action = {
   type:
     | "join_match"
     | "select_seat"
+    | "set_table_props"
     | "set_ready"
     | "start_match"
     | "play_tile"
@@ -72,6 +74,7 @@ export type Action = {
     | "leave_match";
   seat?: number;
   ready?: boolean;
+  tableProps?: Partial<Record<keyof TableProps, unknown>>;
   target?: number;
   tileId?: number;
   side?: Side;
@@ -338,6 +341,16 @@ export function apply(
         p!.seat = action.seat!;
         p!.ready = false;
         break;
+      case "set_table_props": {
+        if (p!.seat === null) fail("not_seated");
+        const { drink, snack, hookah } = sanitizeTableProps(action.tableProps);
+        const old = p!.tableProps;
+        if (drink === (old?.drink ?? "") && snack === (old?.snack ?? "") &&
+          hookah === (old?.hookah ?? "")) return m;
+        if (drink || snack || hookah) p!.tableProps = { drink, snack, hookah };
+        else delete p!.tableProps;
+        return n; // Cosmetics have no effect on the gameplay revision.
+      }
       case "set_ready":
         if (n.status !== "waiting" && n.status !== "lobby_ready")
           fail("invalid_phase");
@@ -570,12 +583,16 @@ function publicLastRound(
   return projected;
 }
 
-export const publicState = (m: Match) => ({
+export const publicState = (m: Match, includeTableProps = true) => ({
   id: m.id,
   version: m.version,
   status: m.status,
   ownerSeat: m.players.find((p) => p.userId === m.owner)?.seat ?? null,
-  players: m.players.map((p) => ({ seat: p.seat, ready: p.ready, ...(p.displayName?{displayName:p.displayName}:{}) })),
+  players: m.players.map((p) => ({
+    seat: p.seat, ready: p.ready,
+    ...(p.displayName ? { displayName: p.displayName } : {}),
+    ...(includeTableProps && p.seat !== null && p.tableProps ? { tableProps: p.tableProps } : {}),
+  })),
   board: m.board,
   ends: m.board.length ? [m.board[0].left, m.board.at(-1)!.right] : null,
   handCounts: m.hands.map((h) => h.length),
@@ -594,8 +611,8 @@ export const publicState = (m: Match) => ({
   vote: m.status === "extension_vote" ? m.vote : null,
   voteDeadline: m.voteDeadline,
 });
-export const privateState = (m: Match, user: string) => ({
-  public: publicState(m),
+export const privateState = (m: Match, user: string, includeTableProps = true) => ({
+  public: publicState(m, includeTableProps),
   seat: m.players.find((p) => p.userId === user)?.seat ?? null,
   hand: (() => {
     const s = m.players.find((p) => p.userId === user)?.seat;

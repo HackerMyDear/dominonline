@@ -34,7 +34,7 @@ try {
         Set-Content -LiteralPath (Join-Path $runRoot "drop$Seat-cycle$Cycle") -Value $Scenario
         Wait-Reconnect { (Read-Reconnect 0).connected -eq 3 } 'host observes actual UDP departure'
         $departed=Read-Reconnect 0
-        Wait-Reconnect { $s=Read-Reconnect $Seat; $s.ready -and $s.epoch -eq ($before.epoch+1) -and $s.connected -eq 4 } 'same process and identity restores active seat'
+        Wait-Reconnect { $s=Read-Reconnect $Seat; $s.ready -and $s.epoch -eq ($before.epoch+1) -and $s.connected -eq 4 -and $s.table_props_verified } 'same process and identity restores active seat and table props'
         $after=Read-Reconnect $Seat
         if($after.seat -ne $Seat -or $after.connection -eq $before.connection -or $after.revision -le $before.revision){throw 'Seat, connection fencing or revision restoration failed.'}
         if($after.match -ne $before.match -or $after.other_private_tiles -ne 0){throw 'Match identity or hand isolation failed.'}
@@ -47,7 +47,7 @@ try {
         $record=[ordered]@{scenario=$Scenario;seat=$Seat;cycle=$Cycle;before=$before;interrupted=$interrupted;server_after_departure=$departed;restored=$after}
         $record | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $runRoot "cycle$Cycle-seat$Seat.json") -Encoding utf8
     }
-    Wait-Reconnect { $ready=@(0..3|Where-Object { (Read-Reconnect $_).ready });$ready.Count -eq 4 } 'all four ownership snapshots'
+    Wait-Reconnect { $ready=@(0..3|Where-Object { $s=Read-Reconnect $_; $s.ready -and $s.table_props_verified });$ready.Count -eq 4 } 'all four ownership and table props snapshots'
     Invoke-Drop 2 1 'BeforeFirstMove'
     Set-Content -LiteralPath (Join-Path $runRoot 'resume-gameplay') -Value 'resume normal controller actions'
     Wait-Reconnect { $s=Read-Reconnect 2;$s.ready -and $s.turn -eq 2 -and $s.played -gt 0 } 'non-host own turn'

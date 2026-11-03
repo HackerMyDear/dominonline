@@ -17,6 +17,7 @@
 #include "DominoSetScoreState.h"
 #include "DominoInitial13PointRule.h"
 #include "DominoTurnTimerRules.h"
+#include "DominoTableProps.h"
 #include "DominoGameMode.generated.h"
 
 enum class EDominoGameFlowFailure : uint8
@@ -277,4 +278,12 @@ private:
 	friend struct FDominonlineTournamentCompletionTestAccessor;
 	TObjectPtr<ADominoGameState> TestGameStateOverride;
 #endif
+private:
+	/** Last table props of a seat whose human left mid-match, restored on reconnect. */
+	struct FDisconnectedSeatCosmetics
+	{
+		FString BackendUserId;
+		FDominoTablePropLoadout Loadout;
+	};
+	FDisconnectedSeatCosmetics DisconnectedTableProps[FDominoConnectionRules::PlayerCount];
 };

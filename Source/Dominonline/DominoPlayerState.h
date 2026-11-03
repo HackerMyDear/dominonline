@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "DominoTile.h"
 #include "DominoReconnect.h"
+#include "DominoSeatCosmetics.h"
 #include "GameFramework/PlayerState.h"
 #include "UObject/CoreNetTypes.h"
 #include "DominoPlayerState.generated.h"
@@ -59,4 +60,18 @@ public:
 	void ClearPrivateHand();
 
 	bool HasValidSeat() const;
+
+	FDominoTablePropLoadout GetTableProps() const { return TableProps.ToLoadout(); }
+	void SetTableProps(const FDominoTablePropLoadout& Loadout);
+	/** Server-side body of ServerSetTableProps; callable directly where RPCs do not dispatch (tests). */
+	bool TrySetClientTableProps(int32 ExpectedSeat, const FDominoTablePropLoadout& Loadout);
+	void SubmitLocalTableProps(const FDominoTablePropLoadout& Loadout);
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetTableProps(int32 ExpectedSeat, const FString& Drink, const FString& Snack, const FString& Hookah);
+
+private:
+	UPROPERTY(Replicated) FDominoSeatCosmetics TableProps;
+	int32 LastTablePropsSeat = INDEX_NONE;
+	FDominoTablePropLoadout LastSubmittedTableProps;
 };

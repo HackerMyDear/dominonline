@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 class FJsonObject;
+struct FDominoTablePropLoadout;
 
 /** Small, backend-v1-only helpers. This is a wire adapter, not a game rules layer. */
 namespace DominoTransportProtocol
@@ -13,6 +14,8 @@ namespace DominoTransportProtocol
 	DOMINONLINE_API bool IsValidDominoId(int64 TileId);
 	DOMINONLINE_API int32 TeamForSeat(int32 Seat);
 	DOMINONLINE_API bool IsNextEventVersion(int64 CurrentVersion, int64 IncomingVersion);
+	void WriteTableProps(const TSharedRef<FJsonObject>& Parent, const FDominoTablePropLoadout& Loadout);
+	bool ReadTableProps(const TSharedPtr<FJsonObject>& Parent, FDominoTablePropLoadout& OutLoadout);
 
 	/** Build a strict v1 action envelope from the action object supported by the backend. */
 	DOMINONLINE_API bool BuildActionEnvelope(

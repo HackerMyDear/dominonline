@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "DominoTableProps.h"
 
 class FJsonObject;
 
@@ -38,6 +39,7 @@ struct DOMINONLINE_API FDominoRemoteSeatView
 	int32 HandCount = 0;
 	int32 Team = INDEX_NONE;
 	FString DisplayName;
+	FDominoTablePropLoadout TableProps;
 };
 
 /** Public score summary for a resolved hand. Exact tiles remain private to their owner. */

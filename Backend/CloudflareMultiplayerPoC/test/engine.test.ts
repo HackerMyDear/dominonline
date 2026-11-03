@@ -23,6 +23,7 @@ import {
   type Match,
 } from "../src/match/MatchEngine";
 import { MockFinalizer } from "../src/results/MockFinalizer";
+import { parseAction } from "../src/protocol/validation";
 const users = [
   "00000000-0000-4000-8000-000000000001",
   "00000000-0000-4000-8000-000000000002",
@@ -35,6 +36,45 @@ const random = (max: number) => {
   return seed % max;
 };
 let clock = 1700000000000;
+test("table props are sanitized, public, and tied to the authenticated member", () => {
+  let m = createMatch("1".repeat(32), users[0], clock);
+  const props = parseAction(JSON.parse(JSON.stringify({
+    type: "set_table_props",
+    tableProps: { drink: "drink_cola", snack: "drink_ayran", hookah: "x".repeat(65) },
+  })));
+  assert.throws(() => apply(m, users[1], props, clock), /not_member/);
+  assert.throws(() => apply(m, users[0], props, clock), /not_seated/);
+  m = apply(m, users[1], { type: "join_match" }, clock);
+  m = apply(m, users[0], { type: "select_seat", seat: 0 }, clock);
+  m = apply(m, users[1], { type: "select_seat", seat: 1 }, clock);
+  m = apply(m, users[0], props, clock);
+  const expected = { drink: "drink_cola", snack: "", hookah: "" };
+  assert.deepEqual(privateState(m, users[1]).public.players[0].tableProps, expected);
+  const restored: Match = JSON.parse(JSON.stringify(m));
+  assert.deepEqual(privateState(restored, users[0]).public.players[0].tableProps, expected);
+  const moved = apply(restored, users[0], { type: "select_seat", seat: 2 }, clock);
+  assert.equal(publicState(moved).players[0].seat, 2);
+  assert.deepEqual(publicState(moved).players[0].tableProps, expected);
+  const cleared = apply(moved, users[0], parseAction({
+    type: "set_table_props",
+    tableProps: { drink: "drink_unknown", snack: 42, hookah: "prop_hookah_gold" },
+  }), clock);
+  assert.deepEqual(publicState(cleared).players[0].tableProps,
+    { drink: "", snack: "", hookah: "prop_hookah_gold" });
+  const departed = apply(cleared, users[0], { type: "leave_match" }, clock);
+  assert.equal(publicState(departed).players.some(p => p.tableProps), false);
+});
+
+test("table props preserve the gameplay revision and deadline", () => {
+  const m = started();
+  const action = { type: "set_table_props", tableProps: { drink: "drink_cola" } } as const;
+  const updated = apply(m, users[0], action, clock);
+  assert.equal(updated.version, m.version);
+  assert.equal(updated.deadline, m.deadline);
+  assert.equal(updated.turn, m.turn);
+  assert.equal(apply(updated, users[0], action, clock), updated);
+});
+
 function started(): Match {
   let m = createMatch("1".repeat(32), users[0], clock);
   for (let i = 0; i < 4; i++) {

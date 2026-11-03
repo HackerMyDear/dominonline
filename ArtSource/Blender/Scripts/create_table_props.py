@@ -96,12 +96,12 @@ def blob(name, radius, height, center, rgb, speckle, rings=6, segments=16):
     return place(lathe(name, profile, rgb, MATTE, segments, speckle), center)
 
 
-def tube(name, points, radius, rgb, surface=METAL):
+def tube(name, points, radius, rgb, surface=METAL, bevel_resolution=2, resolution_u=6):
     curve = bpy.data.curves.new(name, 'CURVE')
     curve.dimensions = '3D'
     curve.bevel_depth = radius
-    curve.bevel_resolution = 2
-    curve.resolution_u = 6
+    curve.bevel_resolution = bevel_resolution
+    curve.resolution_u = resolution_u
     spline = curve.splines.new('BEZIER')
     spline.bezier_points.add(len(points) - 1)
     for bp, p in zip(spline.bezier_points, points):
@@ -262,6 +262,156 @@ def build_all():
         ]
         place(parts[-1], (.12, .07, .04), (math.radians(90), 0, 0))
         out.append(export('SM_TP_Hookah_' + key, parts))
+    out.append(export('SM_TP_Hookah_Royal', royal_hookah()))
+    return out
+
+
+# ---- premium 'Şah qəlyanı' ------------------------------------------------
+RUBY = (0.55, 0.015, 0.05)
+ENAMEL = (0.012, 0.012, 0.016)
+TERRACOTTA = (0.42, 0.13, 0.05)
+LEATHER = (0.16, 0.035, 0.03)
+
+
+def jewels(prefix, radius, z, count, size, rgb=RUBY, surface=GLOSS, phase=0.0):
+    out = []
+    for i in range(count):
+        a = phase + i * 2 * math.pi / count
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=6, ring_count=4, radius=size)
+        gem = bpy.context.object
+        gem.name = '%s%d' % (prefix, i)
+        place(gem, (radius * math.cos(a), radius * math.sin(a), z))
+        for p in gem.data.polygons:
+            p.use_smooth = True
+        out.append(colored(gem, rgb, surface))
+    return out
+
+
+def scalloped(name, profile, lobes, depth, rgb, surface, segments=72):
+    """Lathe whose outer rows ripple into a scalloped rim."""
+    obj = lathe(name, profile, rgb, surface, segments)
+    outer = max(r for r, _ in profile)
+    for v in obj.data.vertices:
+        r = math.hypot(v.co.x, v.co.y)
+        if r > outer * .55:
+            k = 1 + depth * math.cos(lobes * math.atan2(v.co.y, v.co.x)) * (r - outer * .55) / (outer * .45)
+            v.co.x *= k
+            v.co.y *= k
+    return obj
+
+
+def profile_radius(profile, z):
+    for (r0, z0), (r1, z1) in zip(profile, profile[1:]):
+        if z0 <= z <= z1 and z1 > z0:
+            return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+    return 0.0
+
+
+def royal_hookah():
+    """Two-hose show piece: faceted ruby crystal vase with gold filigree ribs,
+    enamel-and-gold stem set with rubies, scalloped tray, clay bowl under a
+    vented gold heat cap, braided leather hoses with jewelled mouthpieces."""
+    parts = []
+    vase_profile = [(0, 0), (.070, 0), (.084, .010), (.104, .060), (.112, .110), (.100, .170),
+                    (.068, .225), (.040, .255), (.030, .270), (0, .270)]
+    vase = lathe('RoyalVase', vase_profile, RUBY, GLOSS, 12)
+    for p in vase.data.polygons:
+        p.use_smooth = False  # crystal facets
+    parts.append(vase)
+    # Gold filigree: twelve ribs on the facet edges plus three bands.
+    for i in range(12):
+        a = i * 2 * math.pi / 12
+        pts = []
+        for z in (.012, .04, .07, .11, .15, .19, .225, .252):
+            r = profile_radius(vase_profile[1:-1], z) + .0018
+            pts.append((r * math.cos(a), r * math.sin(a), z))
+        parts.append(tube('Rib%d' % i, pts, .0016, GOLD, METAL, 0, 3))
+    for i, z in enumerate((.010, .110, .228)):
+        r = profile_radius(vase_profile[1:-1], z)
+        parts.append(lathe('Band%d' % i, [(r - .001, z - .005), (r + .004, z - .004), (r + .005, z), (r + .004, z + .004), (r - .001, z + .005)], GOLD, METAL, 36))
+    parts.append(lathe('Foot', [(0, 0), (.086, 0), (.090, .004), (.086, .010), (0, .010)], GOLD, METAL, 36))
+    parts += jewels('BellyGem', .1150, .110, 12, .0058, phase=math.pi / 12)
+
+    # Stem: collar, enamel waist, jewelled knuckles, port block, upper spire.
+    stem = [(.034, .262), (.044, .270), (.046, .282), (.036, .290), (.026, .300), (.022, .330),
+            (.030, .345), (.036, .360), (.030, .375), (.020, .390), (.017, .420), (.017, .455),
+            (.030, .470), (.034, .490), (.030, .510), (.016, .525), (.014, .560), (.024, .575),
+            (.028, .590), (.020, .605), (.012, .620), (.011, .640), (.022, .650), (.030, .662), (0, .662)]
+    parts.append(lathe('Stem', stem, GOLD, METAL, 24))
+    parts.append(lathe('EnamelWaist', [(.0225, .395), (.0185, .400), (.0185, .450), (.0225, .455)], ENAMEL, .7, 24))
+    parts.append(lathe('EnamelNeck', [(.0155, .528), (.0155, .556)], ENAMEL, .7, 24))
+    parts += jewels('KnuckleGem', .0365, .360, 8, .0050)
+    parts += jewels('PortGem', .0350, .490, 10, .0045, phase=.3)
+    parts += jewels('CrownGem', .0290, .590, 8, .0042, (0.03, 0.15, 0.55))
+    # Tray: scalloped gold dish with an enamel inner ring.
+    parts.append(scalloped('Tray', [(0, .650), (.060, .650), (.105, .656), (.112, .664), (.106, .667), (.062, .660), (0, .660)], 12, .07, GOLD, METAL, 48))
+    parts.append(lathe('TrayRing', [(.070, .6605), (.080, .6625), (.080, .6635), (.070, .6615)], ENAMEL, .7, 48))
+    # Tongs resting across the tray.
+    for i, y in enumerate((-.006, .006)):
+        bpy.ops.mesh.primitive_cube_add(size=1)
+        tong = bpy.context.object
+        tong.name = 'Tong%d' % i
+        place(tong, (.045, .040 + y, .6655), (0, 0, math.radians(-35 + i * 4)), (.085, .0035, .002))
+        parts.append(colored(tong, SILVER, METAL))
+    # Clay phunnel bowl under a vented gold heat cap.
+    parts.append(lathe('Bowl', [(.014, .660), (.024, .662), (.036, .690), (.040, .708), (.032, .712), (0, .712)], TERRACOTTA, MATTE, 24))
+    parts.append(lathe('Cap', [(0, .710), (.044, .710), (.046, .716), (.042, .748), (.034, .754), (.012, .760), (.014, .768), (.009, .778), (0, .780)], GOLD, METAL, 32))
+    for i in range(10):
+        a = i * 2 * math.pi / 10
+        bpy.ops.mesh.primitive_cube_add(size=1)
+        vent = bpy.context.object
+        vent.name = 'Vent%d' % i
+        place(vent, (.0446 * math.cos(a), .0446 * math.sin(a), .731), (0, 0, a), (.002, .006, .020))
+        parts.append(colored(vent, ENAMEL, .7))
+    parts.append(lathe('CapGem', [(0, .776), (.0055, .778), (.0045, .786), (0, .789)], RUBY, GLOSS, 12))
+    parts.append(place(lathe('Purge', [(0, 0), (.010, .002), (.012, .012), (.008, .020), (0, .022)], GOLD, METAL, 16),
+                       (-.030, 0, .282), (0, math.radians(-60), 0)))
+    # Two braided hoses toward the sitter (+X), each ending in a jewelled mouthpiece on the floor.
+    for side in (1, -1):
+        a = math.radians(42) * side
+        port = (.034 * math.cos(a), .034 * math.sin(a), .490)
+        parts.append(place(lathe('Port%d' % side, [(0, 0), (.011, 0), (.013, .006), (.009, .026), (.011, .030), (0, .030)], GOLD, METAL, 16),
+                           port, (0, math.radians(90), a)))
+        tip = (.064 * math.cos(a), .064 * math.sin(a), .490)
+        path = [tip, (.16 * math.cos(a), .16 * math.sin(a), .47), (.24, .14 * side, .30), (.26, .17 * side, .10), (.22, .22 * side, .02), (.14, .24 * side, .012)]
+        parts.append(tube('Hose%d' % side, path, .0095, LEATHER, .8, 1, 5))
+        # Braid: thin gold wraps sampled along the same curve.
+        curve_points = sample_bezier(path, 28)
+        for j, (p, d) in enumerate(curve_points[2:-2:2]):
+            ring = lathe('Wrap%d_%d' % (side, j), [(.0098, -.0016), (.0108, 0), (.0098, .0016)], GOLD, METAL, 8)
+            rot = Vector((0, 0, 1)).rotation_difference(d).to_euler()
+            parts.append(place(ring, p, rot))
+        mouth = lathe('Mouth%d' % side, [(0, 0), (.012, 0), (.014, .012), (.008, .030), (.010, .060), (.012, .070), (.006, .110), (.004, .118), (0, .118)], GOLD, METAL, 16)
+        gem = lathe('MouthGem%d' % side, [(.0125, .066), (.0145, .070), (.0125, .074)], RUBY, GLOSS, 16)
+        end = Vector(path[-1])
+        heading = (end - Vector(path[-2])).normalized()
+        rot = Vector((0, 0, 1)).rotation_difference(heading).to_euler()
+        parts.append(place(mouth, end, rot))
+        parts.append(place(gem, end, rot))
+    return parts
+
+
+def sample_bezier(points, count):
+    """Evaluate an AUTO-handle Bezier the same way tube() builds it; returns (pos, tangent)."""
+    curve = bpy.data.curves.new('Probe', 'CURVE')
+    curve.dimensions = '3D'
+    spline = curve.splines.new('BEZIER')
+    spline.bezier_points.add(len(points) - 1)
+    for bp, p in zip(spline.bezier_points, points):
+        bp.co = p
+        bp.handle_left_type = bp.handle_right_type = 'AUTO'
+    curve.resolution_u = max(2, count // (len(points) - 1))
+    obj = bpy.data.objects.new('Probe', curve)
+    bpy.context.collection.objects.link(obj)
+    mesh = obj.to_mesh()
+    verts = [obj.matrix_world @ v.co for v in mesh.vertices]
+    obj.to_mesh_clear()
+    bpy.data.objects.remove(obj)
+    bpy.data.curves.remove(curve)
+    out = []
+    for i, v in enumerate(verts):
+        a, b = verts[max(0, i - 1)], verts[min(len(verts) - 1, i + 1)]
+        out.append((Vector(v), (b - a).normalized()))
     return out
 
 

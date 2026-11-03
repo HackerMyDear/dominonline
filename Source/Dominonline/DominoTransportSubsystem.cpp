@@ -5,6 +5,7 @@
 #include "DominoTransportProtocol.h"
 #include "DominoText.h"
 #include "DominonlineAccountSubsystem.h"
+#include "DominonlineInventorySubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
@@ -102,7 +103,11 @@ void UDominoTransportSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	Collection.InitializeDependency<UDominonlineAccountSubsystem>();
+	Collection.InitializeDependency<UDominonlineInventorySubsystem>();
 	BindAccount(GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>());
+	if (auto* Inventory = GetGameInstance()->GetSubsystem<UDominonlineInventorySubsystem>())
+		Inventory->OnInventoryChanged.AddUniqueDynamic(this, &ThisClass::CacheTablePropsFromInventory);
+	CacheTablePropsFromInventory();
 	if(GEngine)NetworkFailureHandle=GEngine->OnNetworkFailure().AddWeakLambda(this,[this](UWorld* World,UNetDriver*,ENetworkFailure::Type Type,const FString&)
     {if(!World || World->GetGameInstance()==GetGameInstance())LastNetworkErrorCode=ENetworkFailure::ToString(Type);});
 	MatchViewModel.OnViewChanged.AddUObject(this, &ThisClass::HandleRemoteViewChanged);
@@ -110,6 +115,7 @@ void UDominoTransportSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	RecoveryTickerHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
 	{
 		if (bOnlineFlow && !bShuttingDown) TickOnlineRecovery();
+		if (!bShuttingDown) TickTableProps();
 		return true;
 	}), 0.25f);
 	AppForegroundHandle = FCoreDelegates::ApplicationHasEnteredForegroundDelegate.AddWeakLambda(this, [this]()
@@ -136,6 +142,8 @@ void UDominoTransportSubsystem::Deinitialize()
 		AppForegroundHandle.Reset();
 	}
 	if(GEngine)GEngine->OnNetworkFailure().Remove(NetworkFailureHandle);
+	if (auto* Inventory = GetGameInstance()->GetSubsystem<UDominonlineInventorySubsystem>())
+		Inventory->OnInventoryChanged.RemoveDynamic(this, &ThisClass::CacheTablePropsFromInventory);
 	BindAccount(nullptr);
 	StopActiveTransport();
 	MockMatch.Reset();
@@ -265,6 +273,8 @@ void UDominoTransportSubsystem::ClearSensitiveToken()
 void UDominoTransportSubsystem::StopActiveTransport()
 {
     CancelOnlineRoomList();
+	bWorkerSupportsTableProps = false;
+	LastCloudTablePropsSeat = INDEX_NONE;
 	OnlineConnectionDeadline=0;OnlineConnectionTimeoutCode.Reset();
 	OnlineRetryNotBefore=0;
 	++ConnectionGeneration;
@@ -434,6 +444,7 @@ bool UDominoTransportSubsystem::BeginCloudflareConnection(
 	TicketRequest->SetVerb(TEXT("POST"));
 	TicketRequest->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + AccessToken);
 	TicketRequest->SetHeader(TEXT("Accept"), TEXT("application/json"));
+	TicketRequest->SetHeader(TEXT("X-Domino-Table-Props"), TEXT("1"));
 	TicketRequest->SetTimeout(15.f);
 	if(IsMaster6LocalWorker(BaseUrl))TicketRequest->SetHeader(TEXT("CF-Connecting-IP"),TEXT("127.0.0.1"));
 	const uint64 RequestGeneration = ConnectionGeneration;
@@ -551,6 +562,8 @@ void UDominoTransportSubsystem::HandleTicketResponse(uint64 Generation, FHttpReq
 	TMap<FString, FString> Headers;
 	Headers.Add(TEXT("Authorization"), TEXT("Bearer ") + AccessToken);
 	Headers.Add(TEXT("X-WebSocket-Ticket"), Ticket);
+	TicketJson->TryGetBoolField(TEXT("tableProps"), bWorkerSupportsTableProps);
+	if (bWorkerSupportsTableProps) Headers.Add(TEXT("X-Domino-Table-Props"), TEXT("1"));
 	if(LocalWorker)Headers.Add(TEXT("CF-Connecting-IP"),TEXT("127.0.0.1"));
 	SecureClear(Ticket);
 	FWebSocketsModule& WebSockets = FModuleManager::LoadModuleChecked<FWebSocketsModule>(TEXT("WebSockets"));

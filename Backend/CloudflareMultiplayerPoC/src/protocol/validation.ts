@@ -3,6 +3,7 @@ import { validTile } from "../match/DominoRules";
 const actionTypes = new Set([
   "join_match",
   "select_seat",
+  "set_table_props",
   "set_ready",
   "start_match",
   "play_tile",
@@ -20,6 +21,7 @@ export function parseAction(value: unknown): Action {
   const keys: Record<string, string[]> = {
     join_match: [],
     select_seat: ["seat"],
+    set_table_props: ["tableProps"],
     set_ready: ["ready"],
     start_match: ["target"],
     play_tile: ["tileId", "side"],
@@ -41,6 +43,12 @@ export function parseAction(value: unknown): Action {
     throw Error("malformed_message");
   if (a.type === "set_ready" && typeof a.ready !== "boolean")
     throw Error("malformed_message");
+  if (a.type === "set_table_props") {
+    const props = a.tableProps;
+    if (!props || typeof props !== "object" || Array.isArray(props) ||
+      Object.keys(props).some(k => !["drink", "snack", "hookah"].includes(k)))
+      throw Error("malformed_message");
+  }
   if (
     a.type === "start_match" &&
     a.target !== undefined &&

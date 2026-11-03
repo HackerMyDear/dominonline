@@ -33,6 +33,12 @@ void FDominoPresentationState::FromUdp(const ADominoGameState& S)
     PublicSeatHandCounts = S.PublicSeatHandCounts;
     PublicSeatConnected = S.PublicSeatConnected;
     PublicSeatBotControlled = S.PublicSeatBotControlled;
+    for (const APlayerState* Player : S.PlayerArray)
+    {
+        const auto* DominoPlayer = Cast<ADominoPlayerState>(Player);
+        if (DominoPlayer && DominoPlayer->HasValidSeat() && DominoPlayer->bSeatConnected && !DominoPlayer->bBotControlled)
+            PublicSeatTableProps[DominoPlayer->SeatIndex] = DominoPlayer->GetTableProps();
+    }
     LobbyPlayerCount = S.LobbyPlayerCount;
     bSeatSelectionLobby = S.bSeatSelectionLobby;
     LobbySeatNames = S.LobbySeatNames;
@@ -83,6 +89,7 @@ void FDominoPresentationState::FromWorker(const FDominoRemoteMatchView& V, bool 
     {
         const bool Assigned=V.Seats.IsValidIndex(I)&&V.Seats[I].bAssigned;
         const bool R=Assigned&&V.Seats[I].bReady;
+        if (Assigned) PublicSeatTableProps[I] = V.Seats[I].TableProps;
         PublicSeatOccupied.Add(Assigned);PublicSeatConnected.Add(Assigned);PublicSeatBotControlled.Add(false);
         PublicSeatTeamIndices.Add(I%2);PublicSeatHandCounts.Add(Assigned?V.Seats[I].HandCount:0);
         LobbySeatReady.Add(R);LobbySeatNames.Add(Assigned?V.Seats[I].DisplayName:FString());

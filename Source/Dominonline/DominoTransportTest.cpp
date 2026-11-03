@@ -2,7 +2,9 @@
 #include "Misc/AutomationTest.h"
 #include "DominoMockMatch.h"
 #include "DominoMatchViewModel.h"
+#include "DominoPresentationState.h"
 #include "DominoTransportProtocol.h"
+#include "DominoSeatCosmetics.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -40,6 +42,49 @@ namespace
 		return DominoTransportProtocol::ValidateInboundMessage(
 			Json, TEXT("0123456789abcdef0123456789abcdef"), OutObject, OutType, Error);
 	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoTablePropsProtocolTest, "Dominonline.Transport.TableProps",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoTablePropsProtocolTest::RunTest(const FString&)
+{
+	const FString MatchId = TEXT("0123456789abcdef0123456789abcdef");
+	const FDominoTablePropLoadout Equipped{TEXT("drink_cola"), TEXT("snack_nuts"), TEXT("prop_hookah_copper")};
+	auto Action = MakeShared<FJsonObject>();
+	Action->SetStringField(TEXT("type"), TEXT("set_table_props"));
+	DominoTransportProtocol::WriteTableProps(Action, Equipped);
+	FString Envelope, Error, Type;
+	if (!TestTrue(TEXT("Loadout action serializes"), DominoTransportProtocol::BuildActionEnvelope(
+		MatchId, 1, TEXT("unit_props_0001"), Action, Envelope, Error))) return false;
+	TSharedPtr<FJsonObject> ParsedAction;
+	if (!TestTrue(TEXT("Serialized action parses"), ReadObject(ParseObject(Envelope), TEXT("action"), ParsedAction))) return false;
+	FDominoTablePropLoadout Parsed;
+	TestTrue(TEXT("Three slots round-trip"), DominoTransportProtocol::ReadTableProps(ParsedAction, Parsed) && Parsed == Equipped);
+	TestTrue(TEXT("Unknown, cross-slot and overlong keys clear"), SanitizeDominoTableProps(
+		{TEXT("drink_unknown"), TEXT("drink_ayran"), FString::ChrN(65, TEXT('x'))}) == FDominoTablePropLoadout{});
+
+	FDominoMockMatch Mock;
+	if (!Mock.Reset()) return false;
+	const auto Snapshot = ParseObject(Mock.BuildSnapshot());
+	const auto Public = Snapshot->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("public"));
+	const auto& Players = Public->GetArrayField(TEXT("players"));
+	TSharedPtr<FJsonObject> Message;
+	if (!TestTrue(TEXT("Legacy snapshot validates"), ValidateFrame(WriteObject(Snapshot.ToSharedRef()), Type, Message))) return false;
+	FDominoMatchViewModel View;
+	if (!TestTrue(TEXT("Fresh client applies snapshot"), View.ApplySnapshot(Message, MatchId, Error) == EDominoMatchViewApplyResult::Applied)) return false;
+	TestTrue(TEXT("Tile can be selected before a cosmetic update"), View.SelectPlayTile(0, TEXT("right"), Error));
+	const int64 Revision = View.GetView().StateVersion;
+	DominoTransportProtocol::WriteTableProps(Players[1]->AsObject().ToSharedRef(), Equipped);
+	Snapshot->SetStringField(TEXT("type"), TEXT("private_snapshot"));
+	if (!TestTrue(TEXT("Public snapshot accepts a seat loadout"), ValidateFrame(WriteObject(Snapshot.ToSharedRef()), Type, Message))) return false;
+	TestTrue(TEXT("Same-revision cosmetic update applies"), View.ApplySnapshot(Message, MatchId, Error) == EDominoMatchViewApplyResult::Applied);
+	TestEqual(TEXT("Cosmetics preserve gameplay revision"), View.GetView().StateVersion, Revision);
+	TestTrue(TEXT("Tile remains selected after the update"), View.BuildSelectedActionEnvelope(Envelope, Error));
+	FDominoPresentationState Presentation;
+	Presentation.FromWorker(View.GetView(), true);
+	TestTrue(TEXT("Remote seat receives props"), Presentation.PublicSeatTableProps[1] == Equipped);
+	TestTrue(TEXT("Old snapshots default to empty loadout"), Presentation.PublicSeatTableProps[0] == FDominoTablePropLoadout{});
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoTransportProtocolValidationTest,

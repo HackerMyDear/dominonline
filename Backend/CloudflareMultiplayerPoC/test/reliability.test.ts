@@ -134,10 +134,16 @@ const envelope = (m: Match, moveId: string = crypto.randomUUID()) => ({
 async function inspect(s: any) {
   return (await call(s, "/__test/inspect")).json() as Promise<any>;
 }
-async function connect(s: any, user = users[0]) {
-  const ticket = (await (await call(s, "/ticket", user, {})).json()) as any;
+async function connect(s: any, user = users[0], tableProps = false) {
+  const headers: Record<string, string> = tableProps ? { "X-Domino-Table-Props": "1" } : {};
+  const ticket = (await (await s.fetch("https://internal/ticket", {
+    method: "POST",
+    headers: { ...headers, "x-user": user, "x-exp": String(Date.now() + 3600000) },
+    body: "{}",
+  })).json()) as any;
   const r = await s.fetch(`https://internal/ws`, {
     headers: {
+      ...headers,
       Upgrade: "websocket",
       "X-WebSocket-Ticket": ticket.ticket,
       "x-user": user,
@@ -151,7 +157,7 @@ async function connect(s: any, user = users[0]) {
     messages.push(JSON.parse(String(e.data)));
   });
   ws.accept();
-  return { ws, messages, ticket: ticket.ticket };
+  return { ws, messages, ticket: ticket.ticket, tableProps: ticket.tableProps };
 }
 async function waitFor(pred: () => boolean) {
   const limit = Date.now() + 4000;
@@ -160,6 +166,61 @@ async function waitFor(pred: () => boolean) {
     await new Promise((r) => setTimeout(r, 5));
   }
 }
+
+test("table props reach both WebSocket clients and survive reconnect", async () => {
+  const { s, m } = await seed();
+  const first = await connect(s, users[0], true);
+  const second = await connect(s, users[1], true);
+  const legacy = await connect(s, users[2]);
+  let reconnected: Awaited<ReturnType<typeof connect>> | undefined;
+  try {
+    assert.equal(first.tableProps, true);
+    assert.equal(legacy.tableProps, undefined);
+    const firstProps = { drink: "drink_cola", snack: "", hookah: "prop_hookah_royal" };
+    const secondProps = { drink: "drink_ayran", snack: "snack_nuts", hookah: "" };
+    first.ws.send(JSON.stringify({
+      ...envelope(m),
+      action: { type: "set_table_props", tableProps: { ...firstProps, snack: "drink_cola" } },
+    }));
+    second.ws.send(JSON.stringify({
+      ...envelope(m),
+      action: { type: "set_table_props", tableProps: secondProps },
+    }));
+    await waitFor(() => second.messages.some(x => x.type === "private_snapshot" && x.payload.public.players[0].tableProps));
+    const firstUpdate = second.messages.find(x => x.type === "private_snapshot" && x.payload.public.players[0].tableProps);
+    assert.deepEqual(firstUpdate.payload.public.players[0].tableProps, firstProps);
+    assert.equal(firstUpdate.stateVersion, m.version);
+    await waitFor(() => first.messages.some(x => x.type === "private_snapshot" && x.payload.public.players[1].tableProps));
+    const secondUpdate = first.messages.find(x => x.type === "private_snapshot" && x.payload.public.players[1].tableProps);
+    assert.deepEqual(secondUpdate.payload.public.players[1].tableProps, secondProps);
+    assert.equal(secondUpdate.stateVersion, m.version);
+    assert.equal((await inspect(s)).requests, 0);
+    assert.equal((await inspect(s)).events, 0);
+    assert.equal(first.messages.some(x => x.type === "ack"), false);
+    assert.equal(second.messages.some(x => x.type === "ack"), false);
+    assert.equal(legacy.messages.some(x => x.type === "event" || x.type === "private_snapshot"), false);
+
+    // A gameplay action already prepared against the old view remains valid.
+    first.ws.send(JSON.stringify(envelope(m)));
+    await waitFor(() => legacy.messages.some(x => x.type === "event" && x.stateVersion === m.version + 1));
+
+    first.ws.close();
+    reconnected = await connect(s, users[0], true);
+    const resumed = reconnected;
+    await waitFor(() => resumed.messages.some(x => x.type === "snapshot"));
+    const snapshot = resumed.messages.find(x => x.type === "snapshot");
+    assert.deepEqual(snapshot.payload.public.players.slice(0, 2).map((p: any) => p.tableProps),
+      [firstProps, secondProps]);
+    assert.deepEqual(snapshot.payload.hand, m.hands[0].slice(1));
+    legacy.ws.send(JSON.stringify({ v: 1, type: "get_snapshot" }));
+    await waitFor(() => legacy.messages.some(x => x.type === "snapshot" && x.stateVersion === m.version + 1));
+    const legacySnapshot = legacy.messages.find(x => x.type === "snapshot" && x.stateVersion === m.version + 1);
+    assert.ok(legacySnapshot.payload.public.players.every((p: any) => p.tableProps === undefined));
+  } finally {
+    for (const client of [first, second, legacy, reconnected])
+      if (client?.ws.readyState === 1) client.ws.close();
+  }
+});
 
 test("MASTER101 privacy runner accepts real SQLite Durable Object WSS ACK and duplicate replay", async () => {
   const { s, m } = await seed();

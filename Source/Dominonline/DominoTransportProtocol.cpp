@@ -1,4 +1,5 @@
 #include "DominoTransportProtocol.h"
+#include "DominoSeatCosmetics.h"
 
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -151,8 +152,10 @@ namespace
 		for (const TSharedPtr<FJsonValue>& PlayerValue : *Players)
 		{
 			const TSharedPtr<FJsonObject> Player = PlayerValue.IsValid() ? PlayerValue->AsObject() : nullptr;
-			if (!HasOnlyKeys(Player, {TEXT("seat"), TEXT("ready"), TEXT("displayName")}) || !Player->HasField(TEXT("seat")) ||
+			if (!HasOnlyKeys(Player, {TEXT("seat"), TEXT("ready"), TEXT("displayName"), TEXT("tableProps")}) || !Player->HasField(TEXT("seat")) ||
 				!Player->HasTypedField<EJson::Boolean>(TEXT("ready"))) return false;
+			FDominoTablePropLoadout TableProps;
+			if (!DominoTransportProtocol::ReadTableProps(Player, TableProps)) return false;
 			if(Player->HasField(TEXT("displayName")))
 			{
 				FString Name;if(!Player->TryGetStringField(TEXT("displayName"),Name)||Name.IsEmpty()||Name.Len()>32)return false;
@@ -466,6 +469,14 @@ namespace
 			return ReadInteger(Action, TEXT("target"), Number) && (Number == 3 || Number == 5 || Number == 6)
 				? true : (OutError = TEXT("invalid_target"), false);
 		}
+		if (Type == TEXT("set_table_props"))
+		{
+			FDominoTablePropLoadout TableProps;
+			if (HasOnlyKeys(Action, {TEXT("type"), TEXT("tableProps")}) && Action->HasField(TEXT("tableProps")) &&
+				DominoTransportProtocol::ReadTableProps(Action, TableProps)) return true;
+			OutError = TEXT("invalid_table_props");
+			return false;
+		}
 		if (Type == TEXT("play_tile"))
 		{
 			FString Side;
@@ -483,6 +494,32 @@ namespace
 		OutError = TEXT("unknown_action");
 		return false;
 	}
+}
+
+void DominoTransportProtocol::WriteTableProps(const TSharedRef<FJsonObject>& Parent, const FDominoTablePropLoadout& Loadout)
+{
+	const auto Props = MakeShared<FJsonObject>();
+	Props->SetStringField(TEXT("drink"), Loadout.Drink);
+	Props->SetStringField(TEXT("snack"), Loadout.Snack);
+	Props->SetStringField(TEXT("hookah"), Loadout.Hookah);
+	Parent->SetObjectField(TEXT("tableProps"), Props);
+}
+
+bool DominoTransportProtocol::ReadTableProps(const TSharedPtr<FJsonObject>& Parent, FDominoTablePropLoadout& OutLoadout)
+{
+	OutLoadout = {};
+	if (!Parent) return false;
+	if (!Parent->HasField(TEXT("tableProps"))) return true;
+	TSharedPtr<FJsonObject> Props;
+	if (!TryGetObject(Parent, TEXT("tableProps"), Props) ||
+		!HasOnlyKeys(Props, {TEXT("drink"), TEXT("snack"), TEXT("hookah")})) return false;
+	for (const TCHAR* Key : {TEXT("drink"), TEXT("snack"), TEXT("hookah")})
+		if (!Props->HasTypedField<EJson::String>(Key)) return false;
+	OutLoadout = SanitizeDominoTableProps({
+		Props->GetStringField(TEXT("drink")),
+		Props->GetStringField(TEXT("snack")),
+		Props->GetStringField(TEXT("hookah"))});
+	return true;
 }
 
 bool DominoTransportProtocol::IsValidMatchId(const FString& MatchId)

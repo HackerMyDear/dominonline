@@ -889,7 +889,7 @@ void ADominoPlayerController::UpdateTablePropPresentation(int32 LocalSeat, const
 		const bool bBot = GS->PublicSeatBotControlled.IsValidIndex(Seat) && GS->PublicSeatBotControlled[Seat];
 		// Remote humans show the house tea until their loadout is shared over the network.
 		TablePropPresenter->ApplySeat(Relative, Seat == LocalSeat ? LocalLoadout
-			: bBot ? DominoTableProps::ForBot(Seat, TablePropBotSeed) : FDominoTablePropLoadout());
+			: bBot ? DominoTableProps::ForBot(Seat, TablePropBotSeed) : GS->PublicSeatTableProps[Seat]);
 	}
 }
 

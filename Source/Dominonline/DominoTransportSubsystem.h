@@ -126,6 +126,13 @@ private:
     void BindAccount(UDominonlineAccountSubsystem* InAccount);
     UFUNCTION() void HandleAccountState(EDominonlineAuthState NewState);
     bool HasCurrentCloudOwner() const;
+    UFUNCTION() void CacheTablePropsFromInventory();
+    void TickTableProps();
+    FString TablePropsInventoryOwner;
+    FDominoTablePropLoadout LocalTableProps;
+    int32 LastCloudTablePropsSeat = INDEX_NONE;
+    FDominoTablePropLoadout LastCloudTableProps;
+    bool bWorkerSupportsTableProps = false;
 #if WITH_DEV_AUTOMATION_TESTS
     friend struct FDominonlineMaster5Accessor;
     friend struct FDominonlineMaster6Accessor;

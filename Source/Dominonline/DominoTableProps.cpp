@@ -26,6 +26,7 @@ namespace
 		{TEXT("prop_hookah_classic"), EDominoTablePropSlot::Hookah, TEXT("SM_TP_Hookah_Classic")},
 		{TEXT("prop_hookah_copper"), EDominoTablePropSlot::Hookah, TEXT("SM_TP_Hookah_Copper")},
 		{TEXT("prop_hookah_gold"), EDominoTablePropSlot::Hookah, TEXT("SM_TP_Hookah_Gold")},
+		{TEXT("prop_hookah_royal"), EDominoTablePropSlot::Hookah, TEXT("SM_TP_Hookah_Royal")},
 	};
 	const TCHAR* DefaultDrinkPath = TEXT("/Game/Art/V2/ReferencePolish/Meshes/SM_Ref_ArmuduTea.SM_Ref_ArmuduTea");
 	constexpr float TableTopZ = 76.f;

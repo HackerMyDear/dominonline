@@ -28,6 +28,7 @@
 | prop_hookah_classic | Klassik qəlyan | qəlyan | 10 | 2500 | SM_TP_Hookah_Classic |
 | prop_hookah_copper | Mis qəlyan | qəlyan | 14 | 4000 | SM_TP_Hookah_Copper |
 | prop_hookah_gold | Qızılı qəlyan | qəlyan | 18 | 7500 | SM_TP_Hookah_Gold |
+| prop_hookah_royal | Şah qəlyanı | qəlyan | 20 | 12000 | SM_TP_Hookah_Royal (premium, 9.8k üçbucaq, LOD1 40%) |
 
 Səviyyə əyrisi 20-yə qədər uzadılıb: 6=520 … 10=1100 … 20=3250 XP. 1–5-ci səviyyələrin həddləri dəyişmir. Migration keşdəki səviyyələri yenidən hesablayır.
 
@@ -77,3 +78,25 @@ Səviyyə əyrisi 20-yə qədər uzadılıb: 6=520 … 10=1100 … 20=3250 XP. 1
 - Qəlyanın yeni yeri: yan oturacaqlarda uzaq (+X) tərəf. Son renderdə botlara qəlyan düşmədi. Yerləşmə yalnız testlə yoxlanıb.
 - Oyunçunun öz taxdığı əşya real hesabla görünüşdə yoxlanmayıb. Unit testdə `FromInventory` yoxlanıb.
 - Fiziki Android-də görünüş və performans yoxlanmayıb.
+
+## Premium: Şah qəlyanı (2026-11-03)
+
+- **Model:** `royal_hookah()` funksiyası, `create_table_props.py`-də.
+  - Kəsikli yaqut kristal vaza, 12 qızılı filigran zolaq, 3 qızılı kəmər və 12 yaqut.
+  - Mina və qızıldan gövdə: 26 daş-qaş, onlardan 8-i mavi tac daşıdır.
+  - Dalğalı qızılı nimçə, üstündə maşa.
+  - Gil kasa, onun üstündə havalandırmalı qızılı qapaq və yaqut düymə.
+  - İki hörmə dəri şlanq, hər birində qızılı halqalar və daş-qaşlı müştük.
+- **Ölçü və büdcə:** 40×54×80 sm, LOD0 təxminən 9,8 min üçbucaq, LOD1 40% (ekran ölçüsü 0,3-dən aşağı olanda).
+- **Önizləmə:** `Saved/TableProps/royal_closeup.png`.
+- **Kataloq:** migration `20261103160000_royal_hookah.sql`, yalnız istifadəçinin icazəsi ilə push olunur. Worker kataloquna (`Backend/.../TableProps.ts`) Codex əlavə edib.
+
+## Faza B-nin inteqrasiyası (Claude, Codex hesabatından sonra)
+
+- `DominoTransportTest.cpp`-də `DominoSeatCosmetics.h` include-u çatışmırdı. Unity build bunu gizlədirdi.
+- **GameMode reqressiyası:** `DisconnectedTableProps` sinfin ortasına əlavə olunmuşdu. Bundan sonra `CafeV2.AuthoritativeHandBarrier` və `BothEndsAuthoritativePlacement` testləri pozuldu, ikincisi editor-u çökdürürdü. Eksperiment göstərdi ki, səbəb yaddaş düzülüşüdür.
+  - Üzv sinfin sonuna köçürüldü. Mövcud ofsetlər dəyişmir və hər iki test keçir.
+  - Kök səbəb, ən çox ehtimalla, uğursuz PCH build-lərindən qalan qarışıq obyektlərdir. Bu, 100% sübut olunmayıb.
+- **`DominoReplication` testi:** `ServerSetTableProps` RPC-si net driver-i olmayan test dünyasında dispatch olunmur.
+  - Yoxlama məntiqi `ADominoPlayerState::TrySetClientTableProps`-a çıxarıldı. RPC onu çağırır, test də onu birbaşa yoxlayır.
+- **Nəticə:** TableProps, Transport, DominoReplication, CafeV2 və GameFlow testləri 25/25 PASS.
