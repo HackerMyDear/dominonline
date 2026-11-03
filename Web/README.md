@@ -9,7 +9,9 @@ Statik sayt, build addımı yoxdur. Hesab sistemi oyunla eynidir (Supabase), ona
 | Parol yeniləmə | `/reset-password/` |
 | Profil (səviyyə, XP, coin, ad dəyişmə) | `/profile/` |
 | Reytinq (top 50) | `/leaderboard/` |
-| Xəbərlər (`news.json`-dan) | `/news/` |
+| Xəbərlər (admin paneldən, `news.json` ehtiyat) | `/news/` |
+| Sual-cavab və "Bizə yaz" forması | `/faq/` |
+| Admin panel (yalnız `admin` rolu) | `/admin/` |
 | Qaydalar, Məxfilik, Hesabı sil | `/terms/`, `/privacy/`, `/account-deletion/` |
 
 ## 1. Linkləri doldur
@@ -42,6 +44,14 @@ Supabase istifadəçini Site URL-ə göndərir. Siyahıda olmayan ünvanlar üç
 əlavə etmə: istənilən kəs belə domen açıb giriş kodlarını ələ keçirə bilər.
 
 Reytinq üçün `supabase/migrations/20261102120000_public_leaderboard.sql` miqrasiyası tətbiq olunmalıdır (`supabase db push`). Tətbiq olunana qədər reytinq səhifəsi "hələ aktiv deyil" yazır.
+
+## Admin panel
+
+`/admin/` (profildə "Admin panel" düyməsi) yalnız `public.user_roles`-da `admin` rolu olan hesaba açılır:
+xəbərlər, sual-cavab, elan zolağı, linklər (Telegram, Instagram, e-poçt...) və oyunçu rəyləri.
+Hüquqlar Supabase RLS ilə yoxlanır, səhifəni gizlətmək yalnız görünüşdür.
+Lazımi cədvəllər: `supabase/migrations/20261103120000_site_content_admin.sql` (`supabase db push`).
+Admin paneldə doldurulan linklər `config.js`-dəkiləri üstələyir.
 
 ## Lokal baxış
 

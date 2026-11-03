@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Profil — Dominonline</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/site.css?v=3">
 </head>
 <body>
 <main class="wrap narrow">
@@ -37,6 +37,7 @@
 
     <h2>Hesab</h2>
     <div class="btn-row">
+      <a class="btn primary" href="/admin/" id="admin-link" hidden>Admin panel</a>
       <a class="btn" href="/leaderboard/">Reytinqdə yerim</a>
       <button class="btn" id="logout">Çıxış</button>
       <a class="btn danger" href="/account-deletion/">Hesabı sil</a>
@@ -46,7 +47,7 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="/assets/config.js"></script>
-<script src="/assets/site.js?v=2"></script>
+<script src="/assets/site.js?v=3"></script>
 <script>
   const { client, $, say } = site;
   const fmt = n => Number(n).toLocaleString("az-AZ");
@@ -68,6 +69,7 @@
     $("p-xp").textContent = fmt(p.xp);
     $("p-coins").textContent = fmt(p.coins);
     $("name").value = p.display_name;
+    client.rpc("get_my_role").then(({ data }) => { $("admin-link").hidden = data !== "admin"; });
 
     const g = Array.isArray(prog) ? prog[0] : prog;
     if (g && g.next_level_xp != null) {

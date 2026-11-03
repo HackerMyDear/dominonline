@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sual-cavab — Dominonline</title>
+<meta name="description" content="Dominonline haqqında tez-tez verilən suallar və bizə yazmaq üçün forma.">
+<link rel="stylesheet" href="/assets/site.css?v=3">
+</head>
+<body>
+<main class="wrap" style="max-width:720px">
+  <h1>Sual-cavab</h1>
+  <p class="muted">Tez-tez verilən suallar. Cavabını tapmadın? Aşağıdakı formadan bizə yaz.</p>
+  <div class="faq" id="faq" style="margin-top:20px"><p class="muted">Yüklənir…</p></div>
+
+  <h2 id="feedback">Bizə yaz</h2>
+  <section class="panel">
+    <p id="fb-login" class="muted" hidden>Yazmaq üçün <a href="/login/">daxil ol</a>. Belə səhv tapanda səninlə əlaqə saxlaya bilirik.</p>
+    <form id="fb-form" hidden>
+      <label for="fb-kind">Mövzu</label>
+      <select id="fb-kind">
+        <option value="bug">Səhv tapdım</option>
+        <option value="idea">Təklifim var</option>
+        <option value="other">Digər</option>
+      </select>
+      <label for="fb-message">Mesaj</label>
+      <textarea id="fb-message" maxlength="2000" minlength="5" required></textarea>
+      <label for="fb-contact">Əlaqə (istəyə görə: Telegram, telefon)</label>
+      <input id="fb-contact" type="text" maxlength="120">
+      <button class="btn primary block" type="submit">Göndər</button>
+    </form>
+    <p class="msg" id="fb-msg" role="status"></p>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/assets/config.js"></script>
+<script src="/assets/site.js?v=3"></script>
+<script>
+  // Questions are edited in /admin/ (table site_faq); messages land in the admin inbox.
+  const { client, $, esc, say } = site;
+
+  client.from("site_faq").select("question,answer").eq("published", true)
+    .order("sort_order").order("created_at").then(({ data, error }) => {
+      if (error) { $("faq").innerHTML = '<p class="muted">Suallar yüklənmədi.</p>'; return; }
+      $("faq").innerHTML = data.length ? data.map(f =>
+        `<details><summary>${esc(f.question)}</summary><p>${esc(f.answer)}</p></details>`).join("")
+        : '<p class="muted">Hələ sual əlavə olunmayıb.</p>';
+    });
+
+  site.session().then(s => { $("fb-form").hidden = !s; $("fb-login").hidden = !!s; });
+
+  $("fb-form").onsubmit = async e => {
+    e.preventDefault();
+    const message = $("fb-message").value.trim();
+    if (message.length < 5) return say($("fb-msg"), "Mesaj çox qısadır.");
+    const btn = e.submitter; btn.disabled = true;
+    const { error } = await client.from("site_feedback").insert({
+      kind: $("fb-kind").value, message, contact: $("fb-contact").value.trim()
+    });
+    btn.disabled = false;
+    if (error) return say($("fb-msg"), /rate limit/i.test(error.message)
+      ? "Çox mesaj göndərdin, bir az sonra yenə yaz." : "Göndərmək alınmadı.");
+    $("fb-form").reset();
+    say($("fb-msg"), "Təşəkkürlər! Mesajın bizə çatdı.", true);
+  };
+</script>
+</body>
+</html>

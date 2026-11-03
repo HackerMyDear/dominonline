@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Xəbərlər — Dominonline</title>
-<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/site.css?v=3">
 </head>
 <body>
 <main class="wrap" style="max-width:720px">
@@ -14,16 +14,17 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="/assets/config.js"></script>
-<script src="/assets/site.js?v=2"></script>
+<script src="/assets/site.js?v=3"></script>
 <script>
-  // Edit /news.json to publish news: newest first, each {id, date, tag, title, body}.
+  // News are published from /admin/ (table site_news); /news.json is only the fallback.
   const { $, esc } = site;
-  fetch("/news.json").then(r => r.json()).then(items => {
+  site.news().then(items => {
+    if (!items.length) { $("list").innerHTML = '<p class="muted">Hələ xəbər yoxdur.</p>'; return; }
     $("list").innerHTML = items.map(n => `<article class="news-item" id="${esc(n.id)}">
       <time datetime="${esc(n.date)}">${esc(n.date)}</time>
       <h3>${esc(n.title)}${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ""}</h3>
-      <p>${esc(n.body)}</p></article>`).join("");
-    if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+      <p style="white-space:pre-line">${esc(n.body)}</p></article>`).join("");
+    if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
   }).catch(() => { $("list").innerHTML = '<p class="muted">Xəbərlər yüklənmədi.</p>'; });
 </script>
 </body>
