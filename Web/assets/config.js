@@ -4,6 +4,9 @@
 window.DOMINO_CONFIG = {
   supabaseUrl: "https://cgrwidizrbruqaturueb.supabase.co",
   publishableKey: "sb_publishable_BohzzBRrBFmqvSYSiVihLQ_yndIxqXK",
+  // Google OAuth Web client (the one Supabase's Google provider uses). Public by design; the site
+  // signs in with Google's own button so the consent screen shows this site, not supabase.co.
+  googleClientId: "758095341381-ekbmipsja0fseuvna3tdpvqfu0cs0l2l.apps.googleusercontent.com",
   telegramUrl: "",      // e.g. "https://t.me/dominonline"
   telegramChatUrl: "",  // optional players' group, e.g. "https://t.me/dominonline_chat"
   playStoreUrl: "https://play.google.com/store/apps/details?id=com.poslandika.dominonline",

@@ -43,12 +43,13 @@
     </form>
 
     <div class="divider">və ya</div>
-    <button class="btn block" id="google">Google ilə davam et</button>
+    <div id="google-btn" style="display:flex;justify-content:center;min-height:44px;margin-top:14px"></div>
+    <button class="btn block" id="google" hidden>Google ilə davam et</button>
     <p class="msg" id="msg" role="status"></p>
   </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/assets/config.js"></script>
+<script src="/assets/config.js?v=3"></script>
 <script src="/assets/site.js?v=3"></script>
 <script>
   const { client, $, say } = site;
@@ -115,7 +116,41 @@
     say(msg, "Az qaldı! " + email + " ünvanına təsdiq linki göndərdik. Linkə keçəndən sonra daxil ola bilərsən.", true);
   };
 
+  // Google's own button returns an ID token to this page and Supabase verifies it, so the Google
+  // window names this site instead of the supabase.co callback. The nonce ties the token to this
+  // page load: Google gets its SHA-256, Supabase gets the raw value and compares.
+  const rawNonce = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
+  async function initGoogle() {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawNonce));
+    const hashed = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+    google.accounts.id.initialize({
+      client_id: site.cfg.googleClientId,
+      nonce: hashed,
+      use_fedcm_for_prompt: true,
+      callback: async ({ credential }) => {
+        say(msg, "Yoxlanılır…", true);
+        const { error } = await client.auth.signInWithIdToken({ provider: "google", token: credential, nonce: rawNonce });
+        if (!error) return location.replace("/profile/");
+        say(msg, "Google girişi alınmadı. Səhifəni yenilə və yenidən cəhd et.");
+      }
+    });
+    google.accounts.id.renderButton($("google-btn"), {
+      theme: "filled_black", size: "large", shape: "pill", text: "continue_with", locale: "az",
+      width: Math.min(400, $("google-btn").clientWidth || 320)
+    });
+  }
+  // If Google's script cannot load (blocked, offline), fall back to the redirect flow.
+  function googleFallback() {
+    $("google-btn").hidden = true;
+    $("google").hidden = false;
+  }
   $("google").onclick = () => client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + "/login/" } });
+  const gsi = document.createElement("script");
+  gsi.src = "https://accounts.google.com/gsi/client";
+  gsi.async = true;
+  gsi.onload = () => initGoogle().catch(googleFallback);
+  gsi.onerror = googleFallback;
+  document.head.append(gsi);
 
   $("forgot").onclick = async e => {
     e.preventDefault();
