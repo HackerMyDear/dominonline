@@ -36,6 +36,8 @@ The in-game deletion flow (Account → HESABI SİL → HESABI HƏMİŞƏLİK Sİ
 Add a capture of the confirm screen to the Master10_2 capture set (or GAME002B) at 540x960 and 1280x720, using the
 local fixture only (no network). Assert: warning text not clipped, destructive button visible and enabled, GERİ returns
 to the HESAB sheet, Escape/Android back closes it. Update the expected screenshot count in validate_master102_ux.ps1.
+Files (approved by Claude 2026-11-02): DominoAndroidHotfixVisualTest.cpp (capture) and DominonlineAccountWidget.cpp
+(GERİ / Android back fix for the confirm screen), plus validate_master102_ux.ps1. Red test first for the back behaviour.
 
 TASK 3 — Android Shipping beta package (AAB), unsigned
 New script tools/package_android_beta.ps1 modelled on tools/prepare_master9_android.ps1:
@@ -44,6 +46,14 @@ New script tools/package_android_beta.ps1 modelled on tools/prepare_master9_andr
 - Signing: read keystore path/alias from environment variables only; if absent, build without the upload key and
   say so in the summary. Never prompt for or store a password.
 - Preview mode by default (prints command); -Execute runs it into a fresh Saved/Beta/<timestamp> folder.
+Note (2026-11-02): Android now points at the production Supabase project and the production Worker
+(commit a32d4d6). Claude owns DominoOnlineEndpoint.*, DominonlineAccountServices.cpp and Config/Android/AndroidGame.ini:
+do not edit them. Shipping ignores the compiled pins and reads AndroidGame.ini Environment=Staging, which empties the
+account config in Shipping. Report in the summary whether the Shipping AAB reaches the login screen with a valid
+account config (log line "account readiness"); if it does not, stop at the report and Claude fixes it.
+FIXED by Claude 2026-11-02 (evening): every Android build now uses the compiled production pins
+(account config and Worker), and 34 test files are wrapped in WITH_DEV_AUTOMATION_TESTS; Android Shipping
+arm64 compiles (Build.bat ... Shipping: Succeeded). What is left is packaging/signing with the owner's keystore.
 Run it once with -Execute (no keystore). Accept: Shipping compiles, an .aab is produced, `bundletool dump manifest`
 shows the package, versionName, targetSdk 36, debuggable absent/false, and the DominoDevQA module is not in the
 Shipping binary (show the check). Record size and the build log path.
@@ -55,8 +65,8 @@ and "HƏLƏ YOXLANMAYIB" for anything that needs the phone, the keystore or the 
 
 ## Owner-only (not for Codex)
 
-- Supabase dashboard: add redirect `com.poslandika.dominonline.auth://oauth/callback/**`; run
-  `supabase/migrations/20261101180000_self_service_account_deletion.sql` in the SQL editor.
+- DONE 2026-11-02 (production): redirect `com.poslandika.dominonline.auth://oauth/callback/**` added; account
+  deletion, Google profile and leaderboard migrations applied. See PRODUCTION_SWITCH_2026-11-02.md.
 - Create the upload keystore; fill and publish `Web/privacy` and `Web/account-deletion`.
 - Play Console: app, data safety, content rating, closed test with 12 testers / 14 days.
 - Phone check of the Shipping AAB build (sounds, vibration, back key, small HUD text, deletion end-to-end).

@@ -4,6 +4,10 @@
 #include "Domino3DPrototype.h"
 #include "DominoBoardLayout.h"
 #include "DominoViewRig.h"
+#include "DominoPrototypeHUDWidget.h"
+#include "DominoPlayerController.h"
+#include "DominoPlayerState.h"
+#include "Components/CanvasPanelSlot.h"
 #include "DominoCharacterPresentation.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -95,6 +99,103 @@ bool FDominoVisual3DSafeChainTest::RunTest(const FString&)
         TestTrue(*FString::Printf(TEXT("28 tiles stay inside HUD-safe %dx%d, side=%d; screen=%s..%s"),
             Size.X,Size.Y,Side,*Screen.Min.ToString(),*Screen.Max.ToString()),bSafe);
     }
+    // The same 28-tile chain must also clear the portrait seated HUD.
+    Rig->ApplyViewMode(EDominoViewMode::ImmersiveSeated);
+    for(const FIntPoint Size:{FIntPoint(540,960),FIntPoint(540,1070),FIntPoint(720,1070)})
+    for(int32 Side:{0,1,2})
+    {
+        const auto History=Chain(Side);Board->SetPresentationHistory(&History,false);
+        TArray<FDominoBoardTileLayout> Layout;
+        if(!TestTrue(TEXT("Seated 28-tile fixture fits the physical felt"),FDominoBoardLayout::Calculate(History,Layout,Settings)))continue;
+        Rig->SetPresentationViewport(Size);Rig->CompleteCameraBlendForTest();
+        FMinimalViewInfo View;Rig->CalcCamera(0,View);
+        const FMatrix Matrix=Projection(View,Size);
+        // Independent portrait HUD limits: 720 design pixels span the screen width.
+        const float Scale=float(Size.X)/720.f;
+        const float Margin=24.f*Scale,Top=230.f*Scale,Bottom=Size.Y-200.f*Scale;
+        bool bSafe=true;
+        FBox2D Screen(ForceInit);
+        for(const auto& Tile:Layout)for(int32 Corner=0;Corner<8;++Corner)
+        {
+            const FVector Point=Board->GetActorTransform().TransformPosition(Tile.Position+FVector(
+                (Corner&1)?Tile.HalfExtent.X:-Tile.HalfExtent.X,
+                (Corner&2)?Tile.HalfExtent.Y:-Tile.HalfExtent.Y,(Corner&4)?79.f:74.9f));
+            FVector2D Pixel=FVector2D::ZeroVector;
+            const bool bFront=FSceneView::ProjectWorldToScreen(Point,FIntRect(0,0,Size.X,Size.Y),Matrix,Pixel);
+            if(bFront) Screen+=Pixel;
+            bSafe &= bFront && Pixel.X>=Margin && Pixel.X<=Size.X-Margin && Pixel.Y>=Top && Pixel.Y<=Bottom;
+        }
+        TestTrue(*FString::Printf(TEXT("Seated 28 tiles stay inside HUD-safe %dx%d, side=%d; screen=%s..%s"),
+            Size.X,Size.Y,Side,*Screen.Min.ToString(),*Screen.Max.ToString()),bSafe);
+    }
+    DropWorld(World);return true;
+}
+
+// The three opponent cards must form one centered portrait row for any local seat.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoVisual3DPortraitSeatPanelsTest,
+    "Dominonline.Visual3D.Sprint3.PortraitSeatPanels",
+    EAutomationTestFlags_ApplicationContextMask|EAutomationTestFlags::ProductFilter)
+bool FDominoVisual3DPortraitSeatPanelsTest::RunTest(const FString&)
+{
+    using namespace Visual3DSprint2;
+    UWorld* World=MakeWorld();
+    auto* Controller=World->SpawnActor<ADominoPlayerController>();
+    auto* State=World->SpawnActor<ADominoGameState>();
+    auto* Player=World->SpawnActor<ADominoPlayerState>();
+    State->GameplayPhase=EDominoGameplayPhase::TurnInProgress;
+    State->bHandActive=true;
+    State->PublicSeatHandCounts={7,7,7,7};
+    for(const FIntPoint Size:{FIntPoint(540,960),FIntPoint(540,1070),FIntPoint(720,1070)})
+    {
+        Controller->ApplyPresentationViewport(Size);
+        auto* Widget=NewObject<UDominoPrototypeHUDWidget>(World);
+        Widget->Initialize();Widget->InitializeWithState(Controller,State,Player);Widget->TakeWidget();
+        for(int32 LocalSeat=0;LocalSeat<4;++LocalSeat)
+        {
+            Player->SeatIndex=LocalSeat;Widget->RefreshFromReplicatedState();
+            UCanvasPanelSlot* Slots[3]={nullptr,nullptr,nullptr};
+            for(int32 Relative=1;Relative<4;++Relative)
+            {
+                const FString Name=FString::Printf(TEXT("SeatPanel%d"),(LocalSeat+Relative)%4);
+                if(auto* Panel=Widget->GetWidgetFromName(*Name)) Slots[Relative-1]=Cast<UCanvasPanelSlot>(Panel->Slot);
+            }
+            if(!TestTrue(TEXT("Each opponent panel has a canvas slot"),Slots[0]&&Slots[1]&&Slots[2]))continue;
+            const FVector2D Left=Slots[0]->GetPosition(),Partner=Slots[1]->GetPosition(),Right=Slots[2]->GetPosition();
+            const FVector2D Card=Slots[1]->GetSize();
+            TestTrue(*FString::Printf(TEXT("Portrait %dx%d local seat %d reads Left Partner Right in a centered row"),Size.X,Size.Y,LocalSeat),
+                FMath::IsNearlyEqual(Left.Y,Partner.Y,0.1f)&&FMath::IsNearlyEqual(Partner.Y,Right.Y,0.1f)
+                && Left.X+Slots[0]->GetSize().X<=Partner.X && Partner.X+Card.X<=Right.X
+                && FMath::IsNearlyEqual(Partner.X+Card.X*.5f,360.f,0.1f));
+            TestTrue(TEXT("Portrait seat cards remain 188 by 54 design pixels"),
+                Slots[0]->GetSize().Equals(FVector2D(188,54),0.1f)&&Card.Equals(FVector2D(188,54),0.1f)
+                && Slots[2]->GetSize().Equals(FVector2D(188,54),0.1f));
+        }
+    }
+    DropWorld(World);return true;
+}
+
+// The center portrait badge must not hide the across player's face.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoVisual3DPortraitPartnerFaceTest,
+    "Dominonline.Visual3D.Sprint3.PortraitPartnerFaceClear",
+    EAutomationTestFlags_ApplicationContextMask|EAutomationTestFlags::ProductFilter)
+bool FDominoVisual3DPortraitPartnerFaceTest::RunTest(const FString&)
+{
+    using namespace Visual3DSprint2;
+    UWorld* World=MakeWorld();auto* Board=World->SpawnActor<ADominoBoardVisualizer>();
+    auto* Rig=World->SpawnActor<ADominoViewRig>();Rig->DispatchBeginPlay();Rig->ApplyViewMode(EDominoViewMode::ImmersiveSeated);
+    for(const FIntPoint Size:{FIntPoint(540,960),FIntPoint(540,1070),FIntPoint(720,1070)})
+    for(int32 Count:{1,18,28})
+    {
+        auto History=Chain(2);History.SetNum(Count);Board->SetPresentationHistory(&History,false);
+        Rig->SetPresentationViewport(Size);Rig->CompleteCameraBlendForTest();
+        FMinimalViewInfo View;Rig->CalcCamera(0,View);const FMatrix Matrix=Projection(View,Size);
+        // Approximate the crown above the seated head at the across-seat anchor.
+        FVector2D Crown=FVector2D::ZeroVector;
+        const bool bFront=FSceneView::ProjectWorldToScreen(FVector(86.f,0.f,122.f),FIntRect(0,0,Size.X,Size.Y),Matrix,Crown);
+        const float BadgeBottom=230.f*float(Size.X)/720.f;
+        TestTrue(*FString::Printf(TEXT("Partner crown clears portrait badge at %dx%d with %d tiles: y=%.1f, min=%.1f"),
+            Size.X,Size.Y,Count,Crown.Y,BadgeBottom),bFront && Crown.Y>=BadgeBottom);
+    }
     DropWorld(World);return true;
 }
 
@@ -185,6 +286,15 @@ bool FDominoVisual3DFitNavigationTest::RunTest(const FString&)
     Rig->ResetNavigation();Rig->CompleteCameraBlendForTest();Rig->CalcCamera(0,Before);
     Rig->PanCamera(FVector2D(1,0));Rig->CalcCamera(0,After);
     TestTrue(TEXT("First one-pixel pan keeps fitted distance and lens"),
+        FVector::Distance(Before.Location,After.Location)<1.f && FMath::IsNearlyEqual(Before.FOV,After.FOV,.01f));
+    Rig->ResetNavigation();Rig->SetPresentationViewport({540,960});
+    Rig->ApplyViewMode(EDominoViewMode::ImmersiveSeated);Rig->CompleteCameraBlendForTest();Rig->CalcCamera(0,Before);
+    Rig->ZoomCamera(1.001f);Rig->CalcCamera(0,After);
+    TestTrue(TEXT("Portrait seated tiny zoom starts at the fitted view without jumping"),FVector::Distance(Before.Location,After.Location)<2.f);
+    TestTrue(TEXT("Portrait seated zoom-out moves away from the board"),FVector::Distance(After.Location,Pivot)>FVector::Distance(Before.Location,Pivot));
+    Rig->ResetNavigation();Rig->CompleteCameraBlendForTest();Rig->CalcCamera(0,Before);
+    Rig->PanCamera(FVector2D(1,0));Rig->CalcCamera(0,After);
+    TestTrue(TEXT("Portrait seated first pan keeps the fitted distance and lens"),
         FVector::Distance(Before.Location,After.Location)<1.f && FMath::IsNearlyEqual(Before.FOV,After.FOV,.01f));
     DropWorld(World);return true;
 }

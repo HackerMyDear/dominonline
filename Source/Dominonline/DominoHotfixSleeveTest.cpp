@@ -1,3 +1,5 @@
+// Automation tests only; excluded from Shipping.
+#if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Engine/SkeletalMesh.h"
 #include "Animation/AnimSequence.h"
@@ -49,3 +51,4 @@ bool FDominoHotfixSleeveAssetTest::RunTest(const FString&)
 	}
 	return true;
 }
+#endif

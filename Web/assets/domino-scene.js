@@ -21,6 +21,92 @@
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BG);
   scene.fog = new THREE.Fog(BG, 14, 42);
+
+  // The room around the table: a low wall and floor-to-ceiling windows looking out on a night
+  // city, so the band above the fogged far edge of the table reads as a place, not a black void.
+  // It ignores fog (it is painted with its own depth) and its foot is the fog colour, so the
+  // table melts into it. three r128 mixes fog in after output encoding, so the fog shows as the
+  // raw hex; the texture is marked sRGB so its painted colours come out unchanged and match.
+  function cityWall() {
+    const W = 4096, H = 640, U = H / 22; // U = pixels per world unit of wall height
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    const hex = "#" + BG.toString(16).padStart(6, "0");
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const y = units => H - units * U; // canvas y of a height above the table
+    const sill = 1.4, horizon = 2.6;
+
+    // Night sky with a warm city haze along the horizon.
+    const sky = g.createLinearGradient(0, 0, 0, y(sill));
+    sky.addColorStop(0, "#03050c");
+    sky.addColorStop(0.55, "#0a1222");
+    sky.addColorStop(0.82, "#2a1c2c");
+    sky.addColorStop(1, "#4a2c1e");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 160; i++) {
+      g.fillStyle = `rgba(220,230,255,${0.15 + rnd() * 0.4})`;
+      g.fillRect(rnd() * W, rnd() * y(12), 1.5, 1.5);
+    }
+
+    // Three skyline layers, smaller and hazier with distance, so the city reads as far away.
+    function skyline(base, minH, maxH, body, lit, litChance) {
+      let x = 0;
+      while (x < W) {
+        const w = 16 + rnd() * 60, h = (minH + rnd() * (maxH - minH)) * U, top = y(base) - h;
+        g.fillStyle = body;
+        g.fillRect(x, top, w, h + 2);
+        if (rnd() < 0.12) g.fillRect(x + w / 2 - 1, top - 14, 2, 14); // antenna
+        if (rnd() < 0.1) { g.fillStyle = "rgba(255,60,50,.9)"; g.fillRect(x + w / 2 - 1.5, top - 16, 3, 3); }
+        for (let wy = top + 4; wy < y(base) - 3; wy += 5)
+          for (let wx = x + 3; wx < x + w - 3; wx += 4)
+            if (rnd() < litChance) { g.fillStyle = lit[rnd() * lit.length | 0]; g.fillRect(wx, wy, 2, 3); }
+        x += w + rnd() * 6;
+      }
+    }
+    skyline(horizon + 0.3, 0.4, 2.2, "#1a1d2e", ["rgba(255,210,140,.3)", "rgba(170,200,255,.25)"], 0.1);
+    skyline(horizon, 0.3, 1.5, "#10121d", ["rgba(255,210,140,.5)", "rgba(170,200,255,.4)"], 0.14);
+    const haze = g.createLinearGradient(0, y(horizon + 2.5), 0, y(horizon));
+    haze.addColorStop(0, "rgba(90,60,70,0)");
+    haze.addColorStop(1, "rgba(120,70,40,.35)");
+    g.fillStyle = haze;
+    g.fillRect(0, y(horizon + 2.5), W, 2.5 * U);
+    skyline(horizon - 0.35, 0.2, 1.0, "#07080d", ["rgba(255,205,120,.85)", "rgba(255,240,200,.75)", "rgba(140,210,255,.6)"], 0.22);
+
+    // Window frames: mullions and a transom, dark against the view, with a faint glass sheen.
+    g.fillStyle = "#0b0603";
+    for (let x = 0; x < W; x += 340) g.fillRect(x, 0, 16, H);
+    g.fillRect(0, y(14), W, 12);
+    const sheen = g.createLinearGradient(0, 0, W, H);
+    sheen.addColorStop(0, "rgba(255,255,255,0)");
+    sheen.addColorStop(0.5, "rgba(255,240,220,.04)");
+    sheen.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = sheen;
+    g.fillRect(0, 0, W, y(sill));
+
+    // Low wall under the windows, fading into the fog colour at the floor.
+    const wall = g.createLinearGradient(0, y(sill), 0, H);
+    wall.addColorStop(0, "#2a1a0f");
+    wall.addColorStop(0.25, "#20140b");
+    wall.addColorStop(1, hex);
+    g.fillStyle = wall;
+    g.fillRect(0, y(sill), W, sill * U);
+    g.fillStyle = "rgba(242,202,80,.18)"; // brass rail on the sill
+    g.fillRect(0, y(sill) - 3, W, 3);
+
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.RepeatWrapping;
+    t.repeat.x = 2;
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  }
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(48, 48, 22, 96, 1, true),
+    new THREE.MeshBasicMaterial({ map: cityWall(), side: THREE.BackSide, fog: false, transparent: true }));
+  wall.position.set(0, 11, 15);
+  scene.add(wall);
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 120);
 
   // Warm café light: a soft sky/ground fill and one lamp casting shadows.
@@ -244,13 +330,17 @@
     side.crossVectors(up, tan).normalize();
     const sway = Math.sin(p * Math.PI * 3) * 1.2;
     // Side-on and slightly behind, so the falling front and the tiles about to fall are both in frame.
-    chasePos.copy(target).addScaledVector(tan, -1.6).addScaledVector(side, 3.0 + sway).setY(2.0 + p * 1.2);
-    chaseLook.copy(target).addScaledVector(tan, 1.2).setY(0.35);
+    // Low enough that the windows and the city show across the top of the frame.
+    chasePos.copy(target).addScaledVector(tan, -1.6).addScaledVector(side, 3.0 + sway).setY(1.7 + p * 0.8);
+    chaseLook.copy(target).addScaledVector(tan, 1.2).setY(0.75);
 
     placeWord(p);
     const reveal = smooth(0.8, 0.97, p);
     scene.fog.near = 14 + reveal * topHeight * 0.8;
     scene.fog.far = 42 + reveal * topHeight * 1.6;
+    // The overhead shot would see the wall as a ring around the table, so it fades out.
+    wall.material.opacity = 1 - reveal;
+    wall.visible = reveal < 0.999;
     camPos.lerpVectors(chasePos, topPos, reveal);
     look.lerpVectors(chaseLook, topLook, reveal);
     camera.position.copy(camPos);

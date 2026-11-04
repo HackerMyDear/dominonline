@@ -4,8 +4,8 @@
 
 namespace DominoOnlineEndpoint
 {
-    // Public staging pins are available only to the reviewed Windows and Android
-    // Development targets. Shipping, Test and other platforms reject them in
+    // Public pins are available to every Android build and to the reviewed Windows
+    // Development target. Windows Shipping/Test and other platforms reject them in
     // IsAllowedByCurrentBuild.
     // Since 2026-11-02 these "staging" pins point at the production project and its
     // production Worker, so the beta APK shares accounts with the website. The names

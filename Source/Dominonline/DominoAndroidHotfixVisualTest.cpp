@@ -25,6 +25,7 @@
 #include "Camera/CameraActor.h"
 #include "Components/TextBlock.h"
 #include "Blueprint/WidgetTree.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -230,6 +231,20 @@ namespace DominoAndroidHotfixVisual
                 const int32 Modes=FParse::Param(FCommandLine::Get(),TEXT("Master102Visual"))?5:4;
                 const int32 Mode = Master100Index % Modes;
                 Menu->ForceLayoutPrepass(); AccountWidget->ForceLayoutPrepass();
+                if(Mode==3 && Master100Index/Modes==0)
+                {
+                    // Exercise the real account UI callbacks without invoking deletion.
+                    UFunction* OpenDelete=AccountWidget->FindFunction(TEXT("HandleDeleteSettings"));
+                    UFunction* Back=AccountWidget->FindFunction(TEXT("HandleUtilityBack"));
+                    if(Test->TestNotNull(TEXT("Delete screen action exists"),OpenDelete) && Test->TestNotNull(TEXT("Utility back action exists"),Back))
+                    {
+                        AccountWidget->ProcessEvent(OpenDelete,nullptr);
+                        Test->TestTrue(TEXT("Delete confirmation opens as a blocking modal"),AccountWidget->IsBlockingModalActive());
+                        AccountWidget->ProcessEvent(Back,nullptr);
+                        Test->TestTrue(TEXT("Delete confirmation GERİ returns to the account sheet"),AccountWidget->IsProfileScreenVisibleForTest());
+                        AccountWidget->ShowProfileForTest();
+                    }
+                }
                 if(Mode==4)
                 {
                     auto* List=CastChecked<UVerticalBox>(Menu->GetWidgetFromName(TEXT("OnlineRoomList")));
@@ -266,7 +281,63 @@ namespace DominoAndroidHotfixVisual
                 }
                 const TCHAR* Names[] = {TEXT("Lounge"), TEXT("PlayModes"), TEXT("Settings"), TEXT("Account"),TEXT("OnlineRooms")};
                 Capture(*FString::Printf(TEXT("Menu_%dx%d_%s"), ExpectedViewport.X, ExpectedViewport.Y, Names[Mode]));
-                ++Master100Index; Phase = Master100Index < Modes*5 ? 1 : 3; return false;
+                ++Master100Index;
+                if(Master100Index<Modes*5) Phase=1;
+                else if(FParse::Param(FCommandLine::Get(),TEXT("Master102Visual"))) {Master100Index=0;Phase=20;}
+                else Phase=3;
+                return false;
+            }
+            if (Phase == 20)
+            {
+                const auto Size=Master100Index==0 ? FIntPoint(1280,720) : FIntPoint(540,960);
+                Resize(Size.X,Size.Y);Menu->ClosePanelForTest();AccountWidget->ShowProfileForTest();
+                if(UFunction* Open=AccountWidget->FindFunction(TEXT("HandleDeleteSettings")))AccountWidget->ProcessEvent(Open,nullptr);
+                else Test->AddError(TEXT("Delete confirmation action missing"));
+                Phase=21;return false;
+            }
+            if (Phase == 21)
+            {
+                AccountWidget->ForceLayoutPrepass();
+                UTextBlock* Warning=nullptr;UButton* Confirm=nullptr;
+                UWidgetTree::ForWidgetAndChildren(AccountWidget->GetRootWidget(),[&](UWidget* W)
+                {
+                    if(auto* Text=Cast<UTextBlock>(W))
+                    {
+                        const FString S=Text->GetText().ToString();
+                        if(S.Contains(TEXT("Hesabınız həmişəlik silinəcək"))) Warning=Text;
+                        if(S.Contains(TEXT("HESABI HƏMİŞƏLİK SİL"))) Confirm=Cast<UButton>(Text->GetParent());
+                    }
+                });
+                if(Test->TestNotNull(TEXT("Delete warning exists"),Warning))
+                {
+                    const FSlateRect R=Warning->GetCachedGeometry().GetLayoutBoundingRect();
+                    const FSlateRect V=UWidgetLayoutLibrary::GetViewportWidgetGeometry(Controller.Get()).GetLayoutBoundingRect();
+                    Test->TestTrue(TEXT("Delete warning stays inside viewport"),R.Left>=V.Left-1 && R.Right<=V.Right+1 && R.Top>=V.Top-1 && R.Bottom<=V.Bottom+1);
+                }
+                if(Test->TestNotNull(TEXT("Delete confirmation button exists"),Confirm))
+                {
+                    Test->TestTrue(TEXT("Delete confirmation is visible and enabled"),Confirm->GetIsEnabled() && Confirm->GetVisibility()==ESlateVisibility::Visible);
+                    Test->TestTrue(TEXT("Delete confirmation keeps a 44-pixel touch target"),Confirm->GetCachedGeometry().GetAbsoluteSize().Y>=44.f);
+                }
+                Capture(*FString::Printf(TEXT("Menu_%dx%d_AccountDeleteConfirm"),ExpectedViewport.X,ExpectedViewport.Y));
+                Phase=22;return false;
+            }
+            if (Phase == 22)
+            {
+                UFunction* Open=AccountWidget->FindFunction(TEXT("HandleDeleteSettings"));
+                UFunction* Back=AccountWidget->FindFunction(TEXT("HandleUtilityBack"));
+                if(Open && Back)
+                {
+                    AccountWidget->ProcessEvent(Back,nullptr);
+                    Test->TestTrue(TEXT("Delete GERİ returns to account"),AccountWidget->IsProfileScreenVisibleForTest());
+                    for(const FKey Key:{EKeys::Escape,EKeys::Android_Back})
+                    {
+                        AccountWidget->ProcessEvent(Open,nullptr);
+                        FSlateApplication::Get().ProcessKeyDownEvent(FKeyEvent(Key,FModifierKeysState(),0,false,0,0));
+                        Test->TestTrue(TEXT("Escape and Android back close confirmation to account"),AccountWidget->IsProfileScreenVisibleForTest());
+                    }
+                }
+                AccountWidget->CloseUtilityForTest();++Master100Index;Phase=Master100Index<2 ? 20 : 3;return false;
             }
             if (Phase == 3)
             {

@@ -1,3 +1,5 @@
+// Automation tests only; excluded from Shipping.
+#if WITH_DEV_AUTOMATION_TESTS
 #include "DominoShufflePresentation.h"
 #include "DominoPresentationTiming.h"
 #include "Domino3DPrototype.h"
@@ -124,3 +126,4 @@ bool FDominoShuffleArmsAssetTest::RunTest(const FString& Parameters)
     AddInfo(FString::Printf(TEXT("Owner shuffle arms rendered triangles: %u"),Triangles));
     return true;
 }
+#endif

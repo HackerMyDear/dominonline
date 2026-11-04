@@ -81,8 +81,8 @@ bool UDominonlineAccountSubsystem::BeginCloudflareOnline(const FString& Url,cons
 FString UDominoTransportSubsystem::GetConfiguredOnlineBaseUrl() const
 {
     FString Value;GConfig->GetString(TEXT("Dominonline.Online"),TEXT("BaseUrl"),Value,GGameIni);
-#if UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
-    // Android Development is compiled for the isolated staging origin. A
+#if PLATFORM_ANDROID
+    // Every Android build is compiled for one reviewed origin. A
     // packaged INI merge must not redirect or disable its reviewed endpoint.
     Value=DominoOnlineEndpoint::CompiledStagingBaseUrl;
 #elif UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS

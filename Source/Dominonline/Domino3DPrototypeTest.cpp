@@ -1,4 +1,6 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+﻿// Test-only accessors reach private members, so the whole file is excluded from Shipping.
+#if WITH_DEV_AUTOMATION_TESTS
+// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Domino3DPrototype.h"
 #include "Components/StaticMeshComponent.h"
@@ -162,3 +164,4 @@ bool FDomino3DPrototypeTest::RunTest(const FString& Parameters)
 	World->DestroyWorld(false);
 	return true;
 }
+#endif

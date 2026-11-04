@@ -402,7 +402,7 @@ void UDominonlineAccountWidget::Build()
     auto* UtilityContent = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityCard->SetContent(UtilityContent);
     auto* UtilityHeader = WidgetTree->ConstructWidget<UHorizontalBox>();
     UtilityContent->AddChildToVerticalBox(UtilityHeader)->SetPadding(FMargin(0,0,0,14));
-    UtilityTitle = Label(FString(),27,Gold);
+    UtilityTitle = Label(FString(),30,Gold);
     auto* UtilityTitleSlot = UtilityHeader->AddChildToHorizontalBox(UtilityTitle);
     UtilityTitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     UtilityTitleSlot->SetVerticalAlignment(VAlign_Center);
@@ -483,12 +483,16 @@ void UDominonlineAccountWidget::Build()
     DeleteForm = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(DeleteForm);
     DeleteForm->AddChildToVerticalBox(Label(TEXT("Hesabınız həmişəlik silinəcək: profil, səviyyə və XP, Coin, kosmetika, hədiyyələr, otaqlar və turnir qeydiyyatları. Bu əməliyyat geri qaytarılmır."),18,Ivory))->SetPadding(FMargin(0,6));
     DeleteSubmit = Button(TEXT("HESABI HƏMİŞƏLİK SİL")); DominoPresentationStyle::DestructiveButton(DeleteSubmit);
+    // Preserve a 44-pixel touch target after the portrait menu-scale transform.
+    auto DeleteStyle=DeleteSubmit->GetStyle();
+    DeleteStyle.SetNormalPadding(FMargin(12.f,18.f)).SetPressedPadding(FMargin(12.f,19.f,12.f,17.f));
+    DeleteSubmit->SetStyle(DeleteStyle);
     DeleteForm->AddChildToVerticalBox(DeleteSubmit)->SetPadding(FMargin(0,16));
     DeleteSubmit->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleDeleteSubmit);
     UtilityMessage = Label(FString(),18,Ivory); UtilityContent->AddChildToVerticalBox(UtilityMessage)->SetPadding(FMargin(0,12));
     auto* UtilityBack = Button(TEXT("GERİ")); UtilityBackAction=UtilityBack;
     auto* UtilityBackSize = WidgetTree->ConstructWidget<USizeBox>();
-    UtilityBackSize->SetMinDesiredWidth(84.f); UtilityBackSize->SetMinDesiredHeight(68.f); UtilityBackSize->SetContent(UtilityBack);
+    UtilityBackSize->SetMinDesiredWidth(120.f); UtilityBackSize->SetMinDesiredHeight(96.f); UtilityBackSize->SetContent(UtilityBack);
     UtilityHeader->AddChildToHorizontalBox(UtilityBackSize)->SetVerticalAlignment(VAlign_Center);
     UtilityBack->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleUtilityBack);
     GuestExit = Button(TEXT("HESABA DAXİL OL"));
@@ -721,7 +725,8 @@ void UDominonlineAccountWidget::HandlePasswordSubmit()
 }
 void UDominonlineAccountWidget::HandleUtilityBack()
 {
-    bAdminScreen = false; bPasswordScreen = false; bDeleteScreen = false; bProfileScreen = false;
+    const bool bReturnToProfile = bDeleteScreen;
+    bAdminScreen = false; bPasswordScreen = false; bDeleteScreen = false; bProfileScreen = bReturnToProfile;
     NewPassword->SetText(FText::GetEmpty()); NewConfirmation->SetText(FText::GetEmpty()); ResetPasswordVisibility(); Refresh();
     if (UtilityScroll) UtilityScroll->SetScrollOffset(0.f);
 }
@@ -738,8 +743,8 @@ void UDominonlineAccountWidget::HandleProfileSettings()
 
 FReply UDominonlineAccountWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
 {
-    if(Event.GetKey()==EKeys::Escape && (bProfileScreen || bPasswordScreen || bDeleteScreen || bAdminScreen))
-    { HandleUtilityBack(); if(ProfileMenuEntry)ProfileMenuEntry->SetKeyboardFocus(); return FReply::Handled(); }
+    if((Event.GetKey()==EKeys::Escape || Event.GetKey()==EKeys::Android_Back) && (bProfileScreen || bPasswordScreen || bDeleteScreen || bAdminScreen))
+    { HandleUtilityBack(); if(bProfileScreen && UtilityBackAction)UtilityBackAction->SetKeyboardFocus(); else if(ProfileMenuEntry)ProfileMenuEntry->SetKeyboardFocus(); return FReply::Handled(); }
     return Super::NativeOnPreviewKeyDown(Geometry,Event);
 }
 void UDominonlineAccountWidget::HandleOtpSubmit()
@@ -853,14 +858,16 @@ void UDominonlineAccountWidget::UpdateResponsiveLayout(FVector2D LayoutSize)
     if (!bKeyboardVisible) bPortraitLayout = LayoutSize.Y>LayoutSize.X;
     const float DesktopDesignScale=FMath::Min(Width/1280.f,Height/720.f);
     const float PortraitCardWidth=FMath::Max(200.f,Width-FMath::Max(32.f/PixelScale,static_cast<float>(LayoutSize.X)*0.08f));
-    AuthDesignFrame->SetWidthOverride(bPortraitLayout ? 400.f : 580.f);
-    UtilityDesignFrame->SetWidthOverride(bPortraitLayout ? 400.f : 620.f);
-    AuthCardFrame->SetWidthOverride(bPortraitLayout ? PortraitCardWidth : 580.f*DesktopDesignScale);
-    UtilityCardFrame->SetWidthOverride(bPortraitLayout ? PortraitCardWidth : 620.f*DesktopDesignScale);
     const FVector2D Design=DominoMobilePresentation::DesignSize(FIntPoint(FMath::RoundToInt(LayoutSize.X),FMath::RoundToInt(LayoutSize.Y)));
     const float DesignWidth=static_cast<float>(Design.X);
     const float DesignHeight=static_cast<float>(Design.Y);
     const float DesignScale=FMath::Min(Width/DesignWidth,Height/DesignHeight);
+    AuthDesignFrame->SetWidthOverride(bPortraitLayout ? 400.f : 580.f);
+    // Match the menu canvas scale without changing the account card's
+    // physical width or shrinking its action-button touch targets.
+    UtilityDesignFrame->SetWidthOverride(bPortraitLayout ? PortraitCardWidth/FMath::Max(.01f,DesignScale) : 620.f);
+    AuthCardFrame->SetWidthOverride(bPortraitLayout ? PortraitCardWidth : 580.f*DesktopDesignScale);
+    UtilityCardFrame->SetWidthOverride(bPortraitLayout ? PortraitCardWidth : 620.f*DesktopDesignScale);
     const float WelcomeWidth=bPortraitLayout ? 672.f : 380.f;
     const float WelcomeTop=bPortraitLayout ? 130.f : 122.f;
     ProfileFrame->SetWidthOverride(WelcomeWidth*DesignScale); ProfileFrame->SetHeightOverride(200.f*DesignScale);

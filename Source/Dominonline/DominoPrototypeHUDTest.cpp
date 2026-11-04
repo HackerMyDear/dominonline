@@ -1,3 +1,5 @@
+// Automation tests only; excluded from Shipping.
+#if WITH_DEV_AUTOMATION_TESTS
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoPrototypeHUDWidget.h"
@@ -484,3 +486,4 @@ bool FDominoPrototypeHUDUXTest::RunTest(const FString& Parameters)
 	DestroyTestWorld(World);
 	return true;
 }
+#endif

@@ -1,4 +1,4 @@
-package com.YourCompany.Dominonline;
+package com.poslandika.dominonline;
 
 public class OBBData
 {
@@ -19,7 +19,7 @@ public static final XAPKFile[] xAPKS = {
 new XAPKFile(
 true, // true signifies a main file
 "1", // the version of the APK that the file was uploaded against
-63414578L // the length of the file in bytes
+66300444L // the length of the file in bytes
 )
 };
 };

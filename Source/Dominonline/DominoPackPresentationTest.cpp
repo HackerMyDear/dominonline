@@ -1,3 +1,5 @@
+// Automation tests only; excluded from Shipping.
+#if WITH_DEV_AUTOMATION_TESTS
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Domino3DPrototype.h"
@@ -200,3 +202,4 @@ bool FDominoPackPresentationTest::RunTest(const FString& Parameters)
 	World->DestroyWorld(false);
 	return true;
 }
+#endif

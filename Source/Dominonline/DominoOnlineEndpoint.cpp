@@ -40,9 +40,9 @@ bool DominoOnlineEndpoint::HasValidStagingAccountConfiguration(const FString& Su
 
 bool DominoOnlineEndpoint::IsAllowedByCurrentBuild(const FString& Url)
 {
-#if UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
-    // This Development APK has one compiled staging origin. A missing or stale
-    // runtime INI cannot select production, a cleartext endpoint, or another host.
+#if PLATFORM_ANDROID
+    // Every Android build (Development APK and Shipping beta) has one compiled origin.
+    // A missing or stale runtime INI cannot select a cleartext endpoint or another host.
     return IsAllowed(Url, TEXT("Staging"), CompiledStagingBaseUrl,
         CompiledStagingBaseUrl, true, false);
 #else

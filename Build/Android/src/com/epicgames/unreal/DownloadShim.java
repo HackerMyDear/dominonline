@@ -1,10 +1,10 @@
 package com.epicgames.unreal;
 
-import com.YourCompany.Dominonline.OBBDownloaderService;
-import com.YourCompany.Dominonline.DownloaderActivity;
+import com.poslandika.dominonline.OBBDownloaderService;
+import com.poslandika.dominonline.DownloaderActivity;
 import android.app.Activity;
 import com.google.android.vending.expansion.downloader.Helpers;
-import com.YourCompany.Dominonline.OBBData;
+import com.poslandika.dominonline.OBBData;
 
 
 public class DownloadShim

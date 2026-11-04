@@ -1,4 +1,6 @@
-﻿#include "DominoViewRig.h"
+﻿// Test-only accessors reach private members, so the whole file is excluded from Shipping.
+#if WITH_DEV_AUTOMATION_TESTS
+#include "DominoViewRig.h"
 #include "DominoPlayerController.h"
 #include "DominoPlayerState.h"
 #include "DominoGameState.h"
@@ -589,4 +591,5 @@ bool FDominoPaletteRuntimeVisualTest::RunTest(const FString&)
 	ADD_LATENT_AUTOMATION_COMMAND(FRestoreDominoRenderedCamera());
 	return true;
 }
+#endif
 #endif

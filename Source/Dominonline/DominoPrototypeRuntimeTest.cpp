@@ -1,3 +1,5 @@
+// Test-only accessors reach private members, so the whole file is excluded from Shipping.
+#if WITH_DEV_AUTOMATION_TESTS
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoGameMode.h"
@@ -224,3 +226,4 @@ bool FDominoPrototypeRuntimeTest::RunTest(const FString& Parameters)
 	World->DestroyWorld(false);
 	return true;
 }
+#endif

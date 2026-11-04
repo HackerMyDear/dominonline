@@ -1,3 +1,5 @@
+// Automation tests only; excluded from Shipping.
+#if WITH_DEV_AUTOMATION_TESTS
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoSetScoreState.h"
@@ -226,3 +228,4 @@ bool FDominoSetScoreStateTest::RunTest(const FString& Parameters)
 
 	return true;
 }
+#endif

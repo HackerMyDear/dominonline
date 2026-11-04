@@ -10,6 +10,17 @@ body {
   background: radial-gradient(ellipse at top, #3a2414 0%, var(--bg) 55%) fixed, var(--bg);
   color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+/* Faint scattered dominoes and warm lamp glows behind every page, so wide screens are not an
+   empty dark field. Fixed and non-interactive; the home page's 3D canvas covers it. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(242, 202, 80, .10), transparent 32%),
+    radial-gradient(circle at 88% 30%, rgba(242, 202, 80, .08), transparent 30%),
+    radial-gradient(circle at 75% 85%, rgba(150, 212, 175, .06), transparent 34%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'%3E%3Cg fill='%23f2ca50' stroke='%23f2ca50' stroke-width='2' fill-opacity='.07' stroke-opacity='.07'%3E%3Cg transform='translate(60 70) rotate(-18)'%3E%3Crect x='-18' y='-36' width='36' height='72' rx='6' fill='none'/%3E%3Cpath d='M-14 0h28'/%3E%3Cg stroke='none'%3E%3Ccircle cx='-10' cy='-28' r='2.6'/%3E%3Ccircle cx='0' cy='-18' r='2.6'/%3E%3Ccircle cx='10' cy='-8' r='2.6'/%3E%3Ccircle cx='-10' cy='8' r='2.6'/%3E%3Ccircle cx='10' cy='8' r='2.6'/%3E%3Ccircle cx='0' cy='18' r='2.6'/%3E%3Ccircle cx='-10' cy='28' r='2.6'/%3E%3Ccircle cx='10' cy='28' r='2.6'/%3E%3C/g%3E%3C/g%3E%3Cg transform='translate(270 100) rotate(24)'%3E%3Crect x='-18' y='-36' width='36' height='72' rx='6' fill='none'/%3E%3Cpath d='M-14 0h28'/%3E%3Cg stroke='none'%3E%3Ccircle cx='-10' cy='-28' r='2.6'/%3E%3Ccircle cx='10' cy='-28' r='2.6'/%3E%3Ccircle cx='-10' cy='-18' r='2.6'/%3E%3Ccircle cx='10' cy='-18' r='2.6'/%3E%3Ccircle cx='-10' cy='-8' r='2.6'/%3E%3Ccircle cx='10' cy='-8' r='2.6'/%3E%3Ccircle cx='0' cy='18' r='2.6'/%3E%3C/g%3E%3C/g%3E%3Cg transform='translate(160 250) rotate(-62)'%3E%3Crect x='-18' y='-36' width='36' height='72' rx='6' fill='none'/%3E%3Cpath d='M-14 0h28'/%3E%3Cg stroke='none'%3E%3Ccircle cx='-10' cy='-28' r='2.6'/%3E%3Ccircle cx='10' cy='-8' r='2.6'/%3E%3Ccircle cx='-10' cy='8' r='2.6'/%3E%3Ccircle cx='10' cy='8' r='2.6'/%3E%3Ccircle cx='-10' cy='28' r='2.6'/%3E%3Ccircle cx='10' cy='28' r='2.6'/%3E%3C/g%3E%3C/g%3E%3Cg transform='translate(310 300) rotate(8)'%3E%3Crect x='-18' y='-36' width='36' height='72' rx='6' fill='none'/%3E%3Cpath d='M-14 0h28'/%3E%3Cg stroke='none'%3E%3Ccircle cx='-10' cy='-28' r='2.6'/%3E%3Ccircle cx='10' cy='-28' r='2.6'/%3E%3Ccircle cx='0' cy='-18' r='2.6'/%3E%3Ccircle cx='-10' cy='-8' r='2.6'/%3E%3Ccircle cx='10' cy='-8' r='2.6'/%3E%3Ccircle cx='-10' cy='8' r='2.6'/%3E%3Ccircle cx='0' cy='18' r='2.6'/%3E%3Ccircle cx='10' cy='28' r='2.6'/%3E%3C/g%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: auto, auto, auto, 360px 360px;
+}
 a { color: var(--gold); }
 h1, h2, h3 { color: var(--gold); line-height: 1.2; }
 h1 { font-size: clamp(28px, 6vw, 44px); margin: 0 0 12px; }

@@ -1,3 +1,5 @@
+// Automation tests only; excluded from Shipping.
+#if WITH_DEV_AUTOMATION_TESTS
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoLockRules.h"
@@ -161,3 +163,4 @@ bool FDominoLockRulesTest::RunTest(const FString& Parameters)
 
 	return true;
 }
+#endif

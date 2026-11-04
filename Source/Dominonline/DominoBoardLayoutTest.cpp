@@ -1,3 +1,5 @@
+// Automation tests only; excluded from Shipping.
+#if WITH_DEV_AUTOMATION_TESTS
 #include "DominoBoardLayout.h"
 #include "DominoBoard.h"
 #include "Misc/AutomationTest.h"
@@ -164,3 +166,4 @@ bool FDominoBoardLayoutTest::RunTest(const FString& Parameters)
  }
  return true;
 }
+#endif

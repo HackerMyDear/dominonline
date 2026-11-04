@@ -2,6 +2,8 @@
 #include "DominoOnlineEndpoint.h"
 #include "DominonlineAccountServices.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoMaster95AccountConfigTest,
     "Dominonline.Master95.Unit.AndroidStagingAccountConfiguration",
@@ -24,8 +26,9 @@ bool FDominoMaster95AccountConfigTest::RunTest(const FString&)
 
     TestTrue(TEXT("Exact staging provider and account policy are valid"),
         ValidAccount(StageSupabase, StageKey, StageRedirect, StagePasswordLength));
-    TestFalse(TEXT("Production Supabase project cannot pair with staging"),
-        ValidAccount(TEXT("https://cgrwidizrbruqaturueb.supabase.co"), StageKey,
+    // The pins moved to production on 2026-11-02; the retired staging project must not pair.
+    TestFalse(TEXT("Retired staging Supabase project cannot pair with the pinned key"),
+        ValidAccount(TEXT("https://hlqwjmijgnodkrzsabpm.supabase.co"), StageKey,
             StageRedirect, StagePasswordLength));
     TestFalse(TEXT("A different publishable key cannot pair with staging"),
         ValidAccount(StageSupabase, TEXT("sb_publishable_unapproved"),
@@ -47,15 +50,28 @@ bool FDominoMaster95AccountConfigTest::RunTest(const FString&)
         DominoOnlineEndpoint::IsAllowed(StageWorker, TEXT("Staging"), StageWorker,
             StageWorker, false, false));
 
-#if UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
+#if PLATFORM_ANDROID
     const auto& Runtime = UDominonlineAccountSettings::Get();
-    TestTrue(TEXT("Android Development account provider uses only the compiled staging settings"),
+    TestTrue(TEXT("Android account provider uses only the compiled settings"),
         Runtime.IsValid());
-    TestTrue(TEXT("Android Development accepts its compiled Worker pin"),
+    TestTrue(TEXT("Android accepts its compiled Worker pin"),
         DominoOnlineEndpoint::IsAllowedByCurrentBuild(StageWorker));
-    TestFalse(TEXT("Android Development rejects any other Worker origin"),
+    TestFalse(TEXT("Android rejects any other Worker origin"),
         DominoOnlineEndpoint::IsAllowedByCurrentBuild(TEXT("https://production.example.invalid")));
 #endif
+
+    // The Shipping beta AAB must use the same compiled pins as the Development APK:
+    // a Development-only Android gate empties the account config and blocks the Worker.
+    for (const TCHAR* File : { TEXT("DominoOnlineEndpoint.cpp"), TEXT("DominonlineAccountServices.cpp"),
+        TEXT("DominoOnlineTransport.cpp") })
+    {
+        FString Source;
+        const FString Path = FPaths::Combine(FPaths::ProjectDir(), TEXT("Source/Dominonline"), File);
+        TestTrue(FString::Printf(TEXT("%s is readable"), File), FFileHelper::LoadFileToString(Source, *Path));
+        TestFalse(FString::Printf(TEXT("%s pins Android in every build configuration"), File),
+            Source.Contains(TEXT("UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID\n"))
+            || Source.Contains(TEXT("UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID\r\n")));
+    }
     return true;
 }
 #endif

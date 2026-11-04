@@ -56,3 +56,8 @@ Desktop.ini
 
 # Large third-party source recordings; re-download from the URL in THIRD_PARTY_ASSET_CREDITS.md
 /ArtSource/ThirdParty/Freesound/*.wav
+
+# Signing keys never belong in the repository.
+*.jks
+*.keystore
+

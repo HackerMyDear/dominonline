@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.YourCompany.Dominonline;
+package com.poslandika.dominonline;
 
 import com.google.android.vending.expansion.downloader.impl.DownloaderService;
 
@@ -61,6 +61,6 @@ public class OBBDownloaderService extends DownloaderService {
      */
     @Override
     public String getAlarmReceiverClassName() {
-        return com.YourCompany.Dominonline.AlarmReceiver.class.getName();
+        return com.poslandika.dominonline.AlarmReceiver.class.getName();
     }
 }

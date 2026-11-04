@@ -223,11 +223,30 @@ void ADominoViewRig::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 			}
 			OutResult.FOV=FMath::Clamp(FMath::RadiansToDegrees(2.f*FMath::Atan(RequiredTan)),OutResult.FOV,120.f);
 		}
-		// Default overhead framing must follow the enlarged public chain too;
-		// previously this happened only after pressing the explicit Fit action.
-		// Fit the baseline first, then navigate relative to that fitted view.
-		// Disabling fit on the first pinch/pan would jump to the old component pose.
-		if (ViewMode==EDominoViewMode::ClassicTable && !bFitBounds)
+		// Fit the public chain before applying navigation. Portrait seated play
+		// needs the same automatic fit as the overhead view; landscape seated
+		// keeps its established composition.
+		const bool bPortraitSeatedFit=ViewMode==EDominoViewMode::ImmersiveSeated && bPortraitPresentation;
+		if (bPortraitSeatedFit && !bFitBounds)
+		{
+			// Keep the across player's crown below the centered portrait seat badge.
+			// Aim upward only as much as necessary; the chain fit below still reserves
+			// the hand and top HUD regions using the final camera rotation.
+			const FVector2D Design=DominoMobilePresentation::HudDesignSize(PresentationViewport);
+			const FVector Crown=GetActorTransform().TransformPosition(FVector(DominoTablePresentation::SeatX,0.f,122.f));
+			const FVector Delta=Crown-OutResult.Location;
+			const FVector Forward=OutResult.Rotation.Vector();
+			const FVector Up=OutResult.Rotation.RotateVector(FVector::ZAxisVector);
+			const float Depth=FVector::DotProduct(Delta,Forward);
+			if (Depth>1.f)
+			{
+				const float TanV=FMath::Tan(FMath::DegreesToRadians(OutResult.FOV*.5f))/PortraitFOVReference(OutResult.AspectRatio);
+				const float SafeTop=1.f-2.f*242.f/Design.Y;
+				const float HeadAngle=FMath::Atan2(FVector::DotProduct(Delta,Up),Depth);
+				OutResult.Rotation.Pitch+=FMath::RadiansToDegrees(FMath::Max(0.f,HeadAngle-FMath::Atan(TanV*SafeTop)));
+			}
+		}
+		if ((ViewMode==EDominoViewMode::ClassicTable || bPortraitSeatedFit) && !bFitBounds)
 		{
 			FBox Bounds(ForceInit);
 			for (TActorIterator<ADominoBoardVisualizer> It(GetWorld());It;++It)
@@ -235,9 +254,10 @@ void ADominoViewRig::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 			if (Bounds.IsValid)
 			{
 				const FVector2D Design=DominoMobilePresentation::HudDesignSize(PresentationViewport);
-				// Also keep the development corner button clear of the last tile.
-				const float SafeH=1.f-96.f/Design.X;
-				const float SafeTop=1.f-2.f*172.f/Design.Y;
+				// Twelve extra design pixels cushion each portrait seated HUD edge.
+				// The overhead view retains its existing development-corner margin.
+				const float SafeH=1.f-(bPortraitSeatedFit?72.f:96.f)/Design.X;
+				const float SafeTop=1.f-2.f*(bPortraitSeatedFit?242.f:172.f)/Design.Y;
 				const float SafeBottom=1.f-2.f*212.f/Design.Y;
 				const float Aspect=float(PresentationViewport.X)/PresentationViewport.Y;
 				const float Reference=bPortraitPresentation?PortraitFOVReference(OutResult.AspectRatio):Aspect;
@@ -438,9 +458,11 @@ void ADominoViewRig::ApplyCameraOrbit()
 		{
 			const FVector Pan(NavigationPan.X,NavigationPan.Y,0);
 			const FVector Pivot(0,0,75.8f);
-			// Default overhead navigation is applied after automatic fitting in
-			// CalcCamera. Explicit Fit and seated cameras keep their existing path.
-			if (Camera!=ClassicCamera.Get() || bFitBounds)
+			// Automatically fitted cameras apply navigation after fitting in
+			// CalcCamera, so the first pinch or pan cannot jump to an unfitted view.
+			const bool bAutomaticViewportFit=!bFitBounds && (Camera==ClassicCamera.Get()
+				|| (Camera==ImmersiveCamera.Get() && bPortraitPresentation));
+			if (!bAutomaticViewportFit)
 				Location=Pivot+(Location-Pivot)*NavigationZoom+Pan;
 			if(bFitBounds && NavigationBounds.IsValid)
 			{
