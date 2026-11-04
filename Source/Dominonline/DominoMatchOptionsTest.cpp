@@ -8,6 +8,7 @@
 #include "DominoTurnTimerRules.h"
 #include "DominoComputerLevels.h"
 #include "DominoText.h"
+#include "DominoPrototypeHUDWidget.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoMatchOptionsTest, "Dominonline.MatchOptions",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -49,6 +50,17 @@ bool FDominoMatchOptionsTest::RunTest(const FString&)
         Venues.Add(DominoComputerLevels::Venue(Level));
     }
     TestEqual(TEXT("Every level has its own venue"), Venues.Num(), DominoComputerLevels::Count);
+
+    FDominoPresentationState Waiting;
+    Waiting.GameplayPhase = EDominoGameplayPhase::WaitingForPlayers;
+    TestFalse(TEXT("A computer match shuffling before its start does not ask for four players"), UDominoPrototypeHUDWidget::IsWaitingForRoomPlayers(Waiting));
+    Waiting.bSeatSelectionLobby = true;
+    TestTrue(TEXT("A friend room still waits for four players"), UDominoPrototypeHUDWidget::IsWaitingForRoomPlayers(Waiting));
+    Waiting.bSeatSelectionLobby = false; Waiting.bCloudflare = true;
+    TestTrue(TEXT("An online room still waits for four players"), UDominoPrototypeHUDWidget::IsWaitingForRoomPlayers(Waiting));
+    Waiting.GameplayPhase = EDominoGameplayPhase::TurnInProgress;
+    TestFalse(TEXT("A started match is never a waiting room"), UDominoPrototypeHUDWidget::IsWaitingForRoomPlayers(Waiting));
+    TestTrue(TEXT("Preparing text is translated"), DominoText::HasTranslation(TEXT("PREPARING MATCH")) && DominoText::HasTranslation(TEXT("Shuffling the tiles")));
     return true;
 }
 #endif

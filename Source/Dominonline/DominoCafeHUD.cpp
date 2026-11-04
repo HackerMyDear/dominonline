@@ -261,6 +261,11 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     UpdateTransportStatus();
 }
 
+bool UDominoPrototypeHUDWidget::IsWaitingForRoomPlayers(const FDominoPresentationState& State)
+{
+    return State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers && (State.bSeatSelectionLobby || State.bCloudflare);
+}
+
 UWidget* UDominoPrototypeHUDWidget::GetSeatPanelForSocial(int32 Seat) const
 {
     return bCafeLayout && SeatPanelBorders.IsValidIndex(Seat) ? SeatPanelBorders[Seat].Get() : nullptr;
@@ -309,7 +314,14 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
             ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (bBusyPresentation && !State.bHandActive && State.LastHandResult.Serial == 0)
         PhaseTextBlock->SetText(DominoText::Text(TEXT("Preparing match   /   First to 3   /   101 points")));
-    if (State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers)
+    if (State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers && !IsWaitingForRoomPlayers(State))
+    {
+        TurnIndicatorTextBlock->SetText(DominoText::Text(TEXT("PREPARING MATCH")));
+        TimerTextBlock->SetText(DominoText::Text(TEXT("Shuffling the tiles")));
+        PhaseTextBlock->SetText(DominoText::Text(TEXT("Preparing match   /   First to 3   /   101 points")));
+        Text(TimerTextBlock, 12, Muted);
+    }
+    else if (State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers)
     {
         TurnIndicatorTextBlock->SetText(DominoText::Text(TEXT("OYUNÇULAR GÖZLƏNİLİR")));
         TimerTextBlock->SetText(DominoText::Text(DominoText::Format(TEXT("%d / 4 oyunçu qoşulub"), State.LobbyPlayerCount)));

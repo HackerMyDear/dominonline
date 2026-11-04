@@ -126,6 +126,8 @@ public:
 	FString GetDisplayedSeatPanelText(int32 SeatIndex) const;
 	/** Cafe seat panel for an absolute seat, for reaction bubbles and gift taps; null in the classic layout. */
 	UWidget* GetSeatPanelForSocial(int32 Seat) const;
+	/** True only in rooms that wait for humans; a computer match waits just for its shuffle. */
+	static bool IsWaitingForRoomPlayers(const FDominoPresentationState& State);
 
 	// --- UX state accessors (used by automation tests) ---
 

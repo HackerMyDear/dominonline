@@ -35,6 +35,7 @@
 {TEXT("Good luck!"),TEXT("Uğurlar!")},
 {TEXT("Yeah, yeah…"),TEXT("Hə, hə…")},
 {TEXT("Nice move"),TEXT("Gözəl gediş")},
+{TEXT("Tea time!"),TEXT("Çay vaxtıdır!")},
 {TEXT("Quick reactions"),TEXT("Tez reaksiyalar")},
 {TEXT("Hide reactions"),TEXT("Reaksiyaları gizlət")},
 {TEXT("Show reactions"),TEXT("Reaksiyaları göstər")},

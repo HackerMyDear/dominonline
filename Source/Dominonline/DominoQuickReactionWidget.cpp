@@ -62,6 +62,13 @@ void UDominoQuickReactionWidget::Build()
     Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SocialReactionPanel")); DominoPresentationStyle::HudPanel(Panel);
     auto* PanelSlot = Root->AddChildToCanvas(Panel); PanelSlot->SetSize(FVector2D(392, 350)); PanelSlot->SetZOrder(10);
     auto* Column = WidgetTree->ConstructWidget<UVerticalBox>(); Panel->SetContent(Column);
+    // The shared button padding is sized for wide menu buttons; two-word Azerbaijani phrases overflow these cells.
+    auto Compact = [](UButton* Button)
+    {
+        FButtonStyle Style = Button->GetStyle();
+        Style.SetNormalPadding(FMargin(8.f, 4.f)); Style.SetPressedPadding(FMargin(8.f, 5.f, 8.f, 3.f));
+        Button->SetStyle(Style);
+    };
     for (int32 Row = 0; Row < 4; ++Row)
     {
         auto* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
@@ -69,13 +76,13 @@ void UDominoQuickReactionWidget::Build()
         for (int32 Col = 0; Col < 2; ++Col)
         {
             const int32 Id = Row * 2 + Col;
-            auto* Button = MakeButton(UDominonlineSocialSubsystem::ReactionText(Id), 1, Id);
-            Choices.Add(Button);
+            auto* Button = MakeButton(UDominonlineSocialSubsystem::ReactionText(Id), 1, Id, 17);
+            Compact(Button); Choices.Add(Button);
             auto* ButtonSlot = Line->AddChildToHorizontalBox(Button); ButtonSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); ButtonSlot->SetPadding(FMargin(3));
         }
     }
-    auto* Hide = MakeButton(TEXT("Hide reactions"), 2, 0);
-    HideLabel = Cast<UTextBlock>(Hide->GetContent());
+    auto* Hide = MakeButton(TEXT("Hide reactions"), 2, 0, 17);
+    Compact(Hide); HideLabel = Cast<UTextBlock>(Hide->GetContent());
     Column->AddChildToVerticalBox(Hide)->SetPadding(FMargin(3, 8));
     Panel->SetVisibility(ESlateVisibility::Collapsed);
     for (int32 Seat = 0; Seat < 4; ++Seat)

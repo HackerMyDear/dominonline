@@ -93,25 +93,29 @@ void UDominoHandEndWidget::BuildTree()
     Special = Label(Content, TEXT("HandEndSpecial"), 14, AmberHighlight, false);
     UVerticalBox* Spacer = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HandEndSpacer"));
     Root->AddChildToVerticalBox(Spacer)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    // Match score gets its own line: squeezed beside three buttons it wrapped word by word and pushed the footer out of the frame.
+    Score = Label(Root, TEXT("HandEndScore"), 15, Ivory, true);
+    Deadline = Label(Root, TEXT("HandEndDeadline"), 13, Muted, true);
     UHorizontalBox* Footer = WidgetTree->ConstructWidget<UHorizontalBox>();
-    Root->AddChildToVerticalBox(Footer)->SetPadding(FMargin(0, 12, 0, 0));
-    UVerticalBox* ScoreColumn = WidgetTree->ConstructWidget<UVerticalBox>();
-    auto* ScoreSlot = Footer->AddChildToHorizontalBox(ScoreColumn); ScoreSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); ScoreSlot->SetVerticalAlignment(VAlign_Center);
-    Score = Label(ScoreColumn, TEXT("HandEndScore"), 15, Ivory, false);
-    Deadline = Label(ScoreColumn, TEXT("HandEndDeadline"), 13, Muted, false);
+    Root->AddChildToVerticalBox(Footer)->SetPadding(FMargin(0, 10, 0, 0));
+    auto AddFooterButton = [&](USizeBox* Size)
+    {
+        auto* FooterSlot = Footer->AddChildToHorizontalBox(Size);
+        FooterSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); FooterSlot->SetPadding(FMargin(0, 0, 10, 0)); FooterSlot->SetVerticalAlignment(VAlign_Center);
+    };
     USizeBox* DetailsSize = WidgetTree->ConstructWidget<USizeBox>(); DetailsSize->SetHeightOverride(68);
-    Footer->AddChildToHorizontalBox(DetailsSize)->SetPadding(FMargin(0, 0, 10, 0));
+    AddFooterButton(DetailsSize);
     DetailsButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HandEndDetails")); Button(DetailsButton); DetailsSize->SetContent(DetailsButton);
     DetailsCaption = WidgetTree->ConstructWidget<UTextBlock>(); Text(DetailsCaption, 16, Ivory); DetailsCaption->SetColorAndOpacity(FSlateColor::UseForeground());
     DetailsCaption->SetAutoWrapText(false); DetailsButton->SetContent(DetailsCaption);
     DetailsButton->OnClicked.AddDynamic(this, &UDominoHandEndWidget::HandleDetails);
     USizeBox* ReplaySize = WidgetTree->ConstructWidget<USizeBox>(); ReplaySize->SetHeightOverride(68);
-    Footer->AddChildToHorizontalBox(ReplaySize)->SetPadding(FMargin(0, 0, 10, 0));
+    AddFooterButton(ReplaySize);
     ReplayButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HandEndReplay")); Button(ReplayButton); ReplaySize->SetContent(ReplayButton);
     ReplayCaption = WidgetTree->ConstructWidget<UTextBlock>(); Text(ReplayCaption, 16, Ivory); ReplayCaption->SetColorAndOpacity(FSlateColor::UseForeground());
     ReplayCaption->SetAutoWrapText(false); ReplayButton->SetContent(ReplayCaption);
     ReplayButton->OnClicked.AddDynamic(this, &UDominoHandEndWidget::HandleReplay);
-    USizeBox* ActionSize = WidgetTree->ConstructWidget<USizeBox>(); ActionSize->SetWidthOverride(240); ActionSize->SetHeightOverride(68);
+    USizeBox* ActionSize = WidgetTree->ConstructWidget<USizeBox>(); ActionSize->SetWidthOverride(260); ActionSize->SetHeightOverride(68);
     Footer->AddChildToHorizontalBox(ActionSize)->SetVerticalAlignment(VAlign_Center);
     ContinueButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HandEndContinue")); Button(ContinueButton, true); ActionSize->SetContent(ContinueButton);
     ContinueCaption = WidgetTree->ConstructWidget<UTextBlock>(); Text(ContinueCaption, 20, Ivory); ContinueCaption->SetJustification(ETextJustify::Center);
@@ -184,7 +188,7 @@ void UDominoHandEndWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     if (auto* LayoutSlot = Cast<UCanvasPanelSlot>(Frame->Slot))
     {
         // Landscape keeps the summary compact and only grows to full height while details are open.
-        const float Height = bDetailsOpen ? 608.f : 472.f;
+        const float Height = bDetailsOpen ? 640.f : 520.f;
         LayoutSlot->SetPosition(bPortraitLayout ? FVector2D(24, 24) : FVector2D((Size.X - 800.f) * .5f, (Size.Y - Height) * .5f));
         LayoutSlot->SetSize(bPortraitLayout ? FVector2D(672, Size.Y - 48) : FVector2D(800, Height));
     }
@@ -313,8 +317,14 @@ void UDominoHandEndWidget::Refresh()
     // Slate fades disabled child text; white keeps the waiting label readable after that fade.
     Text(ContinueCaption, 17, bCanContinue ? OnGold : FLinearColor::White);
     ContinueCaption->SetText(DominoText::Text(bReady ? TEXT("Waiting for players...") : S.bMatchComplete ? TEXT("Close summary") : S.bSetComplete ? TEXT("NEXT SET") : TEXT("NEXT HAND")));
-    Deadline->SetText(FText::FromString(DominoText::Format(TEXT("Ready %d/4 · continues in %ds"),
-        Displayed.ContinuedSeats.Num(), FMath::Max(0, FMath::CeilToInt(Displayed.ReviewDeadline - Now)))));
+    // Computers never press Ready, so a 0/4 count only means something when other humans sit at the table.
+    const FDominoPresentationState* Table = OwnerController ? OwnerController->GetPresentationState() : nullptr;
+    int32 Humans = 0;
+    if (Table) for (const bool bBot : Table->PublicSeatBotControlled) Humans += bBot ? 0 : 1;
+    const int32 SecondsLeft = FMath::Max(0, FMath::CeilToInt(Displayed.ReviewDeadline - Now));
+    Deadline->SetText(FText::FromString(Humans > 1
+        ? DominoText::Format(TEXT("Ready %d/4 · continues in %ds"), Displayed.ContinuedSeats.Num(), SecondsLeft)
+        : DominoText::Format(TEXT("Continues in %ds"), SecondsLeft)));
 }
 
 void UDominoHandEndWidget::HandleReplay()

@@ -35,7 +35,7 @@ void UDominonlineSocialSubsystem::Deinitialize()
 const TCHAR* UDominonlineSocialSubsystem::ReactionText(uint8 Id)
 {
     static const TCHAR* Texts[] = { TEXT("Well done!"), TEXT("Hurry up"), TEXT("Thanks, partner"), TEXT("What was that?"),
-        TEXT("Good luck!"), TEXT("Yeah, yeah…"), TEXT("Nice move"), TEXT("☕") };
+        TEXT("Good luck!"), TEXT("Yeah, yeah…"), TEXT("Nice move"), TEXT("Tea time!") };
     return DominoQuickReaction::IsValidId(Id) ? Texts[Id] : TEXT("");
 }
 
