@@ -630,6 +630,9 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 				int32 Newest = INDEX_NONE;
 				for (const auto& Tile : History) Newest = FMath::Max(Newest,Tile.PlacementSequence);
 				PendingPlacementSounds.Add(Newest);
+				// The server resolves the hand in the same update as its last tile.
+				if (!GS->bHandActive && GS->LastHandResult.Summary.bValid && History.Num() == GS->LastHandResult.FinalBoard.Num()
+					&& GS->LastHandResult.Summary.Reason == EDominoHandEndReason::NormalFinish) SlamSequence = Newest;
 			}
 			LastPlayedHistory = History;
 			if (History.Num() < PlayedVisualTiles.Num()) RevealTimes.Reset();
@@ -706,12 +709,16 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 			{
 				if (ADominoTileActor* Tile=Found->Get(); Tile && !Tile->IsHidden())
 				{
-					UDominoPresentationAudio::PlayCue(this,EDominoPresentationCue::DominoPlaced);
+					bLandingSlam = *It == SlamSequence;
+					const float Duration = bLandingSlam ? SlamSeconds : PlaceSeconds;
 					UE_LOG(LogTemp,Verbose,TEXT("V2_TILE_LANDED Sequence=%d Time=%.3f"),*It,GetWorld()->GetTimeSeconds());
 					LandingSequence = *It;
 					LandingStart = GetWorld()->GetTimeSeconds();
 					LandingFinal = Tile->GetActorTransform();
-					if (!RecenterFrom.IsNearlyZero()) RecenterStart = LandingStart+.24f;
+					SlamImpactTime = bLandingSlam ? LandingStart + Duration : -1.f;
+					// The slam sounds on impact; an ordinary tile sounds as it starts to drop.
+					if (!bLandingSlam) UDominoPresentationAudio::PlayCue(this,EDominoPresentationCue::DominoPlaced);
+					if (!RecenterFrom.IsNearlyZero()) RecenterStart = LandingStart+Duration;
 					It.RemoveCurrent();
 				}
 			}
@@ -722,17 +729,28 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 	{
 		const auto* Found = TilesBySequence.Find(LandingSequence);
 		ADominoTileActor* Tile = Found ? Found->Get() : nullptr;
-		const float Alpha = FMath::Clamp((GetWorld()->GetTimeSeconds() - LandingStart) / .24f, 0.f, 1.f);
+		const float Alpha = FMath::Clamp((GetWorld()->GetTimeSeconds() - LandingStart) / (bLandingSlam ? SlamSeconds : PlaceSeconds), 0.f, 1.f);
 		if (Tile)
 		{
-			const float Rest = 1.f - FMath::InterpEaseIn(0.f, 1.f, Alpha, 2.f);
+			const float Rest = 1.f - FMath::InterpEaseIn(0.f, 1.f, Alpha, bLandingSlam ? 3.f : 2.f);
 			FTransform Pose = LandingFinal;
-			Pose.AddToTranslation(FVector(0, 0, 3.f * Rest));
-			Pose.ConcatenateRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(7.f * Rest)));
+			Pose.AddToTranslation(FVector(0, 0, (bLandingSlam ? 11.f : 3.f) * Rest));
+			Pose.ConcatenateRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians((bLandingSlam ? 16.f : 7.f) * Rest)));
 			Tile->SetActorTransform(Pose);
 		}
 		if (!Tile || Alpha >= 1.f) LandingSequence = INDEX_NONE;
 	}
+	if (SlamImpactTime > 0.f && GetWorld()->GetTimeSeconds() >= SlamImpactTime)
+	{
+		UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::DominoSlam);
+		UDominoPresentationAudio::PlayHaptic(this, EDominoHaptic::Slam);
+		SlamHopStart = SlamImpactTime;
+		SlamImpactTime = -1.f;
+		SlamSequence = INDEX_NONE;
+	}
+	// The rest of the chain jumps a few millimetres when the last tile hits the table.
+	const float SinceSlam = GetWorld()->GetTimeSeconds() - SlamHopStart;
+	const float SlamHop = SlamHopStart >= 0.f && SinceSlam < SlamHopSeconds ? .9f * FMath::Sin(PI * SinceSlam / SlamHopSeconds) : 0.f;
 	// Recenter as a group only after the new tile has touched its advertised
 	// endpoint. Two legal ghost destinations therefore never require moving the
 	// existing board to two different hypothetical centers while selecting.
@@ -744,7 +762,7 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 		if (ADominoTileActor* Tile = Found ? Found->Get() : nullptr)
 		{
 			FTransform Pose = Pair.Value;
-			Pose.AddToTranslation(WorldOffset);
+			Pose.AddToTranslation(WorldOffset + FVector(0, 0, SlamHop));
 			Tile->SetActorTransform(Pose);
 		}
 	}

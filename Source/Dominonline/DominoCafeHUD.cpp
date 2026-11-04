@@ -12,6 +12,8 @@
 #include "Domino3DPrototype.h"
 #include "DominoMobilePresentation.h"
 #include "DominoTransportSubsystem.h"
+#include "DominoQuickReactionWidget.h"
+#include "DominoComputerLevels.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/Image.h"
 #include "Engine/Texture2D.h"
@@ -235,12 +237,33 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     Action(VotePanel, TEXT("VoteYes"), TEXT("Continue"), true)->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleVoteYesClicked);
     Action(VotePanel, TEXT("VoteNo"), TEXT("Finish"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleVoteNoClicked);
     VoteContainerBorder->SetVisibility(ESlateVisibility::Collapsed);
+    CoachButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CafeCoach"));
+    Button(CoachButton, true);
+    CoachText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("CafeCoachText"));
+    Text(CoachText, 17, OnGold); CoachText->SetAutoWrapText(true); CoachText->SetJustification(ETextJustify::Center);
+    CoachText->SetColorAndOpacity(FSlateColor::UseForeground());
+    CoachButton->SetContent(CoachText);
+    UCanvasPanelSlot* CoachSlot = Canvas->AddChildToCanvas(CoachButton);
+    CoachSlot->SetPosition(FVector2D(348, 474)); CoachSlot->SetSize(FVector2D(584, 54));
+    CoachButton->SetVisibility(ESlateVisibility::Collapsed);
+    CoachButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleCoachClicked);
+    // Quick reactions and gifts sit above the table and seat panels, below the game menu and seat lobby.
+    QuickReactions = WidgetTree->ConstructWidget<UDominoQuickReactionWidget>(UDominoQuickReactionWidget::StaticClass(), TEXT("QuickReactions"));
+    UCanvasPanelSlot* ReactionSlot = Canvas->AddChildToCanvas(QuickReactions);
+    ReactionSlot->SetAnchors(FAnchors(0.f,0.f,1.f,1.f)); ReactionSlot->SetOffsets(FMargin(0.f));
+    QuickReactions->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    QuickReactions->ConfigureForHud(this);
     BuildInGameSettings(Canvas);
     BuildSeatSelectionLobby(Canvas);
     if (OwningDominoController) UpdateResponsiveLayout(OwningDominoController->GetPresentationViewport());
     RebuildHandButtons();
     RefreshFromReplicatedState();
     UpdateTransportStatus();
+}
+
+UWidget* UDominoPrototypeHUDWidget::GetSeatPanelForSocial(int32 Seat) const
+{
+    return bCafeLayout && SeatPanelBorders.IsValidIndex(Seat) ? SeatPanelBorders[Seat].Get() : nullptr;
 }
 
 void UDominoPrototypeHUDWidget::UpdateCafePresentation()
@@ -268,7 +291,8 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
     const int32 ComputerLevel = OwningDominoController ? OwningDominoController->GetComputerMatchLevel() : 0;
     const int32 OurSets = bTeamA ? State.TeamAMatchWins : State.TeamBMatchWins, TheirSets = bTeamA ? State.TeamBMatchWins : State.TeamAMatchWins;
     PhaseTextBlock->SetText(DominoText::Text(ComputerLevel > 0
-        ? DominoText::Format(TEXT("Sets  %d : %d   /   First to %d   /   101 points   /   Level %d"), OurSets, TheirSets, State.MatchTarget, ComputerLevel)
+        ? DominoText::Format(TEXT("Sets  %d : %d   /   First to %d   /   101 points   /   %s"), OurSets, TheirSets, State.MatchTarget,
+            DominoText::String(DominoComputerLevels::Venue(ComputerLevel)))
         : DominoText::Format(TEXT("Sets  %d : %d     /     First to %d     /     101 points"), OurSets, TheirSets, State.MatchTarget)));
     const float Remaining = FMath::Max(0.f, State.ServerTimerEndTime - State.GetServerWorldTimeSeconds());
     TimerTextBlock->SetText(DominoText::Text(State.CurrentTimerMode == EDominoPublicTimerMode::None ? (State.bHandActive ? TEXT("Choosing a tile") : TEXT("Ready to play"))
@@ -279,6 +303,7 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
     const bool bHoldingResult = ActiveShuffle && ActiveShuffle->GetStage() == EDominoShuffleStage::ResultHold;
     const bool bPlaying = State.bHandActive && !State.bMatchComplete && !bBusyPresentation;
     UpdateTurnFeedback(Remaining, bPlaying);
+    UpdateCoach(bPlaying);
     if (auto* Actions = GetWidgetFromName(TEXT("CafeActions")))
         Actions->SetVisibility(!bBusyPresentation && (bPlaying || State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers)
             ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -352,7 +377,7 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
             const FVector2D Design = DominoMobilePresentation::HudDesignSize(LastLayoutViewport);
             const FVector2D Positions[] = { FVector2D(0, 0), FVector2D(20, Design.Y * .57f), FVector2D((Design.X - 184.f) * .5f, 100), FVector2D(Design.X - 204.f, Design.Y * .57f) };
             // Portrait side seats sit under the turn row: lower down they covered the chain.
-            const FVector2D PortraitPositions[] = { FVector2D::ZeroVector, FVector2D(24, 168), FVector2D(24, 262), FVector2D(512, 168) };
+            const FVector2D PortraitPositions[] = { FVector2D::ZeroVector, FVector2D(24, 168), FVector2D(266, 168), FVector2D(512, 168) };
             SeatSlot->SetPosition(bPortraitLayout ? PortraitPositions[Relative] : Positions[Relative]);
         }
     }
@@ -464,6 +489,38 @@ void UDominoPrototypeHUDWidget::UpdateTurnFeedback(float Remaining, bool bPlayin
     LastTickSecond = Second;
 }
 
+void UDominoPrototypeHUDWidget::UpdateCoach(bool bPlaying)
+{
+    if (!CoachButton || !DominoGameState) return;
+    const FDominoPresentationState& State = *DominoGameState;
+    if (CoachStep == EDominoCoachStep::None && DominoOnboarding::IsDone(GGameUserSettingsIni)) CoachStep = EDominoCoachStep::Finished;
+    FDominoCoachInput Input;
+    Input.bEligible = CoachStep != EDominoCoachStep::Finished && OwningDominoController && OwningDominoController->GetComputerMatchLevel() > 0;
+    Input.bMyMove = bPlaying && bLocalPlayerTurn && !bPassRequired && IsGameplayInputEnabled();
+    Input.bTileSelected = SelectedHandIndex != INDEX_NONE;
+    Input.bPlacedOwnTile = CoachPlayedCount != INDEX_NONE && State.PlayedTileCount > CoachPlayedCount;
+    const double Now = FPlatformTime::Seconds();
+    Input.SecondsInStep = Now - CoachStepStart;
+    const EDominoCoachStep NextStep = DominoOnboarding::Next(CoachStep, Input);
+    if (NextStep != CoachStep)
+    {
+        CoachStep = NextStep;
+        CoachStepStart = Now;
+        CoachPlayedCount = CoachStep == EDominoCoachStep::PlaceTile ? State.PlayedTileCount : INDEX_NONE;
+        if (CoachStep == EDominoCoachStep::Finished) DominoOnboarding::MarkDone(GGameUserSettingsIni);
+        CoachText->SetText(DominoText::Text(DominoOnboarding::Message(CoachStep)));
+    }
+    CoachButton->SetVisibility(DominoOnboarding::IsVisible(CoachStep, Input) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+}
+
+void UDominoPrototypeHUDWidget::HandleCoachClicked()
+{
+    UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
+    CoachStep = EDominoCoachStep::Finished;
+    DominoOnboarding::MarkDone(GGameUserSettingsIni);
+    if (CoachButton) CoachButton->SetVisibility(ESlateVisibility::Collapsed);
+}
+
 void UDominoPrototypeHUDWidget::UpdateTablePlacementTargets()
 {
     if (!PlacementTargets) return;
@@ -563,6 +620,7 @@ void UDominoPrototypeHUDWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     Place(TEXT("CafeHand"), FVector2D(24, H - 200), FVector2D(672, 184), FVector2D((W - 584) * .5f, H - 184), FVector2D(584, 168));
     Place(TEXT("CafeLook"), FVector2D(24, H - 338), FVector2D(324, 102), FVector2D(20, H - 118), FVector2D(216, 102));
     Place(TEXT("CafeActions"), FVector2D(468, 88), FVector2D(224, 64), FVector2D(W - 332, H - 118), FVector2D(312, 102));
+    Place(TEXT("CafeCoach"), FVector2D(360, H - 338), FVector2D(336, 102), FVector2D((W - 584) * .5f, H - 244), FVector2D(584, 54));
     Place(TEXT("CafeResult"), FVector2D(160, 414), FVector2D(400, 54), FVector2D((W - 410) * .5f, 98), FVector2D(410, 54));
     Place(TEXT("CafeRoomInvite"), FVector2D(24, 310), FVector2D(672, 126), FVector2D((W - 680) * .5f, 110), FVector2D(680, 112));
     Place(TEXT("VoteContainer"), FVector2D(60, H * .5f - 65), FVector2D(600, 130), FVector2D((W - 520) * .5f, H * .5f - 106), FVector2D(520, 106));
@@ -807,7 +865,7 @@ bool UDominoPrototypeHUDWidget::IsCameraOrbitStartAllowed(const FVector2D& Scree
     if (Point.X < 0.f || Point.Y < 0.f || Point.X > Design.X || Point.Y > Design.Y) return false;
     const TCHAR* ProtectedWidgets[] = {
         TEXT("CafeBrand"), TEXT("CafeView"), TEXT("CafeScore"), TEXT("CafeTurn"), TEXT("CafeHand"),
-        TEXT("CafeLook"), TEXT("CafeActions"), TEXT("CafeResult"), TEXT("CafeRoomInvite"), TEXT("VoteContainer"),
+        TEXT("CafeLook"), TEXT("CafeActions"), TEXT("CafeResult"), TEXT("CafeRoomInvite"), TEXT("VoteContainer"), TEXT("CafeCoach"),
         TEXT("SeatPanel0"), TEXT("SeatPanel1"), TEXT("SeatPanel2"), TEXT("SeatPanel3"), TEXT("SeatSelectionLobby")
     };
     for (const TCHAR* Name : ProtectedWidgets)

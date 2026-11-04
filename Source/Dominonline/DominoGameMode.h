@@ -121,6 +121,9 @@ public:
 	/** Computer ladder level 1-7 for the opponents; the player's partner never drops below level 4. */
 	void SetOfflineBotLevel(int32 Level);
 	int32 GetOfflineBotLevel() const { return OfflineBotLevel; }
+	/** Short turn timers for the next computer match. Ignored while no seat is an intentional bot. */
+	void SetBlitzTurns(bool bEnabled) { bBlitzTurns = bEnabled; }
+	bool IsBlitzActive() const;
 
 	FDominoTurnTimerResult GetCurrentTurnTimerDecision() const;
 	FDominoGameFlowResult ResolvePassTimeout(
@@ -201,6 +204,7 @@ private:
 	FDominoOfflineBotProfile OpponentBotProfile = FDominoOfflineBotProfile::ForDifficulty(EDominoOfflineBotDifficulty::Medium);
 	FDominoOfflineBotProfile PartnerBotProfile = OpponentBotProfile;
 	int32 OfflineBotLevel = 0;
+	bool bBlitzTurns = false;
 	/** Per seat, the open pips it has publicly passed on during the current hand. */
 	uint8 PassedPipMasks[FDominoConnectionRules::PlayerCount] = {};
 	void RememberPublicPass(int32 PlayerIndex);

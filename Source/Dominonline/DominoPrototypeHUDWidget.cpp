@@ -2,6 +2,7 @@
 
 #include "DominoPrototypeHUDWidget.h"
 #include "DominoText.h"
+#include "DominoMatchOptions.h"
 #include "HAL/PlatformTime.h"
 
 #include "DominoBoard.h"
@@ -1485,7 +1486,7 @@ bool UDominoPrototypeHUDWidget::RequestVsComputer()
 		return false;
 	}
 	LastRoutedAction = EDominoPrototypeHUDAction::VsComputer;
-	OwningDominoController->RequestStartVsComputerFromHUD(3);
+	OwningDominoController->RequestStartVsComputerFromHUD(DominoMatchOptions::LoadSetTarget(GGameUserSettingsIni));
 	return true;
 }
 

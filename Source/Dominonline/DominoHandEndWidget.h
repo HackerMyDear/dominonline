@@ -72,6 +72,9 @@ private:
     void TickReveal();
     UFUNCTION() void HandleDetails();
     UFUNCTION() void HandleContinue();
+    UPROPERTY(Transient) TObjectPtr<UButton> ReplayButton;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> ReplayCaption;
+    UFUNCTION() void HandleReplay();
 #if WITH_DEV_AUTOMATION_TESTS
     friend struct FDominoAutonomousPerfectionAccessor;
 #endif

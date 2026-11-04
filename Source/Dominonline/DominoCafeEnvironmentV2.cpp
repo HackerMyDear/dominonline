@@ -4,6 +4,7 @@
 #include "DominoTablePresentation.h"
 #include "DominoPremiumTablePresentation.h"
 #include "DominoSeatedProxyV2.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
@@ -1250,4 +1251,13 @@ void ADominoCafeEnvironmentV2::CreateBackgroundCharacter(const TCHAR* Name, cons
         Part->SetCastShadow(false);
 		ProceduralBackgroundPatrons.Add(Part);
     }, ColorTint);
+}
+
+void ADominoCafeEnvironmentV2::ApplyTableCloth(const FLinearColor* Color)
+{
+	if (!BlenderHeroTable || !V2TableFeltMaterial) return;
+	if (!Color) { BlenderHeroTable->SetMaterial(1, V2TableFeltMaterial); return; }
+	if (!TableClothMaterial) TableClothMaterial = UMaterialInstanceDynamic::Create(V2TableFeltMaterial, this);
+	TableClothMaterial->SetVectorParameterValue(TEXT("Color"), *Color);
+	BlenderHeroTable->SetMaterial(1, TableClothMaterial);
 }

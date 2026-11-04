@@ -17,4 +17,7 @@ namespace DominoComputerLevels
     DOMINONLINE_API int32 RecordWin(int32 Level, const FString& Path);
     DOMINONLINE_API const TCHAR* Name(int32 Level);
     DOMINONLINE_API const TCHAR* Description(int32 Level);
+    /** Tea-house road: the venue each level is played in, and the two opponents met there. */
+    DOMINONLINE_API const TCHAR* Venue(int32 Level);
+    DOMINONLINE_API const TCHAR* Opponents(int32 Level);
 }

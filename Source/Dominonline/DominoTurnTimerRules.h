@@ -55,6 +55,8 @@ struct DOMINONLINE_API FDominoTurnTimerRules
 	static constexpr int32 DurationNormalFast = 15;
 	static constexpr int32 DurationNormalSlow = 30;
 	static constexpr int32 DurationPass = 5;
+	static constexpr int32 DurationBlitzMove = 8;
+	static constexpr int32 DurationBlitzPass = 3;
 
 	/**
 	 * Evaluate the required turn timer duration for the current player.
@@ -67,4 +69,7 @@ struct DOMINONLINE_API FDominoTurnTimerRules
 		const FDominoBoard& Board,
 		const TArray<TArray<FDominoTile>>& AllHands,
 		int32 CurrentPlayer);
+
+	/** Blitz (offline only): shortens a successful decision to 8 s for a move and 3 s for a pass. */
+	static FDominoTurnTimerResult ApplyBlitz(const FDominoTurnTimerResult& Decision);
 };

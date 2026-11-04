@@ -6,6 +6,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
 #include "DominonlineAccountTypes.h"
+#include "DominoDailyPuzzle.h"
 #include "DominoMainMenuWidget.generated.h"
 
 class ADominoPlayerController;
@@ -51,7 +52,7 @@ public:
     void SuspendForExternalSheet();
     void ResumeFromExternalSheet();
 
-	int32 GetPrimaryActionCount() const { return bCafeLayout ? 8 : 6; }
+	int32 GetPrimaryActionCount() const { return bCafeLayout ? 10 : 6; }
 	bool IsShowingSubPanel() const { return bShowingSubPanel; }
 	FString GetLastPanelName() const { return LastPanelName; }
 	bool IsAccountModalBlocking() const;
@@ -194,6 +195,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> SoundExtraControls;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> AmbienceLabel;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> HapticsLabel;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> TableClothLabel;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SeasonalGreeting;
+	UFUNCTION() void HandleTableClothClicked();
 	/** Settings footer: game version and third-party credits (CC BY attribution lives here). */
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> AboutControls;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> AboutText;
@@ -205,6 +209,52 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWrapBox> ComputerLevelWrap;
 	UPROPERTY(Transient) TArray<TObjectPtr<UDominoFriendRoomButton>> ComputerLevelButtons;
 	UPROPERTY(Transient) TArray<TObjectPtr<USizeBox>> ComputerLevelSizes;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> MatchLengthLabel;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> BlitzLabel;
+	UFUNCTION() void HandleMatchLengthClicked();
+	/** Club panels (DominoClubMenu.cpp): play record and achievement badges. */
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> AchievementControls;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> StatsSummaryText;
+	UPROPERTY(Transient) TArray<TObjectPtr<UBorder>> AchievementRows;
+	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> AchievementStatusTexts;
+	UPROPERTY(Transient) TArray<TObjectPtr<UDominoFriendRoomButton>> AchievementClaimButtons;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> DailyControls;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> DailyMessageText;
+	UPROPERTY(Transient) TArray<TObjectPtr<UBorder>> DailyLadderCells;
+	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> DailyLadderTexts;
+	UPROPERTY(Transient) TObjectPtr<UButton> DailyClaimButton;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> DailyClaimLabel;
+	UPROPERTY(Transient) TArray<TObjectPtr<UBorder>> DailyTaskRows;
+	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> DailyTaskTexts;
+	UPROPERTY(Transient) TArray<TObjectPtr<UDominoFriendRoomButton>> DailyTaskButtons;
+	int32 DailyRevisionSeen = INDEX_NONE;
+	/** Daily puzzle (DominoDailyPuzzle): works offline and for guests. */
+	FDominoPuzzleState PuzzleState;
+	FString PuzzleDayKey;
+	FString PuzzleMessage;
+	int32 PuzzleSelected = INDEX_NONE;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> PuzzleEndsText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> PuzzleStatusText;
+	UPROPERTY(Transient) TArray<TObjectPtr<UDominoFriendRoomButton>> PuzzleTileButtons;
+	UPROPERTY(Transient) TArray<TObjectPtr<class UDominoTileFaceWidget>> PuzzleTileFaces;
+	UPROPERTY(Transient) TObjectPtr<UWidget> PuzzleSideRow;
+	void StartPuzzle();
+	void PlayPuzzleTile(int32 Index, bool bLeftEnd);
+	void RefreshPuzzleControls();
+	UFUNCTION() void HandlePuzzleTileChosen(const FString& Index);
+	UFUNCTION() void HandlePuzzleLeftClicked();
+	UFUNCTION() void HandlePuzzleRightClicked();
+	UFUNCTION() void HandlePuzzleResetClicked();
+	void BuildClubControls(UVerticalBox* ScrollContent);
+	void RefreshAchievementControls();
+	void RefreshDailyControls();
+	class UDominonlineDailySubsystem* GetDaily() const;
+	UFUNCTION() void HandleAchievementsClicked();
+	UFUNCTION() void HandleDailyClicked();
+	UFUNCTION() void HandleDailyClaimClicked();
+	UFUNCTION() void HandleDailyTaskChosen(const FString& Key);
+	UFUNCTION() void HandleAchievementClaimChosen(const FString& Key);
+	UFUNCTION() void HandleBlitzClicked();
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> OrientationControls;
 	UPROPERTY(Transient) TObjectPtr<UButton> PortraitChoice;
 	UPROPERTY(Transient) TObjectPtr<UButton> LandscapeChoice;
@@ -261,6 +311,7 @@ private:
 	void HandlePlayVsComputerClicked();
 	UFUNCTION() void HandlePlayClicked();
     UFUNCTION() void HandleFriendsClicked();
+    UFUNCTION() void HandleMyFriendsClicked();
     UFUNCTION() void HandleProfileClicked();
 	UFUNCTION() void HandleTournamentsClicked();
 	UFUNCTION() void HandleCosmeticsClicked();

@@ -9,10 +9,14 @@
 <body>
 <main class="wrap" style="max-width:720px">
   <h1>Reytinq</h1>
-  <p class="muted">Ən çox XP toplayan 50 oyunçu. Cədvəl hər oyundan sonra yenilənir.</p>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-rating" aria-selected="true">Liqa reytinqi</button>
+    <button type="button" role="tab" id="tab-xp" aria-selected="false">Səviyyə (XP)</button>
+  </div>
+  <p class="muted" id="hint"></p>
   <section class="panel" style="padding:8px 12px">
     <table>
-      <thead><tr><th>#</th><th>Oyunçu</th><th class="num">Səviyyə</th><th class="num">XP</th></tr></thead>
+      <thead id="head"></thead>
       <tbody id="rows"><tr><td colspan="4" class="muted">Yüklənir…</td></tr></tbody>
     </table>
   </section>
@@ -22,20 +26,49 @@
 <script src="/assets/site.js?v=3"></script>
 <script>
   const { client, $, esc } = site;
+  const leagues = { bronze: "Bürünc", silver: "Gümüş", gold: "Qızıl", platinum: "Platin", master: "Usta" };
+  const views = {
+    rating: {
+      rpc: "get_rating_leaderboard",
+      hint: "Onlayn matçlarda komanda reytinqi. Hər kəs 1000 xalla başlayır; güclü rəqibə qalib gəlmək daha çox xal verir.",
+      head: '<tr><th>#</th><th>Oyunçu</th><th>Liqa</th><th class="num">Reytinq</th><th class="num">Qələbə</th></tr>',
+      empty: "Hələ reytinqli matç yoxdur. İlk onlayn qələbə sənin olsun!",
+      row: r => `<td>${r.rank}</td><td>${esc(r.display_name)} <small>@${esc(r.username)}</small></td>
+        <td>${leagues[r.league] || ""}</td><td class="num">${r.rating}</td><td class="num">${r.wins} / ${r.matches}</td>`,
+      cols: 5,
+    },
+    xp: {
+      rpc: "get_leaderboard",
+      hint: "Ən çox XP toplayan 50 oyunçu. Cədvəl hər oyundan sonra yenilənir.",
+      head: '<tr><th>#</th><th>Oyunçu</th><th class="num">Səviyyə</th><th class="num">XP</th></tr>',
+      empty: "Hələ heç kim oynamayıb. İlk sən ol!",
+      row: r => `<td>${r.rank}</td><td>${esc(r.display_name)} <small>@${esc(r.username)}</small></td>
+        <td class="num">${r.level}</td><td class="num">${Number(r.xp).toLocaleString("az-AZ")}</td>`,
+      cols: 4,
+    },
+  };
+  let me = null;
+  async function show(name) {
+    const view = views[name];
+    $("tab-rating").setAttribute("aria-selected", String(name === "rating"));
+    $("tab-xp").setAttribute("aria-selected", String(name === "xp"));
+    $("hint").textContent = view.hint;
+    $("head").innerHTML = view.head;
+    $("rows").innerHTML = `<tr><td colspan="${view.cols}" class="muted">Yüklənir…</td></tr>`;
+    const { data, error } = await client.rpc(view.rpc, { max_rows: 50 });
+    if (error || !data) return $("rows").innerHTML = `<tr><td colspan="${view.cols}" class="muted">Reytinq hələ aktiv deyil. Tezliklə!</td></tr>`;
+    if (!data.length) return $("rows").innerHTML = `<tr><td colspan="${view.cols}" class="muted">${view.empty}</td></tr>`;
+    $("rows").innerHTML = data.map(r => `<tr class="rank-${r.rank}${r.username === me ? " me" : ""}">${view.row(r)}</tr>`).join("");
+  }
+  $("tab-rating").onclick = () => show("rating");
+  $("tab-xp").onclick = () => show("xp");
   (async () => {
-    const [{ data, error }, s] = await Promise.all([client.rpc("get_leaderboard", { max_rows: 50 }), site.session()]);
-    if (error || !data) return $("rows").innerHTML = '<tr><td colspan="4" class="muted">Reytinq hələ aktiv deyil. Tezliklə!</td></tr>';
-    if (!data.length) return $("rows").innerHTML = '<tr><td colspan="4" class="muted">Hələ heç kim oynamayıb. İlk sən ol!</td></tr>';
-    let me = null;
+    const s = await site.session();
     if (s) {
       const { data: p } = await client.from("profiles").select("username").eq("id", s.user.id).single();
       me = p && p.username;
     }
-    $("rows").innerHTML = data.map(r => `<tr class="rank-${r.rank}${r.username === me ? " me" : ""}">
-      <td>${r.rank}</td>
-      <td>${esc(r.display_name)} <small>@${esc(r.username)}</small></td>
-      <td class="num">${r.level}</td>
-      <td class="num">${Number(r.xp).toLocaleString("az-AZ")}</td></tr>`).join("");
+    show("rating");
   })();
 </script>
 </body>

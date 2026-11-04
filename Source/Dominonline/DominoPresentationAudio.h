@@ -23,7 +23,9 @@ enum class EDominoPresentationCue : uint8
     ShuffleScrape,
     ShuffleSettle,
     YourTurn,
-    TimerTick
+    TimerTick,
+    /** The tile that ends a hand: the placement sound, louder and pitched down. */
+    DominoSlam
 };
 
 /** Short phone vibrations. Presentation only; never tied to authoritative state changes. */
@@ -32,7 +34,8 @@ enum class EDominoHaptic : uint8
 {
     Tap,
     Turn,
-    Invalid
+    Invalid,
+    Slam
 };
 
 /** Local presentation preferences and short sound ownership. No gameplay or replicated state. */

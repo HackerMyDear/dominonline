@@ -53,6 +53,7 @@ namespace
         case EDominoPresentationCue::ShuffleSettle: return TEXT("SW_V2_ShuffleSettle");
         case EDominoPresentationCue::YourTurn: return TEXT("SW_V2_YourTurn");
         case EDominoPresentationCue::TimerTick: return TEXT("SW_V2_TimerTick");
+        case EDominoPresentationCue::DominoSlam: return TEXT("SW_V2_DominoPlaced_A");
         default: return nullptr;
         }
     }
@@ -199,7 +200,8 @@ void UDominoPresentationAudio::PlayCue(const UObject* WorldContextObject, EDomin
         if (Audio->ActiveCues[0].IsValid()) Audio->ActiveCues[0]->Stop();
         Audio->ActiveCues.RemoveAt(0);
     }
-    if (UAudioComponent* Component = UGameplayStatics::SpawnSound2D(World, Cached->Get(), Gain))
+    const bool bSlam = Cue == EDominoPresentationCue::DominoSlam;
+    if (UAudioComponent* Component = UGameplayStatics::SpawnSound2D(World, Cached->Get(), bSlam ? Gain * 1.6f : Gain, bSlam ? .78f : 1.f))
     {
         if (IsUICue(Cue)) Component->ComponentTags.Add(TEXT("DominoUIAudio"));
         Audio->ActiveCues.Add(Component);
@@ -307,7 +309,8 @@ void UDominoPresentationAudio::PlayHaptic(const UObject* Context, EDominoHaptic 
     if (Now - Audio->LastHapticTime < .06) return;
     Audio->LastHapticTime = Now;
     // Android rounds any request above its 0.3 threshold to full strength, so length is the only dial.
-    const float Duration = Haptic == EDominoHaptic::Tap ? .03f : Haptic == EDominoHaptic::Turn ? .07f : .11f;
+    const float Duration = Haptic == EDominoHaptic::Tap ? .03f : Haptic == EDominoHaptic::Turn ? .07f
+        : Haptic == EDominoHaptic::Slam ? .16f : .11f;
     Player->PlayDynamicForceFeedback(1.f, Duration, true, true, true, true);
 }
 

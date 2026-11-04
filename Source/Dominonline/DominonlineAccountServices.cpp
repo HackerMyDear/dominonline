@@ -21,7 +21,7 @@
 #include "Android/AndroidJNI.h"
 #endif
 
-#if UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
+#if PLATFORM_ANDROID
 DEFINE_LOG_CATEGORY_STATIC(LogDominonlineAccountReadiness, Log, All);
 #endif
 
@@ -29,8 +29,8 @@ namespace
 {
     bool IsStagingAccountRequested()
     {
-#if UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
-        // Android Development always uses its compiled, isolated staging pins.
+#if PLATFORM_ANDROID
+        // Every Android build (Development and the Shipping beta) uses the compiled pins.
         return true;
 #else
         FString Environment;
@@ -51,8 +51,8 @@ const UDominonlineAccountSettings& UDominonlineAccountSettings::Get()
     auto* Settings = GetMutableDefault<UDominonlineAccountSettings>();
     if (!bLoaded)
     {
-#if UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
-        // Packaged Android Development must never depend on raw project INI
+#if PLATFORM_ANDROID
+        // Packaged Android (Development and Shipping) must never depend on raw project INI
         // availability or platform INI merge order for account readiness.
         // These are client-safe, reviewed staging values, not private secrets.
         Settings->SupabaseUrl = DominoOnlineEndpoint::CompiledStagingSupabaseUrl;
@@ -105,7 +105,7 @@ const UDominonlineAccountSettings& UDominonlineAccountSettings::Get()
 }
 bool UDominonlineAccountSettings::IsValid() const
 {
-#if UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
+#if PLATFORM_ANDROID
     const bool bWorkerPinned = DominoOnlineEndpoint::IsAllowedByCurrentBuild(
         DominoOnlineEndpoint::CompiledStagingBaseUrl);
     const bool bProviderPinned = DominoOnlineEndpoint::HasExactStagingProvider(SupabaseUrl,PublishableKey);
@@ -158,6 +158,22 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::Progression: return TEXT("/rest/v1/rpc/get_my_progression");
     case EDominonlineAccountRequest::ChangePassword: return TEXT("/auth/v1/user");
     case EDominonlineAccountRequest::DeleteAccount: return TEXT("/rest/v1/rpc/delete_my_account");
+    // Social RPCs (Codex, CODEX_SOCIAL_PROMPT.md); names match its migration.
+    case EDominonlineAccountRequest::FriendsList: return TEXT("/rest/v1/rpc/list_friends");
+    case EDominonlineAccountRequest::FriendRequest: return TEXT("/rest/v1/rpc/send_friend_request");
+    case EDominonlineAccountRequest::FriendRespond: return TEXT("/rest/v1/rpc/respond_friend_request");
+    case EDominonlineAccountRequest::FriendRemove: return TEXT("/rest/v1/rpc/remove_friend");
+    case EDominonlineAccountRequest::PresenceTouch: return TEXT("/rest/v1/rpc/touch_presence");
+    case EDominonlineAccountRequest::RoomInviteSend: return TEXT("/rest/v1/rpc/send_room_invite");
+    case EDominonlineAccountRequest::RoomInviteList: return TEXT("/rest/v1/rpc/list_my_invites");
+    case EDominonlineAccountRequest::RoomInviteAccept: return TEXT("/rest/v1/rpc/accept_room_invite");
+    case EDominonlineAccountRequest::TableGiftSend: return TEXT("/rest/v1/rpc/send_table_gift");
+    case EDominonlineAccountRequest::DailyStatus: return TEXT("/rest/v1/rpc/get_my_daily_status");
+    case EDominonlineAccountRequest::DailyClaim: return TEXT("/rest/v1/rpc/claim_daily_reward");
+    case EDominonlineAccountRequest::DailyTaskClaim: return TEXT("/rest/v1/rpc/claim_daily_task");
+    case EDominonlineAccountRequest::AchievementClaims: return TEXT("/rest/v1/rpc/get_my_achievement_claims");
+    case EDominonlineAccountRequest::AchievementClaim: return TEXT("/rest/v1/rpc/claim_achievement");
+    case EDominonlineAccountRequest::RatingMine: return TEXT("/rest/v1/rpc/get_my_rating");
     case EDominonlineAccountRequest::FriendRoomCreate: return TEXT("/rest/v1/rpc/create_friend_room");
     case EDominonlineAccountRequest::FriendRoomList: return TEXT("/rest/v1/rpc/list_friend_rooms");
     case EDominonlineAccountRequest::FriendRoomJoin: return TEXT("/rest/v1/rpc/join_friend_room");
@@ -460,7 +476,7 @@ TSharedRef<IDominonlineSessionStore> DominonlineAccountServices::ProtectedStore(
 #if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS
     if (IsStagingAccountRequested())
         return MakeShared<FProtectedSessionStore>(TEXT("Session-Staging"));
-#elif UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
+#elif PLATFORM_ANDROID
     if (IsStagingAccountRequested()) return MakeShared<FProtectedSessionStore>(true);
 #endif
     return MakeShared<FProtectedSessionStore>();
@@ -469,7 +485,7 @@ TSharedRef<IDominonlineOAuthFlowStore> DominonlineAccountServices::ProtectedOAut
 {
 #if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS
     if (IsStagingAccountRequested()) return MakeShared<FProtectedOAuthFlowStore>(TEXT("GoogleOAuth-Staging"));
-#elif UE_BUILD_DEVELOPMENT && PLATFORM_ANDROID
+#elif PLATFORM_ANDROID
     if (IsStagingAccountRequested()) return MakeShared<FProtectedOAuthFlowStore>(true);
 #endif
     return MakeShared<FProtectedOAuthFlowStore>();

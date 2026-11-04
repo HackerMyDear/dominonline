@@ -543,10 +543,18 @@ FDominoTurnTimerResult ADominoGameMode::GetCurrentTurnTimerDecision() const
 		Result.Failure = EDominoTurnTimerFailure::InvalidPlayerIndex;
 		return Result;
 	}
-	return FDominoTurnTimerRules::Evaluate(
+	const FDominoTurnTimerResult Decision = FDominoTurnTimerRules::Evaluate(
 		Board,
 		ServerHands,
 		TurnState.GetCurrentPlayerIndex());
+	return IsBlitzActive() ? FDominoTurnTimerRules::ApplyBlitz(Decision) : Decision;
+}
+
+bool ADominoGameMode::IsBlitzActive() const
+{
+	if (!bBlitzTurns) return false;
+	for (bool bBotSeat : bIntentionalBotSeats) if (bBotSeat) return true;
+	return false;
 }
 
 FDominoGameFlowResult ADominoGameMode::ResolvePassTimeout(

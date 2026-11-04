@@ -67,6 +67,10 @@ public:
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendInventoryRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendGiftRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendTournamentRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    /** Friends, presence, room invites and table gifts (Codex, CODEX_SOCIAL_PROMPT.md). */
+    TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendSocialRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    /** Daily bonus, daily tasks, achievement coins and the player's online rating. */
+    TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendDailyRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendFriendRoomRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
 
 #if WITH_DEV_AUTOMATION_TESTS

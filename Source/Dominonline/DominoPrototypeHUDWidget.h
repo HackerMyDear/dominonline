@@ -9,6 +9,7 @@
 #include "DominoPresentationState.h"
 #include "DominoTile.h"
 #include "DominoTransportSubsystem.h"
+#include "DominoOnboarding.h"
 #include "DominoPrototypeHUDWidget.generated.h"
 
 class ADominoPlayerController;
@@ -21,6 +22,7 @@ class UDominoPlacementWidget;
 class UDominoTileFaceWidget;
 class USizeBox;
 class UDominoTransportSubsystem;
+class UDominoQuickReactionWidget;
 
 UENUM()
 enum class EDominoPrototypeHUDAction : uint8
@@ -122,6 +124,8 @@ public:
 	const FString& GetTimerSummaryText() const;
 	const FString& GetFeedbackText() const;
 	FString GetDisplayedSeatPanelText(int32 SeatIndex) const;
+	/** Cafe seat panel for an absolute seat, for reaction bubbles and gift taps; null in the classic layout. */
+	UWidget* GetSeatPanelForSocial(int32 Seat) const;
 
 	// --- UX state accessors (used by automation tests) ---
 
@@ -200,6 +204,9 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBorder>> SeatPanelBorders;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDominoQuickReactionWidget> QuickReactions;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HandTextBlock;
@@ -290,6 +297,14 @@ private:
 	int32 LastTickSecond = INDEX_NONE;
 	int32 LastObservedPlayedCount = INDEX_NONE;
 	bool bLastTurnWasLocal = false;
+	/** First-match tips above the hand (DominoOnboarding); a tap hides them for good. */
+	EDominoCoachStep CoachStep = EDominoCoachStep::None;
+	double CoachStepStart = 0.0;
+	int32 CoachPlayedCount = INDEX_NONE;
+	UPROPERTY(Transient) TObjectPtr<UButton> CoachButton;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> CoachText;
+	void UpdateCoach(bool bPlaying);
+	UFUNCTION() void HandleCoachClicked();
 	/** Hand tile that shakes after a tap it cannot join the chain with. */
 	int32 ShakeHandIndex = INDEX_NONE;
 	double ShakeStart = -10.0;
@@ -367,6 +382,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UButton> LobbyStartButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> LobbyStandButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> LobbyLeaveButton;
+	/** Fills empty seats with computer players in a player-hosted room (Codex, CODEX_SOCIAL_PROMPT.md S3). */
+	UPROPERTY(Transient) TObjectPtr<UButton> LobbyFillBotsButton;
+	UFUNCTION() void HandleLobbyFillBotsClicked();
 	UFUNCTION() void HandleSeat0();
 	UFUNCTION() void HandleSeat1();
 	UFUNCTION() void HandleSeat2();

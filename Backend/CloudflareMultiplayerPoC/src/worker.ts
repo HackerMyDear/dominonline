@@ -1,3 +1,4 @@
+import type { ForwardEnv } from "./results/ResultForwarder";
 import {
   verifyToken,
   bearer,
@@ -19,7 +20,7 @@ import {
 } from "./pilot/policy";
 export { MatchDurableObject } from "./match/MatchDurableObject";
 export { PilotGuard } from "./pilot/PilotGuard";
-export interface Env extends AuthEnv, PilotEnv {
+export interface Env extends AuthEnv, PilotEnv, Omit<ForwardEnv, "SUPABASE_URL"> {
   MATCHES: DurableObjectNamespace;
 }
 const json = (x: unknown, status = 200, retry = 0) =>

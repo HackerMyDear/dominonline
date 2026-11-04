@@ -79,7 +79,7 @@ bool FPremiumMenuNavigation::RunTest(const FString&)
     Menu->Initialize();
     FDominoPremiumMenuTestAccessor::BuildSurface(Menu);
     Menu->TakeWidget();
-    TestEqual(TEXT("Home offers play, online, tournaments, practice, LAN, inventory, rules and exit"), Menu->GetPrimaryActionCount(), 8);
+    TestEqual(TEXT("Home offers play, online, tournaments, practice, LAN, inventory, daily, achievements, rules and exit"), Menu->GetPrimaryActionCount(), 10);
     TestTrue(TEXT("Menu root accepts UIOnly focus"), Menu->IsFocusable());
     TestTrue(TEXT("Play mode panel exists"), Menu->HasPlayModeNavigation());
     TestNotNull(TEXT("Stitch header retains the readable Azerbaijani wordmark"), FDominoPremiumMenuTestAccessor::Wordmark(Menu));

@@ -8,6 +8,11 @@
 #include "DominoBoardLayout.h"
 #include "DominoText.h"
 #include "DominoComputerLevels.h"
+#include "DominoMatchOptions.h"
+#include "DominoPlayerStats.h"
+#include "DominoAchievements.h"
+#include "DominoSeasonalEvents.h"
+#include "DominoHandReplay.h"
 
 #include "DominoGameMode.h"
 #include "DominoPrototypeHUDWidget.h"
@@ -141,6 +146,7 @@ void ADominoPlayerController::BeginPlay()
 		// adjustments stay independent of character seat anchors within this space.
 		if (CafeEnvironmentV2)
 		{
+			RefreshTableCloth();
 			if (ViewRig) ViewRig->SetActorTransform(CafeEnvironmentV2->GetActorTransform());
 			if (BoardVisualizer) BoardVisualizer->SetActorTransform(CafeEnvironmentV2->GetActorTransform());
 			TablePropPresenter = GetWorld()->SpawnActor<ADominoTablePropPresenter>(FVector::ZeroVector, FRotator::ZeroRotator);
@@ -360,6 +366,7 @@ void ADominoPlayerController::Tick(float DeltaTime)
 		GetViewportSize(ViewportWidth, ViewportHeight);
 		ApplyPresentationViewport(FIntPoint(ViewportWidth, ViewportHeight));
 		const auto* LobbyState=GetPresentationState();
+		if (LobbyState && !bInMainMenu) RecordFinishedHandStats(*LobbyState);
 		if(!IsCloudOnline() && !bLobbyNameSent && LobbyState && LobbyState->bSeatSelectionLobby && GetPresentationPlayer())
 			if(auto* Accounts=GetGameInstance()?GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>():nullptr; Accounts && Accounts->IsReady())
 			{
@@ -396,11 +403,24 @@ void ADominoPlayerController::Tick(float DeltaTime)
 		{
 			if (const auto* GS = GetPresentationState()) ShufflePresentation->Observe(*GS);
 			if (bPendingVsComputerAfterShuffle && !ShufflePresentation->IsPresenting())
-			{ bPendingVsComputerAfterShuffle = false; RequestStartVsComputerFromHUD(3); }
+			{ bPendingVsComputerAfterShuffle = false; RequestStartVsComputerFromHUD(DominoMatchOptions::LoadSetTarget(GGameUserSettingsIni)); }
 			if (BoardVisualizer)
 			{
 				const bool bResult = ShufflePresentation->GetStage() == EDominoShuffleStage::ResultHold;
-				BoardVisualizer->SetPresentationHistory(bResult ? &ShufflePresentation->GetResult().FinalBoard : nullptr,
+				const TArray<FDominoPublicBoardTile>* ShownBoard = bResult ? &ShufflePresentation->GetResult().FinalBoard : nullptr;
+				if (!bResult) HandReplayStart = -1.0;
+				else if (IsHandReplaying())
+				{
+					const TArray<FDominoPublicBoardTile>& Final = ShufflePresentation->GetResult().FinalBoard;
+					const double Elapsed = FPlatformTime::Seconds() - HandReplayStart;
+					if (DominoHandReplay::IsFinished(Final.Num(), Elapsed)) HandReplayStart = -1.0;
+					else
+					{
+						HandReplayBoard = DominoHandReplay::Prefix(Final, DominoHandReplay::VisibleTiles(Final.Num(), Elapsed));
+						ShownBoard = &HandReplayBoard;
+					}
+				}
+				BoardVisualizer->SetPresentationHistory(ShownBoard,
 					ShufflePresentation->GetStage() == EDominoShuffleStage::Mixing || ShufflePresentation->GetStage() == EDominoShuffleStage::AwaitingDeal);
 			}
 			if (LocalShuffleBody) LocalShuffleBody->SetPresentationHidden(ShufflePresentation->GetStage() != EDominoShuffleStage::Mixing
@@ -1093,12 +1113,14 @@ void ADominoPlayerController::ServerRequestStartMatch_Implementation(
 }
 
 void ADominoPlayerController::ServerRequestStartVsComputer_Implementation(
-	int32 InitialMatchTarget, int32 ComputerLevel)
+	int32 InitialMatchTarget, int32 ComputerLevel, bool bBlitz)
 {
 	if (ADominoGameMode* DominoMode = GetWorld()
 		? GetWorld()->GetAuthGameMode<ADominoGameMode>()
 		: nullptr)
 	{
+		// Set before the start so the first turn timer is already short.
+		DominoMode->SetBlitzTurns(bBlitz);
 		const FDominoGameFlowResult Result = DominoMode->TryStartVsComputerFromLobby(
 			this,
 			InitialMatchTarget,
@@ -1204,7 +1226,11 @@ void ADominoPlayerController::RequestStartVsComputerFromHUD(int32 InitialMatchTa
 	ActiveComputerLevel = DominoComputerLevels::LoadSelected(GGameUserSettingsIni);
 	bComputerResultRecorded = false;
 	UnlockedByComputerResult = INDEX_NONE;
-	ServerRequestStartVsComputer(InitialMatchTarget, ActiveComputerLevel);
+	bActiveBlitz = DominoMatchOptions::LoadBlitz(GGameUserSettingsIni);
+	ServerRequestStartVsComputer(InitialMatchTarget, ActiveComputerLevel, bActiveBlitz);
+	if (PrototypeHUDWidget)
+		PrototypeHUDWidget->SetFeedbackText(DominoText::Format(TEXT("%s: today you play %s."), DominoText::String(DominoComputerLevels::Venue(ActiveComputerLevel)),
+			DominoText::String(DominoComputerLevels::Opponents(ActiveComputerLevel))), true);
 }
 
 void ADominoPlayerController::StartVsComputerFromMainMenu()
@@ -1244,7 +1270,7 @@ void ADominoPlayerController::StartVsComputerFromMainMenu()
 		bPendingVsComputerAfterShuffle = true;
 		ShufflePresentation->StartInitial(PS ? (PS->SeatIndex + 2) % 4 : 2);
 	}
-	else RequestStartVsComputerFromHUD(3);
+	else RequestStartVsComputerFromHUD(DominoMatchOptions::LoadSetTarget(GGameUserSettingsIni));
 }
 
 bool ADominoPlayerController::PreparePlayerHostedRoomFromMainMenu(FString& OutHostAddress, FString& OutError)
@@ -1467,6 +1493,47 @@ void ADominoPlayerController::PlayComputerLevel(int32 Level)
 {
 	DominoComputerLevels::Select(Level, GGameUserSettingsIni);
 	RematchVsComputer();
+}
+
+void ADominoPlayerController::StartHandReplay()
+{
+	if (ShufflePresentation && ShufflePresentation->GetStage() == EDominoShuffleStage::ResultHold
+		&& ShufflePresentation->GetResult().FinalBoard.Num() > 1)
+		HandReplayStart = FPlatformTime::Seconds();
+}
+
+void ADominoPlayerController::RefreshTableCloth()
+{
+	if (!CafeEnvironmentV2) return;
+	FLinearColor Cloth;
+	const bool bTinted = DominoTableCloth::Color(DominoTableCloth::Load(GGameUserSettingsIni), DominoSeasonalEvents::ActiveToday(), Cloth);
+	CafeEnvironmentV2->ApplyTableCloth(bTinted ? &Cloth : nullptr);
+}
+
+void ADominoPlayerController::RecordFinishedHandStats(const FDominoPresentationState& State)
+{
+	const int32 Serial = State.LastHandResult.Serial;
+	if (Serial == LastStatsHandSerial) return;
+	// The first result seen after joining or reconnecting ended before we watched; only later ones count.
+	const bool bWatched = LastStatsHandSerial != INDEX_NONE;
+	const FDominoPresentationPlayer* Seated = GetPresentationPlayer();
+	if (Serial > 0 && (!Seated || !Seated->HasValidSeat())) return;
+	LastStatsHandSerial = Serial;
+	if (!bWatched || Serial == 0) return;
+	const FDominoHandFacts Facts = DominoPlayerStats::ReadHand(State.LastHandResult.Summary, Seated->SeatIndex);
+	if (!Facts.bValid) return;
+	FDominoPlayerStats Stats = DominoPlayerStats::Load(GGameUserSettingsIni);
+	DominoPlayerStats::RecordHand(Stats, Facts);
+	if (Facts.bMatchComplete)
+	{
+		const bool bComputer = ActiveComputerLevel > 0 && GetNetMode() == NM_Standalone;
+		DominoPlayerStats::RecordMatch(Stats, Facts.bMatchWon, bComputer ? EDominoStatsMode::Computer : EDominoStatsMode::Online,
+			bComputer ? ActiveComputerLevel : 0, bComputer && bActiveBlitz);
+	}
+	DominoPlayerStats::Save(Stats, GGameUserSettingsIni);
+	for (const int32 Badge : DominoAchievements::UnlockReached(Stats, GGameUserSettingsIni))
+		if (PrototypeHUDWidget)
+			PrototypeHUDWidget->SetFeedbackText(DominoText::Format(TEXT("Achievement unlocked: %s"), DominoText::String(DominoAchievements::Get(Badge).Title)), true);
 }
 
 int32 ADominoPlayerController::RecordComputerMatchResult(bool bLocalTeamWon)

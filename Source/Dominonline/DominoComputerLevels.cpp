@@ -66,3 +66,19 @@ const TCHAR* DominoComputerLevels::Description(int32 Level)
         TEXT("Remembers every pass")};
     return Descriptions[FMath::Clamp(Level, 1, Count) - 1];
 }
+
+const TCHAR* DominoComputerLevels::Venue(int32 Level)
+{
+    static const TCHAR* Venues[Count] = {
+        TEXT("Neighbourhood tea house"), TEXT("Boulevard tea house"), TEXT("Old City courtyard"), TEXT("Sheki caravanserai"),
+        TEXT("Lankaran tea garden"), TEXT("Gabala mountain lodge"), TEXT("Masters' table")};
+    return Venues[FMath::Clamp(Level, 1, Count) - 1];
+}
+
+const TCHAR* DominoComputerLevels::Opponents(int32 Level)
+{
+    static const TCHAR* Pairs[Count] = {
+        TEXT("Rashid and Kamal"), TEXT("Elchin and Vugar"), TEXT("Tofig and Arif"), TEXT("Agha and Mubariz"),
+        TEXT("Gulu and Zakir"), TEXT("Ilgar and Namig"), TEXT("Master Sadig and Master Hamid")};
+    return Pairs[FMath::Clamp(Level, 1, Count) - 1];
+}

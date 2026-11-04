@@ -14,6 +14,7 @@ import { tablePropsHeader } from "./TableProps";
 import { parseEnvelope } from "../protocol/validation";
 import { readLimited } from "../protocol/validation";
 import type { Env } from "../worker";
+import { forwardFinalizations, forwardingEnabled } from "../results/ResultForwarder";
 import {
   authorize,
   guard,
@@ -237,6 +238,9 @@ export class MatchDurableObject extends DurableObject<Env> {
         matchId: m.id,
         completed: m.status === "completed",
       });
+    // Rewards and rating (src/results/ResultForwarder.ts); a failed send retries on the next alarm.
+    if (m.status === "completed" && forwardingEnabled(this.env))
+      this.ctx.waitUntil(forwardFinalizations(this.ctx.storage.sql, this.env).catch(() => 0));
   }
   private ensureMember(m: Match, user: string) {
     if (!m.players.some((p) => p.userId === user)) throw Error("not_member");
@@ -1014,6 +1018,8 @@ export class MatchDurableObject extends DurableObject<Env> {
       await this.pause();
       return;
     }
+    if (forwardingEnabled(this.env))
+      await forwardFinalizations(this.ctx.storage.sql, this.env).catch(() => 0);
     let before: Match | null = null,
       after: Match | null = null,
       terminatedByInactivity = false;

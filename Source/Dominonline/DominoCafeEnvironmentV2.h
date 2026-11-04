@@ -36,6 +36,8 @@ class DOMINONLINE_API ADominoCafeEnvironmentV2 : public AActor
 public:
 	ADominoCafeEnvironmentV2();
 	void SetFrontEndPresentation(bool bFrontEnd);
+	/** Tints the hero table felt; null restores the approved felt material. */
+	void ApplyTableCloth(const FLinearColor* Color);
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void PostRegisterAllComponents() override;
@@ -138,6 +140,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> V2TableFeltMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInstanceDynamic> TableClothMaterial;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> V2ChairWoodMaterial;

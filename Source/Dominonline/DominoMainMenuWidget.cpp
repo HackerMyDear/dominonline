@@ -7,11 +7,15 @@
 #include "DominoText.h"
 #include "DominoGuestFeature.h"
 #include "DominoComputerLevels.h"
+#include "DominoMatchOptions.h"
+#include "DominoSeasonalEvents.h"
 #include "DominoTileFaceWidget.h"
 #include "Internationalization/Internationalization.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominonlineAccountWidget.h"
 #include "DominonlineFriendRoomSubsystem.h"
+#include "DominonlineSocialSubsystem.h"
+#include "DominonlineDailySubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
@@ -633,6 +637,8 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 		PanelBorder->SetRenderTranslation(FVector2D(0.f, 8.f));
 	}
 	if(StitchFriendsControls) StitchFriendsControls->SetVisibility(Title==TEXT("FRIENDS")?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+	if (AchievementControls) AchievementControls->SetVisibility(Title == TEXT("ACHIEVEMENTS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (DailyControls) DailyControls->SetVisibility(Title == TEXT("DAILY") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (OnlineControls) OnlineControls->SetVisibility(Title == TEXT("ONLAYN OYUN") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (LanModeControls) LanModeControls->SetVisibility(Title == TEXT("YERLİ ŞƏBƏKƏ (LAN)") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	const bool bRoomPanel = Title == TEXT("CREATE ROOM") || Title == TEXT("FRIEND ROOMS");
@@ -763,9 +769,36 @@ void UDominoMainMenuWidget::ShowComputerLevels()
 	if (ComputerLevelButtons.IsValidIndex(Focus - 1)) ComputerLevelButtons[Focus - 1]->SetKeyboardFocus();
 }
 
+void UDominoMainMenuWidget::HandleTableClothClicked()
+{
+	PlayClick();
+	DominoTableCloth::Save(DominoTableCloth::Next(DominoTableCloth::Load(GGameUserSettingsIni), DominoSeasonalEvents::ActiveToday()), GGameUserSettingsIni);
+	if (OwningDominoController) OwningDominoController->RefreshTableCloth();
+	RefreshAudioControls();
+}
+
+void UDominoMainMenuWidget::HandleMatchLengthClicked()
+{
+	PlayClick();
+	const bool bQuick = DominoMatchOptions::LoadSetTarget(GGameUserSettingsIni) == DominoMatchOptions::QuickSetTarget;
+	DominoMatchOptions::SaveSetTarget(bQuick ? DominoMatchOptions::StandardSetTarget : DominoMatchOptions::QuickSetTarget, GGameUserSettingsIni);
+	RefreshComputerLevels();
+}
+
+void UDominoMainMenuWidget::HandleBlitzClicked()
+{
+	PlayClick();
+	DominoMatchOptions::SaveBlitz(!DominoMatchOptions::LoadBlitz(GGameUserSettingsIni), GGameUserSettingsIni);
+	RefreshComputerLevels();
+}
+
 void UDominoMainMenuWidget::RefreshComputerLevels()
 {
 	using namespace DominoPresentationStyle;
+	if (MatchLengthLabel) MatchLengthLabel->SetText(DominoText::Text(
+		DominoMatchOptions::LoadSetTarget(GGameUserSettingsIni) == DominoMatchOptions::QuickSetTarget ? TEXT("Match: 1 set") : TEXT("Match: 3 sets")));
+	if (BlitzLabel) BlitzLabel->SetText(DominoText::Text(
+		DominoMatchOptions::LoadBlitz(GGameUserSettingsIni) ? TEXT("Blitz: on, 8 s turns") : TEXT("Blitz: off")));
 	const int32 Unlocked = DominoComputerLevels::LoadUnlocked(GGameUserSettingsIni);
 	const int32 Beaten = DominoComputerLevels::LoadBeaten(GGameUserSettingsIni);
 	for (int32 Index = 0; Index < ComputerLevelButtons.Num(); ++Index)
@@ -790,6 +823,9 @@ void UDominoMainMenuWidget::RefreshComputerLevels()
 		Paint(TEXT("Number"), bChallenge ? OnGold : (bLocked ? Muted : AntiqueGold));
 		Paint(TEXT("Name"), Body);
 		Paint(TEXT("Hint"), bChallenge ? OnGold : Muted);
+		if (auto* Hint = Cast<UTextBlock>(GetWidgetFromName(*FString::Printf(TEXT("ComputerLevelHint%d"), Level))))
+			Hint->SetText(FText::FromString(FString::Printf(TEXT("%s  \u00B7  %s  \u00B7  %s"), *DominoText::String(DominoComputerLevels::Name(Level)),
+				*DominoText::String(DominoComputerLevels::Opponents(Level)), *DominoText::String(DominoComputerLevels::Description(Level)))));
 		Paint(TEXT("Status"), bChallenge ? OnGold : (bBeaten ? Secondary : Muted));
 		if (auto* Status = Cast<UTextBlock>(GetWidgetFromName(*FString::Printf(TEXT("ComputerLevelStatus%d"), Level))))
 			Status->SetText(DominoText::Text(bLocked ? TEXT("LOCKED") : (bBeaten ? TEXT("BEATEN") : TEXT("NEW CHALLENGE"))));
@@ -819,6 +855,12 @@ void UDominoMainMenuWidget::HandleFriendsClicked()
     ShowPanel(TEXT("FRIENDS"),TEXT("Dostlarınla çayxanada görüş."));
     LastPanelTitleSource=TEXT("Dostlar");
     if(PanelTitleText)PanelTitleText->SetText(DominoText::Text(LastPanelTitleSource));
+}
+void UDominoMainMenuWidget::HandleMyFriendsClicked()
+{
+    PlayClick();
+    if (ShowGuestFeaturePrompt(TEXT("Dostlar"))) return;
+    if (UDominonlineSocialSubsystem* Social = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineSocialSubsystem>() : nullptr) Social->ShowFriends();
 }
 void UDominoMainMenuWidget::HandleProfileClicked()
 {
@@ -1133,6 +1175,8 @@ void UDominoMainMenuWidget::RefreshAudioControls()
 		*DominoText::String(UDominoPresentationAudio::AmbienceLevelName(UDominoPresentationAudio::GetAmbienceVolume(this))))));
 	if (HapticsLabel) HapticsLabel->SetText(DominoText::Text(DominoText::Format(TEXT("Vibration: %s"),
 		*DominoText::String(UDominoPresentationAudio::IsHapticsEnabled(this) ? TEXT("on") : TEXT("off")))));
+	if (TableClothLabel) TableClothLabel->SetText(FText::FromString(DominoText::Format(TEXT("Table cloth: %s"),
+		DominoText::String(DominoTableCloth::Name(DominoTableCloth::Load(GGameUserSettingsIni), DominoSeasonalEvents::ActiveToday())))));
 	if (AboutText)
 	{
 		// Unset in config means the engine default, so the label never shows an empty version.
@@ -1182,6 +1226,12 @@ void UDominoMainMenuWidget::HandleVolumeUpClicked()
 void UDominoMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (const UDominonlineDailySubsystem* Daily = GetDaily(); Daily && Daily->GetRevision() != DailyRevisionSeen)
+	{
+		DailyRevisionSeen = Daily->GetRevision();
+		if (LastPanelName == TEXT("DAILY")) RefreshDailyControls();
+		if (LastPanelName == TEXT("ACHIEVEMENTS")) RefreshAchievementControls();
+	}
     // The account layer is a sibling: keep its live 3D backdrop free of home controls.
     if (MainMenuSurface && AccountSubsystem)
         MainMenuSurface->SetVisibility((AccountSubsystem->IsReady() || AccountSubsystem->IsOfflineGuest()) && !IsAccountModalBlocking()

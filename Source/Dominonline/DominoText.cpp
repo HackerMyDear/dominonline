@@ -13,6 +13,7 @@ namespace
     struct FEntry { const TCHAR* English; const TCHAR* Azerbaijani; };
     const FEntry Entries[] = {
 #include "DominoTextCatalog.inl"
+#include "DominoTextCatalogSocial.inl"
     };
     // FString's default equality ignores case. Authored labels such as YOUR
     // TURN and Your turn require distinct translations and capitalization.

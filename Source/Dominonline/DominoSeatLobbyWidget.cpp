@@ -130,3 +130,5 @@ void UDominoPrototypeHUDWidget::HandleSeat3(){if(OwningDominoController)OwningDo
 void UDominoPrototypeHUDWidget::HandleStandUp(){if(OwningDominoController)OwningDominoController->ServerRequestLobbySeat(INDEX_NONE);}
 void UDominoPrototypeHUDWidget::HandleLobbyReady(){if(OwningDominoController)OwningDominoController->ServerSetLobbyReady(!(DominoPlayerState&&DominoPlayerState->bLobbyReady));}
 void UDominoPrototypeHUDWidget::HandleLeaveOnlineLobby(){if(OwningDominoController)OwningDominoController->RequestLeaveCloudLobbyFromHUD();}
+// Hook only. Codex adds the button and the server request (CODEX_SOCIAL_PROMPT.md, S3).
+void UDominoPrototypeHUDWidget::HandleLobbyFillBotsClicked(){}

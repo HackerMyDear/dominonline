@@ -4,6 +4,7 @@
 #include "DominoPresentationStyle.h"
 #include "DominoTileFaceWidget.h"
 #include "DominoMobilePresentation.h"
+#include "DominoPresentationAudio.h"
 #include "Components/ScrollBox.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
@@ -16,7 +17,7 @@ void UDominoHandEndWidget::Present(const FDominoPublicHandResult& Result, int32 
 {
     Displayed = Result; Seat = LocalSeat; Now = ServerNow; OwnerController = Controller;
     bReviewVisible = Result.Serial > 0 && Result.Summary.bValid && Result.bAwaitingContinue;
-    SetVisibility(bReviewVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    SetVisibility(bReviewVisible && !(Controller && Controller->IsHandReplaying()) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     Refresh();
 }
 
@@ -104,6 +105,12 @@ void UDominoHandEndWidget::BuildTree()
     DetailsCaption = WidgetTree->ConstructWidget<UTextBlock>(); Text(DetailsCaption, 16, Ivory); DetailsCaption->SetColorAndOpacity(FSlateColor::UseForeground());
     DetailsCaption->SetAutoWrapText(false); DetailsButton->SetContent(DetailsCaption);
     DetailsButton->OnClicked.AddDynamic(this, &UDominoHandEndWidget::HandleDetails);
+    USizeBox* ReplaySize = WidgetTree->ConstructWidget<USizeBox>(); ReplaySize->SetHeightOverride(68);
+    Footer->AddChildToHorizontalBox(ReplaySize)->SetPadding(FMargin(0, 0, 10, 0));
+    ReplayButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HandEndReplay")); Button(ReplayButton); ReplaySize->SetContent(ReplayButton);
+    ReplayCaption = WidgetTree->ConstructWidget<UTextBlock>(); Text(ReplayCaption, 16, Ivory); ReplayCaption->SetColorAndOpacity(FSlateColor::UseForeground());
+    ReplayCaption->SetAutoWrapText(false); ReplayButton->SetContent(ReplayCaption);
+    ReplayButton->OnClicked.AddDynamic(this, &UDominoHandEndWidget::HandleReplay);
     USizeBox* ActionSize = WidgetTree->ConstructWidget<USizeBox>(); ActionSize->SetWidthOverride(240); ActionSize->SetHeightOverride(68);
     Footer->AddChildToHorizontalBox(ActionSize)->SetVerticalAlignment(VAlign_Center);
     ContinueButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HandEndContinue")); Button(ContinueButton, true); ActionSize->SetContent(ContinueButton);
@@ -285,6 +292,7 @@ void UDominoHandEndWidget::Refresh()
     if (UWidget* Spacer = GetWidgetFromName(TEXT("HandEndSpacer"))) Spacer->SetVisibility(bDetailsOpen ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
     Award->SetVisibility(bDetailsOpen ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
     DetailsCaption->SetText(DominoText::Text(bDetailsOpen ? TEXT("HIDE DETAILS") : TEXT("DETAILS")));
+    if (ReplayCaption) ReplayCaption->SetText(DominoText::Text(TEXT("REPLAY")));
     Explanation->SetText(FText::FromString(ExplanationText));
     Carry->SetText(DominoText::Text(S.CarryOut > 0 ? DominoText::Format(TEXT("Carry-in %d   /   Award now %d   /   Carry-out %d - goes to a later winner"), S.CarryIn, S.AwardedPoints, S.CarryOut) :
         DominoText::Format(TEXT("Carry-in %d   /   New hand %d   /   Final award %d   /   Carry-out 0"), S.CarryIn, S.BaseAward, S.AwardedPoints)));
@@ -307,6 +315,14 @@ void UDominoHandEndWidget::Refresh()
     ContinueCaption->SetText(DominoText::Text(bReady ? TEXT("Waiting for players...") : S.bMatchComplete ? TEXT("Close summary") : S.bSetComplete ? TEXT("NEXT SET") : TEXT("NEXT HAND")));
     Deadline->SetText(FText::FromString(DominoText::Format(TEXT("Ready %d/4 · continues in %ds"),
         Displayed.ContinuedSeats.Num(), FMath::Max(0, FMath::CeilToInt(Displayed.ReviewDeadline - Now)))));
+}
+
+void UDominoHandEndWidget::HandleReplay()
+{
+    if (!OwnerController || !bReviewVisible) return;
+    UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
+    OwnerController->StartHandReplay();
+    if (OwnerController->IsHandReplaying()) SetVisibility(ESlateVisibility::Collapsed);
 }
 
 void UDominoHandEndWidget::HandleContinue()

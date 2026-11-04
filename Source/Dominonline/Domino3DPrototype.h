@@ -151,6 +151,14 @@ private:
 	int32 LandingSequence = INDEX_NONE;
 	float LandingStart = 0.f;
 	FTransform LandingFinal;
+	/** The tile that ended the hand by emptying a hand is slammed down instead of placed. */
+	int32 SlamSequence = INDEX_NONE;
+	bool bLandingSlam = false;
+	float SlamImpactTime = -1.f;
+	float SlamHopStart = -1.f;
+	static constexpr float PlaceSeconds = .24f;
+	static constexpr float SlamSeconds = .34f;
+	static constexpr float SlamHopSeconds = .18f;
 	bool bHistoryObserved = false;
 	bool bWasMatchComplete = false;
 	bool bOverrideHistory = false, bHideBoard = false;

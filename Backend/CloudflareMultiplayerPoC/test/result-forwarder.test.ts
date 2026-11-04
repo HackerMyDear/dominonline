@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { forwardFinalizations, forwardingEnabled } from "../src/results/ResultForwarder";
+
+// The Durable Object SQL surface over an in-memory SQLite database.
+function storage() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE finalizations(id TEXT PRIMARY KEY, payload TEXT NOT NULL)");
+  return {
+    db,
+    sql: {
+      exec(query: string, ...bindings: unknown[]) {
+        const statement = db.prepare(query);
+        const rows = /^\s*SELECT/i.test(query)
+          ? statement.all(...(bindings as never[]))
+          : (statement.run(...(bindings as never[])), []);
+        return { toArray: () => rows as unknown[] };
+      },
+    },
+  };
+}
+const env = {
+  SUPABASE_URL: "https://example.supabase.co",
+  SUPABASE_SERVICE_ROLE_KEY: "service-secret",
+  RESULT_FORWARDING: "on",
+};
+const payload = (id: string) => JSON.stringify({ matchId: id, finalizationId: `${id}:final:v1`, winner: 0 });
+
+test("forwarding stays off without the switch or the service key", async () => {
+  assert.equal(forwardingEnabled({ ...env, RESULT_FORWARDING: undefined }), false);
+  assert.equal(forwardingEnabled({ ...env, SUPABASE_SERVICE_ROLE_KEY: "" }), false);
+  const { sql } = storage();
+  let calls = 0;
+  const sent = await forwardFinalizations(sql, { SUPABASE_URL: env.SUPABASE_URL }, async () => {
+    calls++;
+    return new Response("{}");
+  });
+  assert.equal(sent, 0);
+  assert.equal(calls, 0);
+});
+
+test("each finalization is sent once with the service key and the stored payload", async () => {
+  const { db, sql } = storage();
+  db.prepare("INSERT INTO finalizations VALUES(?,?)").run("a:final:v1", payload("a"));
+  db.prepare("INSERT INTO finalizations VALUES(?,?)").run("b:final:v1", payload("b"));
+  const requests: { url: string; init: RequestInit }[] = [];
+  const fetchImpl = (async (url: URL | string, init?: RequestInit) => {
+    requests.push({ url: String(url), init: init! });
+    return new Response(JSON.stringify({ recorded: true }));
+  }) as typeof fetch;
+  assert.equal(await forwardFinalizations(sql, env, fetchImpl), 2);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].url, "https://example.supabase.co/rest/v1/rpc/record_online_match_result");
+  const headers = requests[0].init.headers as Record<string, string>;
+  assert.equal(headers.authorization, "Bearer service-secret");
+  assert.equal(JSON.parse(String(requests[0].init.body)).p_result.matchId, "a");
+  assert.equal(await forwardFinalizations(sql, env, fetchImpl), 0);
+  assert.equal(requests.length, 2);
+});
+
+test("a rejected or failed send is retried later and stops the batch", async () => {
+  const { db, sql } = storage();
+  db.prepare("INSERT INTO finalizations VALUES(?,?)").run("a:final:v1", payload("a"));
+  db.prepare("INSERT INTO finalizations VALUES(?,?)").run("b:final:v1", payload("b"));
+  let calls = 0;
+  const failing = (async () => {
+    calls++;
+    return new Response("nope", { status: 500 });
+  }) as typeof fetch;
+  assert.equal(await forwardFinalizations(sql, env, failing), 0);
+  assert.equal(calls, 1);
+  const offline = (async () => {
+    throw new Error("offline");
+  }) as typeof fetch;
+  assert.equal(await forwardFinalizations(sql, env, offline), 0);
+  const unconfirmed = (async () => new Response(JSON.stringify({ error: "x" }))) as typeof fetch;
+  assert.equal(await forwardFinalizations(sql, env, unconfirmed), 0);
+  const duplicate = (async () => new Response(JSON.stringify({ duplicate: true }))) as typeof fetch;
+  assert.equal(await forwardFinalizations(sql, env, duplicate), 2);
+});

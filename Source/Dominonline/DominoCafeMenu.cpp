@@ -15,6 +15,7 @@
 #include "DominoViewRig.h"
 #include "DominoMobilePresentation.h"
 #include "DominoComputerLevels.h"
+#include "DominoSeasonalEvents.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
@@ -85,6 +86,10 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     CafeWordmark=Label(TEXT("DOMİNONLİNE"),28,LoungeGold); BrandText(CafeWordmark,28);
     Brand->AddChildToVerticalBox(CafeWordmark);
     Brand->AddChildToVerticalBox(Label(TEXT("AZƏRBAYCAN DOMİNOSU"),20,Muted));
+    SeasonalGreeting=Label(TEXT(""),16,LoungeGold);
+    Brand->AddChildToVerticalBox(SeasonalGreeting);
+    if(const FDominoSeasonalEvent* Event=DominoSeasonalEvents::ActiveToday()) SeasonalGreeting->SetText(DominoText::Text(Event->Greeting));
+    else SeasonalGreeting->SetVisibility(ESlateVisibility::Collapsed);
     auto HeaderAction=[&](FName Name,EDominoPresentationGlyph Glyph)
     {
         auto* B=WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(),Name); LoungeButton(B);
@@ -179,6 +184,8 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     LanActionButton->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleLanClicked);
     CosmeticsActionButton=Action(TEXT("Cosmetics"),TEXT("İnventar"),TEXT("Kolleksiyanı seç"),EDominoPresentationGlyph::Bag);
     CosmeticsActionButton->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleCosmeticsClicked);
+    Action(TEXT("Daily"),TEXT("Gündəlik"),TEXT("Bonus və tapşırıqlar"),EDominoPresentationGlyph::Tea)->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleDailyClicked);
+    Action(TEXT("Achievements"),TEXT("Nailiyyətlər"),TEXT("Statistika və nişanlar"),EDominoPresentationGlyph::Ornament)->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleAchievementsClicked);
     Action(TEXT("HowToPlay"),TEXT("Oyun qaydaları"),TEXT("Domino 101 qaydaları"),EDominoPresentationGlyph::Book)->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleHowToPlayClicked);
     auto* Exit=Action(TEXT("Exit"),TEXT("Çıxış"),TEXT("Oyunu bağla"),EDominoPresentationGlyph::Exit);
     Exit->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleExitClicked);
@@ -272,8 +279,23 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     // Computer ladder: one row per level; RefreshComputerLevels paints locks and progress.
     ComputerLevelControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ComputerLevelControls"));
     ScrollContent->AddChildToVerticalBox(ComputerLevelControls)->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
-    ComputerLevelControls->AddChildToVerticalBox(Label(TEXT("Win a match to unlock the next level. Your partner plays at level 4 or higher."), 14, Muted))
+    ComputerLevelControls->AddChildToVerticalBox(Label(TEXT("Tea-house road: each win takes you to the next venue. Your partner plays at level 4 or higher."), 14, Muted))
         ->SetPadding(FMargin(4.f, 0.f, 4.f, 6.f));
+    // Match options apply to the next computer match; RefreshComputerLevels paints the captions.
+    UHorizontalBox* MatchOptionRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ComputerMatchOptions"));
+    ComputerLevelControls->AddChildToVerticalBox(MatchOptionRow)->SetPadding(FMargin(4.f, 0.f, 4.f, 6.f));
+    auto MatchOption = [&](FName Name, TObjectPtr<UTextBlock>& Caption)
+    {
+        UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name); LoungeButton(Control);
+        Caption = WidgetTree->ConstructWidget<UTextBlock>(); Text(Caption, 17, LoungeIvory);
+        Caption->SetJustification(ETextJustify::Center); Control->SetContent(Caption);
+        USizeBox* TouchSize = WidgetTree->ConstructWidget<USizeBox>(); TouchSize->SetMinDesiredHeight(56.f); TouchSize->SetContent(Control);
+        UHorizontalBoxSlot* OptionSlot = MatchOptionRow->AddChildToHorizontalBox(TouchSize);
+        OptionSlot->SetPadding(FMargin(3.f, 0.f)); OptionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        return Control;
+    };
+    MatchOption(TEXT("MatchLengthOption"), MatchLengthLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleMatchLengthClicked);
+    MatchOption(TEXT("BlitzOption"), BlitzLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleBlitzClicked);
     ComputerLevelWrap = WidgetTree->ConstructWidget<UWrapBox>(UWrapBox::StaticClass(), TEXT("ComputerLevelCards"));
     ComputerLevelWrap->SetExplicitWrapSize(true); ComputerLevelWrap->SetWrapSize(720.f);
     ComputerLevelControls->AddChildToVerticalBox(ComputerLevelWrap);
@@ -296,8 +318,8 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         UVerticalBox* Words = WidgetTree->ConstructWidget<UVerticalBox>();
         auto* WordsSlot = Face->AddChildToHorizontalBox(Words);
         WordsSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); WordsSlot->SetVerticalAlignment(VAlign_Center); WordsSlot->SetPadding(FMargin(6.f, 0.f));
-        auto* Name = RowText(TEXT("Name"), 17); Name->SetText(DominoText::Text(DominoComputerLevels::Name(Level)));
-        auto* Hint = RowText(TEXT("Hint"), 12); Hint->SetText(DominoText::Text(DominoComputerLevels::Description(Level)));
+        auto* Name = RowText(TEXT("Name"), 17); Name->SetText(DominoText::Text(DominoComputerLevels::Venue(Level)));
+        auto* Hint = RowText(TEXT("Hint"), 12);
         Words->AddChildToVerticalBox(Name); Words->AddChildToVerticalBox(Hint);
         UHorizontalBox* StatusRow = WidgetTree->ConstructWidget<UHorizontalBox>();
         Face->AddChildToHorizontalBox(StatusRow)->SetVerticalAlignment(VAlign_Center);
@@ -332,7 +354,9 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     };
     SocialAction(TEXT("SocialOnline"),TEXT("Onlayn otaqlara bax"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleOnlineClicked);
     SocialAction(TEXT("SocialLan"),TEXT("Dostlarla yerli şəbəkədə oyna"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleLanClicked);
+    SocialAction(TEXT("SocialFriendsList"),TEXT("Dostlarım"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleMyFriendsClicked);
     StitchFriendsControls->SetVisibility(ESlateVisibility::Collapsed);
+    BuildClubControls(ScrollContent);
 
     SoundControls = WidgetTree->ConstructWidget<UHorizontalBox>();
     ScrollContent->AddChildToVerticalBox(SoundControls)->SetPadding(FMargin(0.f, 8.f));
@@ -380,6 +404,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
 #if !PLATFORM_ANDROID
     Haptics->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
 #endif
+    ExtraButton(TEXT("TableClothToggle"), TableClothLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleTableClothClicked);
     SoundExtraControls->SetVisibility(ESlateVisibility::Collapsed);
 
     // Language choices share the existing settings controls and their visibility.

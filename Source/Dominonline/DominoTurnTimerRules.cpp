@@ -64,3 +64,12 @@ FDominoTurnTimerResult FDominoTurnTimerRules::Evaluate(
 
 	return Result;
 }
+
+FDominoTurnTimerResult FDominoTurnTimerRules::ApplyBlitz(const FDominoTurnTimerResult& Decision)
+{
+	FDominoTurnTimerResult Result = Decision;
+	if (!Result.IsSuccess()) return Result;
+	if (Result.bPassTimerApplies) Result.DurationSeconds = DurationBlitzPass;
+	else if (Result.bNormalTimerApplies) Result.DurationSeconds = DurationBlitzMove;
+	return Result;
+}

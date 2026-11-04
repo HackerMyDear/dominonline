@@ -68,7 +68,7 @@ public:
 	void ServerRequestStartMatch(int32 InitialMatchTarget);
 
 	UFUNCTION(Server, Reliable)
-	void ServerRequestStartVsComputer(int32 InitialMatchTarget, int32 ComputerLevel);
+	void ServerRequestStartVsComputer(int32 InitialMatchTarget, int32 ComputerLevel, bool bBlitz);
 
 	UFUNCTION(Client, Reliable)
 	void ClientReceiveDominoActionFeedback(const FString& Message, bool bSuccess);
@@ -111,6 +111,11 @@ public:
 	ADominoCharacterPresentation* GetCharacterForShuffle(int32 Seat);
 	UFUNCTION(BlueprintCallable, Category = "Domino|Presentation")
 	void ReturnToMainMenu();
+	/** Applies the saved table cloth (or the festive one) to the hero table. */
+	void RefreshTableCloth();
+	/** Rebuilds the finished hand's chain tile by tile while the result is on screen (DominoHandReplay). */
+	void StartHandReplay();
+	bool IsHandReplaying() const { return HandReplayStart >= 0.0; }
 	/** Reloads the standalone shell and starts a new match against computers. */
 	void RematchVsComputer();
 	/** Chooses a computer ladder level and starts it through the same reload as a rematch. */
@@ -196,6 +201,12 @@ private:
 	UPROPERTY(Transient) TObjectPtr<ADominoCharacterPresentation> LocalShuffleBody;
 	bool bPendingVsComputerAfterShuffle = false;
 	int32 ActiveComputerLevel = 0;
+	bool bActiveBlitz = false;
+	double HandReplayStart = -1.0;
+	TArray<FDominoPublicBoardTile> HandReplayBoard;
+	/** Local play record (DominoPlayerStats): each finished hand counts once; INDEX_NONE until the first sighting. */
+	int32 LastStatsHandSerial = INDEX_NONE;
+	void RecordFinishedHandStats(const FDominoPresentationState& State);
 	bool bComputerResultRecorded = false;
 	int32 UnlockedByComputerResult = INDEX_NONE;
 
