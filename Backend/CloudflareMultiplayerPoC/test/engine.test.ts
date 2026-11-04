@@ -24,6 +24,7 @@ import {
 } from "../src/match/MatchEngine";
 import { MockFinalizer } from "../src/results/MockFinalizer";
 import { parseAction } from "../src/protocol/validation";
+import { socialEvent as eventFor, reactionWindow as accept } from "../src/match/MatchEngine";
 const users = [
   "00000000-0000-4000-8000-000000000001",
   "00000000-0000-4000-8000-000000000002",
@@ -36,6 +37,42 @@ const random = (max: number) => {
   return seed % max;
 };
 let clock = 1700000000000;
+test("social reactions authenticate the seat without mutating gameplay revision or receipts", () => {
+  let m = createMatch("1".repeat(32), users[0], clock);
+  const social = { type: "reaction" as const, reactionId: 7 };
+  assert.throws(() => eventFor(m, users[1], social, clock), /not_member/);
+  assert.throws(() => eventFor(m, users[0], social, clock), /not_seated/);
+  m = apply(m, users[0], { type: "select_seat", seat: 0 }, clock);
+  const before = structuredClone(m);
+  assert.deepEqual(eventFor(m, users[0], social, clock), {
+    v: 1, type: "social", matchId: "1".repeat(32), seat: 0, social,
+  });
+  assert.deepEqual(m, before);
+  assert.equal(m.version, 1);
+  assert.equal("receipts" in m, false);
+  let history: number[] = [];
+  for (const offset of [0, 2000, 4000, 6000, 8000]) {
+    const accepted = accept(history, clock + offset);
+    assert.ok(accepted);
+    history = accepted;
+  }
+  assert.equal(accept(history, clock + 9999), null);
+  assert.equal(accept(history, clock + 10000), null);
+  assert.deepEqual(accept(history, clock + 30000), [clock + 2000, clock + 4000, clock + 6000, clock + 8000, clock + 30000]);
+  assert.equal(accept([clock], clock + 1999), null);
+  assert.deepEqual(accept([clock], clock + 2000), [clock, clock + 2000]);
+});
+
+test("table gift presentation requires a different seated member of an active match", () => {
+  const m = started();
+  const before = structuredClone(m);
+  const social = { type: "table_gift", eventId: "11111111-1111-4111-8111-111111111111", toSeat: 1, itemKey: "drink_classic_tea" } as const;
+  assert.equal(eventFor(m, users[0], social, clock).seat, 0);
+  assert.throws(() => eventFor(m, users[0], { ...social, toSeat: 0 }, clock), /social_self_denied/);
+  assert.throws(() => eventFor({ ...m, players: m.players.slice(0,1) }, users[0], social, clock), /not_seated/);
+  assert.throws(() => eventFor({ ...m, status: "waiting" }, users[0], social, clock), /invalid_phase/);
+  assert.deepEqual(m, before);
+});
 test("table props are sanitized, public, and tied to the authenticated member", () => {
   let m = createMatch("1".repeat(32), users[0], clock);
   const props = parseAction(JSON.parse(JSON.stringify({

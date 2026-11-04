@@ -166,6 +166,8 @@ public:
 	bool SetLobbyReady(APlayerController* Controller, bool bReady);
 	bool IsLobbyHost(const APlayerController* Controller) const;
 	FDominoGameFlowResult TryStartMatchForController(APlayerController* Controller, int32 Target, const FRandomStream& Random);
+	/** Host-only player-room start; fills vacant seats with level-four computers. */
+	FDominoGameFlowResult TryStartLobbyWithBots(APlayerController* RequestingController);
 	/** Server-only hook for a trusted prototype reconnect association; not a client RPC. */
 	bool TryRestoreDisconnectedSeat(
 		APlayerController* Controller,
@@ -257,6 +259,7 @@ private:
 		const APlayerController* Controller) const;
 	bool IsSeatOwnedByConnectedController(int32 PlayerIndex) const;
 	bool IsSeatBotControlled(int32 PlayerIndex) const;
+	bool CanStartLobbyWithBots() const;
 	ADominoGameState* ResolvePublicGameState() const;
 	FDominoGameFlowResult MakeFailure(
 		EDominoGameFlowFailure Failure,
@@ -276,6 +279,7 @@ private:
 	friend struct FDominoReplicationTestAccessor;
 	friend struct FDominoLobbyTestAccessor;
 	friend struct FDominoSeatSelectionTestAccessor;
+	friend struct FDominoSocialBotsTestAccessor;
 	bool bSeatSelectionTestOverride = false;
 	friend struct FDominoVsComputerTestAccessor;
 	friend struct FDominoFullMatchSimulationTestAccessor;

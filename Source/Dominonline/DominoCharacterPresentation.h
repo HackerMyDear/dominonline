@@ -51,6 +51,7 @@ public:
 	void TriggerShuffleReaction();
 	void SetOwnerShuffleArmsOnly();
 	void TriggerResultReaction(bool bWon);
+	void TriggerSocialReaction(uint8 ReactionId);
 
 	UFUNCTION(BlueprintPure, Category = "Domino|Presentation")
 	EDominoCharacterRole GetRole() const { return Role; }

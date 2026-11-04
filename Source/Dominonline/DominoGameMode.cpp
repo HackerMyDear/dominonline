@@ -130,7 +130,7 @@ FDominoGameFlowResult ADominoGameMode::TryStartVsComputerFromLobby(
 	{
 		return MakeFailure(EDominoGameFlowFailure::MatchAlreadyStarted);
 	}
-	if (!CanStartVsComputerFromLobby()
+	if (UsesSeatSelectionLobby() || !CanStartVsComputerFromLobby()
 		|| ResolveSeatForController(RequestingController) == INDEX_NONE)
 	{
 		return MakeFailure(EDominoGameFlowFailure::InvalidVsComputerLobby);
@@ -807,6 +807,63 @@ FDominoGameFlowResult ADominoGameMode::TryStartMatchForController(APlayerControl
 	return TryStartMatchFromLobby(Target, Random);
 }
 
+bool ADominoGameMode::CanStartLobbyWithBots() const
+{
+	if (!HasAuthority() || !UsesSeatSelectionLobby() || MatchServerRuntime->IsManaged()
+		|| GameplayPhase != EDominoGameplayPhase::WaitingForPlayers) return false;
+	bool bListenRoom = GetNetMode() == NM_ListenServer;
+#if WITH_DEV_AUTOMATION_TESTS
+	// Existing seat-lobby fixtures have an authoritative isolated preview world.
+	if (bSeatSelectionTestOverride) bListenRoom = true;
+#endif
+	if (!bListenRoom) return false;
+	const auto* Host = LobbyHost.Get();
+	const auto* HostState = ResolveDominoPlayerState(Host);
+	if (!Host || !HostState || !HostState->bLobbyHost || !ConnectedLobbyControllers.Contains(LobbyHost)) return false;
+	for (bool bBot : bIntentionalBotSeats) if (bBot) return false;
+	TSet<int32> HumanSeats;
+	for (const auto& Controller : ConnectedLobbyControllers)
+	{
+		if (!Controller.IsValid()) continue;
+		const int32 Seat = ResolveSeatForController(Controller.Get());
+		// Every connected human must explicitly choose a seat before the host
+		// fills empty places; no connected player is silently made a spectator.
+		if (!FDominoConnectionRules::IsValidPlayerIndex(Seat) || HumanSeats.Contains(Seat)
+			|| !ResolveDominoPlayerState(Controller.Get())) return false;
+		HumanSeats.Add(Seat);
+	}
+	for (const auto& Pair : ControllerSeats)
+		if (Pair.Key.IsValid() && !ConnectedLobbyControllers.Contains(Pair.Key)) return false;
+	return HumanSeats.Num() >= 1 && HumanSeats.Num() < FDominoConnectionRules::PlayerCount;
+}
+
+FDominoGameFlowResult ADominoGameMode::TryStartLobbyWithBots(APlayerController* RequestingController)
+{
+	if (!HasAuthority() || !IsLobbyHost(RequestingController)) return MakeFailure(EDominoGameFlowFailure::NotAuthority);
+	if (GameplayPhase != EDominoGameplayPhase::WaitingForPlayers) return MakeFailure(EDominoGameFlowFailure::MatchAlreadyStarted);
+	if (!CanStartLobbyWithBots()) return MakeFailure(EDominoGameFlowFailure::InvalidVsComputerLobby);
+	bool PreviousBots[FDominoConnectionRules::PlayerCount];
+	FMemory::Memcpy(PreviousBots, bIntentionalBotSeats, sizeof(PreviousBots));
+	const int32 PreviousLevel = OfflineBotLevel;
+	const auto PreviousOpponents = OpponentBotProfile;
+	const auto PreviousPartner = PartnerBotProfile;
+	for (int32 Seat = 0; Seat < FDominoConnectionRules::PlayerCount; ++Seat)
+		bIntentionalBotSeats[Seat] = !IsSeatOwnedByConnectedController(Seat);
+	SetOfflineBotLevel(4);
+	// This explicit host action starts now, independently of the four-human
+	// Ready gate. Existing human Ready flags and seat assignments are preserved.
+	const auto Result = StartDominoMatch(FDominoMatchState::DefaultTarget, FRandomStream(FMath::Rand()));
+	if (!Result.IsSuccess())
+	{
+		FMemory::Memcpy(bIntentionalBotSeats, PreviousBots, sizeof(PreviousBots));
+		OfflineBotLevel = PreviousLevel;
+		OpponentBotProfile = PreviousOpponents;
+		PartnerBotProfile = PreviousPartner;
+		RefreshPublicGameState();
+	}
+	return Result;
+}
+
 bool ADominoGameMode::IsLobbySeatOccupied(int32 SeatIndex) const
 {
 	if (!FDominoConnectionRules::IsValidPlayerIndex(SeatIndex))
@@ -848,7 +905,7 @@ bool ADominoGameMode::CanStartMatchFromLobby() const
 
 bool ADominoGameMode::CanStartVsComputerFromLobby() const
 {
-	if (UsesSeatSelectionLobby()) return false;
+	if (UsesSeatSelectionLobby()) return CanStartLobbyWithBots();
 	if (GameplayPhase != EDominoGameplayPhase::WaitingForPlayers
 		|| GetLobbyPlayerCount() != 1)
 	{
@@ -1291,6 +1348,7 @@ void ADominoGameMode::RefreshPublicGameState()
 	}
 	PublicState->ForceNetUpdate();
 	SyncPlayerStatesFromServerHands();
+	PublicState->RefreshSocialRoster();
 }
 
 void ADominoGameMode::SyncPlayerStatesFromServerHands()
@@ -1602,9 +1660,15 @@ void ADominoGameMode::OrchestrateTimers()
 
 bool ADominoGameMode::IsSeatBotControlled(int32 PlayerIndex) const
 {
-	// A four-human friend room never substitutes a computer for a disconnected
-	// player. Existing authoritative move/pass deadlines still apply.
-	if (UsesSeatSelectionLobby()) return false;
+	// Keep the existing four-human friend-room disconnect policy. A room the
+	// host explicitly started with bots uses the normal intentional/disconnect
+	// bot rules, preserving the human's seat for the trusted reconnect flow.
+	if (UsesSeatSelectionLobby())
+	{
+		bool bMixedRoom = false;
+		for (bool bBot : bIntentionalBotSeats) bMixedRoom |= bBot;
+		if (!bMixedRoom) return false;
+	}
 	return FDominoConnectionRules::IsValidPlayerIndex(PlayerIndex)
 		&& (bIntentionalBotSeats[PlayerIndex]
 			|| ConnectionRules.IsBotControlled(PlayerIndex));

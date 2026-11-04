@@ -357,6 +357,17 @@ void ADominoCharacterPresentation::TriggerResultReaction(bool bWon)
 	TriggerReaction(bWon ? EDominoCharacterReaction::Win : EDominoCharacterReaction::Loss, 1.25f);
 }
 
+void ADominoCharacterPresentation::TriggerSocialReaction(uint8 Id)
+{
+	if (Id > 7) return;
+	const EDominoCharacterReaction Expressions[] = {
+		EDominoCharacterReaction::Win, EDominoCharacterReaction::TurnAwareness,
+		EDominoCharacterReaction::Win, EDominoCharacterReaction::Loss,
+		EDominoCharacterReaction::TurnAwareness, EDominoCharacterReaction::Pass,
+		EDominoCharacterReaction::Win, EDominoCharacterReaction::Play};
+	TriggerReaction(Expressions[Id], 2.5f);
+}
+
 void ADominoCharacterPresentation::UpdateV2Motion(float DeltaTime)
 {
 	if (!CharacterMesh || !CharacterMesh->IsVisible() || IsHidden()) return;

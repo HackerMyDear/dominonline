@@ -1,5 +1,7 @@
 #include "DominoTransportProtocol.h"
 #include "DominoSeatCosmetics.h"
+#include "DominoQuickReactionRules.h"
+#include "DominonlineSocialTypes.h"
 
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -601,6 +603,47 @@ bool DominoTransportProtocol::ValidateInboundMessage(
 	int64 Version = 0;
 	if (!ReadInteger(OutMessage, TEXT("v"), Version) || Version != 1 || !OutMessage->TryGetStringField(TEXT("type"), OutType))
 	{ OutError = TEXT("unsupported_protocol"); return false; }
+	if (OutType == TEXT("social_state"))
+	{
+		FString Match; bool Enabled = false; const TArray<TSharedPtr<FJsonValue>>* Seats = nullptr;
+		if (!HasOnlyKeys(OutMessage, {TEXT("v"), TEXT("type"), TEXT("matchId"), TEXT("seats"), TEXT("giftsEnabled")}) ||
+			!OutMessage->TryGetStringField(TEXT("matchId"), Match) || Match != ExpectedMatchId ||
+			!OutMessage->TryGetBoolField(TEXT("giftsEnabled"), Enabled) ||
+			!OutMessage->TryGetArrayField(TEXT("seats"), Seats) || Seats->Num() > 4) { OutError = TEXT("invalid_social_state"); return false; }
+		TSet<int32> SeenSeats; TSet<FString> SeenUsers;
+		for (const auto& Value : *Seats)
+		{
+			const auto Row = Value && Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+			FString User, Gift; int64 Seat = 0;
+			if (!HasOnlyKeys(Row, {TEXT("seat"), TEXT("userId"), TEXT("giftedDrinkKey")}) ||
+				!ReadInteger(Row, TEXT("seat"), Seat) || Seat > 3 || SeenSeats.Contains(int32(Seat)) ||
+				!Row->TryGetStringField(TEXT("userId"), User) || !DominonlineSocialProtocol::ValidId(User) || SeenUsers.Contains(User) ||
+				!Row->TryGetStringField(TEXT("giftedDrinkKey"), Gift) || (!Gift.IsEmpty() && !DominonlineSocialProtocol::GiftCost(Gift)))
+			{ OutError = TEXT("invalid_social_state"); return false; }
+			SeenSeats.Add(int32(Seat)); SeenUsers.Add(User);
+		}
+		return true;
+	}
+	if (OutType == TEXT("social"))
+	{
+		FString Match, SocialType; int64 Seat = 0, Id = 0;
+		TSharedPtr<FJsonObject> Social;
+		if (!HasOnlyKeys(OutMessage, {TEXT("v"), TEXT("type"), TEXT("matchId"), TEXT("seat"), TEXT("social")}) ||
+			!OutMessage->TryGetStringField(TEXT("matchId"), Match) || Match != ExpectedMatchId ||
+			!ReadInteger(OutMessage, TEXT("seat"), Seat) || Seat > 3 ||
+			!TryGetObject(OutMessage, TEXT("social"), Social) || !Social->TryGetStringField(TEXT("type"), SocialType))
+		{ OutError = TEXT("invalid_social"); return false; }
+		// Unreal reads numeric strings as numbers; social ids must be JSON numbers.
+		if (SocialType == TEXT("reaction") && HasOnlyKeys(Social, {TEXT("type"), TEXT("reactionId")}) &&
+			Social->HasTypedField<EJson::Number>(TEXT("reactionId")) && ReadInteger(Social, TEXT("reactionId"), Id) && Id < 8) return true;
+		FString Item, Receipt; int64 ToSeat = 0;
+		if (SocialType != TEXT("table_gift") || !HasOnlyKeys(Social, {TEXT("type"), TEXT("eventId"), TEXT("toSeat"), TEXT("itemKey")}) ||
+			!Social->HasTypedField<EJson::Number>(TEXT("toSeat")) || !ReadInteger(Social, TEXT("toSeat"), ToSeat) || ToSeat > 3 || ToSeat == Seat ||
+			!Social->TryGetStringField(TEXT("eventId"), Receipt) || !DominonlineSocialProtocol::ValidId(Receipt) ||
+			!Social->TryGetStringField(TEXT("itemKey"), Item) || !DominonlineSocialProtocol::GiftCost(Item))
+		{ OutError = TEXT("invalid_social"); return false; }
+		return true;
+	}
 	if (!ValidateEnvelopeKeys(OutMessage, OutType)) { OutError = TEXT("unexpected_message_fields"); return false; }
 
 	if (OutType == TEXT("error"))
@@ -676,4 +719,17 @@ FString DominoTransportProtocol::ReadStructuredErrorCode(const FString& Json)
 		!Root->TryGetStringField(TEXT("type"), Code) || Code != TEXT("error") ||
 		!Root->TryGetStringField(TEXT("error"), Code) || !IsSafeCode(Code)) return FString();
 	return Code;
+}
+
+FString DominoTransportProtocol::BuildSocialReactionMessage(uint8 Id)
+{
+	return DominoQuickReaction::IsValidId(Id)
+		? FString::Printf(TEXT("{\"v\":1,\"type\":\"social\",\"social\":{\"type\":\"reaction\",\"reactionId\":%u}}"), Id)
+		: FString();
+}
+
+FString DominoTransportProtocol::BuildSocialGiftMessage(int32 Seat, const FString& Item, const FString& Receipt)
+{
+	if (Seat < 0 || Seat > 3 || !DominonlineSocialProtocol::GiftCost(Item) || !DominonlineSocialProtocol::ValidId(Receipt)) return FString();
+	return FString::Printf(TEXT("{\"v\":1,\"type\":\"social\",\"social\":{\"type\":\"table_gift\",\"eventId\":\"%s\",\"toSeat\":%d,\"itemKey\":\"%s\"}}"), *Receipt, Seat, *Item);
 }

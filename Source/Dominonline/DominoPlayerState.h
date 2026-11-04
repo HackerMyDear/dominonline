@@ -69,6 +69,9 @@ public:
 
 	UFUNCTION(Server, Reliable)
 	void ServerSetTableProps(int32 ExpectedSeat, const FString& Drink, const FString& Snack, const FString& Hookah);
+	UFUNCTION(Server, Reliable) void ServerSendQuickReaction(int32 ExpectedSeat, uint8 ReactionId);
+	UFUNCTION(Server, Reliable) void ServerSendTableGift(int32 ToSeat, const FString& Item, const FString& ReceiptId);
+	UFUNCTION(Server, Reliable) void ServerFillLobbyBots();
 
 private:
 	UPROPERTY(Replicated) FDominoSeatCosmetics TableProps;

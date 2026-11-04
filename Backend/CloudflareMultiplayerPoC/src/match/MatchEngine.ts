@@ -16,6 +16,7 @@ import {
 } from "./DominoRules";
 import {newInitial13,initial13Award,type Initial13} from "./Initial13";
 import { sanitizeTableProps, type TableProps } from "./TableProps";
+import type { SocialMessage } from "../protocol/validation";
 
 export type Status =
   | "waiting"
@@ -125,6 +126,26 @@ const seatOf = (m: Match, user: string): number => {
   if (!p || p.seat === null) fail("not_seated");
   return p!.seat!;
 };
+/** Ephemeral presentation channel: never applies an Action or modifies Match. */
+export function socialEvent(m: Match, user: string, social: SocialMessage, now: number) {
+  const player = m.players.find(p => p.userId === user);
+  if (!player) fail("not_member");
+  if (player!.seat === null) fail("not_seated");
+  if (now >= m.expiresAt) fail("match_expired");
+  if (m.status === "completed" || m.status === "abandoned") fail("invalid_phase");
+  if (social.type === "table_gift") {
+    if (!["playing", "round_completed", "extension_vote"].includes(m.status)) fail("invalid_phase");
+    if (social.toSeat === player!.seat) fail("social_self_denied");
+    if (!m.players.some(p => p.seat === social.toSeat)) fail("not_seated");
+  }
+  return { v: 1, type: "social", matchId: m.id, seat: player!.seat!, social };
+}
+/** Sliding window is separate from gameplay state and survives socket replacement. */
+export function reactionWindow(history: number[], now: number): number[] | null {
+  const recent = history.filter(time => time > now - 30000);
+  if (recent.length >= 5 || recent.some(time => now - time < 2000)) return null;
+  return [...recent, now];
+}
 const timer = (m: Match, now: number) => {
   if (m.turn === null) {
     m.deadline = null;

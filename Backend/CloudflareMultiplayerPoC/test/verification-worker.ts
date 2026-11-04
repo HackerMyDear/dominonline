@@ -86,6 +86,11 @@ export class VerificationMatch extends MatchDurableObject {
       await this.alarm();
       return Response.json({ ok: true });
     }
+    if (path === "/__test/social-refresh") {
+      (this as any).socialRosterValidUntil = 0;
+      await this.alarm();
+      return Response.json({ ok: true });
+    }
     if (path === "/__test/ticket_expire") {
       this.ctx.storage.sql.exec(
         "UPDATE tickets SET auth_expires=?",

@@ -41,6 +41,11 @@ struct DOMINONLINE_API FDominoPresentationState
 	TArray<bool> PublicSeatConnected;
 	TArray<bool> PublicSeatBotControlled;
 	FDominoTablePropLoadout PublicSeatTableProps[4];
+	FString GiftedDrinkKey[4];
+	FString SocialSeatUserIds[4];
+	FString SocialMatchId;
+	bool bTableGiftsAvailable = false;
+	void ApplySocial(const class UGameInstance* GameInstance);
 	int32 LobbyPlayerCount = 0;
 	bool bSeatSelectionLobby = false;
 	TArray<FString> LobbySeatNames;

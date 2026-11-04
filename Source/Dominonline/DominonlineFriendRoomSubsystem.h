@@ -49,6 +49,8 @@ public:
     void CreateRoom(const FString& Name, const FString& Password, const FString& HostAddressOverride = FString());
     void FetchRooms(const FString& Search = FString());
     void JoinRoom(const FString& Code, const FString& Password);
+    /** Consumes an authenticated accept_room_invite grant through the existing encrypted join path. */
+    bool JoinWithSocialGrant(const FString& GrantJson);
     void LeaveRoom();
     void OnLocalLobbyReady();
     bool IsBusy() const { return bBusy; }
@@ -77,6 +79,11 @@ private:
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Request, HeartbeatRequest;
     FTSTicker::FDelegateHandle Ticker;
     FDelegateHandle FailureHandle, TravelHandle;
+    FDelegateHandle SocialLeaveHandle;
+    FString PendingSocialGrant, PendingSocialGrantOwner;
+    double SocialLeaveDeadline = 0;
+    void ClearPendingSocialGrant();
+    void HandleSocialLeaveFrame(const TSharedPtr<class FJsonObject>& Frame);
     UFUNCTION() void AccountChanged(EDominonlineAuthState State);
     bool Pulse(float DeltaTime);
     bool CanRequest();

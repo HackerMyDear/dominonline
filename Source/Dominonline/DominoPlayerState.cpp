@@ -3,6 +3,9 @@
 #include "DominoPlayerState.h"
 
 #include "DominoConnectionRules.h"
+#include "DominoGameState.h"
+#include "DominoGameMode.h"
+#include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 
 ADominoPlayerState::ADominoPlayerState()
@@ -64,6 +67,20 @@ void ADominoPlayerState::ClearPrivateHand()
 bool ADominoPlayerState::HasValidSeat() const
 {
 	return FDominoConnectionRules::IsValidPlayerIndex(SeatIndex);
+}
+
+void ADominoPlayerState::ServerSendQuickReaction_Implementation(int32 ExpectedSeat, uint8 Id)
+{
+	if (auto* State = GetWorld()->GetGameState<ADominoGameState>()) State->TryPublishQuickReaction(this, ExpectedSeat, Id);
+}
+
+void ADominoPlayerState::ServerSendTableGift_Implementation(int32 ToSeat, const FString& Item, const FString& Receipt)
+{
+	if (auto* State = GetWorld()->GetGameState<ADominoGameState>()) State->TryPublishTableGift(this, ToSeat, Item, Receipt);
+}
+void ADominoPlayerState::ServerFillLobbyBots_Implementation()
+{
+	if (auto* Mode = GetWorld()->GetAuthGameMode<ADominoGameMode>()) Mode->TryStartLobbyWithBots(Cast<APlayerController>(GetOwner()));
 }
 
 void ADominoPlayerState::SubmitLocalTableProps(const FDominoTablePropLoadout& Loadout)

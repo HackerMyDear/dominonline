@@ -1,6 +1,8 @@
 #include "DominoPresentationState.h"
 #include "DominoPlayerState.h"
 #include "DominoMatchViewModel.h"
+#include "DominonlineSocialSubsystem.h"
+#include "Engine/GameInstance.h"
 
 void FDominoPresentationState::FromUdp(const ADominoGameState& S)
 {
@@ -33,6 +35,13 @@ void FDominoPresentationState::FromUdp(const ADominoGameState& S)
     PublicSeatHandCounts = S.PublicSeatHandCounts;
     PublicSeatConnected = S.PublicSeatConnected;
     PublicSeatBotControlled = S.PublicSeatBotControlled;
+    SocialMatchId = S.SocialMatchId;
+    bTableGiftsAvailable = !SocialMatchId.IsEmpty();
+    for (int32 Seat = 0; Seat < 4; ++Seat)
+    {
+        if (S.GiftedDrinkKeys.IsValidIndex(Seat)) GiftedDrinkKey[Seat] = S.GiftedDrinkKeys[Seat];
+        if (S.SocialSeatUsers.IsValidIndex(Seat)) SocialSeatUserIds[Seat] = S.SocialSeatUsers[Seat];
+    }
     for (const APlayerState* Player : S.PlayerArray)
     {
         const auto* DominoPlayer = Cast<ADominoPlayerState>(Player);
@@ -58,6 +67,12 @@ void FDominoPresentationPlayer::FromUdp(const ADominoPlayerState& S)
     SeatIndex=S.SeatIndex; DominoTeamIndex=S.DominoTeamIndex; bLobbyReady=S.bLobbyReady;
     bLobbyHost=S.bLobbyHost; bSeatConnected=S.bSeatConnected; bBotControlled=S.bBotControlled;
     PublicHandCount=S.PublicHandCount; PrivateHand=S.PrivateHand;
+}
+
+void FDominoPresentationState::ApplySocial(const UGameInstance* GameInstance)
+{
+    if (bCloudflare && GameInstance)
+        if (const auto* Social = GameInstance->GetSubsystem<UDominonlineSocialSubsystem>()) Social->FillCloudPresentation(*this);
 }
 void FDominoPresentationPlayer::FromWorker(const FDominoRemoteMatchView& V)
 {

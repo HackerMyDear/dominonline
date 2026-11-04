@@ -7,11 +7,15 @@ import {
   resumeTimers,
   privateState,
   publicState,
+  socialEvent,
+  reactionWindow,
   type Match,
   type Action,
 } from "./MatchEngine";
 import { tablePropsHeader } from "./TableProps";
+import { socialRosterActive, syncSocialRoster } from "./SocialRoster";
 import { parseEnvelope } from "../protocol/validation";
+import { parseSocialEnvelope, parseSocialHello, socialHeader, type SocialMessage } from "../protocol/validation";
 import { readLimited } from "../protocol/validation";
 import type { Env } from "../worker";
 import { forwardFinalizations, forwardingEnabled } from "../results/ResultForwarder";
@@ -39,6 +43,7 @@ type Attachment = {
   secondCount: number;
   lease: string;
   tableProps?: boolean;
+  social?: boolean;
 };
 const response = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), {
@@ -81,6 +86,10 @@ function difference(before: Match, after: Match): Record<string, unknown> {
 }
 export class MatchDurableObject extends DurableObject<Env> {
   private paused = false;
+  private socialRosterEnabled = false;
+  private socialRosterPhase: boolean | null = null;
+  private socialRosterValidUntil = 0;
+  private socialSync: Promise<void> = Promise.resolve();
   protected now() {
     return Date.now();
   }
@@ -137,6 +146,15 @@ export class MatchDurableObject extends DurableObject<Env> {
       );
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS events (version INTEGER PRIMARY KEY, payload TEXT NOT NULL)",
+    );
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS social_rate (seat INTEGER PRIMARY KEY CHECK(seat BETWEEN 0 AND 3), reactions TEXT NOT NULL)",
+    );
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS social_gifts (target_user TEXT PRIMARY KEY, item_key TEXT NOT NULL)",
+    );
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS social_gift_events (event_id TEXT PRIMARY KEY, sender TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL)",
     );
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS finalizations (id TEXT PRIMARY KEY, payload TEXT NOT NULL)",
@@ -216,7 +234,8 @@ export class MatchDurableObject extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(
       Math.max(
         now + 1,
-        Math.min(time ?? m.expiresAt, m.expiresAt, inactiveTarget, ...expiries),
+        Math.min(time ?? m.expiresAt, m.expiresAt, inactiveTarget,
+          socialRosterActive(m, now) ? now + 60000 : Infinity, ...expiries),
       ),
     );
     this.paused = false;
@@ -251,6 +270,104 @@ export class MatchDurableObject extends DurableObject<Env> {
     } catch {
       /* disconnected */
     }
+  }
+  private socialSocket(ws: WebSocket, m: Match): Attachment | null {
+    const a = ws.deserializeAttachment() as Attachment | null;
+    if (!a?.social || a.expiresAt <= this.now() || !permitted(this.env, a.user) ||
+        !m.players.some(p => p.userId === a.user)) return null;
+    const latest = this.ctx.storage.sql.exec(
+      "SELECT session FROM sessions WHERE user=?", a.user,
+    ).toArray()[0] as { session: string } | undefined;
+    return latest?.session === a.session ? a : null;
+  }
+  private sendSocialState(ws: WebSocket, m: Match) {
+    if (!this.socialSocket(ws, m)) return;
+    const active = socialRosterActive(m, this.now());
+    const gifts = new Map((this.ctx.storage.sql.exec("SELECT target_user,item_key FROM social_gifts")
+      .toArray() as { target_user: string; item_key: string }[]).map(g => [g.target_user, g.item_key]));
+    this.send(ws, { v: 1, type: "social_state", matchId: m.id,
+      giftsEnabled: active && this.socialRosterEnabled && this.socialRosterValidUntil > this.now(),
+      seats: m.players.filter(p => p.seat !== null).sort((a,b) => a.seat! - b.seat!).map(p => ({
+        seat: p.seat, userId: p.userId, giftedDrinkKey: active ? gifts.get(p.userId) ?? "" : "",
+      })),
+    });
+  }
+  private broadcastSocialState(m: Match) {
+    for (const ws of this.ctx.getWebSockets()) this.sendSocialState(ws, m);
+  }
+  private refreshSocialRoster(force = false): Promise<void> {
+    const sync = async () => {
+      const m = this.read();
+      if (!m || !pilotActive(this.env) || this.paused) {
+        this.socialRosterEnabled = false;
+        return;
+      }
+      const active = socialRosterActive(m, this.now());
+      if (!force && this.socialRosterPhase === active && this.socialRosterValidUntil > this.now()) return;
+      this.socialRosterEnabled = await syncSocialRoster(this.env, m);
+      this.socialRosterPhase = active;
+      this.socialRosterValidUntil = this.now() + 60000;
+      // Schedule the next bridge refresh independently of gameplay deadlines.
+      const current = this.read();
+      if (current && active) await this.schedule(current);
+    };
+    this.socialSync = this.socialSync.then(sync, sync);
+    return this.socialSync;
+  }
+  private updateSocialRoster() {
+    // This promise is outside the gameplay transaction and ACK path. A failed
+    // service RPC disables only paid gifts; turn/reaction processing continues.
+    this.ctx.waitUntil(this.refreshSocialRoster().then(() => {
+      const current = this.read();
+      if (current) this.broadcastSocialState(current);
+    }).catch(() => { this.socialRosterEnabled = false; }));
+  }
+  private broadcastSocial(user: string, social: SocialMessage, source: WebSocket) {
+    const m = this.read();
+    if (!m) throw Error("not_found");
+    const now = this.now();
+    const event = socialEvent(m, user, social, now);
+    if (social.type === "reaction") {
+      const row = this.ctx.storage.sql.exec(
+        "SELECT reactions FROM social_rate WHERE seat=?", event.seat,
+      ).toArray()[0] as { reactions: string } | undefined;
+      const history = reactionWindow(row ? JSON.parse(row.reactions) : [], now);
+      if (!history) return;
+      this.ctx.storage.sql.exec(
+        "INSERT INTO social_rate(seat,reactions) VALUES(?,?) ON CONFLICT(seat) DO UPDATE SET reactions=excluded.reactions",
+        event.seat, JSON.stringify(history),
+      );
+    } else {
+      const prior = this.ctx.storage.sql.exec(
+        "SELECT sender,payload FROM social_gift_events WHERE event_id=?", social.eventId,
+      ).toArray()[0] as { sender: string; payload: string } | undefined;
+      if (prior) {
+        if (prior.sender !== user || prior.payload !== JSON.stringify(social)) throw Error("malformed_message");
+        // Delivery acknowledgment may have been lost after the gift was
+        // persisted. Echo only to its owner, including during bridge outages.
+        if (this.socialSocket(source, m)) this.send(source, event);
+        return;
+      }
+      if (!this.socialRosterEnabled || this.socialRosterValidUntil <= now) return;
+      // Cosmetic V1: the receipt UUID is deduplicated, not verified as proof of
+      // payment. Only Supabase RPCs can debit Coins; this channel changes visuals.
+      this.ctx.storage.sql.exec(
+        "INSERT INTO social_gift_events(event_id,sender,payload,created_at) VALUES(?,?,?,?)",
+        social.eventId, user, JSON.stringify(social), now,
+      );
+      this.ctx.storage.sql.exec(
+        "DELETE FROM social_gift_events WHERE event_id NOT IN (SELECT event_id FROM social_gift_events ORDER BY created_at DESC,event_id DESC LIMIT 256)",
+      );
+      const target = m.players.find(p => p.seat === social.toSeat)!;
+      this.ctx.storage.sql.exec(
+        "INSERT INTO social_gifts(target_user,item_key) VALUES(?,?) ON CONFLICT(target_user) DO UPDATE SET item_key=excluded.item_key",
+        target.userId, social.itemKey,
+      );
+    }
+    for (const target of this.ctx.getWebSockets()) {
+      if (this.socialSocket(target, m)) this.send(target, event);
+    }
+    if (social.type === "table_gift") this.broadcastSocialState(m);
   }
   private broadcast(before: Match, after: Match, moveId: string | null, onlySocket?: WebSocket) {
     if (!pilotActive(this.env)) return;
@@ -500,6 +617,7 @@ export class MatchDurableObject extends DurableObject<Env> {
     });
     if (!duplicate&&!membershipResume && after !== before) {
       this.broadcast(before, after, envelope.moveId);
+      this.updateSocialRoster();
       if (before.version !== after.version) await this.finish(after);
     }
     return { ...result, duplicate };
@@ -512,6 +630,7 @@ export class MatchDurableObject extends DurableObject<Env> {
       matchId = request.headers.get("x-match") ?? "",
       expiresAt = Number(request.headers.get("x-exp"));
     const tableProps = request.headers.get(tablePropsHeader) === "1";
+    const social = request.headers.get(socialHeader) === "1";
     try {
       if (
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -621,6 +740,7 @@ export class MatchDurableObject extends DurableObject<Env> {
             secondCount: 0,
             lease: connection.lease,
             tableProps,
+            social,
           } satisfies Attachment);
           this.touchActivity(m, wsNow);
           await this.schedule(m);
@@ -632,6 +752,10 @@ export class MatchDurableObject extends DurableObject<Env> {
             serverTime: wsNow,
             payload: privateState(m, auth.user, tableProps),
           });
+          if (social) this.ctx.waitUntil(this.refreshSocialRoster().then(() => {
+            const current = this.read();
+            if (current) this.sendSocialState(server, current);
+          }));
           pendingConnection = null;
           return new Response(null, { status: 101, webSocket: client });
         });
@@ -724,6 +848,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           ticket: token,
           expiresAt: expires,
           ...(tableProps ? { tableProps: true } : {}),
+          social: true,
         });
       }
       if (url.pathname === "/action" && request.method === "POST") {
@@ -875,7 +1000,9 @@ export class MatchDurableObject extends DurableObject<Env> {
         user: a.user,
         lease: a.lease,
       });
-      await guard(this.env, { op: "gameplay", user: a.user });
+      const data = message === "ping" ? null : JSON.parse(message) as Record<string, unknown> | null;
+      if (data?.type !== "social_hello" && data?.type !== "social")
+        await guard(this.env, { op: "gameplay", user: a.user });
       // Admission RPCs yield: recheck before serving even a read-only snapshot.
       const currentSession = this.ctx.storage.sql
         .exec("SELECT session FROM sessions WHERE user=?", a.user)
@@ -885,6 +1012,23 @@ export class MatchDurableObject extends DurableObject<Env> {
       if (a.expiresAt <= this.now()) return ws.close(4001, "auth_expired");
       if (!permitted(this.env, a.user))
         return ws.close(4003, "pilot_forbidden");
+      if (data?.type === "social_hello") {
+        parseSocialHello(data);
+        this.ensureMember(this.read()!, a.user);
+        ws.serializeAttachment({ ...ws.deserializeAttachment(), social: true });
+        await this.refreshSocialRoster();
+        const current = this.read();
+        if (current) this.sendSocialState(ws, current);
+        return;
+      }
+      if (data?.type === "social") {
+        const social = parseSocialEnvelope(data);
+        if (social.type === "table_gift") await this.refreshSocialRoster();
+        const current = this.read();
+        if (current && this.socialSocket(ws, current))
+          this.broadcastSocial(a.user, social, ws);
+        return;
+      }
       if (message === "ping") {
         const currentMatch = this.read();
         if (currentMatch) {
@@ -894,14 +1038,13 @@ export class MatchDurableObject extends DurableObject<Env> {
         ws.send("pong");
         return;
       }
-      const data = JSON.parse(message) as Record<string, unknown>;
-      if (data.v === 1 && data.type === "get_snapshot") {
+      if (data?.v === 1 && data.type === "get_snapshot") {
         const m = this.read();
         if (!m) return ws.close(4004, "not_found");
         this.ensureMember(m, a.user);
         this.touchActivity(m, this.now());
         await this.schedule(m);
-        return this.send(ws, {
+        this.send(ws, {
           v: 1,
           type: "snapshot",
           matchId: m.id,
@@ -909,6 +1052,12 @@ export class MatchDurableObject extends DurableObject<Env> {
           serverTime: this.now(),
           payload: privateState(m, a.user, a.tableProps === true),
         });
+        if (a.social) {
+          await this.refreshSocialRoster();
+          const current = this.read();
+          if (current) this.sendSocialState(ws, current);
+        }
+        return;
       }
       const envelope = parseEnvelope(data);
       const result = await this.mutate(
@@ -931,6 +1080,7 @@ export class MatchDurableObject extends DurableObject<Env> {
       const code = e instanceof Error ? e.message : "malformed_message";
       const safe = [
         "not_member",
+        "social_self_denied",
         "pilot_forbidden",
         "resource_limit",
         "no_state_change",
@@ -1122,5 +1272,6 @@ export class MatchDurableObject extends DurableObject<Env> {
       }
       await this.finish(after);
     }
+    if (this.read()) this.updateSocialRoster();
   }
 }

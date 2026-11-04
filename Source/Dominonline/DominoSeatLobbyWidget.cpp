@@ -56,9 +56,9 @@ void UDominoPrototypeHUDWidget::BuildSeatSelectionLobby(UCanvasPanel* Canvas)
     LobbySeatButtons[1]->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleSeat1);
     LobbySeatButtons[2]->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleSeat2);
     LobbySeatButtons[3]->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleSeat3);
-    auto Action = [&](const TCHAR* Caption)
+    auto Action = [&](const TCHAR* Caption, FName Name = NAME_None)
     {
-        auto* B=WidgetTree->ConstructWidget<UButton>(); Button(B);
+        auto* B=WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(),Name); Button(B);
         auto* T=WidgetTree->ConstructWidget<UTextBlock>(); Text(T,24); T->SetColorAndOpacity(FSlateColor::UseForeground());
         T->SetAutoWrapText(true); T->SetText(DominoText::Text(Caption)); T->SetJustification(ETextJustify::Center); B->SetContent(T);
         auto* Touch = WidgetTree->ConstructWidget<USizeBox>(); Touch->SetMinDesiredHeight(MobileControlHeight); Touch->SetContent(B);
@@ -68,6 +68,9 @@ void UDominoPrototypeHUDWidget::BuildSeatSelectionLobby(UCanvasPanel* Canvas)
     LobbyLeaveButton=Action(TEXT("LEAVE ONLINE ROOM"));LobbyLeaveButton->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleLeaveOnlineLobby);
     LobbyReadyButton=Action(TEXT("READY")); LobbyReadyButton->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleLobbyReady);
     LobbyStartButton=Action(TEXT("START MATCH")); LobbyStartButton->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleStartMatchClicked);
+    LobbyFillBotsButton=Action(TEXT("START WITH COMPUTERS"),TEXT("LobbyFillBots"));
+    LobbyFillBotsButton->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleLobbyFillBotsClicked);
+    LobbyFillBotsButton->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
     Button(LobbyReadyButton,true); Button(LobbyStartButton,true);
     Action(TEXT("COPY INVITATION"))->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleCopyRoomInviteCodeClicked);
     SeatLobbyConnectionHint=Label(TEXT("LAN: use the same Wi-Fi. Internet: the host needs a reachable public address and UDP port 7777. Supabase finds rooms; it does not relay game traffic."),22);
@@ -111,8 +114,11 @@ void UDominoPrototypeHUDWidget::UpdateSeatSelectionLobby()
         LobbySeatButtons[Seat]->SetIsEnabled(DominoGameState->bInputSynchronized&&(!Occupied||Seat==Local));
         DominoPresentationStyle::Button(LobbySeatButtons[Seat],Seat==Local);
     }
-    FString Status=DominoText::Format(TEXT("Connected %d/4 · Seated %d/4 · Ready %d/4\n%s"),DominoGameState->LobbyPlayerCount,Seated,Ready,
-        DominoGameState->bCanStartMatch?*DominoText::String(TEXT("All ready. The host can start.")):*DominoText::String(TEXT("Choose an empty seat and press Ready. Four humans are required.")));
+    const TCHAR* StartHint=DominoGameState->bCanStartMatch?TEXT("All ready. The host can start."):
+        (DominoGameState->bCloudflare?TEXT("Choose an empty seat and press Ready. Four humans are required."):
+            (DominoGameState->bCanStartVsComputer?TEXT("The host can fill empty seats with level 4 computers."):
+                TEXT("Each player must choose a seat. Ready up for a four-human match.")));
+    FString Status=DominoText::Format(TEXT("Connected %d/4 · Seated %d/4 · Ready %d/4\n%s"),DominoGameState->LobbyPlayerCount,Seated,Ready,*DominoText::String(StartHint));
     if(!bFeedbackWasSuccessful && GetWorld() && GetWorld()->GetTimeSeconds()<FeedbackUntil) Status+=TEXT("\n")+DominoText::String(FeedbackSource);
     SeatLobbyStatus->SetText(FText::FromString(Status));
     RoomInvitation=RoomInviteCode.IsEmpty()?FString():DominoText::Format(TEXT("Room name: %s\nInvite code: %s\nOpen Join Friend and enter the code and password."),*RoomInviteName,*RoomInviteCode);
@@ -122,6 +128,12 @@ void UDominoPrototypeHUDWidget::UpdateSeatSelectionLobby()
     Cast<UTextBlock>(LobbyReadyButton->GetContent())->SetText(DominoText::Text(DominoPlayerState&&DominoPlayerState->bLobbyReady?TEXT("NOT READY"):TEXT("READY")));
     LobbyStartButton->SetVisibility(DominoPlayerState&&DominoPlayerState->bLobbyHost?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
     LobbyStartButton->SetIsEnabled(DominoGameState->bCanStartMatch);
+    if(LobbyFillBotsButton)
+    {
+        const bool bHost=DominoPlayerState&&DominoPlayerState->bLobbyHost&&!DominoGameState->bCloudflare;
+        LobbyFillBotsButton->GetParent()->SetVisibility(bHost?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+        LobbyFillBotsButton->SetIsEnabled(bHost&&DominoGameState->bInputSynchronized&&DominoGameState->bCanStartVsComputer);
+    }
 }
 void UDominoPrototypeHUDWidget::HandleSeat0(){if(OwningDominoController)OwningDominoController->ServerRequestLobbySeat(0);}
 void UDominoPrototypeHUDWidget::HandleSeat1(){if(OwningDominoController)OwningDominoController->ServerRequestLobbySeat(1);}
@@ -130,5 +142,10 @@ void UDominoPrototypeHUDWidget::HandleSeat3(){if(OwningDominoController)OwningDo
 void UDominoPrototypeHUDWidget::HandleStandUp(){if(OwningDominoController)OwningDominoController->ServerRequestLobbySeat(INDEX_NONE);}
 void UDominoPrototypeHUDWidget::HandleLobbyReady(){if(OwningDominoController)OwningDominoController->ServerSetLobbyReady(!(DominoPlayerState&&DominoPlayerState->bLobbyReady));}
 void UDominoPrototypeHUDWidget::HandleLeaveOnlineLobby(){if(OwningDominoController)OwningDominoController->RequestLeaveCloudLobbyFromHUD();}
-// Hook only. Codex adds the button and the server request (CODEX_SOCIAL_PROMPT.md, S3).
-void UDominoPrototypeHUDWidget::HandleLobbyFillBotsClicked(){}
+void UDominoPrototypeHUDWidget::HandleLobbyFillBotsClicked()
+{
+    if(DominoPlayerState&&DominoPlayerState->bLobbyHost&&DominoGameState&&DominoGameState->bSeatSelectionLobby
+        &&!DominoGameState->bCloudflare&&DominoGameState->bCanStartVsComputer
+        &&DominoGameState->GameplayPhase==EDominoGameplayPhase::WaitingForPlayers)
+        if(auto* PS=OwningDominoController?OwningDominoController->GetPlayerState<ADominoPlayerState>():nullptr) PS->ServerFillLobbyBots();
+}

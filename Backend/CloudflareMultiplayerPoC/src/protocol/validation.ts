@@ -1,5 +1,42 @@
 import type { Action } from "../match/MatchEngine";
 import { validTile } from "../match/DominoRules";
+export type SocialMessage = { type: "reaction"; reactionId: number } |
+  { type: "table_gift"; eventId: string; toSeat: number; itemKey: string };
+export const tableGiftKeys = new Set(["drink_classic_tea", "drink_lemon_tea", "drink_turkish_coffee"]);
+export const socialHeader = "X-Domino-Social";
+export function parseSocialHello(value: unknown): void {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("malformed_message");
+  const e = value as Record<string, unknown>;
+  if (e.v !== 1 || e.type !== "social_hello" ||
+      Object.keys(e).some(k => !["v", "type"].includes(k)))
+    throw Error("malformed_message");
+}
+export function parseSocialEnvelope(value: unknown): SocialMessage {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("malformed_message");
+  const e = value as Record<string, unknown>;
+  if (e.v !== 1 || e.type !== "social" ||
+      Object.keys(e).some(k => !["v", "type", "social"].includes(k)))
+    throw Error("malformed_message");
+  const social = e.social as Record<string, unknown> | null;
+  if (!social || typeof social !== "object" || Array.isArray(social))
+    throw Error("malformed_message");
+  if (social.type === "table_gift") {
+    if (Object.keys(social).some(k => !["type", "eventId", "toSeat", "itemKey"].includes(k)) ||
+        typeof social.eventId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(social.eventId) ||
+        social.eventId === "00000000-0000-0000-0000-000000000000" ||
+        !Number.isInteger(social.toSeat) || Number(social.toSeat) < 0 || Number(social.toSeat) > 3 ||
+        typeof social.itemKey !== "string" || !tableGiftKeys.has(social.itemKey)) throw Error("malformed_message");
+    return { type: "table_gift", eventId: social.eventId.toLowerCase(), toSeat: social.toSeat as number, itemKey: social.itemKey };
+  }
+  if (
+      Object.keys(social).some(k => !["type", "reactionId"].includes(k)) ||
+      social.type !== "reaction" || !Number.isInteger(social.reactionId) ||
+      Number(social.reactionId) < 0 || Number(social.reactionId) > 7)
+    throw Error("malformed_message");
+  return { type: "reaction", reactionId: social.reactionId as number };
+}
 const actionTypes = new Set([
   "join_match",
   "select_seat",

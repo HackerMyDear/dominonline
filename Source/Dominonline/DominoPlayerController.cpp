@@ -883,6 +883,8 @@ void ADominoPlayerController::UpdateCharacterPresentation()
 
 void ADominoPlayerController::UpdateTablePropPresentation(int32 LocalSeat, const FDominoPresentationState* GS)
 {
+	FDominoPresentationState SocialView;
+	if (GS) { SocialView = *GS; SocialView.ApplySocial(GetGameInstance()); GS = &SocialView; }
 	if (!TablePropPresenter || !CafeEnvironmentV2) return;
 	// Seat props replace the environment's two built-in tea glasses during play;
 	// the main-menu table keeps them.
@@ -908,8 +910,10 @@ void ADominoPlayerController::UpdateTablePropPresentation(int32 LocalSeat, const
 		if (Relative == EDominoTableSeat::Count) continue;
 		const bool bBot = GS->PublicSeatBotControlled.IsValidIndex(Seat) && GS->PublicSeatBotControlled[Seat];
 		// Remote humans show the house tea until their loadout is shared over the network.
-		TablePropPresenter->ApplySeat(Relative, Seat == LocalSeat ? LocalLoadout
-			: bBot ? DominoTableProps::ForBot(Seat, TablePropBotSeed) : GS->PublicSeatTableProps[Seat]);
+		FDominoTablePropLoadout Loadout = Seat == LocalSeat ? LocalLoadout
+			: bBot ? DominoTableProps::ForBot(Seat, TablePropBotSeed) : GS->PublicSeatTableProps[Seat];
+		if (!GS->GiftedDrinkKey[Seat].IsEmpty()) Loadout.Drink = GS->GiftedDrinkKey[Seat];
+		TablePropPresenter->ApplySeat(Relative, Loadout);
 	}
 }
 

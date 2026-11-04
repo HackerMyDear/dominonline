@@ -9,6 +9,7 @@
 #include "DominoPlayerState.h"
 #include "DominoGameMode.h"
 #include "DominoPrototypeHUDWidget.h"
+#include "DominoTransportSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -143,6 +144,8 @@ void UDominonlineFriendRoomSubsystem::Initialize(FSubsystemCollectionBase& Colle
     Super::Initialize(Collection);
     Collection.InitializeDependency<UDominonlineAccountSubsystem>();
     Account = GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();
+    Collection.InitializeDependency<UDominoTransportSubsystem>();
+    SocialLeaveHandle = GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>()->OnProtocolMessageReceived.AddUObject(this, &ThisClass::HandleSocialLeaveFrame);
     Account->OnAuthStateChanged.AddUniqueDynamic(this, &ThisClass::AccountChanged);
     if (GEngine)
     {
@@ -154,6 +157,7 @@ void UDominonlineFriendRoomSubsystem::Initialize(FSubsystemCollectionBase& Colle
 
 void UDominonlineFriendRoomSubsystem::Deinitialize()
 {
+    if (auto* Transport = GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>()) Transport->OnProtocolMessageReceived.Remove(SocialLeaveHandle);
     LeaveRoom();
     FTSTicker::GetCoreTicker().RemoveTicker(Ticker);
     if (GEngine) { GEngine->OnNetworkFailure().Remove(FailureHandle); GEngine->OnTravelFailure().Remove(TravelHandle); }
@@ -289,8 +293,62 @@ bool UDominonlineFriendRoomSubsystem::CancelRoomListRequest()
     return true;
 }
 
+bool UDominonlineFriendRoomSubsystem::JoinWithSocialGrant(const FString& Json)
+{
+    if (!Account || !Account->IsReady() || Account->IsOfflineGuest() || !GetWorld()) return false;
+    auto* PC = Cast<ADominoPlayerController>(GetGameInstance()->GetFirstLocalPlayerController());
+    const auto* State = PC ? PC->GetPresentationState() : nullptr;
+    if (!PC || (!PC->IsShowingMainMenu() && (!State || State->GameplayPhase != EDominoGameplayPhase::WaitingForPlayers))) return false;
+    FDominonlineFriendRoomGrant Grant;
+    if (!DominonlineFriendRoomProtocol::ParseGrant(Json, Grant)) return false;
+    auto* Transport = GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
+    if (Transport && Transport->GetTransportMode() == EDominoTransportMode::CloudflareWebSocket)
+    {
+        if (!PendingSocialGrant.IsEmpty() || bBusy) return false;
+        PendingSocialGrant = Json; PendingSocialGrantOwner = Account->GetProfile().UserId;
+        SocialLeaveDeadline = FPlatformTime::Seconds() + 30.;
+        FString LeaveError;
+        if (!Transport->RequestOnlineLobbyLeave(LeaveError)) { ClearPendingSocialGrant(); return false; }
+        bBusy = true; SetMessage(DominoText::String(TEXT("Leaving the current lobby before joining your friend…")));
+        return true;
+    }
+    auto* Secure = Cast<UDominonlineSecureGameInstance>(GetGameInstance());
+    if (!Secure) return false;
+    if (!CurrentRoom.Id.IsEmpty()) LeaveRoom(); else CancelPending();
+    FString TravelUrl, Error;
+    if (!Secure->PreparePlayerHostedRoomJoin(Grant.Host, Grant.Port, Grant.Reference, Grant.KeyHex, Grant.Room.Expires, TravelUrl, Error)) return false;
+    Grant.KeyHex.Empty(); Owner = Account->GetProfile().UserId; CurrentRoom = Grant.Room;
+    bBusy = true; bHosting = false; bConnecting = true;
+    Secure->SetPlayerHostedRoomMetadata(Grant.Room.Name, Grant.Room.Code);
+    SetMessage(TEXT("Dostunun otağına qoşulursan…"));
+    if (auto* Brand = GetGameInstance()->GetSubsystem<UDominoBrandTransitionSubsystem>()) Brand->Begin(EDominoBrandDestination::Lobby, true);
+    PC->ClientTravel(TravelUrl, TRAVEL_Absolute);
+    return true;
+}
+
+void UDominonlineFriendRoomSubsystem::ClearPendingSocialGrant()
+{
+    if (!PendingSocialGrant.IsEmpty()) FMemory::Memzero(PendingSocialGrant.GetCharArray().GetData(), PendingSocialGrant.GetCharArray().Num() * sizeof(TCHAR));
+    PendingSocialGrant.Empty(); PendingSocialGrantOwner.Empty(); SocialLeaveDeadline = 0;
+}
+
+void UDominonlineFriendRoomSubsystem::HandleSocialLeaveFrame(const TSharedPtr<FJsonObject>&)
+{
+    if (PendingSocialGrant.IsEmpty()) return;
+    auto* Transport = GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
+    // Consume before the controller's next tick, which otherwise routes a normal leave to the main menu.
+    if (!Transport || !Transport->ConsumeOnlineLobbyLeaveConfirmed()) return;
+    if (!Account || !Account->IsReady()) return; // Pulse completes after a transient refresh.
+    FString Grant = MoveTemp(PendingSocialGrant);
+    const FString GrantOwner = PendingSocialGrantOwner;
+    ClearPendingSocialGrant(); bBusy = false;
+    if (Account->GetProfile().UserId != GrantOwner || !JoinWithSocialGrant(Grant)) SetMessage(DominoText::String(TEXT("Could not join the invited room. Request a new invitation.")));
+    if (!Grant.IsEmpty()) FMemory::Memzero(Grant.GetCharArray().GetData(), Grant.GetCharArray().Num() * sizeof(TCHAR));
+}
+
 void UDominonlineFriendRoomSubsystem::CancelPending()
 {
+    ClearPendingSocialGrant();
     ++Generation;
     for (auto* Pending : { &Request, &HeartbeatRequest }) if (Pending->IsValid())
     { (*Pending)->OnProcessRequestComplete().Unbind(); (*Pending)->CancelRequest(); Pending->Reset(); }
@@ -320,6 +378,19 @@ void UDominonlineFriendRoomSubsystem::OnLocalLobbyReady()
 
 bool UDominonlineFriendRoomSubsystem::Pulse(float)
 {
+    if (!PendingSocialGrant.IsEmpty())
+    {
+        auto* Transport = GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
+        if (!Account || !Account->HasSession() || (Account->IsReady() && Account->GetProfile().UserId != PendingSocialGrantOwner) || FPlatformTime::Seconds() > SocialLeaveDeadline)
+        { ClearPendingSocialGrant(); bBusy = false; SetMessage(DominoText::String(TEXT("Could not join the invited room. Request a new invitation."))); }
+        else if (Account->IsReady() && Transport && Transport->GetTransportMode() == EDominoTransportMode::Udp)
+        {
+            Transport->ConsumeOnlineLobbyLeaveConfirmed();
+            FString Grant = MoveTemp(PendingSocialGrant); ClearPendingSocialGrant(); bBusy = false;
+            if (!JoinWithSocialGrant(Grant)) SetMessage(DominoText::String(TEXT("Could not join the invited room. Request a new invitation.")));
+            if (!Grant.IsEmpty()) FMemory::Memzero(Grant.GetCharArray().GetData(), Grant.GetCharArray().Num() * sizeof(TCHAR));
+        }
+    }
     if (bConnecting && !bHosting && GetWorld() && GetWorld()->GetNetMode() == NM_Client)
     {
         auto* PC = GetGameInstance()->GetFirstLocalPlayerController();

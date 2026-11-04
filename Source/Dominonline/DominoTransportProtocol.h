@@ -27,6 +27,9 @@ namespace DominoTransportProtocol
 		FString& OutError);
 
 	DOMINONLINE_API FString BuildGetSnapshotMessage();
+	/** Ephemeral social channel; never wrapped as a gameplay action. */
+	DOMINONLINE_API FString BuildSocialReactionMessage(uint8 ReactionId);
+	DOMINONLINE_API FString BuildSocialGiftMessage(int32 ToSeat, const FString& ItemKey, const FString& ReceiptId);
 	DOMINONLINE_API bool ValidateInboundMessage(
 		const FString& JsonOrPong,
 		const FString& ExpectedMatchId,

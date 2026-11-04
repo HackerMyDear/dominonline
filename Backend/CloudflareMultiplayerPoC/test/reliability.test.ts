@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { mkdir } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
+import { createRequire } from "node:module";
 import { createMatch, publicState, type Match } from "../src/match/MatchEngine";
 import { tile, place } from "../src/match/DominoRules";
 import { pilotBindings } from "./pilot-fixtures";
@@ -166,6 +167,73 @@ async function waitFor(pred: () => boolean) {
     await new Promise((r) => setTimeout(r, 5));
   }
 }
+
+test("social hello isolates legacy sockets while two clients exchange reactions outside gameplay receipts", async () => {
+  const { s, m } = await seed();
+  // Exercise real loopback TCP WebSockets, not just dispatchFetch's in-process pair.
+  const RealWebSocket = createRequire(import.meta.url)("ws");
+  const connectReal = async (user: string) => {
+    const issued = await (await call(s, "/ticket", user, {})).json() as any;
+    const messages: any[] = [];
+    const ws = new RealWebSocket((await mf.ready).origin.replace(/^http/, "ws") + "/ws", {
+      headers: { "x-test-id": m.id, "x-user": user, "x-exp": String(Date.now() + 3600000),
+        "X-WebSocket-Ticket": issued.ticket },
+    });
+    ws.on("message", (data: Buffer) => messages.push(JSON.parse(String(data))));
+    ws.on("error", () => {});
+    await waitFor(() => messages.some(x => x.type === "snapshot"));
+    return { ws, messages, social: issued.social };
+  };
+  const first = await connectReal(users[0]);
+  const second = await connectReal(users[1]);
+  const legacy = await connectReal(users[2]);
+  let resumed: Awaited<ReturnType<typeof connectReal>> | undefined;
+  try {
+    const ticket = await (await call(s, "/ticket", users[3], {})).json() as any;
+    assert.equal(ticket.social, true);
+    await waitFor(() => [first, second, legacy].every(c => c.messages.some(x => x.type === "snapshot")));
+    for (const client of [first, second]) {
+      client.ws.send(JSON.stringify({ v: 1, type: "social_hello" }));
+      client.ws.send(JSON.stringify({ v: 1, type: "get_snapshot" }));
+    }
+    await waitFor(() => [first, second].every(c => c.messages.filter(x => x.type === "snapshot").length === 2));
+    await waitFor(() => [first, second].every(c => c.messages.some(x => x.type === "social_state")));
+    assert.ok([first, second].every(c => c.messages.find(x => x.type === "social_state").giftsEnabled === false));
+    const before = await inspect(s);
+    first.ws.send(JSON.stringify({ v: 1, type: "social", social: { type: "table_gift",
+      eventId: "22222222-2222-4222-8222-222222222222", toSeat: 1, itemKey: "drink_classic_tea" } }));
+    first.ws.send(JSON.stringify({ v: 1, type: "social", social: { type: "reaction", reactionId: 7 } }));
+    await waitFor(() => second.messages.some(x => x.type === "social"));
+    second.ws.send(JSON.stringify({ v: 1, type: "social", social: { type: "reaction", reactionId: 0 } }));
+    await waitFor(() => first.messages.filter(x => x.type === "social").length === 2);
+    assert.deepEqual(second.messages.filter(x => x.type === "social")[0], {
+      v: 1, type: "social", matchId: m.id, seat: 0, social: { type: "reaction", reactionId: 7 },
+    });
+    // Same-seat cooldown persists across socket replacement and cannot spend a receipt.
+    first.ws.close();
+    resumed = await connectReal(users[0]);
+    resumed.ws.send(JSON.stringify({ v: 1, type: "social_hello" }));
+    resumed.ws.send(JSON.stringify({ v: 1, type: "social", social: { type: "reaction", reactionId: 1 } }));
+    resumed.ws.send(JSON.stringify({ v: 1, type: "get_snapshot" }));
+    legacy.ws.send(JSON.stringify({ v: 1, type: "get_snapshot" }));
+    const returned = resumed;
+    await waitFor(() => returned.messages.filter(x => x.type === "snapshot").length === 2 && legacy.messages.filter(x => x.type === "snapshot").length === 2);
+    assert.equal(second.messages.filter(x => x.type === "social").length, 2);
+    assert.ok(legacy.messages.every(x => x.type === "snapshot"));
+    const after = await inspect(s);
+    assert.deepEqual(after.state, before.state);
+    assert.equal(after.requests, before.requests);
+    assert.equal(after.quota, before.quota);
+    assert.equal(after.events, before.events);
+    assert.ok([first, second, returned].every(c => !c.messages.some(x => x.type === "ack" || x.type === "error")));
+    // A gameplay command prepared before the reactions still succeeds.
+    returned.ws.send(JSON.stringify(envelope(m)));
+    await waitFor(() => legacy.messages.some(x => x.type === "event" && x.stateVersion === m.version + 1));
+  } finally {
+    for (const client of [first, second, legacy, resumed])
+      if (client?.ws.readyState === 1) client.ws.close();
+  }
+});
 
 test("table props reach both WebSocket clients and survive reconnect", async () => {
   const { s, m } = await seed();

@@ -93,6 +93,8 @@ public:
 	bool BeginOnlineRoom(const FString& HttpsBaseUrl, const FString& InMatchId, const FString& Token, bool bCreate);
 	FString GetConfiguredOnlineBaseUrl() const;
 	bool CanSubmitOnlineAction() const;
+	bool SendSocialReaction(uint8 ReactionId);
+	bool SendSocialGift(int32 ToSeat, const FString& Item, const FString& ReceiptId);
 	/** Sends a real backend-v1 leave_match only before a Cloudflare match starts. */
 	bool RequestOnlineLobbyLeave(FString& OutError);
 	/** Returns true once for an accepted leave_match acknowledgement/event. */
@@ -133,6 +135,7 @@ private:
     int32 LastCloudTablePropsSeat = INDEX_NONE;
     FDominoTablePropLoadout LastCloudTableProps;
     bool bWorkerSupportsTableProps = false;
+	bool bWorkerSupportsSocial = false;
 #if WITH_DEV_AUTOMATION_TESTS
     friend struct FDominonlineMaster5Accessor;
     friend struct FDominonlineMaster6Accessor;

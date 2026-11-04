@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "DominoHandEndSummary.h"
+#include "DominoQuickReactionRules.h"
 #include "DominoGameState.generated.h"
 
 UENUM(BlueprintType)
@@ -104,6 +105,21 @@ UCLASS()
 class DOMINONLINE_API ADominoGameState : public AGameStateBase
 {
 	GENERATED_BODY()
+
+public:
+	bool TryPublishQuickReaction(class ADominoPlayerState* Sender, int32 ExpectedSeat, uint8 Id);
+	UFUNCTION(NetMulticast, Unreliable) void MulticastQuickReaction(int32 Seat, uint8 Id);
+	void RefreshSocialRoster();
+	bool TryPublishTableGift(class ADominoPlayerState* Sender, int32 ToSeat, const FString& Item, const FString& ReceiptId);
+	UFUNCTION(NetMulticast, Reliable) void MulticastTableGift(int32 FromSeat, int32 ToSeat, const FString& Item, const FString& ReceiptId);
+	UPROPERTY(Replicated) TArray<FString> SocialSeatUsers;
+	UPROPERTY(Replicated) TArray<FString> GiftedDrinkKeys;
+	UPROPERTY(Replicated) FString SocialMatchId;
+
+private:
+	DominoQuickReaction::RateLimiter SocialReactionLimit;
+	struct FSocialGiftDelivery { int32 From = INDEX_NONE, To = INDEX_NONE; FString Item; };
+	TMap<FString, FSocialGiftDelivery> SocialGiftReceipts;
 
 public:
 	/** UDP reconnect extension v1. These identifiers/revisions are server-owned. */

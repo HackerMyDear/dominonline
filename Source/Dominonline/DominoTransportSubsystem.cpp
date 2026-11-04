@@ -274,6 +274,7 @@ void UDominoTransportSubsystem::StopActiveTransport()
 {
     CancelOnlineRoomList();
 	bWorkerSupportsTableProps = false;
+	bWorkerSupportsSocial = false;
 	LastCloudTablePropsSeat = INDEX_NONE;
 	OnlineConnectionDeadline=0;OnlineConnectionTimeoutCode.Reset();
 	OnlineRetryNotBefore=0;
@@ -563,6 +564,7 @@ void UDominoTransportSubsystem::HandleTicketResponse(uint64 Generation, FHttpReq
 	Headers.Add(TEXT("Authorization"), TEXT("Bearer ") + AccessToken);
 	Headers.Add(TEXT("X-WebSocket-Ticket"), Ticket);
 	TicketJson->TryGetBoolField(TEXT("tableProps"), bWorkerSupportsTableProps);
+	TicketJson->TryGetBoolField(TEXT("social"), bWorkerSupportsSocial);
 	if (bWorkerSupportsTableProps) Headers.Add(TEXT("X-Domino-Table-Props"), TEXT("1"));
 	if(LocalWorker)Headers.Add(TEXT("CF-Connecting-IP"),TEXT("127.0.0.1"));
 	SecureClear(Ticket);
@@ -612,6 +614,8 @@ void UDominoTransportSubsystem::HandleTicketResponse(uint64 Generation, FHttpReq
 
 void UDominoTransportSubsystem::HandleWebSocketConnected()
 {
+	if (bWorkerSupportsSocial && WebSocket.IsValid())
+		WebSocket->Send(TEXT("{\"v\":1,\"type\":\"social_hello\"}"));
 	LastNetworkErrorCode.Reset();
 	bHasConnected = true;
 	OnlineConnectionDeadline=FPlatformTime::Seconds()+15.;OnlineConnectionTimeoutCode=TEXT("snapshot_timeout");
@@ -728,6 +732,12 @@ bool UDominoTransportSubsystem::ProcessInboundFrame(const FString& Message)
 		return false;
 	}
 	if (Type == TEXT("pong")) return true;
+	if (Type == TEXT("social") || Type == TEXT("social_state"))
+	{
+		// No gameplay view, revision, request receipt, selected tile or pending move is touched.
+		OnProtocolMessageReceived.Broadcast(Parsed);
+		return true;
+	}
 	if (Type == TEXT("error"))
 	{
 		const FString Code = DominoTransportProtocol::ReadStructuredErrorCode(Message);
