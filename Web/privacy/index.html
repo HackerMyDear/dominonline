@@ -23,9 +23,9 @@
 <body>
 <main>
   <h1>Məxfilik siyasəti</h1>
-  <p class="muted">Dominonline · Son yenilənmə: {{EFFECTIVE_DATE}}</p>
+  <p class="muted">Dominonline · Son yenilənmə: 5 noyabr 2026</p>
 
-  <p>Bu siyasət Android üçün <b>Dominonline</b> domino oyununun ("oyun") hansı məlumatları topladığını, nə üçün istifadə etdiyini və onları necə silə biləcəyinizi izah edir. Oyunu {{DEVELOPER_NAME}} ("biz") hazırlayır. Əlaqə: <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>.</p>
+  <p>Bu siyasət Android üçün <b>Dominonline</b> domino oyununun ("oyun") hansı məlumatları topladığını, nə üçün istifadə etdiyini və onları necə silə biləcəyinizi izah edir. Oyunu Əhmədov Sənan ("biz") hazırlayır. Əlaqə: <a href="mailto:poslandika@gmail.com">poslandika@gmail.com</a>.</p>
 
   <h2>1. Topladığımız məlumatlar</h2>
   <div class="tablewrap"><table>
@@ -36,18 +36,27 @@
     <tr><td>İstifadəçi adı, görünən ad, səviyyə və XP</td><td>Ən yaxşı 50 oyunçu sırasına düşəndə</td><td>Saytdakı açıq reytinq cədvəli. E-poçt və Coin göstərilmir.</td></tr>
     <tr><td>Oyun irəliləyişi: səviyyə, XP, Coin, kosmetika, hədiyyələr, turnir və otaq iştirakı</td><td>Oynadıqca</td><td>Oyunun funksiyaları və hesabınızın vəziyyətini saxlamaq</td></tr>
     <tr><td>Onlayn oyunun gedişləri və oturduğunuz yer</td><td>Onlayn oyun zamanı</td><td>Matçı idarə etmək və nəticəni hesabınıza yazmaq</td></tr>
+    <tr><td>Reklam identifikatoru (Android Advertising ID), cihaz modeli, dil, IP ünvanı və reklamla qarşılıqlı əlaqə</td><td>Oyunda reklam göstəriləndə</td><td>Google AdMob reklam seçir, göstərir, ölçür və fırıldaqçılığın qarşısını alır. Avropa İqtisadi Zonası və Böyük Britaniyada reklamın fərdiləşdirilməsi yalnız razılığınızla olur.</td></tr>
+    <tr><td>Hesab identifikatoru və mükafat nömrəsi</td><td>"Pulsuz coin" və ya "ikiqat bonus" üçün reklama baxanda</td><td>Google reklamın sonadək izləndiyini serverimizə imzalı şəkildə təsdiqləyir, Coin hesabınıza yazılır.</td></tr>
     <tr><td>IP ünvanı və texniki sorğu jurnalları</td><td>Serverə hər qoşulmada</td><td>Xidməti təhlükəsiz və işlək saxlamaq. Bu jurnalları xidmət təminatçılarımız qısa müddət saxlayır.</td></tr>
   </table></div>
   <p><b>Qonaq rejimi:</b> İnternetsiz qonaq kimi oynayanda serverə heç bir şəxsi məlumat göndərilmir. Onlayn qonaq hesabı e-poçt tələb etmir, sadəcə anonim hesab yaradır.</p>
   <p><b>Cihazda saxlananlar:</b> giriş sessiyası (Android Keystore ilə şifrələnmiş), səs və dil ayarları, kompüter səviyyələrindəki irəliləyiş. Bunlar cihazınızda qalır.</p>
-  <p><b>Toplamadıqlarımız:</b> dəqiq yer, kontaktlar, fotolar, mikrofon, reklam identifikatoru. Oyunda reklam və analitika SDK-sı yoxdur.</p>
+  <p><b>Toplamadıqlarımız:</b> dəqiq yer, kontaktlar, fotolar, mikrofon. Oyunda analitika SDK-sı yoxdur.</p>
+
+  <p><b>Reklam:</b> Oyunda Google AdMob reklamları var: kompüterlə bəzi matçlardan sonra tam ekran reklam, bir də özünüz seçəndə mükafatlı video. Onlayn və turnir matçlarında reklam göstərilmir. Reklam seçimlərinizi idarə etmək üçün:</p>
+  <ul>
+    <li>Android: <b>Parametrlər → Google → Reklamlar</b>. Burada reklam identifikatorunu silə və ya sıfırlaya bilərsiniz.</li>
+    <li>Avropa İqtisadi Zonası və Böyük Britaniya: oyun ilk açılışda razılıq soruşur. Fikrinizi istənilən vaxt oyunda <b>Parametrlər → Reklam məxfiliyi</b> bölməsində dəyişə bilərsiniz.</li>
+  </ul>
 
   <h2>2. Məlumatları kimlə bölüşürük</h2>
-  <p>Məlumatları satmırıq və reklam üçün istifadə etmirik. Onları yalnız oyunu işlətmək üçün bu xidmət təminatçıları emal edir:</p>
+  <p>Məlumatları satmırıq. Onları yalnız oyunu işlətmək üçün bu xidmət təminatçıları emal edir:</p>
   <ul>
     <li><b>Supabase</b>: hesab, giriş və oyun irəliləyişi verilənlər bazası.</li>
     <li><b>Cloudflare</b>: onlayn matç serveri.</li>
-    <li><b>Google</b>: yalnız "Google ilə daxil ol" seçəndə.</li>
+    <li><b>Google</b>: "Google ilə daxil ol" seçəndə.</li>
+    <li><b>Google AdMob</b>: reklam göstərmək üçün. Google məlumatı necə istifadə edir: <a href="https://policies.google.com/technologies/partner-sites">policies.google.com/technologies/partner-sites</a>.</li>
   </ul>
   <p>Qanun tələb edərsə, məlumatı səlahiyyətli dövlət orqanlarına təqdim edə bilərik.</p>
 
@@ -58,8 +67,8 @@
   <p>Məlumatlarınızı hesabınız açıq qaldığı müddətdə saxlayırıq. Hesabı istənilən vaxt silə bilərsiniz:</p>
   <ul>
     <li>Oyunda: <b>Hesab → HESABI SİL</b></li>
-    <li>Vebdə: <a href="/account-deletion/">{{DELETION_URL}}</a></li>
-    <li>E-poçtla: <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a> (30 gün ərzində)</li>
+    <li>Vebdə: <a href="/account-deletion/">https://dominonline-az.web.app/account-deletion/</a></li>
+    <li>E-poçtla: <a href="mailto:poslandika@gmail.com">poslandika@gmail.com</a> (30 gün ərzində)</li>
   </ul>
   <p>Silinmə dərhal baş verir: hesab, profil, irəliləyiş, Coin, kosmetika, hədiyyələr və otaqlar silinir. Turnir jurnallarında əməliyyatın özü qalır, amma sizinlə əlaqəsi silinir. Texniki jurnallar təminatçıların öz saxlama müddəti bitəndə silinir.</p>
 
@@ -67,13 +76,13 @@
   <p>Oyun 13 yaşdan kiçik uşaqlar üçün nəzərdə tutulmayıb. Bilmədən belə bir uşağın məlumatını toplamışıqsa, bizə yazın, həmin məlumatı silək.</p>
 
   <h2>6. Hüquqlarınız</h2>
-  <p>Məlumatlarınızın surətini istəmək, onları düzəltmək və ya silmək üçün <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a> ünvanına yazın.</p>
+  <p>Məlumatlarınızın surətini istəmək, onları düzəltmək və ya silmək üçün <a href="mailto:poslandika@gmail.com">poslandika@gmail.com</a> ünvanına yazın.</p>
 
   <h2>7. Dəyişikliklər</h2>
   <p>Siyasət dəyişəndə yeni versiyanı bu səhifədə tarixi ilə dərc edirik. Əhəmiyyətli dəyişikliklər oyunda da bildirilir.</p>
 
   <hr style="border-color:#4a3a2c; margin:32px 0">
-  <p class="muted"><small>English summary: Dominonline stores your email (or Google email and name), username, and game progress (level, XP, coins, cosmetics, gifts, tournaments, rooms) with Supabase, and runs online matches on Cloudflare. We do not sell data, show ads, or use analytics SDKs. Offline guest play sends no personal data. Delete your account in the game (Account → Delete account), at {{DELETION_URL}}, or by emailing {{CONTACT_EMAIL}}.</small></p>
+  <p class="muted"><small>English summary: Dominonline stores your email (or Google email and name), username, and game progress (level, XP, coins, cosmetics, gifts, tournaments, rooms) with Supabase, and runs online matches on Cloudflare. The game shows Google AdMob ads (a full-screen ad after some computer matches, and optional rewarded videos); AdMob uses your device's advertising ID, and in the EEA/UK personalised ads need your consent, which you can change in Settings → Ad privacy. No ads appear in online or tournament matches. We do not sell data or use analytics SDKs. Offline guest play sends no account data. Delete your account in the game (Account → Delete account), at https://dominonline-az.web.app/account-deletion/, or by emailing poslandika@gmail.com.</small></p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="/assets/config.js?v=3"></script>

@@ -42,6 +42,14 @@
       <button class="btn primary block" type="submit">Hesab yarat</button>
     </form>
 
+    <form id="code-form" hidden autocomplete="off">
+      <p class="hint" id="code-email"></p>
+      <label for="c-code">Təsdiq kodu</label>
+      <input id="c-code" type="text" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{4,10}" maxlength="10">
+      <button class="btn primary block" type="submit">Təsdiqlə</button>
+      <p class="hint"><a href="#" id="resend">Kodu yenidən göndər</a></p>
+    </form>
+
     <div class="divider">və ya</div>
     <div id="google-btn" style="display:flex;justify-content:center;min-height:44px;margin-top:14px"></div>
     <button class="btn block" id="google" hidden>Google ilə davam et</button>
@@ -60,8 +68,37 @@
     $("tab-register").setAttribute("aria-selected", register);
     $("login-form").hidden = register;
     $("register-form").hidden = !register;
+    $("code-form").hidden = true;
     say(msg, "");
   }
+
+  // Signup e-mails carry a code (the game enters it too), so the site asks for the same code.
+  let codeEmail = "";
+  function askCode(email, text) {
+    codeEmail = email;
+    $("login-form").hidden = $("register-form").hidden = true;
+    $("code-form").hidden = false;
+    $("code-email").textContent = email + " ünvanına göndərilən kodu yaz. Spam qovluğuna da bax.";
+    $("c-code").value = "";
+    $("c-code").focus();
+    say(msg, text, true);
+  }
+  $("code-form").onsubmit = async e => {
+    e.preventDefault();
+    say(msg, "Yoxlanılır…", true);
+    const { error } = await client.auth.verifyOtp({ email: codeEmail, token: $("c-code").value.trim(), type: "signup" });
+    if (!error) return location.replace("/profile/");
+    say(msg, "Kod səhvdir və ya vaxtı bitib. Yoxla və ya yeni kod istə.");
+  };
+  $("resend").onclick = async e => {
+    e.preventDefault();
+    say(msg, "Göndərilir…", true);
+    const { error } = await client.auth.resend({ type: "signup", email: codeEmail });
+    if (error) return say(msg, /rate|limit|seconds/i.test(String(error.message))
+      ? "Çox cəhd oldu. Bir neçə dəqiqə sonra yenidən yoxla."
+      : "Kod göndərilmədi. Bir az sonra yenidən yoxla.");
+    say(msg, "Yeni kod göndərildi.", true);
+  };
   $("tab-login").onclick = () => tab(false);
   $("tab-register").onclick = () => tab(true);
   if (location.hash === "#register") tab(true);
@@ -82,12 +119,12 @@
   $("login-form").onsubmit = async e => {
     e.preventDefault();
     say(msg, "Yoxlanılır…", true);
-    const { error } = await client.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value });
+    const loginEmail = $("l-email").value.trim();
+    const { error } = await client.auth.signInWithPassword({ email: loginEmail, password: $("l-pass").value });
     $("l-pass").value = "";
     if (!error) return location.replace("/profile/");
-    say(msg, /confirm/i.test(error.message)
-      ? "E-poçtun hələ təsdiqlənməyib. Poçt qutundakı linkə keç."
-      : "Daxil olmaq alınmadı. E-poçtu və parolu yoxla.");
+    if (/confirm/i.test(error.message)) return askCode(loginEmail, "E-poçtun hələ təsdiqlənməyib.");
+    say(msg, "Daxil olmaq alınmadı. E-poçtu və parolu yoxla.");
   };
 
   $("register-form").onsubmit = async e => {
@@ -113,7 +150,7 @@
         : "Qeydiyyat alınmadı. Məlumatları yoxla və yenidən cəhd et.");
     }
     if (data.session) return location.replace("/profile/");
-    say(msg, "Az qaldı! " + email + " ünvanına təsdiq linki göndərdik. Linkə keçəndən sonra daxil ola bilərsən.", true);
+    askCode(email, "Az qaldı! Təsdiq kodunu göndərdik.");
   };
 
   // Google's own button returns an ID token to this page and Supabase verifies it, so the Google

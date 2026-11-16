@@ -13,5 +13,5 @@ window.DOMINO_CONFIG = {
   instagramUrl: "",
   tiktokUrl: "",
   youtubeUrl: "",
-  contactEmail: ""      // support address, also used on the privacy and deletion pages
+  contactEmail: "poslandika@gmail.com"      // support address, also used on the privacy and deletion pages
 };
