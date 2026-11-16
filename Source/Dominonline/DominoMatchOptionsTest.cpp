@@ -5,6 +5,7 @@
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
 #include "DominoMatchOptions.h"
+#include "DominoMatchState.h"
 #include "DominoTurnTimerRules.h"
 #include "DominoComputerLevels.h"
 #include "DominoText.h"
@@ -29,6 +30,11 @@ bool FDominoMatchOptionsTest::RunTest(const FString&)
     TestEqual(TEXT("A tampered set count falls back to the standard match"), DominoMatchOptions::LoadSetTarget(Path), DominoMatchOptions::StandardSetTarget);
     GConfig->UnloadFile(Path);
     TestFalse(TEXT("Tests never address the owner's real settings"), Path == GGameUserSettingsIni);
+    for (const int32 Target : {DominoMatchOptions::QuickSetTarget, DominoMatchOptions::StandardSetTarget})
+    {
+        FDominoMatchState Rules;
+        TestTrue(*FString::Printf(TEXT("The match rules accept the %d-set menu option"), Target), Rules.Reset(Target).IsSuccess());
+    }
 
     FDominoTurnTimerResult Move;
     Move.bHasLegalMove = Move.bNormalTimerApplies = true;

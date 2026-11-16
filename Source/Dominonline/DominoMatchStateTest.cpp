@@ -92,6 +92,20 @@ bool FDominoMatchStateTest::RunTest(const FString& Parameters)
 	}
 
 	// -------------------------------------------------------------------------
+	// Quick one-set match (computer "Match: 1 set" option)
+	// -------------------------------------------------------------------------
+	{
+		FDominoMatchState State;
+		const FDominoMatchResetResult R = State.Reset(1);
+		TestTrue(TEXT("Reset to the quick one-set target succeeds"), R.IsSuccess());
+		TestEqual(TEXT("Target is 1 after Reset(1)"), State.GetTargetMatchWins(), 1);
+		TestFalse(TEXT("A tied 0:0 start offers no extension vote"), State.IsMatchComplete());
+		State.ApplySetResult(MakeNormalSetResult(EDominoTeam::TeamB));
+		TestTrue(TEXT("One won set ends the quick match"), State.IsMatchComplete());
+		TestFalse(TEXT("A finished quick match cannot be extended"), State.CanExtendTargetByOne());
+	}
+
+	// -------------------------------------------------------------------------
 	// Invalid target rejected
 	// -------------------------------------------------------------------------
 	{

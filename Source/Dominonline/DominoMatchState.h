@@ -90,8 +90,8 @@ struct DOMINONLINE_API FDominoMatchExtensionResult
  */
 struct DOMINONLINE_API FDominoMatchState
 {
-	/** Valid target match-win values. */
-	static constexpr int32 ValidTargets[] = {3, 5, 6};
+	/** Valid target match-win values. 1 is the computer menu's quick one-set match (DominoMatchOptions). */
+	static constexpr int32 ValidTargets[] = {1, 3, 5, 6};
 
 	/** Default target match wins when constructed without an explicit target. */
 	static constexpr int32 DefaultTarget = 6;

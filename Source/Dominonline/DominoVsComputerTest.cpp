@@ -2,6 +2,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 // Copyright Epic Games, Inc. All Rights Reserved.
 
+#include "DominoMatchOptions.h"
 #include "DominoGameMode.h"
 
 #include "DominoPlayerController.h"
@@ -85,9 +86,10 @@ bool FDominoVsComputerTest::RunTest(const FString& Parameters)
 		Mode->CanStartMatchFromLobby());
 
 	const FDominoGameFlowResult StartResult = Mode->TryStartVsComputerFromLobby(
-		HumanController, 3, FRandomStream(70123));
+		HumanController, DominoMatchOptions::QuickSetTarget, FRandomStream(70123));
 	TestTrue(TEXT("VS COMPUTER fills the lobby and starts through normal match flow"),
 		StartResult.IsSuccess());
+	TestEqual(TEXT("The quick one-set match is the published target"), GameState->MatchTarget, DominoMatchOptions::QuickSetTarget);
 	TestEqual(TEXT("Match enters opening move phase"), Mode->GetGameplayPhase(),
 		EDominoGameplayPhase::WaitingForOpeningMove);
 	TestEqual(TEXT("Only one player controller owns a gameplay seat"),
