@@ -72,7 +72,7 @@ Test qeydi: Google-un test vahidlərində SSV gəlmir. Coin axınını uçdan-uc
 
 - Hamısı commit olunub (push yox): `42dac69` backend/SSV, `0951648` klient+Android, `a82d156` UI, `09e8649` 1-set + BILLING + versionCode 3, `b3bd13a` sayt.
 - Play internal testing: versionCode 3 (1.0.0-beta.1). Növbəti yükləmə `StoreVersion=4` olmalıdır.
-- Telefon testi gözlənilir: 1-set oyun, Gündəlik → Pulsuz coin videosu, 4-cü komputer oyunundan sonra tam ekran reklam, reklamdan sonra qayıdış.
+- Telefon testi: Pulsuz coin videosu OK, reklamdan sonra qayıdış OK. Gözlənilir: 1-set oyunun sonu, 4-cü komputer oyunundan sonra tam ekran reklam.
 - **Coin axını telefonda sübut olundu (2026-11-16 11:48 UTC):** real rewarded video → Google SSV → Worker 200 → `ad_reward_grants` `granted` (step 1, 25 coin, sonra step 2, 50 coin) → `coin_transactions` `ad_reward` +25 və +50.
   - Sahib `SUPABASE_SERVICE_ROLE_KEY` secret-ini qoydu. İlk açar Supabase-dən 401 alırdı, yenidən qoyulandan sonra işlədi.
   - Worker `03e78ca9` (commit `488e777`): `sb_secret_` açarları yalnız `apikey` başlığında göndərilir; 503-ün mərhələsi loga yazılır. Geri qaytarma: `c912bdf9`.
