@@ -1,4 +1,5 @@
 import type { ForwardEnv } from "./results/ResultForwarder";
+import { handleAdMobSsv, type AdsEnv } from "./ads/AdMobSsv";
 import {
   verifyToken,
   bearer,
@@ -20,7 +21,11 @@ import {
 } from "./pilot/policy";
 export { MatchDurableObject } from "./match/MatchDurableObject";
 export { PilotGuard } from "./pilot/PilotGuard";
-export interface Env extends AuthEnv, PilotEnv, Omit<ForwardEnv, "SUPABASE_URL"> {
+export interface Env
+  extends AuthEnv,
+    PilotEnv,
+    Omit<ForwardEnv, "SUPABASE_URL">,
+    Omit<AdsEnv, "SUPABASE_URL"> {
   MATCHES: DurableObjectNamespace;
 }
 const json = (x: unknown, status = 200, retry = 0) =>
@@ -42,6 +47,8 @@ export default {
       return json({ error: "https_required" }, 403);
     if (url.pathname === "/health" && request.method === "GET")
       return json({ ok: true, protocol: 1 });
+    // Google's signed rewarded-ad callback carries its proof in the query string.
+    if (url.pathname === "/ads/admob-ssv") return handleAdMobSsv(request, env);
     if (parts[0] !== "matches") return json({ error: "not_found" }, 404);
     try {
       policy(env);

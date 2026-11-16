@@ -1,0 +1,3 @@
+# Dominonline app-ads.txt (ADS_PLAN.md, step 7).
+# This file must be served from the root of the website listed in Google Play.
+google.com, pub-1140210803072152, DIRECT, f08c47fec0942fa0
