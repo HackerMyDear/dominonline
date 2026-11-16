@@ -143,6 +143,20 @@ function unitSuffix(unit: string): string {
   return slash < 0 ? trimmed : trimmed.slice(slash + 1);
 }
 
+// Legacy service_role keys are JWTs and go in both headers. The newer `sb_secret_...` keys are
+// not JWTs: Supabase accepts them only in `apikey` and refuses them as a Bearer token.
+export function serviceHeaders(key: string): Record<string, string> {
+  const headers: Record<string, string> = { apikey: key, "content-type": "application/json" };
+  if (key.startsWith("eyJ")) headers.authorization = `Bearer ${key}`;
+  return headers;
+}
+
+// Logs the failing step and upstream status only; never the key or callback parameters.
+const unavailable = (error: string, detail: Record<string, unknown> = {}) => {
+  console.warn(JSON.stringify({ admob_ssv: error, ...detail }));
+  return reply({ error }, 503);
+};
+
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -153,7 +167,7 @@ export async function handleAdMobSsv(request: Request, env: AdsEnv, fetchImpl: t
   try {
     verdict = await verifySsv(request.url, fetchImpl);
   } catch {
-    return reply({ error: "verifier_unavailable" }, 503);
+    return unavailable("verifier_unavailable");
   }
   if (!verdict.ok) return reply({ error: verdict.reason }, 403);
 
@@ -167,17 +181,13 @@ export async function handleAdMobSsv(request: Request, env: AdsEnv, fetchImpl: t
     return reply({ ok: true, ignored: "no_grant" });
   const allowed = (env.ADMOB_REWARDED_AD_UNITS ?? "").split(",").map(unitSuffix).filter(Boolean);
   if (allowed.length && !allowed.includes(unitSuffix(adUnit))) return reply({ ok: true, ignored: "ad_unit" });
-  if (!storeConfigured(env)) return reply({ error: "store_unavailable" }, 503);
+  if (!storeConfigured(env)) return unavailable("store_unavailable", { step: "config" });
 
   let response: Response;
   try {
     response = await fetchImpl(new URL("/rest/v1/rpc/confirm_ad_reward", env.SUPABASE_URL), {
       method: "POST",
-      headers: {
-        apikey: env.SUPABASE_SERVICE_ROLE_KEY!,
-        authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-        "content-type": "application/json",
-      },
+      headers: serviceHeaders(env.SUPABASE_SERVICE_ROLE_KEY!),
       body: JSON.stringify({
         p_grant: grant.toLowerCase(),
         p_user: user.toLowerCase(),
@@ -186,11 +196,16 @@ export async function handleAdMobSsv(request: Request, env: AdsEnv, fetchImpl: t
       }),
     });
   } catch {
-    return reply({ error: "store_unavailable" }, 503);
+    return unavailable("store_unavailable", { step: "fetch" });
   }
-  if (!response.ok) return reply({ error: "store_unavailable" }, 503);
+  if (!response.ok)
+    return unavailable("store_unavailable", {
+      step: "rpc",
+      status: response.status,
+      code: ((await response.json().catch(() => null)) as { code?: string } | null)?.code ?? null,
+    });
   const body = (await response.json().catch(() => null)) as { result?: string } | null;
-  if (!body?.result) return reply({ error: "store_unavailable" }, 503);
+  if (!body?.result) return unavailable("store_unavailable", { step: "body" });
   // Every decided outcome is final for Google, including duplicates and refusals.
   return reply({ ok: true, result: body.result });
 }

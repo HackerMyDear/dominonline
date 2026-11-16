@@ -5,6 +5,7 @@ import {
   derToRawSignature,
   handleAdMobSsv,
   resetAdMobKeyCacheForTest,
+  serviceHeaders,
   ssvEnabled,
   verifySsv,
 } from "../src/ads/AdMobSsv";
@@ -12,7 +13,7 @@ import {
 const env = {
   ADMOB_SSV: "on",
   SUPABASE_URL: "https://example.supabase.co",
-  SUPABASE_SERVICE_ROLE_KEY: "service-secret",
+  SUPABASE_SERVICE_ROLE_KEY: "eyJservice-secret",
 };
 const grant = "22222222-2222-4222-8222-222222222222";
 const user = "11111111-1111-4111-8111-111111111111";
@@ -102,7 +103,8 @@ test("a valid Google signature confirms the grant with the database's own amount
   assert.deepEqual(await response.json(), { ok: true, result: "granted" });
   const rpc = calls.find(c => c.url.endsWith("/rest/v1/rpc/confirm_ad_reward"))!;
   assert.deepEqual(rpc.body, { p_grant: grant, p_user: user, p_transaction: "123456789abcdef", p_ad_unit: "1234567890" });
-  assert.equal(rpc.headers.authorization, "Bearer service-secret");
+  assert.equal(rpc.headers.authorization, "Bearer eyJservice-secret");
+  assert.equal(rpc.headers.apikey, "eyJservice-secret");
   assert.ok(!JSON.stringify(rpc.body).includes("999999"), "the callback's reward amount is never forwarded");
 });
 
@@ -176,4 +178,9 @@ test("DER signatures with padded and short integers convert to r||s", () => {
   assert.deepEqual(derToRawSignature(rawToDer(raw)), raw);
   assert.equal(derToRawSignature(Uint8Array.from([0x31, 0x00])), null);
   assert.equal(derToRawSignature(Uint8Array.from([0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01])), null);
+});
+
+test("new sb_secret keys go only in apikey; legacy JWT keys also go as Bearer", () => {
+  assert.deepEqual(serviceHeaders("sb_secret_abc"), { apikey: "sb_secret_abc", "content-type": "application/json" });
+  assert.equal(serviceHeaders("eyJabc").authorization, "Bearer eyJabc");
 });
