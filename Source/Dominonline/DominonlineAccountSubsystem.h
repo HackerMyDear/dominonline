@@ -71,6 +71,8 @@ public:
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendSocialRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     /** Daily bonus, daily tasks, achievement coins and the player's online rating. */
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendDailyRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    /** Rewarded-ad status, grant start and grant result (ADS_PLAN.md). */
+    TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendAdRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendFriendRoomRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
 
 #if WITH_DEV_AUTOMATION_TESTS

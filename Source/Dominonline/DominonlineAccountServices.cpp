@@ -174,6 +174,10 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::AchievementClaims: return TEXT("/rest/v1/rpc/get_my_achievement_claims");
     case EDominonlineAccountRequest::AchievementClaim: return TEXT("/rest/v1/rpc/claim_achievement");
     case EDominonlineAccountRequest::RatingMine: return TEXT("/rest/v1/rpc/get_my_rating");
+    // Rewarded ads (ADS_PLAN.md): the server picks every amount; SSV alone grants coins.
+    case EDominonlineAccountRequest::AdStatus: return TEXT("/rest/v1/rpc/get_my_ad_status");
+    case EDominonlineAccountRequest::AdBegin: return TEXT("/rest/v1/rpc/begin_ad_reward");
+    case EDominonlineAccountRequest::AdResult: return TEXT("/rest/v1/rpc/get_ad_reward");
     case EDominonlineAccountRequest::FriendRoomCreate: return TEXT("/rest/v1/rpc/create_friend_room");
     case EDominonlineAccountRequest::FriendRoomList: return TEXT("/rest/v1/rpc/list_friend_rooms");
     case EDominonlineAccountRequest::FriendRoomJoin: return TEXT("/rest/v1/rpc/join_friend_room");

@@ -20,7 +20,8 @@ public:
 
 enum class EDominonlineAccountRequest : uint8 { Signup, Login, Refresh, Profile, Logout, Role, Progression, ChangePassword, RewardLookup, RewardClaim, CosmeticsSnapshot, CosmeticsPurchase, CosmeticsEquip, CosmeticsUnequip, GiftLookup, GiftSend, GiftHistory, GiftRead, TournamentList, TournamentDetails, TournamentJoin, TournamentWithdraw, TournamentAdmin, TournamentFinalize, TournamentGenerate, TournamentRewardRetry, TournamentDispute, TournamentOperations, TournamentTeamCreate, TournamentTeamInvite, TournamentTeamRespond, TournamentTeamManage, TournamentTeamRegister, TournamentCheckIn, TournamentMatchReady, TournamentOperationsAdmin, TournamentTeamSearch, TournamentNotifications, TournamentNotificationRead, MatchRouting, MatchJoin, VerifySignup, ResendSignup, GoogleCodeExchange, GuestSignup, FriendRoomCreate, FriendRoomList, FriendRoomJoin, FriendRoomUpdate, FriendRoomClose, DeleteAccount,
     FriendsList, FriendRequest, FriendRespond, FriendRemove, PresenceTouch, RoomInviteSend, RoomInviteList, RoomInviteAccept, TableGiftSend,
-    DailyStatus, DailyClaim, DailyTaskClaim, AchievementClaims, AchievementClaim, RatingMine };
+    DailyStatus, DailyClaim, DailyTaskClaim, AchievementClaims, AchievementClaim, RatingMine,
+    AdStatus, AdBegin, AdResult };
 struct FDominonlineHttpResult { bool bConnected = false; int32 Status = 0; FString Json; int32 RetryAfterSeconds = 0; };
 using FDominonlineHttpCompletion = TFunction<void(const FDominonlineHttpResult&)>;
 
