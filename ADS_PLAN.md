@@ -73,8 +73,10 @@ Test qeydi: Google-un test vahidlərində SSV gəlmir. Coin axınını uçdan-uc
 - Hamısı commit olunub (push yox): `42dac69` backend/SSV, `0951648` klient+Android, `a82d156` UI, `09e8649` 1-set + BILLING + versionCode 3, `b3bd13a` sayt.
 - Play internal testing: versionCode 3 (1.0.0-beta.1). Növbəti yükləmə `StoreVersion=4` olmalıdır.
 - Telefon testi gözlənilir: 1-set oyun, Gündəlik → Pulsuz coin videosu, 4-cü komputer oyunundan sonra tam ekran reklam, reklamdan sonra qayıdış.
-- Worker `dominonline-secure-pilot`-da hələ `SUPABASE_SERVICE_ROLE_KEY` yoxdur (2026-11-16 `wrangler secret list` ilə yoxlanıldı). Sahib qoyur:
-  `cd Backend/CloudflareMultiplayerPoC` → `npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --name dominonline-secure-pilot` (açar: Supabase → Project Settings → API Keys → `service_role`). Sonra Claude `ad_reward_grants`-ı yalnız oxumaqla yoxlayır.
+- **Coin axını telefonda sübut olundu (2026-11-16 11:48 UTC):** real rewarded video → Google SSV → Worker 200 → `ad_reward_grants` `granted` (step 1, 25 coin, sonra step 2, 50 coin) → `coin_transactions` `ad_reward` +25 və +50.
+  - Sahib `SUPABASE_SERVICE_ROLE_KEY` secret-ini qoydu. İlk açar Supabase-dən 401 alırdı, yenidən qoyulandan sonra işlədi.
+  - Worker `03e78ca9` (commit `488e777`): `sb_secret_` açarları yalnız `apikey` başlığında göndərilir; 503-ün mərhələsi loga yazılır. Geri qaytarma: `c912bdf9`.
+  - Açar qoyulmamışdan əvvəlki 10:50–11:38 grant-ları `pending` qalıb, bir saatdan sonra vaxtı keçir. Bu gözləniləndir.
 - Sahibin qalan işləri: AdMob test cihazları, Supabase-də köhnə trycloudflare redirect URL-ni silmək, Play App content formaları (cavablar `GOOGLE_PLAY_BETA_CHECKLIST.md` sonunda), ekran şəkilləri (`Saved/StoreAssets`, sonra DEV nişanı olmayan Shipping şəkilləri ilə əvəz), closed testing (12+ tester, 14 gün, Azərbaycan), Play açılanda AdMob-da tətbiqi mağaza ilə əlaqələndirmək.
 
 ## Vəziyyət — 2026-11-07
