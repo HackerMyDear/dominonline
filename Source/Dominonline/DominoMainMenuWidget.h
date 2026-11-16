@@ -228,6 +228,29 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> DailyTaskTexts;
 	UPROPERTY(Transient) TArray<TObjectPtr<UDominoFriendRoomButton>> DailyTaskButtons;
 	int32 DailyRevisionSeen = INDEX_NONE;
+	int32 AdsRevisionSeen = INDEX_NONE;
+	bool bAdGrantObserved = false;
+	double AdGrantUntil = 0.;
+	UPROPERTY(Transient) TObjectPtr<UBorder> FreeCoinsCard;
+	UPROPERTY(Transient) TObjectPtr<UHorizontalBox> FreeCoinsLadder;
+	UPROPERTY(Transient) TObjectPtr<UButton> FreeCoinsAd;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> FreeCoinsAdMessage;
+	class UDominonlineAdsSubsystem* GetAds() const;
+	void RefreshDailyAds();
+	bool IsDailyAdProfileRefreshing() const;
+#if WITH_DEV_AUTOMATION_TESTS
+	friend class FDominoAdsDailyWidgetTest;
+#endif
+	UPROPERTY(Transient) TObjectPtr<UButton> AdPrivacyButton;
+	void BuildAdPrivacyControl(UVerticalBox* Parent);
+	void RefreshAdPrivacyControl();
+	double NextAdPrivacyCheck = 0.;
+	UFUNCTION() void HandleAdPrivacyClicked();
+	UFUNCTION() void HandleFreeCoinsAd();
+	UPROPERTY(Transient) TObjectPtr<UButton> DailyDoubleAd;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> DailyDoubleAdMessage;
+	bool bDailyBonusClaimed = false;
+	UFUNCTION() void HandleDailyDoubleAd();
 	/** Daily puzzle (DominoDailyPuzzle): works offline and for guests. */
 	FDominoPuzzleState PuzzleState;
 	FString PuzzleDayKey;

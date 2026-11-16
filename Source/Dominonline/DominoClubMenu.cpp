@@ -3,6 +3,10 @@
 #include "DominoAchievements.h"
 #include "DominoDailyTasks.h"
 #include "DominonlineDailySubsystem.h"
+#include "DominonlineAdsSubsystem.h"
+#include "DominonlineAccountSubsystem.h"
+#include "DominonlineAccountWidget.h"
+#include "HAL/PlatformTime.h"
 #include "Engine/GameInstance.h"
 #include "Components/Button.h"
 #include "Components/SizeBox.h"
@@ -106,6 +110,48 @@ void UDominoMainMenuWidget::BuildClubControls(UVerticalBox* ScrollContent)
 	USizeBox* ClaimSize = WidgetTree->ConstructWidget<USizeBox>(); ClaimSize->SetMinDesiredHeight(72.f); ClaimSize->SetContent(DailyClaimButton);
 	DailyControls->AddChildToVerticalBox(ClaimSize)->SetPadding(FMargin(0.f, 4.f, 0.f, 14.f));
 	DailyClaimButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleDailyClaimClicked);
+	auto AdButton = [&](UVerticalBox* Parent, FName Name, FName LabelName)
+	{
+		auto* Action = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+		Button(Action, true);
+		auto* Caption = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), LabelName);
+		Text(Caption, 20, OnGold);
+		Caption->SetAutoWrapText(true);
+		Caption->SetJustification(ETextJustify::Center);
+		Caption->SetColorAndOpacity(FSlateColor::UseForeground());
+		Action->SetContent(Caption);
+		auto* Size = WidgetTree->ConstructWidget<USizeBox>();
+		Size->SetMinDesiredHeight(64.f);
+		Size->SetContent(Action);
+		Parent->AddChildToVerticalBox(Size)->SetPadding(FMargin(0.f, 6.f));
+		return Action;
+	};
+	DailyDoubleAd = AdButton(DailyControls, TEXT("DailyDoubleAd"), TEXT("DailyDoubleAdLabel"));
+	DailyDoubleAd->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleDailyDoubleAd);
+	DailyDoubleAd->SetVisibility(ESlateVisibility::Collapsed);
+	DailyDoubleAd->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
+	DailyDoubleAdMessage = Line(DailyControls, TEXT("DailyDoubleAdMessage"), 18, Secondary);
+	DailyDoubleAdMessage->SetJustification(ETextJustify::Center);
+	DailyDoubleAdMessage->SetVisibility(ESlateVisibility::Collapsed);
+	FreeCoinsCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("FreeCoinsCard"));
+	GlassPanel(FreeCoinsCard, true);
+	FreeCoinsCard->SetPadding(FMargin(14.f, 10.f));
+	FreeCoinsCard->SetVisibility(ESlateVisibility::Collapsed);
+	DailyControls->AddChildToVerticalBox(FreeCoinsCard)->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
+	auto* FreeCoinsBody = WidgetTree->ConstructWidget<UVerticalBox>();
+	FreeCoinsCard->SetContent(FreeCoinsBody);
+	auto* FreeCoinsHeading = Line(FreeCoinsBody, TEXT("FreeCoinsHeading"), 22, AntiqueGold);
+	BrandText(FreeCoinsHeading, 22);
+	FreeCoinsHeading->SetText(DominoText::Text(TEXT("FREE COINS")));
+	Line(FreeCoinsBody, TEXT("FreeCoinsDescription"), 16, Secondary)->SetText(
+		DominoText::Text(TEXT("Watch an ad to earn coins. Each ad pays more than the last.")));
+	FreeCoinsLadder = WidgetTree->ConstructWidget<UHorizontalBox>();
+	FreeCoinsBody->AddChildToVerticalBox(FreeCoinsLadder)->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
+	FreeCoinsAd = AdButton(FreeCoinsBody, TEXT("FreeCoinsAd"), TEXT("FreeCoinsAdLabel"));
+	FreeCoinsAd->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleFreeCoinsAd);
+	FreeCoinsAdMessage = Line(FreeCoinsBody, TEXT("FreeCoinsAdMessage"), 18, Secondary);
+	FreeCoinsAdMessage->SetJustification(ETextJustify::Center);
+	FreeCoinsAdMessage->SetVisibility(ESlateVisibility::Collapsed);
 	BrandText(Line(DailyControls, TEXT("DailyTasksHeading"), 22, AntiqueGold), 22);
 	DailyTaskRows.Reset(); DailyTaskTexts.Reset(); DailyTaskButtons.Reset();
 	for (int32 Index = 0; Index < 3; ++Index)
@@ -171,6 +217,7 @@ void UDominoMainMenuWidget::BuildClubControls(UVerticalBox* ScrollContent)
 	DailyControls->AddChildToVerticalBox(ResetSize)->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
 	Reset->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePuzzleResetClicked);
 	DailyControls->SetVisibility(ESlateVisibility::Collapsed);
+	BuildAdPrivacyControl(ScrollContent);
 }
 
 void UDominoMainMenuWidget::RefreshAchievementControls()
@@ -222,14 +269,152 @@ UDominonlineDailySubsystem* UDominoMainMenuWidget::GetDaily() const
 	return GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineDailySubsystem>() : nullptr;
 }
 
+UDominonlineAdsSubsystem* UDominoMainMenuWidget::GetAds() const
+{
+	return GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineAdsSubsystem>() : nullptr;
+}
+
+bool UDominoMainMenuWidget::IsDailyAdProfileRefreshing() const
+{
+	// A confirmed reward refetches the same account's balance. Keep the already
+	// open Daily panel visible while its hidden account screen reloads.
+	if (!bShowingSubPanel || LastPanelName != TEXT("DAILY") || !AccountSubsystem
+		|| !AccountWidget || AccountWidget->GetVisibility() != ESlateVisibility::Collapsed
+		|| !AccountSubsystem->HasSession()) return false;
+	const auto State = AccountSubsystem->GetAuthState();
+	const auto* Ads = GetAds();
+	return (State == EDominonlineAuthState::LoadingProfile || State == EDominonlineAuthState::RefreshingSession)
+		&& Ads && Ads->GetRewardedState() == EDominonlineRewardedAdState::Granted;
+}
+
+void UDominoMainMenuWidget::RefreshDailyAds()
+{
+	using namespace DominoPresentationStyle;
+	if (!FreeCoinsCard) return;
+	const auto* Ads = GetAds();
+	const bool bSupported = Ads && Ads->IsSupported();
+	FreeCoinsCard->SetVisibility(bSupported ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (!bSupported)
+	{
+		DailyDoubleAd->SetVisibility(ESlateVisibility::Collapsed);
+		DailyDoubleAd->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
+		DailyDoubleAdMessage->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+
+	const auto State = Ads->GetRewardedState();
+	const bool bGranted = State == EDominonlineRewardedAdState::Granted;
+	const double Now = FPlatformTime::Seconds();
+	if (bGranted && !bAdGrantObserved)
+	{
+		AdGrantUntil = Now + 3.;
+		if (bShowingSubPanel && LastPanelName == TEXT("DAILY")) PlayClick();
+	}
+	bAdGrantObserved = bGranted;
+	const bool bCelebrate = bGranted && Now < AdGrantUntil;
+	if (!bCelebrate) AdGrantUntil = 0.;
+
+	const bool bCanEarn = Ads->CanEarnCoins();
+	const bool bRefreshingProfile = IsDailyAdProfileRefreshing();
+	const auto& Status = Ads->GetStatus();
+	const int32 CellCount = (bCanEarn || bRefreshingProfile) && Status.bValid ? Status.FreeCoinsLadder.Num() : 0;
+	if (FreeCoinsLadder->GetChildrenCount() != CellCount)
+	{
+		FreeCoinsLadder->ClearChildren();
+		for (int32 Index = 0; Index < CellCount; ++Index)
+		{
+			auto* Cell = WidgetTree->ConstructWidget<UBorder>();
+			auto* Caption = WidgetTree->ConstructWidget<UTextBlock>();
+			Caption->SetJustification(ETextJustify::Center);
+			Caption->SetAutoWrapText(true);
+			Cell->SetContent(Caption);
+			auto* CellSlot = FreeCoinsLadder->AddChildToHorizontalBox(Cell);
+			CellSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			CellSlot->SetPadding(FMargin(2.f, 0.f));
+		}
+	}
+	FreeCoinsLadder->SetVisibility(CellCount > 0 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	for (int32 Index = 0; Index < CellCount; ++Index)
+	{
+		auto* Cell = CastChecked<UBorder>(FreeCoinsLadder->GetChildAt(Index));
+		auto* Caption = CastChecked<UTextBlock>(Cell->GetContent());
+		const bool bUsed = Index < Status.FreeCoinsUsed;
+		const bool bNext = Index == Status.FreeCoinsUsed && Status.NextFreeCoins > 0;
+		if (bNext) Cell->SetBrush(FSlateRoundedBoxBrush(AntiqueGold, 10.f));
+		else GlassPanel(Cell, true);
+		Cell->SetPadding(FMargin(4.f, 8.f));
+		Cell->SetRenderOpacity(bUsed ? .6f : 1.f);
+		Text(Caption, 18, bNext ? OnGold : Muted);
+		Caption->SetText(FText::FromString(FString::Printf(TEXT("+%lld%s"), Status.FreeCoinsLadder[Index], bUsed ? TEXT("  \u2713") : TEXT(""))));
+	}
+
+	auto RefreshOffer = [&](UButton* Action, UTextBlock* Message, EDominonlineAdPlacement Placement, bool bOffered, const FText& Offer)
+	{
+		const bool bActive = Ads->GetActivePlacement() == Placement;
+		const bool bBusy = Ads->IsRewardedBusy() || Ads->IsFullscreenAdShowing();
+		const bool bShowGrant = bActive && bCelebrate;
+		const bool bInlineBusy = bActive && Ads->IsRewardedBusy() && Action->IsVisible();
+		const FString BusyLabel = State == EDominonlineRewardedAdState::Verifying
+			? TEXT("Checking the reward…") : TEXT("Loading the ad…");
+		CastChecked<UTextBlock>(Action->GetContent())->SetText(bInlineBusy ? DominoText::Text(BusyLabel) : Offer);
+		Action->SetIsEnabled(bOffered && !bBusy && !bCelebrate);
+		const FText Feedback = bShowGrant
+			? FText::Format(DominoText::Text(TEXT("+%lld coins!")), Ads->GetLastGrantedCoins())
+			: bActive && !bGranted && !bInlineBusy ? DominoText::Text(Ads->GetMessage()) : FText::GetEmpty();
+		Text(Message, bShowGrant ? 32 : 18, bShowGrant ? AntiqueGold : Secondary);
+		Message->SetText(Feedback);
+		Message->SetVisibility(Feedback.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	};
+
+	const bool bFreeAvailable = bCanEarn && Status.bValid && Status.NextFreeCoins > 0;
+	const FText FreeOffer = bFreeAvailable ? FText::Format(DominoText::Text(TEXT("Watch an ad · +%lld coins")), Status.NextFreeCoins)
+		: DominoText::Text(bRefreshingProfile ? TEXT("Loading…") : !bCanEarn ? TEXT("Sign in for coins")
+			: Status.bValid ? TEXT("Come back tomorrow") : TEXT("Loading…"));
+	RefreshOffer(FreeCoinsAd, FreeCoinsAdMessage, EDominonlineAdPlacement::FreeCoins, bFreeAvailable, FreeOffer);
+	// The ad status already includes whether today's bonus was collected.
+	const bool bDoubleAvailable = bCanEarn && Status.bValid && Status.bDailyDoubleAvailable && !Status.bDailyDoubleDone;
+	const auto DoubleVisibility = bDoubleAvailable ? ESlateVisibility::Visible : ESlateVisibility::Collapsed;
+	DailyDoubleAd->SetVisibility(DoubleVisibility);
+	DailyDoubleAd->GetParent()->SetVisibility(DoubleVisibility);
+	RefreshOffer(DailyDoubleAd, DailyDoubleAdMessage, EDominonlineAdPlacement::DailyDouble, bDoubleAvailable,
+		FText::Format(DominoText::Text(TEXT("Watch an ad to double it · +%lld")), Status.DailyDoubleCoins));
+}
+
+void UDominoMainMenuWidget::HandleFreeCoinsAd()
+{
+	if (!FreeCoinsAd || !FreeCoinsAd->GetIsEnabled()) return;
+	if (auto* Ads = GetAds(); Ads && Ads->CanEarnCoins() && Ads->GetStatus().NextFreeCoins > 0)
+	{
+		PlayClick();
+		Ads->ShowRewarded(EDominonlineAdPlacement::FreeCoins);
+		RefreshDailyAds();
+	}
+}
+
+void UDominoMainMenuWidget::HandleDailyDoubleAd()
+{
+	if (!DailyDoubleAd || !DailyDoubleAd->GetIsEnabled() || !DailyDoubleAd->IsVisible()) return;
+	if (auto* Ads = GetAds(); Ads && Ads->CanEarnCoins()
+		&& Ads->GetStatus().bDailyDoubleAvailable && !Ads->GetStatus().bDailyDoubleDone)
+	{
+		PlayClick();
+		Ads->ShowRewarded(EDominonlineAdPlacement::DailyDouble);
+		RefreshDailyAds();
+	}
+}
+
 void UDominoMainMenuWidget::RefreshDailyControls()
 {
 	using namespace DominoPresentationStyle;
 	const UDominonlineDailySubsystem* Daily = GetDaily();
+	RefreshDailyAds();
+	// A confirmed ad reward refetches the profile, which clears the daily status for a moment.
+	// Keep the panel as it was instead of reporting the rewards as unavailable.
+	if (IsDailyAdProfileRefreshing()) return;
 	if (!Daily || !DailyMessageText) return;
 	const FDominonlineDailyStatus& Status = Daily->GetStatus();
 	FString Message = Daily->GetMessage();
-	if (Message.IsEmpty() && !Status.bValid) Message = Daily->IsBusy() ? TEXT("Loading...") : TEXT("Daily rewards are unavailable right now.");
+	if (Message.IsEmpty() && !Status.bValid) Message = Daily->IsBusy() ? TEXT("Loading…") : TEXT("Daily rewards are unavailable right now.");
 	DailyMessageText->SetText(DominoText::Text(Message));
 	DailyMessageText->SetVisibility(Message.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	if (UWidget* Ladder = GetWidgetFromName(TEXT("DailyLadder")))
@@ -283,6 +468,7 @@ void UDominoMainMenuWidget::HandleDailyClicked()
 	// Guests and offline players still get the puzzle; the bonus asks them to sign in.
 	ShowPanel(TEXT("DAILY"), TEXT("Come back every day: the bonus grows for seven days in a row."));
 	if (UDominonlineDailySubsystem* Daily = GetDaily()) Daily->Refresh();
+	if (auto* Ads = GetAds()) Ads->RefreshStatus();
 	StartPuzzle();
 	RefreshDailyControls();
 }

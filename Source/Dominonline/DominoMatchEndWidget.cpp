@@ -1,4 +1,7 @@
 #include "DominoMatchEndWidget.h"
+#include "DominonlineAdsSubsystem.h"
+#include "DominonlineSecureGameInstance.h"
+#include "Engine/GameInstance.h"
 #include "DominoText.h"
 #include "DominoPlayerController.h"
 #include "DominoPresentationStyle.h"
@@ -24,6 +27,11 @@ void UDominoMatchEndWidget::Present(bool bShow, bool bLocalTeamWon, int32 OurSet
 {
     using namespace DominoPresentationStyle;
     OwnerController = Controller;
+    const auto* Runtime = Controller ? Cast<UDominonlineSecureGameInstance>(Controller->GetGameInstance()) : nullptr;
+    // A ladder level is assigned by the local computer entry point. Hosted
+    // rooms and tournament clients use network play even when their seats have bots.
+    bComputerMatch = bShow && Controller && IsOfflineComputerMatch(bCanRematch, ComputerLevel,
+        Controller->GetNetMode() == NM_Standalone, Controller->IsCloudOnline() || (Runtime && Runtime->IsPlayerHostedRoom()));
     if (bShow && !bShown) { ShownAt = FPlatformTime::Seconds(); bLeaving = false; }
     bShown = bShow; bWon = bLocalTeamWon;
     SetVisibility(bShown ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -54,7 +62,7 @@ void UDominoMatchEndWidget::Present(bool bShow, bool bLocalTeamWon, int32 OurSet
     Progress->SetColorAndOpacity(bWon ? AntiqueGold : Muted);
     Progress->SetVisibility(ProgressLine.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
     RematchButton->SetVisibility(bCanRematch ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-    RematchButton->SetIsEnabled(!bLeaving);
+    UpdateActionAvailability();
     RematchCaption->SetText(DominoText::Text(NextLevel != INDEX_NONE ? TEXT("NEXT LEVEL") : TEXT("PLAY AGAIN")));
     MenuCaption->SetText(DominoText::Text(TEXT("MAIN MENU")));
 }
@@ -112,8 +120,8 @@ void UDominoMatchEndWidget::BuildTree()
         ActionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); ActionSlot->SetPadding(FMargin(6, 0));
         return B;
     };
-    UButton* Menu = Action(TEXT("MatchEndMenu"), false, MenuCaption);
-    Menu->OnClicked.AddDynamic(this, &UDominoMatchEndWidget::HandleMenu);
+    MenuButton = Action(TEXT("MatchEndMenu"), false, MenuCaption);
+    MenuButton->OnClicked.AddDynamic(this, &UDominoMatchEndWidget::HandleMenu);
     RematchButton = Action(TEXT("MatchEndRematch"), true, RematchCaption);
     RematchButton->OnClicked.AddDynamic(this, &UDominoMatchEndWidget::HandleRematch);
     SetVisibility(ESlateVisibility::Collapsed);
@@ -125,6 +133,7 @@ void UDominoMatchEndWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
     const FVector2D Size = MyGeometry.GetLocalSize();
     UpdateResponsiveLayout(FIntPoint(FMath::RoundToInt(Size.X), FMath::RoundToInt(Size.Y)));
     if (!bShown || !Frame) return;
+    UpdateActionAvailability();
     // The card rises in, the outcome stamps down from oversize and the trophy keeps a slow sway.
     const float Age = static_cast<float>(FPlatformTime::Seconds() - ShownAt);
     auto Phase = [Age](float Start, float Length) { return FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp((Age - Start) / Length, 0.f, 1.f), 3.f); };
@@ -159,17 +168,54 @@ void UDominoMatchEndWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     }
 }
 
+bool UDominoMatchEndWidget::IsOfflineComputerMatch(bool bCanRematch, int32 ComputerLevel, bool bStandalone, bool bOnlineOrHosted)
+{
+    return bCanRematch && ComputerLevel > 0 && bStandalone && !bOnlineOrHosted;
+}
+
+UDominonlineAdsSubsystem* UDominoMatchEndWidget::GetAds() const
+{
+    auto* Instance = OwnerController ? OwnerController->GetGameInstance() : nullptr;
+    return Instance ? Instance->GetSubsystem<UDominonlineAdsSubsystem>() : nullptr;
+}
+
+void UDominoMatchEndWidget::UpdateActionAvailability()
+{
+    const auto* Ads = GetAds();
+    const bool bEnabled = !bLeaving && !(Ads && Ads->IsFullscreenAdShowing());
+    if (RematchButton) RematchButton->SetIsEnabled(bEnabled);
+    if (MenuButton) MenuButton->SetIsEnabled(bEnabled);
+}
+
+void UDominoMatchEndWidget::LeaveMatch(TFunction<void(ADominoPlayerController&)> Action)
+{
+    auto* Ads = GetAds();
+    if (!bShown || !OwnerController || bLeaving || (Ads && Ads->IsFullscreenAdShowing())) return;
+    bLeaving = true;
+    UpdateActionAvailability();
+
+    auto Continue = [WeakWidget = TWeakObjectPtr<UDominoMatchEndWidget>(this),
+        WeakController = TWeakObjectPtr<ADominoPlayerController>(OwnerController.Get()), Action = MoveTemp(Action)]
+    {
+        auto* Widget = WeakWidget.Get();
+        auto* Controller = WeakController.Get();
+        if (Widget && Controller && Widget->bShown && Widget->bLeaving && Widget->OwnerController == Controller)
+            Action(*Controller);
+    };
+    if (Ads && bComputerMatch) Ads->RunAfterComputerMatch(MoveTemp(Continue));
+    else Continue();
+}
+
 void UDominoMatchEndWidget::HandleRematch()
 {
-    if (!OwnerController || bLeaving) return;
-    bLeaving = true; RematchButton->SetIsEnabled(false);
-    if (NextLevel != INDEX_NONE) OwnerController->PlayComputerLevel(NextLevel);
-    else OwnerController->RematchVsComputer();
+    LeaveMatch([Level = NextLevel](ADominoPlayerController& Controller)
+    {
+        if (Level != INDEX_NONE) Controller.PlayComputerLevel(Level);
+        else Controller.RematchVsComputer();
+    });
 }
 
 void UDominoMatchEndWidget::HandleMenu()
 {
-    if (!OwnerController || bLeaving) return;
-    bLeaving = true;
-    OwnerController->ReturnToMainMenu();
+    LeaveMatch([](ADominoPlayerController& Controller) { Controller.ReturnToMainMenu(); });
 }

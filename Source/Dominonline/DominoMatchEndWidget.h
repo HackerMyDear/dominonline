@@ -8,6 +8,7 @@ class UButton;
 class UBorder;
 class USizeBox;
 class ADominoPlayerController;
+class UDominonlineAdsSubsystem;
 
 /** Final match screen: the outcome, the set tally and the way back to play. Presentation only. */
 UCLASS()
@@ -33,6 +34,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UTextBlock> Kicker;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> Progress;
     UPROPERTY(Transient) TObjectPtr<UButton> RematchButton;
+    UPROPERTY(Transient) TObjectPtr<UButton> MenuButton;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> RematchCaption;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> MenuCaption;
     FIntPoint LastLayoutViewport = FIntPoint::ZeroValue;
@@ -40,6 +42,14 @@ private:
     bool bShown = false, bWon = false, bLeaving = false;
     double ShownAt = -1.0;
     int32 NextLevel = INDEX_NONE;
+    bool bComputerMatch = false;
+    static bool IsOfflineComputerMatch(bool bCanRematch, int32 ComputerLevel, bool bStandalone, bool bOnlineOrHosted);
+    UDominonlineAdsSubsystem* GetAds() const;
+    void UpdateActionAvailability();
+    void LeaveMatch(TFunction<void(ADominoPlayerController&)> Action);
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FDominoAdsMatchEndWidgetTest;
+#endif
     void BuildTree();
     void UpdateResponsiveLayout(FIntPoint Viewport);
     UFUNCTION() void HandleRematch();

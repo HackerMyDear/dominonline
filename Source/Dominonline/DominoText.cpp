@@ -14,6 +14,8 @@ namespace
     const FEntry Entries[] = {
 #include "DominoTextCatalog.inl"
 #include "DominoTextCatalogSocial.inl"
+#include "DominoTextCatalogAds.inl"
+#include "DominoTextCatalogAdsUi.inl"
     };
     // FString's default equality ignores case. Authored labels such as YOUR
     // TURN and Your turn require distinct translations and capitalization.

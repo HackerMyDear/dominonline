@@ -1,6 +1,8 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoMainMenuWidget.h"
+#include "DominonlineAdsSubsystem.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/ConfigCacheIni.h"
 #include "DominoTransportSubsystem.h"
 #include "DominoTransportProtocol.h"
@@ -119,6 +121,8 @@ void UDominoMainMenuWidget::NativeConstruct()
 		RefreshFriendRoomControls();
 		RefreshOnlineRoomControls();
 	});
+	if (const auto* Ads = GetAds())
+		bAdGrantObserved = Ads->GetRewardedState() == EDominonlineRewardedAdState::Granted;
 	AccountSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>() : nullptr;
 	if (AccountSubsystem) AccountSubsystem->OnAuthStateChanged.AddUniqueDynamic(this, &UDominoMainMenuWidget::HandleAccountState);
 	FriendRoomSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineFriendRoomSubsystem>() : nullptr;
@@ -161,7 +165,8 @@ void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
 	const bool bWasVisible = MainMenuSurface && MainMenuSurface->GetVisibility() == ESlateVisibility::Visible;
 	const bool bReady = AccountSubsystem && AccountSubsystem->IsReady();
 	const bool bOfflineGuest = AccountSubsystem && AccountSubsystem->IsOfflineGuest();
-	if (MainMenuSurface) MainMenuSurface->SetVisibility(bReady || bOfflineGuest ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (MainMenuSurface) MainMenuSurface->SetVisibility(bReady || bOfflineGuest || IsDailyAdProfileRefreshing()
+		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (ComputerActionButton) ComputerActionButton->SetIsEnabled(bReady || bOfflineGuest);
 	for (UButton* Button : { OnlineActionButton.Get(), LanActionButton.Get(), HostActionButton.Get(),
 		JoinActionButton.Get(), HostModeButton.Get(), JoinModeButton.Get(), OnlineModeButton.Get(),
@@ -176,7 +181,13 @@ void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
         if(auto* Control=Cast<UButton>(GetWidgetFromName(Name)))Control->SetIsEnabled(bReady);
 	if ((bReady || bOfflineGuest) && !bWasVisible && OwningDominoController && OwningDominoController->GetViewRig())
 		OwningDominoController->GetViewRig()->StartMenuIntro();
-	if (!AccountSubsystem || !AccountSubsystem->IsReady()) ClearRoomPasswords();
+	if (!bReady) ClearRoomPasswords();
+	if (bReady && bShowingSubPanel && LastPanelName == TEXT("DAILY"))
+	{
+		// Daily status is reset during the profile fetch triggered by a claim.
+		if (auto* Daily = GetDaily()) Daily->Refresh();
+		if (auto* Ads = GetAds()) Ads->RefreshStatus();
+	}
 	RefreshFriendRoomControls();
 }
 bool UDominoMainMenuWidget::IsAccountModalBlocking() const
@@ -336,6 +347,7 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	InfoScroll->AddChild(ScrollContent);
 	ScrollContent->AddChildToVerticalBox(PanelBodyText)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
 	BuildFriendRoomControls(ScrollContent);
+	BuildAdPrivacyControl(ScrollContent);
 	UButton* BackButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("Back"));
 	PanelBackButton = BackButton;
 	DominoPresentationStyle::Button(BackButton);
@@ -660,6 +672,7 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 		Title == TEXT("ORIENTATION") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	RefreshAudioControls();
 	RefreshOrientationControls();
+	RefreshAdPrivacyControl();
 	RefreshFriendRoomControls();
 	LastLayoutViewport = FIntPoint::ZeroValue;
 	if (OwningDominoController) UpdateResponsiveLayout(OwningDominoController->GetPresentationViewport());
@@ -1131,6 +1144,41 @@ void UDominoMainMenuWidget::HandleHowToPlayClicked()
 	ShowPanel(TEXT("HOW TO PLAY"), TEXT("HOW TO PLAY GUIDE"));
 }
 
+void UDominoMainMenuWidget::BuildAdPrivacyControl(UVerticalBox* Parent)
+{
+	using namespace DominoPresentationStyle;
+	AdPrivacyButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("AdPrivacyButton"));
+	Button(AdPrivacyButton, false);
+	auto* Label = WidgetTree->ConstructWidget<UTextBlock>();
+	Text(Label, 19, Ivory);
+	Label->SetAutoWrapText(true);
+	Label->SetJustification(ETextJustify::Center);
+	Label->SetColorAndOpacity(FSlateColor::UseForeground());
+	Label->SetText(DominoText::Text(TEXT("Ad privacy")));
+	AdPrivacyButton->SetContent(Label);
+	AdPrivacyButton->SetVisibility(ESlateVisibility::Collapsed);
+	AdPrivacyButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleAdPrivacyClicked);
+	Parent->AddChildToVerticalBox(AdPrivacyButton)->SetPadding(FMargin(0.f, 4.f));
+}
+
+void UDominoMainMenuWidget::RefreshAdPrivacyControl()
+{
+	NextAdPrivacyCheck = FPlatformTime::Seconds() + .5;
+	const auto* Ads = GetAds();
+	if (AdPrivacyButton)
+		AdPrivacyButton->SetVisibility(LastPanelName == TEXT("SETTINGS") && Ads && Ads->IsPrivacyOptionsRequired()
+			? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+}
+
+void UDominoMainMenuWidget::HandleAdPrivacyClicked()
+{
+	if (auto* Ads = GetAds(); Ads && Ads->IsPrivacyOptionsRequired())
+	{
+		PlayClick();
+		Ads->ShowPrivacyOptions();
+	}
+}
+
 void UDominoMainMenuWidget::HandleSettingsClicked()
 {
 	PlayClick();
@@ -1229,12 +1277,27 @@ void UDominoMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
 	if (const UDominonlineDailySubsystem* Daily = GetDaily(); Daily && Daily->GetRevision() != DailyRevisionSeen)
 	{
 		DailyRevisionSeen = Daily->GetRevision();
+		const auto& Status = Daily->GetStatus();
+		const bool bClaimedToday = Status.bValid && Status.bClaimedToday;
+		if (bClaimedToday && !bDailyBonusClaimed)
+			if (auto* Ads = GetAds()) Ads->RefreshStatus();
+		bDailyBonusClaimed = bClaimedToday;
 		if (LastPanelName == TEXT("DAILY")) RefreshDailyControls();
 		if (LastPanelName == TEXT("ACHIEVEMENTS")) RefreshAchievementControls();
 	}
+	if (const auto* Ads = GetAds(); Ads && (Ads->GetRevision() != AdsRevisionSeen
+		|| (AdGrantUntil > 0. && FPlatformTime::Seconds() >= AdGrantUntil)))
+	{
+		AdsRevisionSeen = Ads->GetRevision();
+		RefreshDailyAds();
+	}
+	// Consent can change even if the SDK cannot initialize and send its Ready event.
+	if (LastPanelName == TEXT("SETTINGS") && FPlatformTime::Seconds() >= NextAdPrivacyCheck)
+		RefreshAdPrivacyControl();
     // The account layer is a sibling: keep its live 3D backdrop free of home controls.
     if (MainMenuSurface && AccountSubsystem)
-        MainMenuSurface->SetVisibility((AccountSubsystem->IsReady() || AccountSubsystem->IsOfflineGuest()) && !IsAccountModalBlocking()
+        MainMenuSurface->SetVisibility(IsDailyAdProfileRefreshing()
+            || ((AccountSubsystem->IsReady() || AccountSubsystem->IsOfflineGuest()) && !IsAccountModalBlocking())
             ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if(LastPanelName==TEXT("ONLAYN OYUN") && OwningDominoController)
     {
