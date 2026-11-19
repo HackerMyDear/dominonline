@@ -3,6 +3,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
 #include "DominoMenuLayerGuard.h"
+#include "DominonlineAccountTypes.h"
 #include "DominonlineInventoryWidget.generated.h"
 class UDominonlineInventorySubsystem;
 class UDominonlineAccountSubsystem;
@@ -74,6 +75,7 @@ private:
  void BuildHistory();
  void Build();
  UFUNCTION() void Refresh();
+ UFUNCTION() void HandleAccountState(EDominonlineAuthState State);
  UFUNCTION() void Close();
  UFUNCTION() void Retry();
  UFUNCTION() void Names();

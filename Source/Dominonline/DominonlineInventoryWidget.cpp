@@ -49,9 +49,10 @@ void UDominonlineCosmeticActionButton::HandleAction()
 TSharedRef<SWidget> UDominonlineInventoryWidget::RebuildWidget()
 {if(WidgetTree && !WidgetTree->RootWidget)Build();return Super::RebuildWidget();}
 void UDominonlineInventoryWidget::NativeConstruct()
-{Super::NativeConstruct();MenuLayerGuard.Acquire(this);FInternationalization::Get().OnCultureChanged().AddWeakLambda(this,[this](){Refresh();});auto* GI=GetGameInstance();AccountSession=GI?GI->GetSubsystem<UDominonlineAccountSubsystem>():nullptr;Inventory=GI?GI->GetSubsystem<UDominonlineInventorySubsystem>():nullptr;Gifts=GI?GI->GetSubsystem<UDominonlineGiftSubsystem>():nullptr;if(Inventory)Inventory->OnInventoryChanged.AddUniqueDynamic(this,&UDominonlineInventoryWidget::Refresh);if(Gifts)Gifts->OnGiftChanged.AddUniqueDynamic(this,&UDominonlineInventoryWidget::Refresh);Refresh();SetKeyboardFocus();}
+{Super::NativeConstruct();MenuLayerGuard.Acquire(this);FInternationalization::Get().OnCultureChanged().AddWeakLambda(this,[this](){Refresh();});auto* GI=GetGameInstance();AccountSession=GI?GI->GetSubsystem<UDominonlineAccountSubsystem>():nullptr;Inventory=GI?GI->GetSubsystem<UDominonlineInventorySubsystem>():nullptr;Gifts=GI?GI->GetSubsystem<UDominonlineGiftSubsystem>():nullptr;if(AccountSession)AccountSession->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineInventoryWidget::HandleAccountState);if(Inventory)Inventory->OnInventoryChanged.AddUniqueDynamic(this,&UDominonlineInventoryWidget::Refresh);if(Gifts)Gifts->OnGiftChanged.AddUniqueDynamic(this,&UDominonlineInventoryWidget::Refresh);Refresh();SetKeyboardFocus();}
 void UDominonlineInventoryWidget::NativeDestruct()
-{FInternationalization::Get().OnCultureChanged().RemoveAll(this);if(Inventory)Inventory->OnInventoryChanged.RemoveDynamic(this,&UDominonlineInventoryWidget::Refresh);if(Gifts)Gifts->OnGiftChanged.RemoveDynamic(this,&UDominonlineInventoryWidget::Refresh);AccountSession=nullptr;Inventory=nullptr;Gifts=nullptr;MenuLayerGuard.Release();Super::NativeDestruct();}
+{FInternationalization::Get().OnCultureChanged().RemoveAll(this);if(AccountSession)AccountSession->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineInventoryWidget::HandleAccountState);if(Inventory)Inventory->OnInventoryChanged.RemoveDynamic(this,&UDominonlineInventoryWidget::Refresh);if(Gifts)Gifts->OnGiftChanged.RemoveDynamic(this,&UDominonlineInventoryWidget::Refresh);AccountSession=nullptr;Inventory=nullptr;Gifts=nullptr;MenuLayerGuard.Release();Super::NativeDestruct();}
+void UDominonlineInventoryWidget::HandleAccountState(EDominonlineAuthState){Refresh();}
 void UDominonlineInventoryWidget::Build()
 {
  const FVector2D InitialViewport=UWidgetLayoutLibrary::GetViewportSize(this);bPortraitLayout=InitialViewport.X>0.f&&InitialViewport.Y>InitialViewport.X;
@@ -61,16 +62,16 @@ void UDominonlineInventoryWidget::Build()
  auto* StitchBg=WidgetTree->ConstructWidget<UDominoStitchBackdrop>();StitchBg->SetVisibility(ESlateVisibility::HitTestInvisible);auto* StitchSlot=Canvas->AddChildToCanvas(StitchBg);StitchSlot->SetAnchors(FAnchors(0,0,1,1));StitchSlot->SetOffsets(FMargin(0));
  auto* Panel=WidgetTree->ConstructWidget<UBorder>();LayoutPanel=Panel;DominoPresentationStyle::GlassPanel(Panel);Panel->SetPadding(FMargin(24));auto* PanelSlot=Canvas->AddChildToCanvas(Panel);PanelSlot->SetAnchors(FAnchors(0,0,1,1));PanelSlot->SetOffsets(FMargin(24));
  auto* Content=WidgetTree->ConstructWidget<UVerticalBox>();Panel->SetContent(Content);
- auto* Title=InventoryLabel(WidgetTree,TEXT("MAĞAZA VƏ HƏDİYYƏLƏR"),28);Title->SetColorAndOpacity(InventoryGold);auto* PageHeader=WidgetTree->ConstructWidget<UHorizontalBox>();Content->AddChildToVerticalBox(PageHeader)->SetPadding(FMargin(0,0,0,12));
+ auto* Title=InventoryLabel(WidgetTree,TEXT("MAĞAZA VƏ HƏDİYYƏLƏR"),28);Title->SetColorAndOpacity(InventoryGold);auto* PageHeader=WidgetTree->ConstructWidget<UHorizontalBox>();Content->AddChildToVerticalBox(PageHeader)->SetPadding(FMargin(0,0,0,4));
  auto* TitleSlot=PageHeader->AddChildToHorizontalBox(Title);TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));TitleSlot->SetVerticalAlignment(VAlign_Center);
- ShopNavigation=WidgetTree->ConstructWidget<UVerticalBox>();Content->AddChildToVerticalBox(ShopNavigation)->SetPadding(FMargin(0,8));
+ ShopNavigation=WidgetTree->ConstructWidget<UVerticalBox>();Content->AddChildToVerticalBox(ShopNavigation)->SetPadding(FMargin(0,2));
  ShopTabButtons.Reset();
  for(const auto* Caption:{TEXT("MAĞAZA"),TEXT("ƏŞYALARIM"),TEXT("GÖNDƏRİLƏN"),TEXT("GƏLƏN")})ShopTabButtons.Add(InventoryButton(WidgetTree,Caption));
  ShopTabButtons[0]->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::ShopView);ShopTabButtons[1]->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::MineView);ShopTabButtons[2]->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::SentView);ShopTabButtons[3]->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::ReceivedView);LayoutShopNavigation();
- auto* Showcase=WidgetTree->ConstructWidget<UBorder>();DominoPresentationStyle::GlassPanel(Showcase,true);Showcase->SetPadding(FMargin(18,14));Content->AddChildToVerticalBox(Showcase)->SetPadding(FMargin(0,8,0,12));auto* ShowcaseContent=WidgetTree->ConstructWidget<UVerticalBox>();Showcase->SetContent(ShowcaseContent);
- Balance=InventoryLabel(WidgetTree,FString(),18);Balance->SetColorAndOpacity(InventoryGold);ShowcaseContent->AddChildToVerticalBox(Balance)->SetPadding(FMargin(0,3));
- Preview=InventoryLabel(WidgetTree,FString(),26);ShowcaseContent->AddChildToVerticalBox(Preview)->SetPadding(FMargin(0,3));
- auto* Filters=WidgetTree->ConstructWidget<UVerticalBox>();CategoryFilters=Filters;Content->AddChildToVerticalBox(Filters)->SetPadding(FMargin(0,0,0,12));
+ auto* Showcase=WidgetTree->ConstructWidget<UBorder>();DominoPresentationStyle::GlassPanel(Showcase,true);Showcase->SetPadding(FMargin(12,6));Content->AddChildToVerticalBox(Showcase)->SetPadding(FMargin(0,2,0,4));auto* ShowcaseContent=WidgetTree->ConstructWidget<UHorizontalBox>();Showcase->SetContent(ShowcaseContent);
+ Balance=InventoryLabel(WidgetTree,FString(),18);Balance->SetColorAndOpacity(InventoryGold);auto* BalanceSlot=ShowcaseContent->AddChildToHorizontalBox(Balance);BalanceSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));BalanceSlot->SetVerticalAlignment(VAlign_Center);
+ Preview=InventoryLabel(WidgetTree,FString(),22);ShowcaseContent->AddChildToHorizontalBox(Preview)->SetVerticalAlignment(VAlign_Center);
+ auto* Filters=WidgetTree->ConstructWidget<UVerticalBox>();CategoryFilters=Filters;Content->AddChildToVerticalBox(Filters)->SetPadding(FMargin(0,0,0,4));
  const TArray<FString> Captions={TEXT("AD"),TEXT("MASA"),TEXT("İÇKİ"),TEXT("ÇƏRƏZ"),TEXT("XÜSUSİ")};
  CategoryFilterButtons.Reset();
  for(const auto& Caption:Captions)CategoryFilterButtons.Add(InventoryButton(WidgetTree,Caption));
@@ -129,7 +130,8 @@ void UDominonlineInventoryWidget::Refresh()
  if(!AccountSession->IsReady())
  {
   Cards->SetIsEnabled(false);ShopNavigation->SetIsEnabled(false);CategoryFilters->SetIsEnabled(false);
-  Status->SetText(DominoText::Text(TEXT("Sorğu yoxlanılır…")));
+  const FString AccountMessage=AccountSession->GetUserMessage();
+  Status->SetText(DominoText::Text(AccountSession->GetAuthState()==EDominonlineAuthState::AuthError&&!AccountMessage.IsEmpty()?AccountMessage:TEXT("Sorğu yoxlanılır…")));
   return;
  }
  Cards->SetIsEnabled(true);ShopNavigation->SetIsEnabled(true);CategoryFilters->SetIsEnabled(true);
@@ -143,7 +145,7 @@ void UDominonlineInventoryWidget::Refresh()
  }
  const bool Busy=Inventory->IsBusy() || !Account || !Account->IsReady() || (Gifts&&Gifts->IsBusy());
  const FString GiftStatus=Gifts?Gifts->GetUserMessage():FString();
- Status->SetText(DominoText::Text(Busy?TEXT("Sorğu yoxlanılır…"):!GiftStatus.IsEmpty()?GiftStatus:Inventory->GetUserMessage()));
+ Status->SetText(DominoText::Text(Busy?TEXT("Sorğu yoxlanılır…"):Inventory->HasPendingPurchase()?TEXT("Əvvəlki alışın nəticəsi məlum deyil. YENİLƏ düyməsi ilə yenidən yoxlayın."):!GiftStatus.IsEmpty()?GiftStatus:Inventory->GetUserMessage()));
  if(Gifts&&(Modal==2||Modal==3)&&!Gifts->GetReceipt().GiftId.IsEmpty()&&Gifts->GetReceipt().GiftId!=PreviousReceipt)Modal=4;
  ShopNavigation->SetVisibility(Modal==0?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
  CategoryFilters->SetVisibility(Modal==0&&View<2?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
@@ -189,9 +191,9 @@ void UDominonlineInventoryWidget::Refresh()
   const bool CoinAllowed=I.bCoinPurchasable&&I.bHasCoinPrice&&!I.bAdminGrantOnly&&(!I.bTournamentExclusive||I.bTournamentCoinPurchase)&&!I.bLockedByLevel;
   const bool EnoughCoins=Account&&Account->GetProfile().Coins>=I.CoinPrice;
   if(CoinAllowed&&EnoughCoins&&(!I.bOwned||I.bStackable))Action(TEXT("AL"),0,Inventory->CanPurchase(I.ItemKey)&&!(Gifts&&Gifts->HasPendingGift()));
-  if(CoinAllowed&&EnoughCoins&&I.bGiftable)Action(TEXT("HƏDİYYƏ"),3,Gifts&&Gifts->CanGift(I.ItemKey));
+  if(CoinAllowed&&EnoughCoins&&I.bGiftable)Action(TEXT("HƏDİYYƏ"),3,!Inventory->HasPendingPurchase()&&Gifts&&Gifts->CanGift(I.ItemKey));
   if(CoinAllowed&&!EnoughCoins)Details->AddChildToVerticalBox(InventoryLabel(WidgetTree,TEXT("Coin balansı kifayət etmir"),17));
-  if(I.bOwned&&!I.bLockedByLevel&&I.ItemKey!=TEXT("name_standard"))Action(I.bEquipped?TEXT("ÇIXAR"):TEXT("SEÇ"),I.bEquipped?2:1,I.bEquipped||Inventory->CanEquip(I.ItemKey));
+  if(I.bOwned&&!I.bLockedByLevel&&I.ItemKey!=TEXT("name_standard"))Action(I.bEquipped?TEXT("ÇIXAR"):TEXT("SEÇ"),I.bEquipped?2:1,!Inventory->HasPendingPurchase()&&(I.bEquipped||Inventory->CanEquip(I.ItemKey)));
  }
  if(VisibleItems==0)Cards->AddChildToVerticalBox(InventoryLabel(WidgetTree,Busy?TEXT("Yüklənir…"):TEXT("Bu bölmədə hələ əşya yoxdur."),20));
 }
@@ -202,7 +204,7 @@ void UDominonlineInventoryWidget::Close(){if(Modal!=0){CancelModal();return;}if(
  Inventory->RecordUiActionForTest(TEXT("close"));
 #endif
  Inventory->HideCosmetics();}RemoveFromParent();}
-void UDominonlineInventoryWidget::Retry(){if(!EnsureSessionReady())return;if(Gifts&&Gifts->HasPendingGift())Gifts->RetryPending();else{if(Inventory)Inventory->Retry();if(Gifts)Gifts->RefreshHistory();}}
+void UDominonlineInventoryWidget::Retry(){if(AccountSession&&AccountSession->HasSession()&&AccountSession->GetAuthState()==EDominonlineAuthState::AuthError&&!AccountSession->IsBusy()){AccountSession->RetryConnection();return;}if(!EnsureSessionReady())return;if(Gifts&&Gifts->HasPendingGift())Gifts->RetryPending();else{if(Inventory)Inventory->Retry();if(Gifts)Gifts->RefreshHistory();}}
 void UDominonlineInventoryWidget::Names(){Filter=TEXT("name_style");
 #if WITH_DEV_AUTOMATION_TESTS
  Inventory->RecordUiActionForTest(TEXT("filter:name_style"));
@@ -235,7 +237,7 @@ void UDominonlineInventoryWidget::ReceivedView(){if(!EnsureSessionReady())return
 void UDominonlineInventoryWidget::BeginBuy(const FString& Key)
 {if(!EnsureSessionReady())return;if(!Inventory||!Inventory->CanPurchase(Key)||(Gifts&&(Gifts->IsBusy()||Gifts->HasPendingGift())))return;const auto* I=Inventory->FindItem(Key);if(!I)return;SelectedKey=Key;QuotedCost=I->CoinPrice;Modal=1;Refresh();}
 void UDominonlineInventoryWidget::BeginGift(const FString& Key)
-{if(!EnsureSessionReady())return;if(!Gifts||!Gifts->CanGift(Key))return;const auto* I=Inventory->FindItem(Key);if(!I)return;SelectedKey=Key;QuotedCost=I->CoinPrice;SelectedRecipient.Empty();SearchText.Empty();GiftMessage.Empty();PreviousReceipt=Gifts->GetReceipt().GiftId;Modal=2;Refresh();}
+{if(!EnsureSessionReady())return;if(!Inventory||Inventory->HasPendingPurchase()||!Gifts||!Gifts->CanGift(Key))return;const auto* I=Inventory->FindItem(Key);if(!I)return;SelectedKey=Key;QuotedCost=I->CoinPrice;SelectedRecipient.Empty();SearchText.Empty();GiftMessage.Empty();PreviousReceipt=Gifts->GetReceipt().GiftId;Modal=2;Refresh();}
 void UDominonlineInventoryWidget::FindRecipient()
 {if(!EnsureSessionReady())return;if(UsernameEdit)SearchText=UsernameEdit->GetText().ToString();if(Gifts)Gifts->Lookup(SearchText);}
 void UDominonlineInventoryWidget::SelectRecipient()

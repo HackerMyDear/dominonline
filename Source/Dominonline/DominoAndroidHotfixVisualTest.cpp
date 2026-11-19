@@ -35,6 +35,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/SizeBox.h"
 #include "Engine/Engine.h"
+#include "Engine/GameEngine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Engine/PendingNetGame.h"
@@ -42,8 +43,10 @@
 #include "HAL/PlatformTime.h"
 #include "GenericPlatform/GenericApplication.h"
 #include "Misc/Paths.h"
+#include "Templates/UnrealTemplate.h"
 #include "UnrealClient.h"
 #include "UObject/UObjectIterator.h"
+#include "Widgets/SWindow.h"
 
 namespace DominoAndroidHotfixVisual
 {
@@ -276,8 +279,9 @@ namespace DominoAndroidHotfixVisual
                 }
                 if(Mode==0)
                 {
-                    auto* Button=CastChecked<UButton>(Menu->GetWidgetFromName(TEXT("LocalNetwork")));
-                    Test->TestTrue(TEXT("LAN navigation caption fits its touch button"),Button->GetContent()->GetCachedGeometry().GetLayoutBoundingRect().Bottom<=Button->GetCachedGeometry().GetLayoutBoundingRect().Bottom+1);
+                    auto* Button=Cast<UButton>(Menu->GetWidgetFromName(TEXT("Cosmetics")));
+                    if(Test->TestNotNull(TEXT("Shop is directly accessible from Home"), Button))
+                        Test->TestTrue(TEXT("Shop caption fits its touch button"),Button->GetContent()->GetCachedGeometry().GetLayoutBoundingRect().Bottom<=Button->GetCachedGeometry().GetLayoutBoundingRect().Bottom+1);
                 }
                 const TCHAR* Names[] = {TEXT("Lounge"), TEXT("PlayModes"), TEXT("Settings"), TEXT("Account"),TEXT("OnlineRooms")};
                 Capture(*FString::Printf(TEXT("Menu_%dx%d_%s"), ExpectedViewport.X, ExpectedViewport.Y, Names[Mode]));
@@ -463,9 +467,9 @@ namespace DominoAndroidHotfixVisual
 #if WITH_EDITOR
         bool UpdatePremiumGameplay(double Now)
         {
-            if(Phase==120) { Resize(720,1280); Phase=121; return false; }
-            if(Phase==121) { Capture(TEXT("11_Gameplay_LargePortrait_720x1280")); Phase=122; return false; }
-            if(Phase==122) { Resize(540,960); Phase=13; return false; }
+            if(Phase==120) { Resize(1920,1080); Phase=121; return false; }
+            if(Phase==121) { Capture(TEXT("11_Gameplay_LargeLandscape_1920x1080")); Phase=122; return false; }
+            if(Phase==122) { Resize(2000,920); Phase=13; return false; }
             if(Phase==130)
             {
                 Controller->SetImmersiveLookYaw(-20); Controller->Tick(0);
@@ -630,20 +634,48 @@ namespace DominoAndroidHotfixVisual
             }
             else if (Phase == 9)
             {
-                Controller->SetGameplayOrientation(EDominoGameplayOrientation::Portrait,false);
-                Resize(540,960); SetView(EDominoViewMode::ClassicTable);
+                // Match the GAME002B fixture's window allowance for a phone-wide back buffer.
+                UGameEngine::EnableGameWindowSettingsOverride(true);
+                if (auto* GameEngine=Cast<UGameEngine>(GEngine))
+                    if (auto Window=GameEngine->GameViewportWindow.Pin())
+                    {
+                        auto Limits=Window->GetSizeLimits();
+                        Limits.SetMaxWidth(2064.f);
+                        Limits.SetMaxHeight(1200.f);
+                        Window->SetSizeLimits(Limits);
+                    }
+                Resize(2000,920); SetView(EDominoViewMode::ClassicTable);
             }
             else if (Phase == 10)
             {
                 auto* HUD=Controller->GetPrototypeHUDWidget();
+                auto* State=Controller->GetWorld()->GetGameState<ADominoGameState>();
                 const int32 Submitted=HUD->GetDragSubmittedMoveCount();
-                for (int32 I=0;I<7;++I)
+                const auto& DisplayedHand=HUD->GetDisplayedPrivateHand();
+                if (DisplayedHand.IsValidIndex(0))
                 {
-                    Test->TestTrue(TEXT("All seven visible hand slots accept selection"),HUD->TrySelectHandIndex(I));
-                    Test->TestEqual(TEXT("Selected hand slot is the requested tile"),HUD->GetSelectedHandIndex(),I);
+                    // Give the first tile a deterministic non-match without changing the dealt hand.
+                    int32 OpenPip=FDominoTile::MinPipValue;
+                    while (DisplayedHand[0].Contains(OpenPip)) ++OpenPip;
+                    const TGuardValue<int32> PlayedCount(State->PlayedTileCount,State->PublicPlayedTiles.Num());
+                    const TGuardValue<int32> LeftEnd(State->LeftOpenPip,OpenPip);
+                    const TGuardValue<int32> RightEnd(State->RightOpenPip,OpenPip);
+                    const TGuardValue<EDominoPublicTimerMode> TimerMode(State->CurrentTimerMode,EDominoPublicTimerMode::NormalMove);
+                    HUD->TrySelectHandIndex(INDEX_NONE);
+                    Test->TestFalse(TEXT("Non-matching tile is refused on the local turn"),HUD->TrySelectHandIndex(0));
                 }
+                {
+                    const TGuardValue<int32> WaitingTurn(State->CurrentPlayerIndex,1);
+                    HUD->RefreshFromReplicatedState();
+                    for (int32 I=0;I<7;++I)
+                    {
+                        Test->TestTrue(TEXT("All seven visible hand slots accept selection"),HUD->TrySelectHandIndex(I));
+                        Test->TestEqual(TEXT("Selected hand slot is the requested tile"),HUD->GetSelectedHandIndex(),I);
+                    }
+                }
+                HUD->RefreshFromReplicatedState();
                 Test->TestEqual(TEXT("Inspecting the hand submits no drag move"),HUD->GetDragSubmittedMoveCount(),Submitted);
-                Capture(TEXT("04_Gameplay_ShortChain_Portrait_540x960"));
+                Capture(TEXT("04_Gameplay_ShortChain_Landscape_2000x920"));
             }
             else if (Phase == 11)
             {
@@ -654,14 +686,14 @@ namespace DominoAndroidHotfixVisual
                 {
                     const auto TurnRect=HUD->GetWidgetFromName(TEXT("CafeTurn"))->GetCachedGeometry().GetLayoutBoundingRect();
                     const auto HUDRect=HUD->GetCachedGeometry().GetLayoutBoundingRect();
-                    Test->TestTrue(TEXT("Compact portrait status leaves at least 79% of screen below it"),TurnRect.Bottom<HUDRect.Top+HUDRect.GetSize().Y*.21f);
+                    Test->TestTrue(TEXT("Landscape status leaves at least 79% of screen below it"),TurnRect.Bottom<HUDRect.Top+HUDRect.GetSize().Y*.21f);
                     auto* Row=Cast<UPanelWidget>(HUD->GetWidgetFromName(TEXT("HandButtons")));
-                    Test->TestTrue(TEXT("Seven hand hit targets remain within the portrait width"),Row && Row->GetChildrenCount()==7);
+                    Test->TestTrue(TEXT("Seven hand hit targets remain within the landscape width"),Row && Row->GetChildrenCount()==7);
                     if(Row) for(int32 I=0;I<Row->GetChildrenCount();++I)
                     {
                         const auto R=Row->GetChildAt(I)->GetCachedGeometry().GetLayoutBoundingRect();
                         const float PixelScale=float(ExpectedViewport.X)/FMath::Max(1.f,HUDRect.Right-HUDRect.Left);
-                        Test->AddInfo(FString::Printf(TEXT("Portrait hand target %d: %.1f x %.1f pixels"),I,R.GetSize().X*PixelScale,R.GetSize().Y*PixelScale));
+                        Test->AddInfo(FString::Printf(TEXT("Landscape hand target %d: %.1f x %.1f pixels"),I,R.GetSize().X*PixelScale,R.GetSize().Y*PixelScale));
                         Test->TestTrue(TEXT("Every hand hit target stays visible and comfortably sized"),R.Left>=HUDRect.Left && R.Right<=HUDRect.Right && R.GetSize().X*PixelScale>=44 && R.GetSize().Y*PixelScale>=44);
                     }
                 }
@@ -669,7 +701,7 @@ namespace DominoAndroidHotfixVisual
             }
             else if (Phase == 12)
             {
-                Capture(TEXT("05_Gameplay_Seat2_Portrait_540x960"));
+                Capture(TEXT("05_Gameplay_Seat2_Landscape_2000x920"));
                 if(FParse::Param(FCommandLine::Get(),TEXT("Visual4"))) { Phase=120; return false; }
             }
             else if (Phase == 13)
@@ -682,7 +714,7 @@ namespace DominoAndroidHotfixVisual
                 SetView(EDominoViewMode::ClassicTable);
                 Controller->FitTableCamera(); Controller->GetViewRig()->CompleteCameraBlendForTest(); Next=Now+1;
             }
-            else if (Phase == 14) { CheckLongChainProjection(); Capture(TEXT("06_Gameplay_LongChain_Portrait_540x960")); }
+            else if (Phase == 14) { CheckLongChainProjection(); Capture(TEXT("06_Gameplay_LongChain_Landscape_2000x920")); }
             else if (Phase == 15) Resize(1280,720);
             else if (Phase == 16) { Controller->FitTableCamera(); Controller->GetViewRig()->CompleteCameraBlendForTest(); Next=Now+1; }
             else if (Phase == 17) { CheckLongChainProjection(); Capture(TEXT("07_Gameplay_LongChain_Landscape_1280x720")); }
@@ -958,11 +990,11 @@ namespace DominoAndroidHotfixVisual
             }
             else if (Phase == 12) { LoginFixture(); Next = Now + 2; }
             else if (Phase == 13) { Capture(TEXT("07_MainMenu_Portrait_540x960")); }
-            else if (Phase == 14) { Menu->ShowGameplayOrientationForTest(); Next = Now + 1; }
+            else if (Phase == 14) { Menu->ShowComputerLevelsForTest(); Next = Now + 1; }
             else if (Phase == 15)
             {
-                Test->TestTrue(TEXT("Pre-game orientation chooser is visible"), Menu->IsOrientationChooserVisibleForTest());
-                Capture(TEXT("08_OrientationChooser_540x960"));
+                Test->TestTrue(TEXT("Computer level selection is visible before starting"), Menu->GetLastPanelName() == TEXT("COMPUTER LEVELS"));
+                Capture(TEXT("08_ComputerLevels_540x960"));
             }
             else if (Phase == 16)
             {
@@ -1012,7 +1044,7 @@ namespace DominoAndroidHotfixVisual
             }
             else if (Phase == 32) { CheckMatch(); Capture(TEXT("16_Gameplay_Portrait_Tall_540x1200")); }
             else if (Phase == 33) { Controller->GetPrototypeHUDWidget()->SetSettingsVisible(true); Next = Now + 1; }
-            else if (Phase == 34) { Capture(TEXT("17_Gameplay_OrientationSettings_540x1200")); }
+            else if (Phase == 34) { Capture(TEXT("17_Gameplay_Settings_540x1200")); }
             else if (Phase == 35)
             {
                 DominoText::SetLanguage(TEXT("en"),FString()); Resize(1280,720);

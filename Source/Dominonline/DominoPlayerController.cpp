@@ -115,7 +115,8 @@ void ADominoPlayerController::BeginPlay()
 	{
 		return;
 	}
-	GameplayOrientation = DominoMobilePresentation::LoadPreference(GGameUserSettingsIni);
+	// Older installations may have saved Portrait; the game now stays landscape.
+	GameplayOrientation = EDominoGameplayOrientation::Landscape;
 	CameraControlPreference = DominoMobilePresentation::LoadCameraControlPreference(GGameUserSettingsIni);
 	SetMotionControlsEnabled(CameraControlPreference.bGyroscopeEnabled);
 	ApplicationForegroundHandle = FCoreDelegates::ApplicationHasEnteredForegroundDelegate.AddUObject(
@@ -1387,19 +1388,16 @@ void ADominoPlayerController::EnterPlayerHostedLobby()
 	SetInputMode(InputMode);
 }
 
-void ADominoPlayerController::SetGameplayOrientation(EDominoGameplayOrientation NewOrientation, bool bPersistPreference)
+void ADominoPlayerController::SetGameplayOrientation(EDominoGameplayOrientation /*NewOrientation*/, bool /*bPersistPreference*/)
 {
-	if (NewOrientation != EDominoGameplayOrientation::Portrait && NewOrientation != EDominoGameplayOrientation::Landscape) return;
-	GameplayOrientation = NewOrientation;
-	if (bPersistPreference) DominoMobilePresentation::SavePreference(NewOrientation, GGameUserSettingsIni);
+	GameplayOrientation = EDominoGameplayOrientation::Landscape;
 	if (!bInMainMenu) RequestPresentationOrientation(false);
 }
 
-void ADominoPlayerController::RequestPresentationOrientation(bool bFrontEnd)
+void ADominoPlayerController::RequestPresentationOrientation(bool /*bFrontEnd*/)
 {
 #if PLATFORM_ANDROID
-	UBlueprintPlatformLibrary::SetAllowedDeviceOrientation(bFrontEnd || GameplayOrientation == EDominoGameplayOrientation::Portrait
-		? EScreenOrientation::Portrait : EScreenOrientation::LandscapeSensor);
+	UBlueprintPlatformLibrary::SetAllowedDeviceOrientation(EScreenOrientation::LandscapeSensor);
 #endif
 }
 

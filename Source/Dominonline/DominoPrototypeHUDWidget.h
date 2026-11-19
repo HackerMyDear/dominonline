@@ -272,9 +272,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<USizeBox> CafeDesignSize;
 	UPROPERTY(Transient) TObjectPtr<UBorder> SettingsShade;
 	UPROPERTY(Transient) TObjectPtr<UBorder> SettingsBorder;
-	UPROPERTY(Transient) TObjectPtr<UButton> SettingsPortrait;
-	UPROPERTY(Transient) TObjectPtr<UButton> SettingsLandscape;
-	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsOrientationLabel;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsTimerNote;
 	UPROPERTY(Transient) TObjectPtr<UButton> SettingsGyroscope;
 	UPROPERTY(Transient) TObjectPtr<UButton> SettingsGyroscopeSensitivity;
 	UPROPERTY(Transient) TObjectPtr<UButton> SettingsTouchSensitivity;
@@ -394,7 +392,7 @@ private:
 	UFUNCTION() void HandleStandUp();
 	UFUNCTION() void HandleLobbyReady();
 	UFUNCTION() void HandleLeaveOnlineLobby();
-	void RefreshOrientationSettings();
+	void RefreshGameMenuSettings();
 	bool bCafeLayout = false;
 	bool bHasScoreSnapshot = false;
 	int32 PreviousAScore = 0;
@@ -459,8 +457,6 @@ private:
 	UFUNCTION() void HandleSettingsHapticsClicked();
 	UFUNCTION() void HandleSettingsVolumeDownClicked();
 	UFUNCTION() void HandleSettingsVolumeUpClicked();
-	UFUNCTION() void HandleSettingsPortraitClicked();
-	UFUNCTION() void HandleSettingsLandscapeClicked();
 	UFUNCTION() void HandleSettingsGyroscopeClicked();
 	UFUNCTION() void HandleSettingsGyroscopeSensitivityClicked();
 	UFUNCTION() void HandleSettingsTouchSensitivityClicked();

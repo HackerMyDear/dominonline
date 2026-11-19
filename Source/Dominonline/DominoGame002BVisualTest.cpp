@@ -57,6 +57,8 @@ public:
     int32 Sends = 0;
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Send(EDominonlineAccountRequest Kind, const FString&, const FString&, const FString&, FDominonlineHttpCompletion Complete) override
     { ++Sends; Pending.Add({Kind,MoveTemp(Complete)}); return nullptr; }
+    bool HasPending(EDominonlineAccountRequest Kind) const
+    { return Pending.ContainsByPredicate([Kind](const FPending& P){ return P.Kind == Kind; }); }
     void Reply(EDominonlineAccountRequest Kind, const FString& Json)
     {
         const int32 Index = Pending.IndexOfByPredicate([&](const FPending& P){return P.Kind == Kind;});
@@ -212,6 +214,15 @@ public:
             Test->TestTrue(TEXT("Real rendering uses Direct3D11"),GDynamicRHI&&FString(GDynamicRHI->GetName()).Contains(TEXT("D3D11")));
             Output=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("GAME002B")/(TEXT("Rendered_")+FDateTime::UtcNow().ToString(TEXT("%Y%m%d_%H%M%S"))));
             IFileManager::Get().MakeDirectory(*Output,true); Manifest=TEXT("# GAME002B rendered D3D11 review\n\nAll account data uses in-memory mocked services. No normal profile is loaded.\n\n");
+            Stage=10;
+        }
+        if (Stage==10)
+        {
+            // Signing in starts both background social polls on the next tick.
+            if (!Http->HasPending(EDominonlineAccountRequest::PresenceTouch)
+                || !Http->HasPending(EDominonlineAccountRequest::RoomInviteList)) return false;
+            Test->TestEqual(TEXT("Only the background social polls run before preview"), Http->Sends, NetworkSends + 2);
+            NetworkSends=Http->Sends;
             Stage=1;
         }
         if(Stage==1 || Stage==4)

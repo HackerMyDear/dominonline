@@ -86,6 +86,10 @@ bool FInventoryPurchaseFlow::RunTest(const FString&)
  FFixture F;F.Ready();TestTrue(TEXT("Initial snapshot ready and Gold purchasable"),F.Inventory->CanPurchase(TEXT("name_gold")));
  F.Inventory->Purchase(TEXT("name_gold"));const FString First=F.Http->Queue[0].Body;F.Inventory->Purchase(TEXT("name_gold"));TestEqual(TEXT("Double click serialized"),F.Http->Queue.Num(),1);
  F.Http->Reply(FString(),0,false);TestEqual(TEXT("Offline balance unchanged"),F.Account->GetProfile().Coins,static_cast<int64>(2000));
+ const FString PendingError=F.Inventory->GetUserMessage();
+ F.Inventory->RefreshInventory();F.Inventory->Equip(TEXT("name_standard"),TEXT("name_style"));F.Inventory->Unequip(TEXT("name_style"));
+ TestTrue(TEXT("Refresh and equipment preserve unresolved purchase and its error"),F.Http->Queue.IsEmpty()&&F.Inventory->HasPendingPurchase()&&F.Inventory->GetInventoryState()==EDominonlineInventoryState::Error&&F.Inventory->GetUserMessage()==PendingError);
+ TestFalse(TEXT("An unresolved purchase cannot be started again as a new purchase"),F.Inventory->CanPurchase(TEXT("name_gold")));
  F.Inventory->Retry();TestEqual(TEXT("Retry preserves request UUID"),F.Http->Queue[0].Body,First);
  TSharedPtr<FJsonObject> Obj;FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(First),Obj);const FString Ref=Obj->GetStringField(TEXT("purchase_reference"));
  F.Http->Reply(Receipt(Ref,true));F.Profile(1500);F.Http->Reply(Snapshot(true));

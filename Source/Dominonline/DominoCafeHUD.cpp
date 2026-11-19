@@ -244,7 +244,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     CoachText->SetColorAndOpacity(FSlateColor::UseForeground());
     CoachButton->SetContent(CoachText);
     UCanvasPanelSlot* CoachSlot = Canvas->AddChildToCanvas(CoachButton);
-    CoachSlot->SetPosition(FVector2D(348, 474)); CoachSlot->SetSize(FVector2D(584, 54));
+    CoachSlot->SetPosition(FVector2D(348, 460)); CoachSlot->SetSize(FVector2D(512, 68));
     CoachButton->SetVisibility(ESlateVisibility::Collapsed);
     CoachButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleCoachClicked);
     // Quick reactions and gifts sit above the table and seat panels, below the game menu and seat lobby.
@@ -275,7 +275,7 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
 {
     using namespace DominoPresentationStyle;
     if (!DominoGameState) return;
-    if(bSettingsVisible && SettingsLanguage!=DominoText::GetLanguage())RefreshOrientationSettings();
+    if(bSettingsVisible && SettingsLanguage!=DominoText::GetLanguage())RefreshGameMenuSettings();
     const FDominoPresentationState& State = *DominoGameState;
     if (RoomInviteBorder)
     {
@@ -600,7 +600,7 @@ void UDominoPrototypeHUDWidget::HandleSoundToggleClicked()
     UDominoPresentationAudio::SetSoundEnabled(this, !bEnabled);
     if (!bEnabled) UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
     UpdateCafePresentation();
-    RefreshOrientationSettings();
+    RefreshGameMenuSettings();
 }
 
 FReply UDominoPrototypeHUDWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
@@ -632,18 +632,20 @@ void UDominoPrototypeHUDWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     Place(TEXT("CafeHand"), FVector2D(24, H - 200), FVector2D(672, 184), FVector2D((W - 584) * .5f, H - 184), FVector2D(584, 168));
     Place(TEXT("CafeLook"), FVector2D(24, H - 338), FVector2D(324, 102), FVector2D(20, H - 118), FVector2D(216, 102));
     Place(TEXT("CafeActions"), FVector2D(468, 88), FVector2D(224, 64), FVector2D(W - 332, H - 118), FVector2D(312, 102));
-    Place(TEXT("CafeCoach"), FVector2D(360, H - 338), FVector2D(336, 102), FVector2D((W - 584) * .5f, H - 244), FVector2D(584, 54));
+    Place(TEXT("CafeCoach"), FVector2D(360, H - 338), FVector2D(248, 102), FVector2D((W - 584) * .5f, H - 260), FVector2D(512, 68));
     Place(TEXT("CafeResult"), FVector2D(160, 414), FVector2D(400, 54), FVector2D((W - 410) * .5f, 98), FVector2D(410, 54));
     Place(TEXT("CafeRoomInvite"), FVector2D(24, 310), FVector2D(672, 126), FVector2D((W - 680) * .5f, 110), FVector2D(680, 112));
     Place(TEXT("VoteContainer"), FVector2D(60, H * .5f - 65), FVector2D(600, 130), FVector2D((W - 520) * .5f, H * .5f - 106), FVector2D(520, 106));
-    Place(TEXT("InGameSettings"), FVector2D(40, H * .5f - 310), FVector2D(640, 620), FVector2D((W - 640) * .5f, (H - 572) * .5f), FVector2D(640, 572));
+    for (const TCHAR* Name : { TEXT("InGameSettings"), TEXT("InGameGlassBlur") })
+        Place(Name, FVector2D(40, H * .5f - 310), FVector2D(640, 620),
+            FVector2D((W - 920) * .5f, (H - 608) * .5f), FVector2D(920, 608));
     Place(TEXT("SeatSelectionLobby"), FVector2D(24, 24), FVector2D(672, H - 48), FVector2D((W - 680) * .5f, H - 614), FVector2D(680, 590));
     for (UBorder* Border : SeatPanelBorders)
         if (auto* LayoutSlot = Cast<UCanvasPanelSlot>(Border->Slot)) LayoutSlot->SetSize(bPortraitLayout ? FVector2D(188, 54) : FVector2D(184, 66));
     if (auto* Turn = Cast<UBorder>(GetWidgetFromName(TEXT("CafeTurn")))) Turn->SetPadding(bPortraitLayout ? FMargin(8,4) : FMargin(12,7));
     // Open ends and the 13-point note need a third line that portrait cannot spare.
     if (BoardTextBlock) BoardTextBlock->SetVisibility(bPortraitLayout ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
-    RefreshOrientationSettings();
+    RefreshGameMenuSettings();
 }
 
 bool UDominoPrototypeHUDWidget::HandleBackRequest()
@@ -657,124 +659,172 @@ bool UDominoPrototypeHUDWidget::HandleBackRequest()
 void UDominoPrototypeHUDWidget::BuildInGameSettings(UCanvasPanel* Canvas)
 {
     using namespace DominoPresentationStyle;
+
     SettingsShade = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InGameSettingsShade"));
-    SettingsShade->SetBrushColor(Charcoal.CopyWithNewOpacity(.72f));
+    SettingsShade->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, .25f));
     auto* ShadeSlot = Canvas->AddChildToCanvas(SettingsShade);
-    ShadeSlot->SetAnchors(FAnchors(0, 0, 1, 1)); ShadeSlot->SetOffsets(FMargin(0)); ShadeSlot->SetZOrder(100);
+    ShadeSlot->SetAnchors(FAnchors(0, 0, 1, 1));
+    ShadeSlot->SetOffsets(FMargin(0));
+    ShadeSlot->SetZOrder(100);
+
+    auto* Glass = FrostedGlass(WidgetTree, TEXT("InGameGlassBlur"));
+    auto* BlurSlot = Canvas->AddChildToCanvas(Glass);
+    BlurSlot->SetPosition(FVector2D(180, 56));
+    BlurSlot->SetSize(FVector2D(920, 608));
+    BlurSlot->SetZOrder(101);
+
     SettingsBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InGameSettings"));
-    HudPanel(SettingsBorder); SettingsBorder->SetPadding(FMargin(24.f));
+    FrostedPanel(SettingsBorder);
+    SettingsBorder->SetPadding(FMargin(24.f, 18.f));
     auto* LayoutSlot = Canvas->AddChildToCanvas(SettingsBorder);
-    LayoutSlot->SetPosition(FVector2D(320, 74)); LayoutSlot->SetSize(FVector2D(640, 572)); LayoutSlot->SetZOrder(101);
-    UVerticalBox* Root = WidgetTree->ConstructWidget<UVerticalBox>(); SettingsBorder->SetContent(Root);
-    UTextBlock* Heading = WidgetTree->ConstructWidget<UTextBlock>(); BrandText(Heading, 25); Heading->SetColorAndOpacity(AntiqueGold);
-    Heading->SetText(DominoText::Text(TEXT("OYUN MENYUSU"))); Root->AddChildToVerticalBox(Heading)->SetPadding(FMargin(0, 0, 0, 6));
-    UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(),TEXT("SettingsScroll"));
+    LayoutSlot->SetPosition(BlurSlot->GetPosition());
+    LayoutSlot->SetSize(BlurSlot->GetSize());
+    LayoutSlot->SetZOrder(102);
+    auto* Root = WidgetTree->ConstructWidget<UVerticalBox>();
+    SettingsBorder->SetContent(Root);
+
+    auto* Heading = WidgetTree->ConstructWidget<UTextBlock>();
+    BrandText(Heading, 26);
+    Heading->SetColorAndOpacity(AntiqueGold);
+    Heading->SetText(DominoText::Text(TEXT("OYUN MENYUSU")));
+    Root->AddChildToVerticalBox(Heading)->SetPadding(FMargin(0, 0, 0, 2));
+    SettingsTimerNote = WidgetTree->ConstructWidget<UTextBlock>();
+    Text(SettingsTimerNote, 16, Muted);
+    SettingsTimerNote->SetAutoWrapText(true);
+    Root->AddChildToVerticalBox(SettingsTimerNote)->SetPadding(FMargin(0, 0, 0, 12));
+
+    auto* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("SettingsScroll"));
     ScrollContent(Scroll);
     Root->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>(); Scroll->AddChild(Content);
-    auto Category = [&](const TCHAR* Caption)
+    auto* Columns = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("GameMenuColumns"));
+    Scroll->AddChild(Columns);
+    auto Group = [&](const TCHAR* Caption)
     {
-        auto* Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 13, AntiqueGold);
-        Label->SetText(DominoText::Text(Caption)); Content->AddChildToVerticalBox(Label)->SetPadding(FMargin(0,12,0,5));
+        auto* GroupPanel = WidgetTree->ConstructWidget<UBorder>();
+        GroupPanel->SetBrush(FSlateRoundedBoxBrush(Color(TEXT("102723"), .44f), 12.f,
+            Secondary.CopyWithNewOpacity(.26f), 1.f));
+        GroupPanel->SetPadding(FMargin(12.f, 8.f));
+        auto* GroupSlot = Columns->AddChildToHorizontalBox(GroupPanel);
+        GroupSlot->SetPadding(FMargin(4.f, 0.f));
+        GroupSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        auto* GroupContent = WidgetTree->ConstructWidget<UVerticalBox>();
+        GroupPanel->SetContent(GroupContent);
+        auto* GroupTitle = WidgetTree->ConstructWidget<UTextBlock>();
+        Text(GroupTitle, 17, Secondary);
+        GroupTitle->SetText(DominoText::Text(Caption));
+        GroupTitle->SetAutoWrapText(true);
+        GroupContent->AddChildToVerticalBox(GroupTitle)->SetPadding(FMargin(2.f, 0.f, 2.f, 5.f));
+        return GroupContent;
     };
-    Category(TEXT("EKRAN"));
-    SettingsOrientationLabel = WidgetTree->ConstructWidget<UTextBlock>(); Text(SettingsOrientationLabel, 16);
-    SettingsOrientationLabel->SetAutoWrapText(true);
-    Content->AddChildToVerticalBox(SettingsOrientationLabel)->SetPadding(FMargin(0, 0, 0, 12));
-    auto Action = [&](FName Name, const TCHAR* Caption, UVerticalBox* Parent = nullptr)
+    auto Action = [&](UPanelWidget* Parent, FName Name, const TCHAR* Caption, bool bPrimary = false)
     {
-        UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name); Button(Control);
-        UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 17);
+        auto* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+        RaisedGlassButton(Control, Secondary, bPrimary);
+        auto* Label = WidgetTree->ConstructWidget<UTextBlock>();
+        Text(Label, 17);
         Label->SetColorAndOpacity(FSlateColor::UseForeground());
-        Label->SetText(DominoText::Text(Caption)); Label->SetAutoWrapText(true); Label->SetJustification(ETextJustify::Center); Control->SetContent(Label);
-        if(auto* CaptionSlot=Cast<UButtonSlot>(Label->Slot))CaptionSlot->SetHorizontalAlignment(HAlign_Fill);
-        USizeBox* Height = WidgetTree->ConstructWidget<USizeBox>(); Height->SetHeightOverride(68.f); Height->SetContent(Control);
-        (Parent ? Parent : Content)->AddChildToVerticalBox(Height)->SetPadding(FMargin(0, 3)); return Control;
+        Label->SetText(DominoText::Text(Caption));
+        Label->SetAutoWrapText(true);
+        Label->SetJustification(ETextJustify::Center);
+        Control->SetContent(Label);
+        CastChecked<UButtonSlot>(Label->Slot)->SetHorizontalAlignment(HAlign_Fill);
+        auto* Height = WidgetTree->ConstructWidget<USizeBox>();
+        Height->SetHeightOverride(68.f);
+        Height->SetContent(Control);
+        if (auto* Horizontal = Cast<UHorizontalBox>(Parent))
+        {
+            auto* Slot = Horizontal->AddChildToHorizontalBox(Height);
+            Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+            Slot->SetPadding(FMargin(4.f, 0.f));
+        }
+        else
+            CastChecked<UVerticalBox>(Parent)->AddChildToVerticalBox(Height)->SetPadding(FMargin(0.f, 2.f));
+        return Control;
     };
-    SettingsPortrait = Action(TEXT("InGamePortrait"), TEXT("9:16  —  PORTRAIT"));
-    SettingsLandscape = Action(TEXT("InGameLandscape"), TEXT("16:9  —  LANDSCAPE"));
-    SettingsPortrait->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsPortraitClicked);
-    SettingsLandscape->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsLandscapeClicked);
-    Category(TEXT("KAMERA VƏ İDARƏETMƏ"));
-    SettingsGyroscope = Action(TEXT("InGameGyroscope"), TEXT("GİROSKOP"));
-    SettingsGyroscopeSensitivity = Action(TEXT("InGameGyroscopeSensitivity"), TEXT("Giro həssaslığı"));
-    SettingsTouchSensitivity = Action(TEXT("InGameTouchSensitivity"), TEXT("Toxunma həssaslığı"));
+
+    auto* Camera = Group(TEXT("KAMERA VƏ İDARƏETMƏ"));
+    Action(Camera, TEXT("InGameFitTable"), TEXT("Show full table"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsFitTableClicked);
+    Action(Camera, TEXT("InGameResetCamera"), TEXT("RESET CAMERA"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsResetCameraClicked);
+#if PLATFORM_ANDROID
+    SettingsTouchSensitivity = Action(Camera, TEXT("InGameTouchSensitivity"), TEXT("Toxunma həssaslığı"));
+    SettingsGyroscope = Action(Camera, TEXT("InGameGyroscope"), TEXT("GİROSKOP"));
+    SettingsGyroscopeSensitivity = Action(Camera, TEXT("InGameGyroscopeSensitivity"), TEXT("Giro həssaslığı"));
     SettingsGyroscopeText = Cast<UTextBlock>(SettingsGyroscope->GetContent());
     SettingsGyroscopeSensitivityText = Cast<UTextBlock>(SettingsGyroscopeSensitivity->GetContent());
     SettingsTouchSensitivityText = Cast<UTextBlock>(SettingsTouchSensitivity->GetContent());
     SettingsGyroscope->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsGyroscopeClicked);
     SettingsGyroscopeSensitivity->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsGyroscopeSensitivityClicked);
     SettingsTouchSensitivity->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsTouchSensitivityClicked);
-    Action(TEXT("InGameFitTable"), TEXT("FIT TABLE / SHOW ENTIRE CHAIN"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsFitTableClicked);
-    Action(TEXT("InGameResetCamera"), TEXT("RESET CAMERA"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsResetCameraClicked);
-    Category(TEXT("SƏS"));
-    UButton* SettingsSound = Action(TEXT("InGameSound"), TEXT("Sound"));
-    SettingsSoundText = Cast<UTextBlock>(SettingsSound->GetContent());
-    SettingsSound->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSoundToggleClicked);
-    {
-        // Volume row: the same - / level / + control as the main menu settings.
-        UHorizontalBox* VolumeRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InGameVolumeRow"));
-        Content->AddChildToVerticalBox(VolumeRow)->SetPadding(FMargin(0, 3));
-        auto Step = [&](FName Name, const TCHAR* Caption)
-        {
-            UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name); Button(Control);
-            UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 22);
-            Label->SetColorAndOpacity(FSlateColor::UseForeground()); Label->SetText(FText::FromString(Caption));
-            Label->SetJustification(ETextJustify::Center); Control->SetContent(Label);
-            USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>(); Size->SetWidthOverride(96.f); Size->SetHeightOverride(68.f); Size->SetContent(Control);
-            VolumeRow->AddChildToHorizontalBox(Size);
-            return Control;
-        };
-        Step(TEXT("InGameVolumeDown"), TEXT("-"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsVolumeDownClicked);
-        SettingsVolumeText = WidgetTree->ConstructWidget<UTextBlock>(); Text(SettingsVolumeText, 17);
-        SettingsVolumeText->SetJustification(ETextJustify::Center);
-        UHorizontalBoxSlot* LabelSlot = VolumeRow->AddChildToHorizontalBox(SettingsVolumeText);
-        LabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); LabelSlot->SetVerticalAlignment(VAlign_Center);
-        Step(TEXT("InGameVolumeUp"), TEXT("+"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsVolumeUpClicked);
-    }
-    UButton* SettingsAmbience = Action(TEXT("InGameAmbience"), TEXT("Cafe ambience"));
-    SettingsAmbienceText = Cast<UTextBlock>(SettingsAmbience->GetContent());
-    SettingsAmbience->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsAmbienceClicked);
-    UButton* SettingsHaptics = Action(TEXT("InGameHaptics"), TEXT("Vibration"));
-    SettingsHapticsText = Cast<UTextBlock>(SettingsHaptics->GetContent());
-    SettingsHaptics->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsHapticsClicked);
-    Category(TEXT("DİL"));
-    Action(TEXT("LanguageAz"), TEXT("Azərbaycanca"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageAz);
-    Action(TEXT("LanguageEn"), TEXT("English"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageEn);
-    UVerticalBox* Footer = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("InGameSettingsFooter"));
-    Root->AddChildToVerticalBox(Footer)->SetPadding(FMargin(0,10,0,0));
-    auto* Resume = Action(TEXT("ResumeGame"), TEXT("OYUNA QAYIT"), Footer); Button(Resume, true);
-    Resume->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsResumeClicked);
-    Action(TEXT("SettingsReturnToMainMenu"), TEXT("ANA MENYUYA QAYIT"), Footer)->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsMainMenuClicked);
-#if !PLATFORM_ANDROID
-    for (UButton* Mobile : {SettingsPortrait.Get(), SettingsLandscape.Get(), SettingsGyroscope.Get(), SettingsGyroscopeSensitivity.Get(), SettingsTouchSensitivity.Get(), SettingsHaptics})
-        Mobile->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
 #endif
-    SettingsShade->SetVisibility(ESlateVisibility::Collapsed); SettingsBorder->SetVisibility(ESlateVisibility::Collapsed);
+
+    auto* LanguageHeading = WidgetTree->ConstructWidget<UTextBlock>();
+    Text(LanguageHeading, 17, Secondary);
+    LanguageHeading->SetText(DominoText::Text(TEXT("DİL")));
+    Camera->AddChildToVerticalBox(LanguageHeading)->SetPadding(FMargin(2.f, 10.f, 2.f, 5.f));
+    auto* Languages = WidgetTree->ConstructWidget<UHorizontalBox>();
+    Camera->AddChildToVerticalBox(Languages);
+    Action(Languages, TEXT("LanguageAz"), TEXT("Azərbaycanca"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageAz);
+    Action(Languages, TEXT("LanguageEn"), TEXT("English"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageEn);
+
+    auto* Audio = Group(TEXT("SƏS"));
+    auto* Sound = Action(Audio, TEXT("InGameSound"), TEXT("Sound"));
+    SettingsSoundText = Cast<UTextBlock>(Sound->GetContent());
+    Sound->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSoundToggleClicked);
+    auto* VolumeRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InGameVolumeRow"));
+    Audio->AddChildToVerticalBox(VolumeRow)->SetPadding(FMargin(0.f, 2.f));
+    auto VolumeStep = [&](FName Name, const TCHAR* Caption)
+    {
+        auto* Control = Action(VolumeRow, Name, Caption);
+        auto* Size = CastChecked<USizeBox>(Control->GetParent());
+        Size->SetWidthOverride(68.f);
+        CastChecked<UHorizontalBoxSlot>(Size->Slot)->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+        return Control;
+    };
+    VolumeStep(TEXT("InGameVolumeDown"), TEXT("−"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsVolumeDownClicked);
+    SettingsVolumeText = WidgetTree->ConstructWidget<UTextBlock>();
+    Text(SettingsVolumeText, 17);
+    SettingsVolumeText->SetJustification(ETextJustify::Center);
+    SettingsVolumeText->SetAutoWrapText(true);
+    auto* VolumeLabelSlot = VolumeRow->AddChildToHorizontalBox(SettingsVolumeText);
+    VolumeLabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    VolumeLabelSlot->SetVerticalAlignment(VAlign_Center);
+    VolumeStep(TEXT("InGameVolumeUp"), TEXT("+"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsVolumeUpClicked);
+    auto* Ambience = Action(Audio, TEXT("InGameAmbience"), TEXT("Cafe ambience"));
+    SettingsAmbienceText = Cast<UTextBlock>(Ambience->GetContent());
+    Ambience->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsAmbienceClicked);
+#if PLATFORM_ANDROID
+    auto* Haptics = Action(Audio, TEXT("InGameHaptics"), TEXT("Vibration"));
+    SettingsHapticsText = Cast<UTextBlock>(Haptics->GetContent());
+    Haptics->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsHapticsClicked);
+#endif
+
+    auto* Footer = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InGameSettingsFooter"));
+    Root->AddChildToVerticalBox(Footer)->SetPadding(FMargin(0.f, 12.f, 0.f, 0.f));
+    Action(Footer, TEXT("SettingsReturnToMainMenu"), TEXT("ANA MENYUYA QAYIT"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsMainMenuClicked);
+    Action(Footer, TEXT("ResumeGame"), TEXT("OYUNA QAYIT"), true)->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsResumeClicked);
+
+    SettingsShade->SetVisibility(ESlateVisibility::Collapsed);
+    SettingsBorder->SetVisibility(ESlateVisibility::Collapsed);
 }
 
 void UDominoPrototypeHUDWidget::SetSettingsVisible(bool bVisible)
 {
     if (bVisible && !bSettingsVisible)
-        if (auto* Scroll=Cast<UScrollBox>(GetWidgetFromName(TEXT("SettingsScroll")))) Scroll->SetScrollOffset(0.f);
+        if (auto* Scroll = Cast<UScrollBox>(GetWidgetFromName(TEXT("SettingsScroll")))) Scroll->SetScrollOffset(0.f);
     bSettingsVisible = bVisible;
     if (SettingsShade) SettingsShade->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    if (auto* Glass = GetWidgetFromName(TEXT("InGameGlassBlur")))
+        Glass->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     if (SettingsBorder) SettingsBorder->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-    RefreshOrientationSettings();
+    RefreshGameMenuSettings();
     if (bVisible) { if (auto* Resume = GetWidgetFromName(TEXT("ResumeGame"))) Resume->SetKeyboardFocus(); }
     else if (ViewModeButton) ViewModeButton->SetKeyboardFocus();
 }
 
-void UDominoPrototypeHUDWidget::RefreshOrientationSettings()
+void UDominoPrototypeHUDWidget::RefreshGameMenuSettings()
 {
     SettingsLanguage=DominoText::GetLanguage();
-    const bool bPortrait = OwningDominoController && OwningDominoController->GetGameplayOrientation() == EDominoGameplayOrientation::Portrait;
-    if (SettingsPortrait) DominoPresentationStyle::Button(SettingsPortrait, bPortrait);
-    if (SettingsLandscape) DominoPresentationStyle::Button(SettingsLandscape, !bPortrait);
-    if (SettingsOrientationLabel) SettingsOrientationLabel->SetText(DominoText::Text(DominoText::Format(TEXT("Screen: %s · the timer keeps running here"), bPortrait ? *DominoText::String(TEXT("Şaquli")) : *DominoText::String(TEXT("Üfüqi")))));
-#if !PLATFORM_ANDROID
-    if (SettingsOrientationLabel) SettingsOrientationLabel->SetText(DominoText::Text(TEXT("The timer keeps running while this menu is open.")));
-#endif
+    if (SettingsTimerNote) SettingsTimerNote->SetText(DominoText::Text(TEXT("The timer keeps running while this menu is open.")));
     if (SettingsSoundText) SettingsSoundText->SetText(DominoText::Text(UDominoPresentationAudio::IsSoundEnabled(this) ? TEXT("Sound on") : TEXT("Sound off")));
     if (SettingsAmbienceText) SettingsAmbienceText->SetText(DominoText::Text(DominoText::Format(TEXT("Cafe ambience: %s"),
         *DominoText::String(UDominoPresentationAudio::AmbienceLevelName(UDominoPresentationAudio::GetAmbienceVolume(this))))));
@@ -782,10 +832,10 @@ void UDominoPrototypeHUDWidget::RefreshOrientationSettings()
         FMath::RoundToInt(UDominoPresentationAudio::GetMasterVolume(this) * 100.f))));
     if (SettingsHapticsText) SettingsHapticsText->SetText(DominoText::Text(DominoText::Format(TEXT("Vibration: %s"),
         *DominoText::String(UDominoPresentationAudio::IsHapticsEnabled(this) ? TEXT("on") : TEXT("off")))));
-    if (auto* AzBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageAz")))) DominoPresentationStyle::Button(AzBtn, SettingsLanguage == TEXT("az"));
-    if (auto* EnBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageEn")))) DominoPresentationStyle::Button(EnBtn, SettingsLanguage != TEXT("az"));
+    if (auto* AzBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageAz")))) DominoPresentationStyle::RaisedGlassButton(AzBtn, DominoPresentationStyle::Secondary, SettingsLanguage == TEXT("az"));
+    if (auto* EnBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageEn")))) DominoPresentationStyle::RaisedGlassButton(EnBtn, DominoPresentationStyle::Secondary, SettingsLanguage != TEXT("az"));
     if (!OwningDominoController) return;
-    if (SettingsGyroscope) DominoPresentationStyle::Button(SettingsGyroscope, OwningDominoController->IsGyroscopeCameraEnabled());
+    if (SettingsGyroscope) DominoPresentationStyle::RaisedGlassButton(SettingsGyroscope, DominoPresentationStyle::Secondary, OwningDominoController->IsGyroscopeCameraEnabled());
     if (SettingsGyroscopeText) SettingsGyroscopeText->SetText(DominoText::Text(DominoText::Format(TEXT("GİROSKOP: %s"), OwningDominoController->IsGyroscopeCameraEnabled() ? *DominoText::String(TEXT("AÇIQ")) : *DominoText::String(TEXT("BAĞLI")))));
 #if PLATFORM_ANDROID
     // Gyro sensitivity only matters once the player has switched the gyro on.
@@ -800,30 +850,20 @@ void UDominoPrototypeHUDWidget::RefreshOrientationSettings()
     if (SettingsTouchSensitivityText) SettingsTouchSensitivityText->SetText(DominoText::Text(DominoText::Format(TEXT("Toxunma həssaslığı: %s"), *DominoText::String(SensitivityName(OwningDominoController->GetTouchCameraSensitivity(), .72f, 1.f)))));
 }
 
-void UDominoPrototypeHUDWidget::HandleSettingsPortraitClicked()
-{
-    if (OwningDominoController) OwningDominoController->SetGameplayOrientation(EDominoGameplayOrientation::Portrait);
-    RefreshOrientationSettings();
-}
-void UDominoPrototypeHUDWidget::HandleSettingsLandscapeClicked()
-{
-    if (OwningDominoController) OwningDominoController->SetGameplayOrientation(EDominoGameplayOrientation::Landscape);
-    RefreshOrientationSettings();
-}
 void UDominoPrototypeHUDWidget::HandleSettingsGyroscopeClicked()
 {
     if (OwningDominoController) OwningDominoController->SetGyroscopeCameraEnabled(!OwningDominoController->IsGyroscopeCameraEnabled());
-    RefreshOrientationSettings();
+    RefreshGameMenuSettings();
 }
 void UDominoPrototypeHUDWidget::HandleSettingsGyroscopeSensitivityClicked()
 {
     if (OwningDominoController) OwningDominoController->CycleGyroscopeCameraSensitivity();
-    RefreshOrientationSettings();
+    RefreshGameMenuSettings();
 }
 void UDominoPrototypeHUDWidget::HandleSettingsTouchSensitivityClicked()
 {
     if (OwningDominoController) OwningDominoController->CycleTouchCameraSensitivity();
-    RefreshOrientationSettings();
+    RefreshGameMenuSettings();
 }
 void UDominoPrototypeHUDWidget::HandleSettingsResetCameraClicked()
 {
@@ -839,29 +879,29 @@ void UDominoPrototypeHUDWidget::HandleSettingsAmbienceClicked()
 {
     UDominoPresentationAudio::CycleAmbienceLevel(this);
     UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
-    RefreshOrientationSettings();
+    RefreshGameMenuSettings();
 }
 void UDominoPrototypeHUDWidget::HandleSettingsVolumeDownClicked()
 {
     UDominoPresentationAudio::SetMasterVolume(this, UDominoPresentationAudio::GetMasterVolume(this) - 0.1f);
     UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
-    RefreshOrientationSettings();
+    RefreshGameMenuSettings();
 }
 void UDominoPrototypeHUDWidget::HandleSettingsVolumeUpClicked()
 {
     UDominoPresentationAudio::SetMasterVolume(this, UDominoPresentationAudio::GetMasterVolume(this) + 0.1f);
     UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
-    RefreshOrientationSettings();
+    RefreshGameMenuSettings();
 }
 void UDominoPrototypeHUDWidget::HandleSettingsHapticsClicked()
 {
     UDominoPresentationAudio::SetHapticsEnabled(this, !UDominoPresentationAudio::IsHapticsEnabled(this));
     UDominoPresentationAudio::PlayHaptic(this, EDominoHaptic::Tap);
-    RefreshOrientationSettings();
+    RefreshGameMenuSettings();
 }
 void UDominoPrototypeHUDWidget::HandleSettingsResumeClicked() { SetSettingsVisible(false); }
-void UDominoPrototypeHUDWidget::HandleLanguageAz(){DominoText::SetLanguage(TEXT("az"),GGameUserSettingsIni); RefreshFromReplicatedState(); RefreshOrientationSettings();}
-void UDominoPrototypeHUDWidget::HandleLanguageEn(){DominoText::SetLanguage(TEXT("en"),GGameUserSettingsIni); RefreshFromReplicatedState(); RefreshOrientationSettings();}
+void UDominoPrototypeHUDWidget::HandleLanguageAz(){DominoText::SetLanguage(TEXT("az"),GGameUserSettingsIni); RefreshFromReplicatedState(); RefreshGameMenuSettings();}
+void UDominoPrototypeHUDWidget::HandleLanguageEn(){DominoText::SetLanguage(TEXT("en"),GGameUserSettingsIni); RefreshFromReplicatedState(); RefreshGameMenuSettings();}
 void UDominoPrototypeHUDWidget::HandleSettingsMainMenuClicked() { if (OwningDominoController) OwningDominoController->ReturnToMainMenu(); }
 
 bool UDominoPrototypeHUDWidget::IsCameraOrbitStartAllowed(const FVector2D& ScreenPosition, FIntPoint Viewport) const

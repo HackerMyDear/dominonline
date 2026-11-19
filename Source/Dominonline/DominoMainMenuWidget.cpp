@@ -117,7 +117,7 @@ void UDominoMainMenuWidget::NativeConstruct()
 	{
 		RefreshLocalizedPanelText();
 		RefreshAudioControls();
-		RefreshOrientationControls();
+		RefreshLanguageControls();
 		RefreshFriendRoomControls();
 		RefreshOnlineRoomControls();
 	});
@@ -175,10 +175,11 @@ void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
     // Account-only features stay reachable in Guest mode so a tap explains the restriction.
     for (UButton* Button : { TournamentActionButton.Get(), CosmeticsActionButton.Get() })
         if (Button) Button->SetIsEnabled(bReady || bOfflineGuest);
-    for(const TCHAR* Name:{TEXT("NavTournaments"),TEXT("NavInventory"),TEXT("NavFriends")})
-        if(auto* Control=Cast<UButton>(GetWidgetFromName(Name)))Control->SetIsEnabled(bReady || bOfflineGuest);
-    for(const TCHAR* Name:{TEXT("HeaderProfile"),TEXT("SocialOnline"),TEXT("SocialLan")})
+    for(const TCHAR* Name:{TEXT("SocialOnline"),TEXT("SocialLan")})
         if(auto* Control=Cast<UButton>(GetWidgetFromName(Name)))Control->SetIsEnabled(bReady);
+    if (auto* Settings = GetWidgetFromName(TEXT("HeaderSettings")))
+        if (auto* Frame = Settings->GetParent())
+            Frame->SetVisibility(bOfflineGuest ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if ((bReady || bOfflineGuest) && !bWasVisible && OwningDominoController && OwningDominoController->GetViewRig())
 		OwningDominoController->GetViewRig()->StartMenuIntro();
 	if (!bReady) ClearRoomPasswords();
@@ -223,11 +224,6 @@ bool UDominoMainMenuWidget::IsOnlineInviteCodeValidForTest(const FString& Invite
 	return IsValidOnlineInviteCode(InviteCode);
 }
 #endif
-void UDominoMainMenuWidget::ShowGameplayOrientationForTest() { ShowGameplayOrientation(); }
-bool UDominoMainMenuWidget::IsOrientationChooserVisibleForTest() const
-{
-	return OrientationControls && OrientationControls->GetVisibility() == ESlateVisibility::Visible;
-}
 #endif
 
 void UDominoMainMenuWidget::BuildWidgetTree()
@@ -639,7 +635,8 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 	if (ActionList) ActionList->SetVisibility(ESlateVisibility::Collapsed);
 	if (PanelTitleText) PanelTitleText->SetText(DominoText::Text(Title));
 	if (PanelBodyText) PanelBodyText->SetText(DominoText::Text(Body));
-	if (PanelBodyText) PanelBodyText->SetVisibility(Title == TEXT("COMPUTER LEVELS") ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	if (PanelBodyText) PanelBodyText->SetVisibility(Title == TEXT("COMPUTER LEVELS") || Title == TEXT("PLAY MODES")
+		? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	if (PanelBorder) PanelBorder->SetVisibility(ESlateVisibility::Visible);
 	bPanelClosing = false;
 	PanelRevealTime = 0.f;
@@ -666,12 +663,10 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 	if (AboutControls) AboutControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (PlayModeControls) PlayModeControls->SetVisibility(Title == TEXT("PLAY MODES") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (ComputerLevelControls) ComputerLevelControls->SetVisibility(Title == TEXT("COMPUTER LEVELS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-	if (OrientationControls) OrientationControls->SetVisibility(Title == TEXT("ORIENTATION") || Title == TEXT("SETTINGS")
+	if (LanguageControls) LanguageControls->SetVisibility(Title == TEXT("SETTINGS")
 		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-	if (OrientationStart && OrientationStart->GetParent()) OrientationStart->GetParent()->SetVisibility(
-		Title == TEXT("ORIENTATION") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	RefreshAudioControls();
-	RefreshOrientationControls();
+	RefreshLanguageControls();
 	RefreshAdPrivacyControl();
 	RefreshFriendRoomControls();
 	LastLayoutViewport = FIntPoint::ZeroValue;
@@ -734,7 +729,7 @@ void UDominoMainMenuWidget::ReturnToMainPanel()
 	LastPanelName.Reset();
 	LastPanelTitleSource.Reset();
 	LastPanelBodySource.Reset();
-	bPendingGameplayChoice = false;
+	bOpenedFromPlayModes = false;
 	ClearRoomPasswords();
 	ClearJoinRoomFeedback();
 	ClearJoinRoomSelection();
@@ -767,15 +762,12 @@ void UDominoMainMenuWidget::HandlePlayVsComputerClicked()
 
 void UDominoMainMenuWidget::StartChosenComputerLevel()
 {
-#if PLATFORM_ANDROID
-	ShowGameplayOrientation();
-#else
 	if (OwningDominoController) OwningDominoController->StartVsComputerFromMainMenu();
-#endif
 }
 
 void UDominoMainMenuWidget::ShowComputerLevels()
 {
+	bOpenedFromPlayModes = LastPanelName == TEXT("PLAY MODES");
 	ShowPanel(TEXT("COMPUTER LEVELS"), FString());
 	RefreshComputerLevels();
 	const int32 Focus = DominoComputerLevels::LoadUnlocked(GGameUserSettingsIni);
@@ -858,7 +850,8 @@ void UDominoMainMenuWidget::HandleComputerLevelChosen(const FString& Level)
 void UDominoMainMenuWidget::HandlePlayClicked()
 {
 	PlayClick();
-	ShowPanel(TEXT("PLAY MODES"), TEXT("Oyun növünü seç və kluba qoşul."));
+	bOpenedFromPlayModes = false;
+	ShowPanel(TEXT("PLAY MODES"), FString());
 }
 
 void UDominoMainMenuWidget::HandleFriendsClicked()
@@ -875,14 +868,11 @@ void UDominoMainMenuWidget::HandleMyFriendsClicked()
     if (ShowGuestFeaturePrompt(TEXT("Dostlar"))) return;
     if (UDominonlineSocialSubsystem* Social = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineSocialSubsystem>() : nullptr) Social->ShowFriends();
 }
-void UDominoMainMenuWidget::HandleProfileClicked()
-{
-    PlayClick(); if(AccountWidget)AccountWidget->OpenProfileFromMenu();
-}
 
 void UDominoMainMenuWidget::HandleLanClicked()
 {
 	if (!AccountSubsystem || !AccountSubsystem->IsReady()) return;
+	bOpenedFromPlayModes = LastPanelName == TEXT("PLAY MODES");
 	PlayClick();
 	ShowPanel(TEXT("YERLİ ŞƏBƏKƏ (LAN)"), TEXT("Eyni Wi-Fi və ya yerli şəbəkə üçün otaq yarat və ya otağa qoşul."));
 }
@@ -897,7 +887,7 @@ void UDominoMainMenuWidget::HandleTournamentsClicked()
 void UDominoMainMenuWidget::HandleCosmeticsClicked()
 {
 	PlayClick();
-    if (ShowGuestFeaturePrompt(TEXT("MAĞAZA VƏ HƏDİYYƏLƏR"))) return;
+    if (ShowGuestFeaturePrompt(TEXT("Mağaza"))) return;
 	if (AccountWidget) AccountWidget->OpenCosmeticsFromMenu();
 }
 
@@ -924,29 +914,8 @@ void UDominoMainMenuWidget::RefreshLocalizedPanelText()
 		SelectedRoomText->SetText(DominoText::Text(DominoText::Format(TEXT("Seçildi: %s"), *SelectedRoomName)));
 }
 
-void UDominoMainMenuWidget::ShowGameplayOrientation()
+void UDominoMainMenuWidget::RefreshLanguageControls()
 {
-	bPendingGameplayChoice = true;
-	ShowPanel(TEXT("ORIENTATION"), TEXT("Oyuna başlamazdan əvvəl ekran istiqamətini seçin. Seçiminiz bu cihazda saxlanacaq. Oyun zamanı Menyu bölməsindən dəyişə bilərsiniz."));
-	LastPanelTitleSource = TEXT("Oyunun istiqaməti");
-	if (PanelTitleText) PanelTitleText->SetText(DominoText::Text(LastPanelTitleSource));
-}
-
-void UDominoMainMenuWidget::RefreshOrientationControls()
-{
-	const bool bPortrait = OwningDominoController && OwningDominoController->GetGameplayOrientation() == EDominoGameplayOrientation::Portrait;
-	if (bCafeLayout)
-	{
-		if (PortraitChoice) if (auto* Label=Cast<UTextBlock>(PortraitChoice->GetContent()))
-			Label->SetColorAndOpacity(bPortrait ? DominoPresentationStyle::AntiqueGold : DominoPresentationStyle::Ivory);
-		if (LandscapeChoice) if (auto* Label=Cast<UTextBlock>(LandscapeChoice->GetContent()))
-			Label->SetColorAndOpacity(!bPortrait ? DominoPresentationStyle::AntiqueGold : DominoPresentationStyle::Ivory);
-	}
-	else
-	{
-		if (PortraitChoice) DominoPresentationStyle::Button(PortraitChoice, bPortrait);
-		if (LandscapeChoice) DominoPresentationStyle::Button(LandscapeChoice, !bPortrait);
-	}
 	const bool bAz = DominoText::GetLanguage() == TEXT("az");
 	if (auto* AzBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageAz"))))
 	{
@@ -958,28 +927,6 @@ void UDominoMainMenuWidget::RefreshOrientationControls()
 		DominoPresentationStyle::Button(EnBtn, !bAz);
 		if (auto* L = Cast<UTextBlock>(EnBtn->GetContent())) L->SetColorAndOpacity(FSlateColor::UseForeground());
 	}
-}
-
-void UDominoMainMenuWidget::HandlePortraitClicked()
-{
-	PlayClick();
-	if (OwningDominoController) OwningDominoController->SetGameplayOrientation(EDominoGameplayOrientation::Portrait);
-	RefreshOrientationControls();
-}
-
-void UDominoMainMenuWidget::HandleLandscapeClicked()
-{
-	PlayClick();
-	if (OwningDominoController) OwningDominoController->SetGameplayOrientation(EDominoGameplayOrientation::Landscape);
-	RefreshOrientationControls();
-}
-
-void UDominoMainMenuWidget::HandleOrientationStartClicked()
-{
-	if (!bPendingGameplayChoice || !AccountSubsystem
-		|| (!AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest())) return;
-	PlayClick();
-	if (OwningDominoController) OwningDominoController->StartVsComputerFromMainMenu();
 }
 
 void UDominoMainMenuWidget::HandleHostClicked()
@@ -1184,8 +1131,8 @@ void UDominoMainMenuWidget::HandleSettingsClicked()
 	PlayClick();
 	ShowPanel(TEXT("SETTINGS"), TEXT("Səs və dil seçimləri dərhal tətbiq olunur."));
 }
-void UDominoMainMenuWidget::HandleLanguageAz(){DominoText::SetLanguage(TEXT("az"),GGameUserSettingsIni); RefreshLocalizedPanelText(); RefreshAudioControls(); RefreshOrientationControls();}
-void UDominoMainMenuWidget::HandleLanguageEn(){DominoText::SetLanguage(TEXT("en"),GGameUserSettingsIni); RefreshLocalizedPanelText(); RefreshAudioControls(); RefreshOrientationControls();}
+void UDominoMainMenuWidget::HandleLanguageAz(){DominoText::SetLanguage(TEXT("az"),GGameUserSettingsIni); RefreshLocalizedPanelText(); RefreshAudioControls(); RefreshLanguageControls();}
+void UDominoMainMenuWidget::HandleLanguageEn(){DominoText::SetLanguage(TEXT("en"),GGameUserSettingsIni); RefreshLocalizedPanelText(); RefreshAudioControls(); RefreshLanguageControls();}
 
 void UDominoMainMenuWidget::HandleExitClicked()
 {
@@ -1204,6 +1151,21 @@ void UDominoMainMenuWidget::HandleBackClicked()
         if(auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>())T->DisconnectTransport();
 	if (FriendRoomSubsystem && FriendRoomSubsystem->IsBusy() && !FriendRoomSubsystem->CancelRoomListRequest()) return;
 	PlayClick();
+	if (bOpenedFromPlayModes && (LastPanelName == TEXT("CREATE ROOM") || LastPanelName == TEXT("FRIEND ROOMS")))
+	{
+		ClearRoomPasswords();
+		ClearJoinRoomFeedback();
+		ClearJoinRoomSelection();
+		ShowPanel(TEXT("YERLİ ŞƏBƏKƏ (LAN)"), TEXT("Eyni Wi-Fi və ya yerli şəbəkə üçün otaq yarat və ya otağa qoşul."));
+		return;
+	}
+	if (bOpenedFromPlayModes && (LastPanelName == TEXT("COMPUTER LEVELS")
+		|| LastPanelName == TEXT("ONLAYN OYUN") || LastPanelName == TEXT("YERLİ ŞƏBƏKƏ (LAN)")))
+	{
+		bOpenedFromPlayModes = false;
+		ShowPanel(TEXT("PLAY MODES"), FString());
+		return;
+	}
 	ReturnToMainPanel();
 }
 
@@ -1363,6 +1325,7 @@ void UDominoMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
 void UDominoMainMenuWidget::HandleOnlineClicked()
 {
     if (!AccountSubsystem || !AccountSubsystem->IsReady()) return;
+    bOpenedFromPlayModes = LastPanelName == TEXT("PLAY MODES");
     PlayClick(); ShowPanel(TEXT("ONLAYN OYUN"),TEXT("Choose a room and tap Join. No invite code needed."));
     HandleOnlineRefresh();
 }

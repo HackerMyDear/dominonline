@@ -32,6 +32,7 @@ public:
                 &Brush, ESlateDrawEffect::None, Tint * Brush.GetTint(Style));
         };
         const FSlateRoundedBoxBrush Shadow(FLinearColor(0.f, 0.f, 0.f, 0.35f), 6.f);
+        const FSlateRoundedBoxBrush TileEdge(FLinearColor(0.34f, 0.25f, 0.13f), 6.f);
         const FSlateRoundedBoxBrush Body(FLinearColor(0.91f, 0.86f, 0.74f), 6.f,
             bFaceSelected ? DominoPresentationStyle::Brass : FLinearColor(0.57f, 0.52f, 0.42f), bFaceSelected ? 3.f : 1.f);
         const FSlateRoundedBoxBrush Pip(FLinearColor(0.025f, 0.033f, 0.028f), 3.f);
@@ -41,11 +42,16 @@ public:
         {
             const FSlateRoundedBoxBrush Halo(DominoPresentationStyle::Brass.CopyWithNewOpacity(0.26f), 8.f);
             Box(FVector2D(0, 0), FVector2D(52, 90), Halo, 0);
+            Box(FVector2D(3, 7), FVector2D(48, 85), Shadow, 1);
+            Box(FVector2D(2, 4), FVector2D(49, 86), TileEdge, 2);
         }
-        Box(FVector2D(1, 4), FVector2D(50, 88), Shadow, 0);
-        Box(FVector2D(1, 1), FVector2D(50, 87), Body, 1);
-        Box(FVector2D(6, 4), FVector2D(40, 2), Bevel, 2);
-        Box(FVector2D(8, 44), FVector2D(36, 1.8f), Divider, 2);
+        else
+        {
+            Box(FVector2D(1, 4), FVector2D(50, 88), Shadow, 1);
+        }
+        Box(FVector2D(1, 1), FVector2D(50, bFaceSelected ? 84.f : 87.f), Body, 3);
+        Box(FVector2D(6, 4), FVector2D(40, 2), Bevel, 4);
+        Box(FVector2D(8, 44), FVector2D(36, 1.8f), Divider, 4);
         for (int32 Half = 0; Half < 2; ++Half)
         {
             const int32 Count = FMath::Clamp(Half == 0 ? Top.Get() : Bottom.Get(), 0, 6);
@@ -58,10 +64,10 @@ public:
                     const bool bDot = (Count == 1 && bCenter) || (Count == 2 && bDiagonal)
                         || (Count == 3 && (bDiagonal || bCenter)) || (Count == 4 && bCorner)
                         || (Count == 5 && (bCorner || bCenter)) || (Count == 6 && Col != 1);
-                    if (bDot) Box(FVector2D(11.4f + Col * 11, 10.4f + Row * 11 + Half * 43), FVector2D(7.2f, 7.2f), Pip, 3);
+                    if (bDot) Box(FVector2D(11.4f + Col * 11, 10.4f + Row * 11 + Half * 43), FVector2D(7.2f, 7.2f), Pip, 5);
                 }
         }
-        return Layer + 3;
+        return Layer + 5;
     }
 private:
     TAttribute<int32> Top, Bottom;

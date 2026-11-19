@@ -52,7 +52,7 @@ public:
     void SuspendForExternalSheet();
     void ResumeFromExternalSheet();
 
-	int32 GetPrimaryActionCount() const { return bCafeLayout ? 10 : 6; }
+	int32 GetPrimaryActionCount() const { return bCafeLayout ? 1 + CafeActionSizes.Num() : 6; }
 	bool IsShowingSubPanel() const { return bShowingSubPanel; }
 	FString GetLastPanelName() const { return LastPanelName; }
 	bool IsAccountModalBlocking() const;
@@ -69,8 +69,6 @@ public:
 	bool HasSettingsShortcut() const;
 #if WITH_DEV_AUTOMATION_TESTS
 	bool IsMenuSurfaceVisibleForTest() const;
-	void ShowGameplayOrientationForTest();
-	bool IsOrientationChooserVisibleForTest() const;
 	bool AreGuestOnlineActionsDisabledForTest() const;
 	bool IsOnlineInviteCodeValidForTest(const FString& InviteCode) const;
 	void ShowSettingsForTest() { HandleSettingsClicked(); }
@@ -168,7 +166,6 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UVerticalBox> ActionList;
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> PlayModeControls;
-    UPROPERTY(Transient) TObjectPtr<UBorder> StitchNavigation;
     UPROPERTY(Transient) TObjectPtr<UVerticalBox> StitchFriendsControls;
     UPROPERTY(Transient) TObjectPtr<UWrapBox> StitchModeWrap;
     UPROPERTY(Transient) TArray<TObjectPtr<USizeBox>> StitchModeSizes;
@@ -278,17 +275,13 @@ private:
 	UFUNCTION() void HandleDailyTaskChosen(const FString& Key);
 	UFUNCTION() void HandleAchievementClaimChosen(const FString& Key);
 	UFUNCTION() void HandleBlitzClicked();
-	UPROPERTY(Transient) TObjectPtr<UVerticalBox> OrientationControls;
-	UPROPERTY(Transient) TObjectPtr<UButton> PortraitChoice;
-	UPROPERTY(Transient) TObjectPtr<UButton> LandscapeChoice;
-	UPROPERTY(Transient) TObjectPtr<UButton> OrientationStart;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> LanguageControls;
 	FIntPoint LastLayoutViewport = FIntPoint::ZeroValue;
 	FIntPoint KeyboardLayoutViewport = FIntPoint::ZeroValue;
 	FDelegateHandle KeyboardShownHandle, KeyboardHiddenHandle;
 	bool bMenuKeyboardVisible = false;
 	bool bAwaitingKeyboardViewportRestore = false;
 	int32 MenuKeyboardLeft = 0, MenuKeyboardTop = 0, MenuKeyboardRight = 0, MenuKeyboardBottom = 0;
-	bool bPendingGameplayChoice = false;
 	bool bCafeLayout = false;
 	float LastProfileBottom = -1.f;
 	bool bLastAccountModalOpen = false;
@@ -301,6 +294,7 @@ private:
 	bool bPanelClosing = false;
 
 	bool bShowingSubPanel = false;
+	bool bOpenedFromPlayModes = false;
 	FString LastPanelName;
 	FString LastPanelTitleSource;
 	FString LastPanelBodySource;
@@ -324,8 +318,7 @@ private:
 	void RefreshAudioControls();
 	void PlayClick();
 	void UpdateResponsiveLayout(FIntPoint Viewport);
-	void ShowGameplayOrientation();
-	void RefreshOrientationControls();
+	void RefreshLanguageControls();
 	void ShowComputerLevels();
 	void RefreshComputerLevels();
 	void StartChosenComputerLevel();
@@ -335,7 +328,6 @@ private:
 	UFUNCTION() void HandlePlayClicked();
     UFUNCTION() void HandleFriendsClicked();
     UFUNCTION() void HandleMyFriendsClicked();
-    UFUNCTION() void HandleProfileClicked();
 	UFUNCTION() void HandleTournamentsClicked();
 	UFUNCTION() void HandleCosmeticsClicked();
 
@@ -376,9 +368,6 @@ private:
 	void HandleVolumeUpClicked();
 	UFUNCTION() void HandleAmbienceClicked();
 	UFUNCTION() void HandleHapticsClicked();
-	UFUNCTION() void HandlePortraitClicked();
-	UFUNCTION() void HandleLandscapeClicked();
-	UFUNCTION() void HandleOrientationStartClicked();
 	UFUNCTION() void HandleComputerLevelChosen(const FString& Level);
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDominoMobilePresentationTestAccessor;

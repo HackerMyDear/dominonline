@@ -26,6 +26,7 @@ public:
  UFUNCTION(BlueprintPure) EDominonlineInventoryState GetInventoryState() const {return State;}
  UFUNCTION(BlueprintPure) FDominonlinePurchaseResult GetPurchaseResult() const {return Receipt;}
  UFUNCTION(BlueprintPure) FString GetUserMessage() const {return Message;}
+ UFUNCTION(BlueprintPure) bool HasPendingPurchase() const {return !PendingKey.IsEmpty();}
  UFUNCTION(BlueprintPure) bool IsBusy() const {return State==EDominonlineInventoryState::Loading||State==EDominonlineInventoryState::Purchasing||State==EDominonlineInventoryState::Equipping;}
  UFUNCTION(BlueprintPure) bool CanPurchase(const FString& ItemKey) const;
  UFUNCTION(BlueprintPure) bool CanEquip(const FString& ItemKey) const;

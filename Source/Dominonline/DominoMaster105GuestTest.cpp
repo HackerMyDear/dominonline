@@ -27,6 +27,9 @@ struct FDominoMaster105GuestAccessor
     static void BuildInventory(UDominonlineInventoryWidget* W, UDominonlineAccountSubsystem* A, UDominonlineInventorySubsystem* I)
     { W->Initialize(); W->AccountSession=A; W->Inventory=I; W->Build(); W->Refresh(); }
     static FString InventoryMessage(UDominonlineInventoryWidget* W) { return W->Status->GetText().ToString(); }
+    static void ObserveAccount(UDominonlineInventoryWidget* W, UDominonlineAccountSubsystem* A)
+    { A->OnAuthStateChanged.AddUniqueDynamic(W,&UDominonlineInventoryWidget::HandleAccountState); }
+    static void RetryInventory(UDominonlineInventoryWidget* W) { W->Retry(); }
     static void InventoryActions(UDominonlineInventoryWidget* W)
     { W->Retry(); W->SentView(); W->ReceivedView(); W->BeginBuy(TEXT("name_gold")); W->BeginGift(TEXT("name_gold")); W->FindRecipient(); W->Confirm(); W->ReadGift(TEXT("11111111-1111-4111-8111-111111111111")); }
     static void BuildTournaments(UDominonlineTournamentWidget* W, UDominonlineAccountSubsystem* A, UDominonlineTournamentSubsystem* T, UDominonlineTournamentOperationsSubsystem* O)
@@ -69,8 +72,8 @@ namespace Master105GuestTest
         TArray<FDominonlineHttpCompletion> Pending;
         TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> Send(EDominonlineAccountRequest,const FString&,const FString&,const FString&,FDominonlineHttpCompletion Completion) override
         { ++Requests; Pending.Add(MoveTemp(Completion)); return nullptr; }
-        void Reply(const FString& Json)
-        { auto Completion=MoveTemp(Pending[0]);Pending.RemoveAt(0);Completion({true,200,Json}); }
+        void Reply(const FString& Json,int32 Status=200)
+        { auto Completion=MoveTemp(Pending[0]);Pending.RemoveAt(0);Completion({true,Status,Json}); }
     };
 }
 
@@ -152,6 +155,14 @@ bool FDominoMaster105SessionRefreshForms::RunTest(const FString&)
     TestEqual(TEXT("Inventory shows session checking instead of Guest mode"),FDominoMaster105GuestAccessor::InventoryMessage(Shop.Get()),DominoText::String(TEXT("Sorğu yoxlanılır…")));
     TestEqual(TEXT("Tournaments show session checking instead of Guest mode"),FDominoMaster105GuestAccessor::TournamentMessage(Arena.Get()),DominoText::String(TEXT("Məlumatlar yoxlanılır…")));
     TestEqual(TEXT("Blocked feature actions do not issue additional RPC calls during revalidation"),Http->Requests,RequestsBeforeActions);
+    FDominoMaster105GuestAccessor::ObserveAccount(Shop.Get(),Account.Get());
+    Http->Reply(TEXT("{}"),500);
+    TestEqual(TEXT("Shop displays the account error after profile verification fails"),FDominoMaster105GuestAccessor::InventoryMessage(Shop.Get()),DominoText::String(Account->GetUserMessage()));
+    TestTrue(TEXT("Account failure preserves the draft form"),FDominoMaster105GuestAccessor::TransientFormsPreserved(Shop.Get(),Arena.Get()));
+    const int32 RequestsBeforeRetry=Http->Requests;
+    FDominoMaster105GuestAccessor::RetryInventory(Shop.Get());
+    TestEqual(TEXT("Shop retry restarts account verification"),Http->Requests,RequestsBeforeRetry+1);
+    TestEqual(TEXT("Shop returns to checking state while retry runs"),FDominoMaster105GuestAccessor::InventoryMessage(Shop.Get()),DominoText::String(TEXT("Sorğu yoxlanılır…")));
     Account->Deinitialize();
     return true;
 }

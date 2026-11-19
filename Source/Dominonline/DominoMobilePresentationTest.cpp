@@ -147,6 +147,7 @@ bool FDominoOrientationStateTest::RunTest(const FString&)
     for (int32 Cycle = 0; Cycle < 4; ++Cycle)
     {
         Controller->SetGameplayOrientation(EDominoGameplayOrientation::Portrait, false);
+        TestEqual(TEXT("Legacy portrait requests leave the game in landscape"), Controller->GetGameplayOrientation(), EDominoGameplayOrientation::Landscape);
         Controller->ApplyPresentationViewport(FIntPoint(720, 1280));
         TestTrue(TEXT("Actual portrait viewport activates a distinct framed camera"), Rig->IsPortraitPresentation() &&
             !Rig->ClassicCamera->GetRelativeTransform().Equals(ClassicLandscape) && Rig->ClassicCamera->bOverrideAspectRatioAxisConstraint);
@@ -279,9 +280,20 @@ bool FDominoResponsiveLayoutTest::RunTest(const FString&)
         auto* Hand = Cast<UCanvasPanelSlot>(HUD->GetWidgetFromName(TEXT("CafeHand"))->Slot);
         TestTrue(TEXT("All seven readable 52-unit hand faces fit without overlapping touch targets"), Hand->GetSize().X >= 7.f * 72.f);
         TestEqual(TEXT("Responsive changes retain the displayed private hand"), HUD->GetDisplayedPrivateHand(), Player->PrivateHand);
-        Menu->ShowGameplayOrientationForTest();
-        TestTrue(TEXT("Before-game orientation chooser is a visible dedicated panel"), Menu->IsOrientationChooserVisibleForTest());
+        TestNull(TEXT("Main menu does not offer portrait switching"), Menu->GetWidgetFromName(TEXT("GameplayPortrait")));
+        TestNull(TEXT("In-game menu does not offer portrait switching"), HUD->GetWidgetFromName(TEXT("InGamePortrait")));
         HUD->SetSettingsVisible(true); TestTrue(TEXT("In-game settings opens locally"), HUD->IsSettingsVisible());
+        auto* Glass = HUD->GetWidgetFromName(TEXT("InGameGlassBlur"));
+        auto* GlassSlot = Glass ? Cast<UCanvasPanelSlot>(Glass->Slot) : nullptr;
+        auto* MenuPanel = HUD->GetWidgetFromName(TEXT("InGameSettings"));
+        auto* MenuSlot = MenuPanel ? Cast<UCanvasPanelSlot>(MenuPanel->Slot) : nullptr;
+        if (TestNotNull(TEXT("The settings panel has a blur surface"), GlassSlot) && MenuSlot)
+        {
+            TestEqual(TEXT("Frosted glass matches the settings bounds"), GlassSlot->GetSize(), MenuSlot->GetSize());
+            TestTrue(TEXT("Frosted glass is behind the settings controls"), GlassSlot->GetZOrder() < MenuSlot->GetZOrder());
+            TestEqual(TEXT("Frosted glass cannot intercept input"), Glass->GetVisibility(), ESlateVisibility::HitTestInvisible);
+        }
+        TestNotNull(TEXT("Camera and audio settings are grouped side by side"), HUD->GetWidgetFromName(TEXT("GameMenuColumns")));
         TestFalse(TEXT("Settings modal blocks camera gestures"), HUD->IsCameraOrbitStartAllowed(
             FVector2D(Viewport.X * .5f, Viewport.Y * .5f), Viewport));
         HUD->SetSettingsVisible(false); TestFalse(TEXT("Resume dismisses settings without a match reload"), HUD->IsSettingsVisible());

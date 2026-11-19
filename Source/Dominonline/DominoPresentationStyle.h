@@ -2,6 +2,7 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
+#include "Components/BackgroundBlur.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/CanvasPanel.h"
@@ -66,6 +67,23 @@ inline void GlassPanel(UBorder* Border, bool bInset = false)
     Border->SetPadding(FMargin(20.f, 16.f));
 }
 
+inline UBackgroundBlur* FrostedGlass(UWidgetTree* Tree, FName Name)
+{
+    auto* Blur = Tree->ConstructWidget<UBackgroundBlur>(UBackgroundBlur::StaticClass(), Name);
+    Blur->SetBlurStrength(9.f);
+    Blur->SetCornerRadius(FVector4(18.f, 18.f, 18.f, 18.f));
+    Blur->SetLowQualityFallbackBrush(FSlateRoundedBoxBrush(Color(TEXT("142621"), .55f), 18.f));
+    Blur->SetVisibility(ESlateVisibility::Collapsed);
+    return Blur;
+}
+
+inline void FrostedPanel(UBorder* Border)
+{
+    Border->SetBrush(FSlateRoundedBoxBrush(Color(TEXT("152C27"), .63f), 18.f,
+        Color(TEXT("C5D7C0"), .65f), 1.5f));
+    Border->SetBrushColor(FLinearColor::White);
+}
+
 // Gameplay HUD glass: the menu's emerald sheet, denser so text stays readable over the lit table.
 inline const FLinearColor HudSheet(0.025f, 0.06f, 0.045f, 0.88f);
 inline void HudPanel(UBorder* Border)
@@ -108,6 +126,21 @@ inline void Button(UButton* Widget, bool bPrimary = false)
     Style.SetPressedPadding(FMargin(18.f, 13.f, 18.f, 11.f));
     Widget->SetStyle(Style);
     Widget->SetBackgroundColor(FLinearColor::White);
+}
+
+inline void RaisedGlassButton(UButton* Widget, const FLinearColor& Accent = Secondary, bool bPrimary = false)
+{
+    Button(Widget, bPrimary);
+    auto Style = Widget->GetStyle();
+    if (!bPrimary)
+    {
+        Style.SetNormal(FSlateRoundedBoxBrush(Color(TEXT("304C42"), .75f), 12.f, Accent.CopyWithNewOpacity(.52f), 1.5f));
+        Style.SetHovered(FSlateRoundedBoxBrush(Color(TEXT("486E60"), .86f), 12.f, Accent, 2.f));
+        Style.SetPressed(FSlateRoundedBoxBrush(Color(TEXT("182F29"), .94f), 12.f, Accent.CopyWithNewOpacity(.85f), 1.f));
+    }
+    Style.SetNormalPadding(FMargin(14.f, 8.f, 14.f, 11.f));
+    Style.SetPressedPadding(FMargin(14.f, 11.f, 14.f, 8.f));
+    Widget->SetStyle(Style);
 }
 
 inline void DestructiveButton(UButton* Widget)

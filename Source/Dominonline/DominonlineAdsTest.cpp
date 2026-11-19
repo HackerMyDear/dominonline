@@ -204,7 +204,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominonlineAdsRewardedTest, "Dominonline.Ads.U
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FDominonlineAdsRewardedTest::RunTest(const FString&)
 {
-	FFixture F;
+	DominonlineAdsTestInternal::FFixture F;
 	TestEqual(TEXT("The SDK starts on the first tick"), F.Provider->Starts, 1);
 	F.Ads->ShowRewarded(EDominonlineAdPlacement::FreeCoins);
 	TestTrue(TEXT("Signed-out players are asked to sign in"), F.Ads->GetRewardedState() == EDominonlineRewardedAdState::Failed && F.Ads->GetMessage() == TEXT("Sign in to earn coins from ads."));
@@ -252,7 +252,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominonlineAdsRewardedEdgeTest, "Dominonline.A
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FDominonlineAdsRewardedEdgeTest::RunTest(const FString&)
 {
-	FFixture F;
+	DominonlineAdsTestInternal::FFixture F;
 	F.Ready();
 	F.Ads->TickForTest(0.1f);
 	F.Http->Reply(EDominonlineAccountRequest::AdStatus, StatusJson(0, 25, false, false, 0));
@@ -303,7 +303,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominonlineAdsInterstitialTest, "Dominonline.A
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FDominonlineAdsInterstitialTest::RunTest(const FString&)
 {
-	FFixture F;
+	DominonlineAdsTestInternal::FFixture F;
 	int32 Continued = 0;
 	auto Leave = [&Continued]() { ++Continued; };
 	for (int32 Match = 1; Match <= 3; ++Match) F.Ads->RunAfterComputerMatch(Leave);

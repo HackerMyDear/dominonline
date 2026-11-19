@@ -26,6 +26,8 @@ struct FDominoPremiumMenuTestAccessor
     static void OpenPlay(UDominoMainMenuWidget* Menu) { Menu->HandlePlayClicked(); }
     static void OpenSettings(UDominoMainMenuWidget* Menu) { Menu->HandleSettingsClicked(); }
     static void OpenRules(UDominoMainMenuWidget* Menu) { Menu->HandleHowToPlayClicked(); }
+    static void OpenComputerLevels(UDominoMainMenuWidget* Menu) { Menu->ShowComputerLevels(); }
+    static void Back(UDominoMainMenuWidget* Menu) { Menu->HandleBackClicked(); }
     static void OpenOnline(UDominoMainMenuWidget* Menu) { Menu->ShowPanel(TEXT("ONLAYN OYUN"), TEXT("test")); }
     static void OpenLan(UDominoMainMenuWidget* Menu) { Menu->ShowPanel(TEXT("YERLİ ŞƏBƏKƏ (LAN)"), TEXT("test")); }
     static void Close(UDominoMainMenuWidget* Menu) { Menu->ReturnToMainPanel(); }
@@ -35,7 +37,6 @@ struct FDominoPremiumMenuTestAccessor
     static UBorder* Actions(UDominoMainMenuWidget* Menu) { return Menu->CafeActionsBorder; }
     static UBorder* Modal(UDominoMainMenuWidget* Menu) { return Menu->PanelBorder; }
     static UBorder* Primary(UDominoMainMenuWidget* Menu) { return Menu->CafePrimaryBorder; }
-    static UBorder* Navigation(UDominoMainMenuWidget* Menu) { return Menu->StitchNavigation; }
     static UVerticalBox* Friends(UDominoMainMenuWidget* Menu) { return Menu->StitchFriendsControls; }
     static const TArray<TObjectPtr<USizeBox>>& ModeSizes(UDominoMainMenuWidget* Menu) { return Menu->StitchModeSizes; }
     static UVerticalBox* Modes(UDominoMainMenuWidget* Menu) { return Menu->PlayModeControls; }
@@ -79,17 +80,17 @@ bool FPremiumMenuNavigation::RunTest(const FString&)
     Menu->Initialize();
     FDominoPremiumMenuTestAccessor::BuildSurface(Menu);
     Menu->TakeWidget();
-    TestEqual(TEXT("Home offers play, online, tournaments, practice, LAN, inventory, daily, achievements, rules and exit"), Menu->GetPrimaryActionCount(), 10);
+    TestEqual(TEXT("Home offers one play entry and six distinct destinations"), Menu->GetPrimaryActionCount(), 7);
     TestTrue(TEXT("Menu root accepts UIOnly focus"), Menu->IsFocusable());
     TestTrue(TEXT("Play mode panel exists"), Menu->HasPlayModeNavigation());
     TestNotNull(TEXT("Stitch header retains the readable Azerbaijani wordmark"), FDominoPremiumMenuTestAccessor::Wordmark(Menu));
     if (auto* Wordmark=FDominoPremiumMenuTestAccessor::Wordmark(Menu))
         TestEqual(TEXT("Menu wordmark reads DOMİNONLİNE"), Wordmark->GetText().ToString(), FString(TEXT("DOMİNONLİNE")));
-    for (const TCHAR* Name : { TEXT("Play"), TEXT("OnlineGame"), TEXT("LocalNetwork"), TEXT("HowToPlay"),
-        TEXT("Tournaments"), TEXT("SoloPractice"), TEXT("Cosmetics"), TEXT("Exit"),
+    for (const TCHAR* Name : { TEXT("Play"), TEXT("Friends"), TEXT("HowToPlay"),
+        TEXT("Tournaments"), TEXT("Cosmetics"), TEXT("Daily"), TEXT("Achievements"), TEXT("Exit"),
         TEXT("PlayComputerMode"), TEXT("PlayLanMode"), TEXT("PlayOnlineMode"),
         TEXT("OnlineCreate"), TEXT("OnlineJoin"), TEXT("HostGame"), TEXT("JoinGame"),
-        TEXT("HeaderSettings"), TEXT("HeaderProfile") })
+        TEXT("HeaderSettings") })
     {
         UButton* Control = Cast<UButton>(Menu->GetWidgetFromName(Name));
         TestNotNull(FString::Printf(TEXT("Route %s is present"), Name), Control);
@@ -100,13 +101,15 @@ bool FPremiumMenuNavigation::RunTest(const FString&)
     TestNotNull(TEXT("Translucent cafe backdrop exists"), CafeTint);
     if (CafeTint) TestTrue(TEXT("Cafe tint lets the 3D scene remain visible"), CafeTint->GetBrushColor().A > .20f && CafeTint->GetBrushColor().A <= .35f);
     auto* PlayCard = Cast<UButton>(Menu->GetWidgetFromName(TEXT("Play")));
-    auto* OnlineCard = Cast<UButton>(Menu->GetWidgetFromName(TEXT("OnlineGame")));
+    auto* ShopCard = Cast<UButton>(Menu->GetWidgetFromName(TEXT("Cosmetics")));
+    for (const TCHAR* Duplicate : { TEXT("OnlineGame"), TEXT("LocalNetwork"), TEXT("SoloPractice") })
+        TestNull(FString::Printf(TEXT("%s stays in the Play flow"), Duplicate), Menu->GetWidgetFromName(Duplicate));
     if (TestNotNull(TEXT("Play hero card exists"), PlayCard))
         TestTrue(TEXT("Play hero retains a visible gold surface"), PlayCard->GetStyle().Normal.TintColor.GetSpecifiedColor().A > .9f);
-    if (TestNotNull(TEXT("Online glass card exists"), OnlineCard))
+    if (TestNotNull(TEXT("Shop glass card exists"), ShopCard))
     {
-        const float Alpha = OnlineCard->GetStyle().Normal.TintColor.GetSpecifiedColor().A;
-        TestTrue(TEXT("Online card has a translucent surface"), Alpha >= .70f && Alpha <= .80f);
+        const float Alpha = ShopCard->GetStyle().Normal.TintColor.GetSpecifiedColor().A;
+        TestTrue(TEXT("Shop card has a translucent surface"), Alpha >= .70f && Alpha <= .80f);
     }
 
     TestTrue(TEXT("A valid lowercase Cloudflare invite id is accepted before a request"),
@@ -142,7 +145,11 @@ bool FPremiumMenuNavigation::RunTest(const FString&)
         FDominoPremiumMenuTestAccessor::OpenPlay(Menu);
         TestEqual(TEXT("Primary play opens actual mode navigation"), Menu->GetLastPanelName(), FString(TEXT("PLAY MODES")));
         TestEqual(TEXT("Three mode choices remain visible"), FDominoPremiumMenuTestAccessor::Modes(Menu)->GetVisibility(), ESlateVisibility::Visible);
-        FDominoPremiumMenuTestAccessor::Close(Menu);
+        FDominoPremiumMenuTestAccessor::OpenComputerLevels(Menu);
+        FDominoPremiumMenuTestAccessor::Back(Menu);
+        TestEqual(TEXT("Back from computer levels returns to Play"), Menu->GetLastPanelName(), FString(TEXT("PLAY MODES")));
+        FDominoPremiumMenuTestAccessor::Back(Menu);
+        TestFalse(TEXT("Back from Play reaches Home"), Menu->IsShowingSubPanel());
         FDominoPremiumMenuTestAccessor::OpenSettings(Menu);
         TestEqual(TEXT("Settings opens"), Menu->GetLastPanelName(), FString(TEXT("SETTINGS")));
         FDominoPremiumMenuTestAccessor::Close(Menu);

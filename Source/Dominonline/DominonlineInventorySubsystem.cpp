@@ -28,13 +28,13 @@ const FDominonlineCosmeticItem* UDominonlineInventorySubsystem::FindItem(const F
 bool UDominonlineInventorySubsystem::CanPurchase(const FString& Key) const
 {
  const auto* I=FindItem(Key);if(!CanRequest()||!I||I->bLockedByLevel||!I->bCoinPurchasable||!I->bHasCoinPrice||I->bAdminGrantOnly
-  ||(I->bTournamentExclusive && !I->bTournamentCoinPurchase)||(!PendingKey.IsEmpty()&&!PendingKey.Equals(Key,ESearchCase::CaseSensitive)))return false;
+  ||(I->bTournamentExclusive && !I->bTournamentCoinPurchase)||HasPendingPurchase())return false;
  if(I->bOwned && !I->bStackable)return false;
  if(I->bStackable && I->MaxOwned>0)for(const auto& V:Snapshot.Owned)if(V.ItemId.Equals(I->ItemId,ESearchCase::IgnoreCase)&&V.Quantity>=I->MaxOwned)return false;
  return Account->GetProfile().Coins>=I->CoinPrice;
 }
 bool UDominonlineInventorySubsystem::CanEquip(const FString& Key) const
-{const auto* I=FindItem(Key);return CanRequest() && I && I->bOwned && !I->bLockedByLevel && !I->bEquipped;}
+{const auto* I=FindItem(Key);return CanRequest() && !HasPendingPurchase() && I && I->bOwned && !I->bLockedByLevel && !I->bEquipped;}
 FDominonlineNameStyle UDominonlineInventorySubsystem::GetEquippedNameStyle() const
 {for(const auto& I:Snapshot.Catalog)if(I.bEquipped && I.Category.Equals(TEXT("name_style"),ESearchCase::CaseSensitive))return I.NameStyle;return {};}
 FString UDominonlineInventorySubsystem::GetEquippedNameLabel() const
@@ -53,10 +53,10 @@ void UDominonlineInventorySubsystem::Read(EDominonlineAccountRequest Kind,const 
  });
 }
 void UDominonlineInventorySubsystem::RefreshInventory()
-{if(CanRequest())Read(EDominonlineAccountRequest::CosmeticsSnapshot,TEXT("{}"));}
+{if(CanRequest()&&!HasPendingPurchase())Read(EDominonlineAccountRequest::CosmeticsSnapshot,TEXT("{}"));}
 void UDominonlineInventorySubsystem::Equip(const FString& Key,const FString& Category)
 {
- if(!CanRequest())return;
+ if(!CanRequest()||HasPendingPurchase())return;
  const auto* I=FindItem(Key);if(!I || !DominonlineInventoryProtocol::ValidKey(Category,48) || !I->Category.Equals(Category,ESearchCase::CaseSensitive))
  {SetState(EDominonlineInventoryState::Error,TEXT("Əşya bu bölməyə uyğun deyil."));return;}
  if(!I->bOwned||I->bLockedByLevel){SetState(EDominonlineInventoryState::Error,TEXT("Əşya sizə məxsus olmalı və səviyyəsi açılmalıdır."));return;}
@@ -64,7 +64,7 @@ void UDominonlineInventorySubsystem::Equip(const FString& Key,const FString& Cat
 }
 void UDominonlineInventorySubsystem::Unequip(const FString& Category)
 {
- if(!CanRequest())return;if(!Snapshot.Categories.Contains(Category)){SetState(EDominonlineInventoryState::Error,TEXT("Əşya bu bölməyə uyğun deyil."));return;}
+ if(!CanRequest()||HasPendingPurchase())return;if(!Snapshot.Categories.Contains(Category)){SetState(EDominonlineInventoryState::Error,TEXT("Əşya bu bölməyə uyğun deyil."));return;}
  Read(EDominonlineAccountRequest::CosmeticsUnequip,DominonlineInventoryProtocol::Body(FString(),Category));
 }
 void UDominonlineInventorySubsystem::Purchase(const FString& Key)
