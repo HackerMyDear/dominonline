@@ -1,0 +1,235 @@
+{
+ "Bottle green lacquer": {
+  "base": [
+   0.02800000086426735,
+   0.0820000022649765,
+   0.06800000369548798
+  ],
+  "rough": 0.30000001192092896,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Laid parquet": {
+  "base": [
+   0.30000001192092896,
+   0.18000000715255737,
+   0.09000000357627869
+  ],
+  "rough": 0.47999998927116394,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {
+   "base": "rectangular_parquet_diff_1k.png",
+   "rough": "rectangular_parquet_rough_1k.jpg",
+   "normal": "rectangular_parquet_nor_dx_1k.png"
+  }
+ },
+ "Chalk limewash": {
+  "base": [
+   0.6499999761581421,
+   0.5699999928474426,
+   0.4300000071525574
+  ],
+  "rough": 0.8399999737739563,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Cream travertine": {
+  "base": [
+   0.6100000143051147,
+   0.49000000953674316,
+   0.36000001430511475
+  ],
+  "rough": 0.3700000047683716,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Window glass": {
+  "base": [
+   0.9599999785423279,
+   0.9800000190734863,
+   1.0
+  ],
+  "rough": 0.03999999910593033,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {},
+  "transmission": 1.0
+ },
+ "Quarter-cut walnut": {
+  "base": [
+   0.25,
+   0.10999999940395355,
+   0.05000000074505806
+  ],
+  "rough": 0.47999998927116394,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {
+   "base": "walnut_veneer_diff_1k.png",
+   "rough": "walnut_veneer_rough_1k.jpg",
+   "normal": "walnut_veneer_nor_dx_1k.png"
+  }
+ },
+ "Olive glazed tile": {
+  "base": [
+   0.14000000059604645,
+   0.20999999344348907,
+   0.14499999582767487
+  ],
+  "rough": 0.1899999976158142,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Letterpress umber": {
+  "base": [
+   0.11999999731779099,
+   0.05900000035762787,
+   0.027000000700354576
+  ],
+  "rough": 0.47999998927116394,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Olive leaf 0": {
+  "base": [
+   0.10999999940395355,
+   0.17000000178813934,
+   0.06400000303983688
+  ],
+  "rough": 0.5299999713897705,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Olive leaf 2": {
+  "base": [
+   0.23999999463558197,
+   0.27000001072883606,
+   0.1599999964237213
+  ],
+  "rough": 0.5299999713897705,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Olive leaf 1": {
+  "base": [
+   0.1899999976158142,
+   0.23999999463558197,
+   0.12999999523162842
+  ],
+  "rough": 0.5299999713897705,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Uncoated paper": {
+  "base": [
+   0.8199999928474426,
+   0.7200000286102295,
+   0.5199999809265137
+  ],
+  "rough": 0.8799999952316284,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Brushed champagne brass": {
+  "base": [
+   0.5600000023841858,
+   0.3499999940395355,
+   0.14000000059604645
+  ],
+  "rough": 0.30000001192092896,
+  "metal": 0.7900000214576721,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Graphite iron": {
+  "base": [
+   0.02500000037252903,
+   0.02500000037252903,
+   0.020999999716877937
+  ],
+  "rough": 0.36000001430511475,
+  "metal": 0.550000011920929,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Bone china": {
+  "base": [
+   0.8700000047683716,
+   0.8299999833106995,
+   0.7099999785423279
+  ],
+  "rough": 0.20000000298023224,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "Espresso crema": {
+  "base": [
+   0.17000000178813934,
+   0.06300000101327896,
+   0.017000000923871994
+  ],
+  "rough": 0.17000000178813934,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {}
+ },
+ "modern_arm_chair_01_legs": {
+  "base": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {
+   "base": "modern_arm_chair_01_legs_diff_1k.png",
+   "rough": "modern_arm_chair_01_legs_rough_1k.png",
+   "normal": "modern_arm_chair_01_legs_nor_dx_1k.png"
+  }
+ },
+ "modern_arm_chair_01_pillow": {
+  "base": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "alpha": 1.0,
+  "emis": null,
+  "tex": {
+   "base": "modern_arm_chair_01_pillow_diff_1k.png",
+   "rough": "modern_arm_chair_01_pillow_rough_1k.png",
+   "normal": "modern_arm_chair_01_pillow_nor_dx_1k.png"
+  }
+ }
+}

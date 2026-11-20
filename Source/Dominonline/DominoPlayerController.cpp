@@ -30,6 +30,7 @@
 #include "DominoCharacterPresentation.h"
 #include "DominoCafeEnvironment.h"
 #include "DominoCafeEnvironmentV2.h"
+#include "DominoVenues.h"
 #include "DominoMainMenuWidget.h"
 #include "DominonlineSecureGameInstance.h"
 #include "DominonlineFriendRoomSubsystem.h"
@@ -157,6 +158,8 @@ void ADominoPlayerController::BeginPlay()
 				TablePropPresenter->SetPresentationHidden(true);
 			}
 			TablePropBotSeed = (uint32)FMath::Rand();
+			// Local cosmetic venue; the classic café stays the default and gameplay never reads it.
+			if (IsLocalController()) DominoVenues::Apply(CafeEnvironmentV2, DominoVenues::GetSelected());
 		}
 	}
 	else

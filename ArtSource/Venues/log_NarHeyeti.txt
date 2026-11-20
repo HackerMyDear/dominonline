@@ -1,0 +1,22 @@
+[VENUE] NarHeyeti camera forward (0.202, 0.979, 0.014) theta deg 78.32
+[VENUE] removed objects: 59
+[VENUE] kept large structural objects within radius: ['Exposed rafter.005', 'Exposed rafter.006', 'Exposed rafter.007', 'Kilım border.004', 'Kilım border.005', 'Kilım border.006', 'Kilım border.007', 'Loggia roof', 'Paving.088', 'Paving.089', 'Paving.090', 'Paving.091', 'Paving.105', 'Paving.106', 'Paving.107', 'Paving.108', 'Paving.122', 'Paving.123', 'Paving.124', 'Paving.125', 'Woven lozenge.022', 'Woven lozenge.023', 'Woven lozenge.024', 'Woven lozenge.025', 'Woven lozenge.026', 'Woven lozenge.027', 'Woven lozenge.028', 'Woven lozenge.029', 'Woven lozenge.030', 'Woven lozenge.031', 'Woven lozenge.032', 'Woven lozenge.033', 'Woven lozenge.034', 'Woven lozenge.035', 'Woven lozenge.036', 'Woven lozenge.037', 'Woven lozenge.038', 'Woven lozenge.039', 'Woven lozenge.040', 'Woven lozenge.041', 'Woven lozenge.042', 'Woven lozenge.043', 'Woven rug.001']
+[VENUE] remaining mesh objects: 1113
+[VENUE] floor-like objects (name, top, bottom, dx, dy): [('Paving', -0.0005, -0.1155, 0.99, 0.99), ('Paving.001', -0.0005, -0.1155, 0.99, 0.99), ('Paving.002', -0.0005, -0.1155, 0.99, 0.99), ('Paving.003', -0.0005, -0.1155, 0.99, 0.99), ('Paving.004', -0.0005, -0.1155, 0.99, 0.99), ('Paving.005', -0.0005, -0.1155, 0.99, 0.99), ('Paving.006', -0.0005, -0.1155, 0.99, 0.99), ('Paving.007', -0.0005, -0.1155, 0.99, 0.99)]
+[VENUE] tris before reduction 147084 after 145564
+[VENUE] floor_z used: -0.0005
+[VENUE] triangles: 145564
+[VENUE] material slots: 19 ['Carved ivory', 'Tumbled stone 1', 'Tumbled stone 0', 'Tumbled stone 2', 'Absheron limestone', 'Oiled walnut', 'Midnight enamel', 'Saffron ochre', 'Madder velvet', 'Petrol glaze', 'Hammered brass', 'Black tea', 'Amber glass', 'Turquoise water', 'Citrus foliage 2', 'Citrus foliage 1', 'Citrus foliage 0', 'Twilight stucco', 'Lantern wick']
+[VENUE] bounds metres (Blender, after rotate) min (-6.28, -13.45, -0.12) max (18.44, 17.62, 6.91)
+[VENUE] tracked Arcade fascia -> (2.31, 0.48, 4.88)
+[VENUE] tracked Octagonal fountain -> (5.99, 1.24, 0.09)
+[VENUE] tracked Octagonal fountain.001 -> (5.99, 1.24, 0.21)
+[VENUE] tracked Octagonal fountain.002 -> (5.99, 1.24, 0.32)
+[VENUE] tracked Octagonal fountain.003 -> (5.99, 1.24, 0.39)
+[VENUE] tracked Octagonal fountain.004 -> (5.99, 1.24, 0.6)
+[VENUE] tracked Octagonal fountain.005 -> (5.99, 1.24, 0.85)
+[VENUE] tracked Octagonal fountain.006 -> (5.99, 1.24, 0.93)
+[VENUE] tracked Octagonal fountain.007 -> (5.99, 1.24, 1.1)
+[VENUE] materials json written, textured: []
+[VENUE] exported D:\Games\Unreal Projects\Dominonline\ArtSource\Venues\SM_Venue_NarHeyeti.fbx
+[VENUE] preview D:\Games\Unreal Projects\Dominonline\ArtSource\Venues\preview_NarHeyeti.png

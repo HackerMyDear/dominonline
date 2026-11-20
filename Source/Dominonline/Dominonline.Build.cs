@@ -12,6 +12,7 @@ public class Dominonline : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "RHI", "RenderCore", "HTTP", "Json", "WebSockets", "PacketHandler", "DominonlineTransport", "SSL", "Sockets", "ApplicationCore", "MoviePlayer" });
 		if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("UnrealEd"); // Editor-only PIE interaction regression.
+		if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("HTTPServer"); // Editor-only local server for the venue download test.
 		AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");
 		if (Target.Platform == UnrealTargetPlatform.Win64) PublicSystemLibraries.Add("Crypt32.lib");
 		if (Target.Platform == UnrealTargetPlatform.Android)

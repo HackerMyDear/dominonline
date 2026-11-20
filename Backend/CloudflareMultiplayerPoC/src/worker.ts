@@ -1,5 +1,6 @@
 import type { ForwardEnv } from "./results/ResultForwarder";
 import { handleAdMobSsv, type AdsEnv } from "./ads/AdMobSsv";
+import { handleVenueContent, type VenueEnv } from "./venues/VenueContent";
 import {
   verifyToken,
   bearer,
@@ -25,7 +26,8 @@ export interface Env
   extends AuthEnv,
     PilotEnv,
     Omit<ForwardEnv, "SUPABASE_URL">,
-    Omit<AdsEnv, "SUPABASE_URL"> {
+    Omit<AdsEnv, "SUPABASE_URL">,
+    VenueEnv {
   MATCHES: DurableObjectNamespace;
 }
 const json = (x: unknown, status = 200, retry = 0) =>
@@ -49,6 +51,8 @@ export default {
       return json({ ok: true, protocol: 1 });
     // Google's signed rewarded-ad callback carries its proof in the query string.
     if (url.pathname === "/ads/admob-ssv") return handleAdMobSsv(request, env);
+    // Optional venue paks: public, read-only, served from R2 (VENUE_R2_PLAN.md).
+    if (parts[0] === "venues") return handleVenueContent(request, env);
     if (parts[0] !== "matches") return json({ error: "not_found" }, 404);
     try {
       policy(env);

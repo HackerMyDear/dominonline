@@ -33,6 +33,12 @@
     "SUPABASE_PUBLISHABLE_KEY": "REPLACE_WITH_PUBLIC_PUBLISHABLE_KEY",
     "PILOT_MAX_ACTIVE_MATCHES": "1"
   },
+  "r2_buckets": [
+    {
+      "binding": "VENUES",
+      "bucket_name": "dominonline-venues"
+    }
+  ],
   "observability": {
     "enabled": false
   },

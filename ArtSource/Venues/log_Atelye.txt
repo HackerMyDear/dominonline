@@ -1,0 +1,22 @@
+[VENUE] Atelye camera forward (0.106, 0.994, -0.027) theta deg 83.94
+[VENUE] removed objects: 131
+[VENUE] kept large structural objects within radius: ['Ceiling', 'Parquet']
+[VENUE] remaining mesh objects: 1064
+[VENUE] floor-like objects (name, top, bottom, dx, dy): [('Parquet', 0.0, -0.14, 8.4, 10.1)]
+[VENUE] tris before reduction 443608 after 167476
+[VENUE] floor_z used: 0.0
+[VENUE] triangles: 167476
+[VENUE] material slots: 18 ['Bottle green lacquer', 'Laid parquet', 'Chalk limewash', 'Cream travertine', 'Window glass', 'Quarter-cut walnut', 'Olive glazed tile', 'Letterpress umber', 'Olive leaf 0', 'Olive leaf 2', 'Olive leaf 1', 'Uncoated paper', 'Brushed champagne brass', 'Graphite iron', 'Bone china', 'Espresso crema', 'modern_arm_chair_01_legs', 'modern_arm_chair_01_pillow']
+[VENUE] bounds metres (Blender, after rotate) min (-7.44, -4.52, -0.14) max (5.77, 13.42, 5.2)
+[VENUE] tracked Bar carcass -> (3.4, 0.64, 0.52)
+[VENUE] tracked Bar foot rail -> (2.66, 0.56, 0.18)
+[VENUE] tracked Bullnose stone counter -> (3.38, 0.64, 1.07)
+[VENUE] tracked Window jamb -> (-5.14, 3.92, 2.18)
+[VENUE] tracked Window jamb.001 -> (-3.15, 4.13, 2.18)
+[VENUE] tracked Window jamb.002 -> (-1.16, 4.34, 2.18)
+[VENUE] tracked Window jamb.003 -> (0.82, 4.55, 2.18)
+[VENUE] tracked Window jamb.004 -> (2.81, 4.76, 2.18)
+[VENUE] tracked Window jamb.005 -> (4.8, 4.97, 2.18)
+[VENUE] materials json written, textured: ['Laid parquet', 'Quarter-cut walnut', 'modern_arm_chair_01_legs', 'modern_arm_chair_01_pillow']
+[VENUE] exported D:\Games\Unreal Projects\Dominonline\ArtSource\Venues\SM_Venue_Atelye.fbx
+[VENUE] preview D:\Games\Unreal Projects\Dominonline\ArtSource\Venues\preview_Atelye.png

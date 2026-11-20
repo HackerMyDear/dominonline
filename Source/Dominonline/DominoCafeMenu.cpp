@@ -386,6 +386,9 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     Haptics->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
 #endif
     ExtraButton(TEXT("TableClothToggle"), TableClothLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleTableClothClicked);
+    ExtraButton(TEXT("VenueToggle"), VenueLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleVenueClicked);
+    VenueActionButton = ExtraButton(TEXT("VenueAction"), VenueActionLabel);
+    VenueActionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleVenueActionClicked);
     SoundExtraControls->SetVisibility(ESlateVisibility::Collapsed);
 
     LanguageControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MenuLanguageChoices"));

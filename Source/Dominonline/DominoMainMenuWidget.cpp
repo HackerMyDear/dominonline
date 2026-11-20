@@ -7,6 +7,8 @@
 #include "DominoTransportSubsystem.h"
 #include "DominoTransportProtocol.h"
 #include "DominoText.h"
+#include "DominoVenueContent.h"
+#include "DominoVenues.h"
 #include "DominoGuestFeature.h"
 #include "DominoComputerLevels.h"
 #include "DominoMatchOptions.h"
@@ -113,6 +115,12 @@ TSharedRef<SWidget> UDominoMainMenuWidget::RebuildWidget()
 void UDominoMainMenuWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	if (VenueLabel && !VenueContentChangedHandle.IsValid())
+	{
+		VenueContentChangedHandle = FDominoVenueContent::Get().OnChanged.AddUObject(
+			this, &UDominoMainMenuWidget::HandleVenueContentChanged);
+		RefreshVenueLabel();
+	}
 	FInternationalization::Get().OnCultureChanged().AddWeakLambda(this, [this]()
 	{
 		RefreshLocalizedPanelText();
@@ -144,6 +152,11 @@ void UDominoMainMenuWidget::NativeConstruct()
 }
 void UDominoMainMenuWidget::NativeDestruct()
 {
+	if (VenueContentChangedHandle.IsValid())
+	{
+		FDominoVenueContent::Get().OnChanged.Remove(VenueContentChangedHandle);
+		VenueContentChangedHandle.Reset();
+	}
 	FInternationalization::Get().OnCultureChanged().RemoveAll(this);
 	if (OwningDominoController && OwningDominoController->GetViewRig())
 		OwningDominoController->GetViewRig()->SetMenuPanelOpen(false);
@@ -219,6 +232,11 @@ bool UDominoMainMenuWidget::AreGuestOnlineActionsDisabledForTest() const
 }
 
 #if WITH_DEV_AUTOMATION_TESTS
+FText UDominoMainMenuWidget::GetVenueLabelForTest() const
+{
+	return VenueLabel ? VenueLabel->GetText() : FText::GetEmpty();
+}
+
 bool UDominoMainMenuWidget::IsOnlineInviteCodeValidForTest(const FString& InviteCode) const
 {
 	return IsValidOnlineInviteCode(InviteCode);
@@ -782,6 +800,105 @@ void UDominoMainMenuWidget::HandleTableClothClicked()
 	RefreshAudioControls();
 }
 
+void UDominoMainMenuWidget::HandleVenueClicked()
+{
+	PlayClick();
+	const auto Venues = DominoVenues::All();
+	const FName CurrentVenue = BrowsedVenue.IsNone() ? DominoVenues::GetSelected() : BrowsedVenue;
+	int32 NextIndex = 0;
+	for (int32 Index = 0; Index < Venues.Num(); ++Index)
+	{
+		if (Venues[Index].Id == CurrentVenue)
+		{
+			NextIndex = (Index + 1) % Venues.Num();
+			break;
+		}
+	}
+	BrowsedVenue = Venues[NextIndex].Id;
+	if (FDominoVenueContent::Get().IsVenueInstalled(BrowsedVenue))
+	{
+		DominoVenues::SetSelected(BrowsedVenue, GetWorld());
+	}
+	RefreshVenueLabel();
+}
+
+void UDominoMainMenuWidget::HandleVenueActionClicked()
+{
+	FDominoVenueContent& Content = FDominoVenueContent::Get();
+	switch (Content.GetState(BrowsedVenue))
+	{
+	case EDominoVenueInstall::NotInstalled:
+	case EDominoVenueInstall::Failed:
+		PlayClick();
+		Content.RequestVenueDownload(BrowsedVenue);
+		break;
+	case EDominoVenueInstall::Downloading:
+		PlayClick();
+		Content.CancelDownload(BrowsedVenue);
+		break;
+	case EDominoVenueInstall::Installed:
+		PlayClick();
+		Content.RemoveVenue(BrowsedVenue, GetWorld());
+		break;
+	default:
+		break;
+	}
+}
+
+void UDominoMainMenuWidget::HandleVenueContentChanged(FName VenueId, EDominoVenueInstall State, float)
+{
+	if (VenueId == BrowsedVenue && State == EDominoVenueInstall::Installed)
+	{
+		DominoVenues::SetSelected(VenueId, GetWorld());
+	}
+	RefreshVenueLabel();
+}
+
+void UDominoMainMenuWidget::RefreshVenueLabel()
+{
+	if (!VenueLabel) return;
+	if (BrowsedVenue.IsNone()) BrowsedVenue = DominoVenues::GetSelected();
+	const DominoVenues::FVenueInfo* Info = DominoVenues::Find(BrowsedVenue);
+	if (!Info) return;
+
+	const FDominoVenueContent& Content = FDominoVenueContent::Get();
+	const EDominoVenueInstall State = Content.GetState(BrowsedVenue);
+	const int64 SizeBytes = Content.GetDownloadSizeBytes(BrowsedVenue);
+	const FString SizeMB = SizeBytes >= 0
+		? FString::Printf(TEXT("%.1f"), static_cast<double>(SizeBytes) / (1024.0 * 1024.0))
+		: FString();
+	FString Caption = DominoText::Format(TEXT("Venue: %s"), DominoText::String(Info->DisplayName));
+	if (State == EDominoVenueInstall::Unavailable)
+		Caption += DominoText::String(TEXT(" · not available"));
+	else if (!Content.IsVenueInstalled(BrowsedVenue) && !SizeMB.IsEmpty())
+		Caption += DominoText::Format(TEXT(" · %s MB"), SizeMB);
+	VenueLabel->SetText(FText::FromString(Caption));
+
+	FString Action;
+	switch (State)
+	{
+	case EDominoVenueInstall::NotInstalled:
+		Action = SizeMB.IsEmpty() ? DominoText::String(TEXT("Download"))
+			: DominoText::Format(TEXT("Download (%s MB)"), SizeMB);
+		break;
+	case EDominoVenueInstall::Failed:
+		Action = DominoText::String(TEXT("Download failed - try again"));
+		break;
+	case EDominoVenueInstall::Downloading:
+		Action = DominoText::Format(TEXT("Downloading %d%%"), FMath::FloorToInt(Content.GetProgress(BrowsedVenue) * 100.f));
+		break;
+	case EDominoVenueInstall::Installed:
+		Action = DominoText::String(TEXT("Remove"));
+		break;
+	default:
+		break;
+	}
+
+	if (!VenueActionLabel || !VenueActionButton || !VenueActionButton->GetParent()) return;
+	VenueActionLabel->SetText(FText::FromString(Action));
+	VenueActionButton->GetParent()->SetVisibility(Action.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+}
+
 void UDominoMainMenuWidget::HandleMatchLengthClicked()
 {
 	PlayClick();
@@ -1130,6 +1247,7 @@ void UDominoMainMenuWidget::HandleSettingsClicked()
 {
 	PlayClick();
 	ShowPanel(TEXT("SETTINGS"), TEXT("Səs və dil seçimləri dərhal tətbiq olunur."));
+	if (VenueLabel) FDominoVenueContent::Get().RefreshCatalog();
 }
 void UDominoMainMenuWidget::HandleLanguageAz(){DominoText::SetLanguage(TEXT("az"),GGameUserSettingsIni); RefreshLocalizedPanelText(); RefreshAudioControls(); RefreshLanguageControls();}
 void UDominoMainMenuWidget::HandleLanguageEn(){DominoText::SetLanguage(TEXT("en"),GGameUserSettingsIni); RefreshLocalizedPanelText(); RefreshAudioControls(); RefreshLanguageControls();}
@@ -1187,6 +1305,7 @@ void UDominoMainMenuWidget::RefreshAudioControls()
 		*DominoText::String(UDominoPresentationAudio::IsHapticsEnabled(this) ? TEXT("on") : TEXT("off")))));
 	if (TableClothLabel) TableClothLabel->SetText(FText::FromString(DominoText::Format(TEXT("Table cloth: %s"),
 		DominoText::String(DominoTableCloth::Name(DominoTableCloth::Load(GGameUserSettingsIni), DominoSeasonalEvents::ActiveToday())))));
+	RefreshVenueLabel();
 	if (AboutText)
 	{
 		// Unset in config means the engine default, so the label never shows an empty version.

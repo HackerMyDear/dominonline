@@ -1,0 +1,38 @@
+[VENUE] GolSahili camera forward (-0.253, 0.967, -0.034) theta deg 104.67
+[VENUE] removed objects: 64
+[VENUE] kept large structural objects within radius: ['Ceiling', 'Parquet plank.045', 'Parquet plank.049', 'Parquet plank.053', 'Parquet plank.057', 'Parquet plank.058', 'Parquet plank.061', 'Parquet plank.062', 'Parquet plank.065', 'Parquet plank.066', 'Parquet plank.069', 'Parquet plank.070', 'Parquet plank.073', 'Parquet plank.074', 'Parquet plank.077', 'Parquet plank.078', 'Parquet plank.081', 'Parquet plank.082', 'Parquet plank.085', 'Parquet plank.089', 'Roof beam.002', 'Roof beam.003']
+[VENUE] remaining mesh objects: 638
+[VENUE] floor-like objects (name, top, bottom, dx, dy): [('Parquet plank', 0.0, -0.11, 0.3, 2.49), ('Parquet plank.001', 0.0, -0.11, 0.3, 2.49), ('Parquet plank.002', 0.0, -0.11, 0.3, 2.49), ('Parquet plank.003', 0.0, -0.11, 0.3, 2.49), ('Parquet plank.004', 0.0, -0.11, 0.3, 2.49), ('Parquet plank.005', 0.0, -0.11, 0.3, 2.49), ('Parquet plank.006', 0.0, -0.11, 0.3, 2.49), ('Parquet plank.007', 0.0, -0.11, 0.3, 2.49)]
+[VENUE] tris before reduction 159790 after 133446
+[VENUE] floor_z used: 0.0
+[VENUE] triangles: 133446
+[VENUE] material slots: 13 ['Juniper velvet', 'Honey oak', 'Smoked walnut', 'Warm porcelain', 'Terracotta', 'Blackened steel', 'Clear glazing', 'Lake', 'Distant ridge', 'Pine ridge', 'Espresso', 'Sage', 'Brushed brass']
+[VENUE] bounds metres (Blender, after rotate) min (-40.65, -172.58, -13.72) max (139.79, 144.98, 9.72)
+[VENUE] tracked Bar body -> (2.21, 2.73, 0.55)
+[VENUE] tracked Lake ripple -> (22.95, 13.83, -0.88)
+[VENUE] tracked Lake ripple.001 -> (16.31, -3.12, -0.88)
+[VENUE] tracked Lake ripple.002 -> (7.99, -33.45, -0.88)
+[VENUE] tracked Lake ripple.003 -> (11.37, 6.66, -0.88)
+[VENUE] tracked Lake ripple.004 -> (21.25, 9.9, -0.88)
+[VENUE] tracked Lake ripple.005 -> (13.09, -20.62, -0.88)
+[VENUE] tracked Lake ripple.006 -> (18.78, 3.65, -0.88)
+[VENUE] tracked Lake ripple.007 -> (13.43, 20.19, -0.88)
+[VENUE] tracked Lake ripple.008 -> (13.9, 16.39, -0.88)
+[VENUE] tracked Lake ripple.009 -> (9.83, -31.22, -0.88)
+[VENUE] tracked Lake ripple.010 -> (15.61, 15.19, -0.88)
+[VENUE] tracked Lake ripple.011 -> (22.31, 26.29, -0.88)
+[VENUE] tracked Lake ripple.012 -> (11.73, -0.49, -0.88)
+[VENUE] tracked Lake ripple.013 -> (12.27, 6.58, -0.88)
+[VENUE] tracked Lake ripple.014 -> (7.89, -30.02, -0.88)
+[VENUE] tracked Lake ripple.015 -> (11.48, -27.81, -0.88)
+[VENUE] tracked Lake ripple.016 -> (8.91, -17.5, -0.88)
+[VENUE] tracked Lake ripple.017 -> (24.17, 19.84, -0.88)
+[VENUE] tracked Lake ripple.018 -> (23.57, 20.06, -0.88)
+[VENUE] tracked Lake ripple.019 -> (20.21, 28.34, -0.88)
+[VENUE] tracked Lake ripple.020 -> (21.41, 2.69, -0.88)
+[VENUE] tracked Lake ripple.021 -> (7.07, -7.03, -0.88)
+[VENUE] tracked Lake ripple.022 -> (-0.45, -31.45, -0.88)
+[VENUE] tracked Lake ripple.023 -> (15.24, 10.34, -0.88)
+[VENUE] materials json written, textured: []
+[VENUE] exported D:\Games\Unreal Projects\Dominonline\ArtSource\Venues\SM_Venue_GolSahili.fbx
+[VENUE] preview D:\Games\Unreal Projects\Dominonline\ArtSource\Venues\preview_GolSahili.png

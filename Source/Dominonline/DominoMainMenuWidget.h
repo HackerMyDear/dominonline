@@ -11,6 +11,7 @@
 
 class ADominoPlayerController;
 class UBorder;
+enum class EDominoVenueInstall : uint8;
 class UTextBlock;
 class UVerticalBox;
 class UHorizontalBox;
@@ -72,6 +73,7 @@ public:
 	bool AreGuestOnlineActionsDisabledForTest() const;
 	bool IsOnlineInviteCodeValidForTest(const FString& InviteCode) const;
 	void ShowSettingsForTest() { HandleSettingsClicked(); }
+	FText GetVenueLabelForTest() const;
 	void ShowPlayModesForTest() { HandlePlayClicked(); }
 	void ShowComputerLevelsForTest() { ShowComputerLevels(); }
 	bool IsComputerLevelEnabledForTest(int32 Level) const
@@ -193,8 +195,16 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> AmbienceLabel;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> HapticsLabel;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> TableClothLabel;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> VenueLabel;
+	UPROPERTY(Transient) TObjectPtr<UButton> VenueActionButton;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> VenueActionLabel;
+	FName BrowsedVenue;
+	FDelegateHandle VenueContentChangedHandle;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SeasonalGreeting;
 	UFUNCTION() void HandleTableClothClicked();
+	UFUNCTION() void HandleVenueClicked();
+	UFUNCTION() void HandleVenueActionClicked();
+	void HandleVenueContentChanged(FName VenueId, EDominoVenueInstall State, float Progress01);
 	/** Settings footer: game version and third-party credits (CC BY attribution lives here). */
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> AboutControls;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> AboutText;
@@ -316,6 +326,7 @@ private:
 	void ClearJoinRoomSelection();
 	void ReturnToMainPanel();
 	void RefreshAudioControls();
+	void RefreshVenueLabel();
 	void PlayClick();
 	void UpdateResponsiveLayout(FIntPoint Viewport);
 	void RefreshLanguageControls();
