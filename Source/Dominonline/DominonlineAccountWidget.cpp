@@ -108,7 +108,11 @@ void UDominonlineAccountWidget::NativeConstruct()
     Super::NativeConstruct();
     FInternationalization::Get().OnCultureChanged().AddWeakLambda(this,[this](){Refresh();});
     Account = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>() : nullptr;
-    if (Account) Account->OnAuthStateChanged.AddUniqueDynamic(this, &UDominonlineAccountWidget::HandleState);
+    if (Account)
+    {
+        Account->OnAuthStateChanged.AddUniqueDynamic(this, &UDominonlineAccountWidget::HandleState);
+        Account->OnProfileRefreshed.AddUniqueDynamic(this, &UDominonlineAccountWidget::Refresh);
+    }
     Inventory=GetGameInstance()?GetGameInstance()->GetSubsystem<UDominonlineInventorySubsystem>():nullptr;
     if(Inventory)Inventory->OnInventoryChanged.AddUniqueDynamic(this,&UDominonlineAccountWidget::HandleInventoryChanged);
     if (FSlateApplication::IsInitialized())
@@ -126,7 +130,11 @@ void UDominonlineAccountWidget::NativeConstruct()
 void UDominonlineAccountWidget::NativeDestruct()
 {
     FInternationalization::Get().OnCultureChanged().RemoveAll(this);
-    if (Account) Account->OnAuthStateChanged.RemoveDynamic(this, &UDominonlineAccountWidget::HandleState);
+    if (Account)
+    {
+        Account->OnAuthStateChanged.RemoveDynamic(this, &UDominonlineAccountWidget::HandleState);
+        Account->OnProfileRefreshed.RemoveDynamic(this, &UDominonlineAccountWidget::Refresh);
+    }
     if(Inventory)Inventory->OnInventoryChanged.RemoveDynamic(this,&UDominonlineAccountWidget::HandleInventoryChanged);
     FViewport::ViewportResizedEvent.Remove(ViewportResizeHandle);
     if (FSlateApplication::IsInitialized())

@@ -14,7 +14,7 @@
 namespace DominonlineAdsTestInternal
 {
 	const FString User = TEXT("11111111-1111-4111-8111-111111111111");
-	const FString Grant = TEXT("22222222-2222-4222-8222-222222222222");
+	const FString AdGrantId = TEXT("22222222-2222-4222-8222-222222222222");
 	const FString OtherGrant = TEXT("33333333-3333-4333-8333-333333333333");
 
 	FString StatusJson(int32 Used, int64 Next, bool bDoubleAvailable, bool bDoubleDone, int64 DoubleCoins)
@@ -119,7 +119,7 @@ namespace DominonlineAdsTestInternal
 		void StartShowing()
 		{
 			Ads->ShowRewarded(EDominonlineAdPlacement::FreeCoins);
-			Http->Reply(EDominonlineAccountRequest::AdBegin, BeginJson(Grant, 25));
+			Http->Reply(EDominonlineAccountRequest::AdBegin, BeginJson(AdGrantId, 25));
 			Provider->Fire(EDominonlineAdEvent::RewardedLoaded);
 		}
 	};
@@ -142,18 +142,18 @@ bool FDominonlineAdsProtocolTest::RunTest(const FString&)
 
 	FString Id, Error;
 	int64 Coins = 0;
-	TestTrue(TEXT("Grant parses"), DominonlineAdsProtocol::ParseBegin(BeginJson(Grant, 25), Id, Coins, Error) && Id == Grant && Coins == 25);
-	TestTrue(TEXT("Upper-case grant ids are normalised"), DominonlineAdsProtocol::ParseBegin(BeginJson(Grant.ToUpper(), 25), Id, Coins, Error) && Id == Grant);
+	TestTrue(TEXT("Grant parses"), DominonlineAdsProtocol::ParseBegin(BeginJson(AdGrantId, 25), Id, Coins, Error) && Id == AdGrantId && Coins == 25);
+	TestTrue(TEXT("Upper-case grant ids are normalised"), DominonlineAdsProtocol::ParseBegin(BeginJson(AdGrantId.ToUpper(), 25), Id, Coins, Error) && Id == AdGrantId);
 	TestFalse(TEXT("A refusal carries its code"), DominonlineAdsProtocol::ParseBegin(TEXT("{\"error\":\"ad_limit_reached\"}"), Id, Coins, Error));
 	TestEqual(TEXT("Refusal code read"), Error, FString(TEXT("ad_limit_reached")));
 	TestFalse(TEXT("A malformed grant id is rejected"), DominonlineAdsProtocol::ParseBegin(BeginJson(TEXT("not-a-uuid"), 25), Id, Coins, Error));
-	TestFalse(TEXT("A zero-coin grant is rejected"), DominonlineAdsProtocol::ParseBegin(BeginJson(Grant, 0), Id, Coins, Error));
+	TestFalse(TEXT("A zero-coin grant is rejected"), DominonlineAdsProtocol::ParseBegin(BeginJson(AdGrantId, 0), Id, Coins, Error));
 
 	FString State;
-	TestTrue(TEXT("Granted result"), DominonlineAdsProtocol::ParseResult(ResultJson(Grant, TEXT("granted"), 50), Grant, State, Coins) && State == TEXT("granted") && Coins == 50);
-	TestFalse(TEXT("Another grant's result is ignored"), DominonlineAdsProtocol::ParseResult(ResultJson(OtherGrant, TEXT("granted"), 50), Grant, State, Coins));
-	TestFalse(TEXT("Unknown state rejected"), DominonlineAdsProtocol::ParseResult(ResultJson(Grant, TEXT("paid"), 50), Grant, State, Coins));
-	TestFalse(TEXT("Granted without coins rejected"), DominonlineAdsProtocol::ParseResult(ResultJson(Grant, TEXT("granted"), 0), Grant, State, Coins));
+	TestTrue(TEXT("Granted result"), DominonlineAdsProtocol::ParseResult(ResultJson(AdGrantId, TEXT("granted"), 50), AdGrantId, State, Coins) && State == TEXT("granted") && Coins == 50);
+	TestFalse(TEXT("Another grant's result is ignored"), DominonlineAdsProtocol::ParseResult(ResultJson(OtherGrant, TEXT("granted"), 50), AdGrantId, State, Coins));
+	TestFalse(TEXT("Unknown state rejected"), DominonlineAdsProtocol::ParseResult(ResultJson(AdGrantId, TEXT("paid"), 50), AdGrantId, State, Coins));
+	TestFalse(TEXT("Granted without coins rejected"), DominonlineAdsProtocol::ParseResult(ResultJson(AdGrantId, TEXT("granted"), 0), AdGrantId, State, Coins));
 
 	TestEqual(TEXT("Begin body names the placement only"), DominonlineAdsProtocol::BeginBody(EDominonlineAdPlacement::DailyDouble), FString(TEXT("{\"p_placement\":\"daily_double\"}")));
 	TestEqual(TEXT("A bad grant id never reaches the body"), DominonlineAdsProtocol::ResultBody(TEXT("x\"},{\"y")), FString(TEXT("{}")));
@@ -222,11 +222,11 @@ bool FDominonlineAdsRewardedTest::RunTest(const FString&)
 	F.Ads->ShowRewarded(EDominonlineAdPlacement::FreeCoins);
 	TestEqual(TEXT("A double tap opens one grant"), F.Http->Count(EDominonlineAccountRequest::AdBegin), 1);
 
-	F.Http->Reply(EDominonlineAccountRequest::AdBegin, BeginJson(Grant, 25));
+	F.Http->Reply(EDominonlineAccountRequest::AdBegin, BeginJson(AdGrantId, 25));
 	TestEqual(TEXT("Waits for the video"), F.Ads->GetRewardedState(), EDominonlineRewardedAdState::Loading);
 	F.Provider->Fire(EDominonlineAdEvent::RewardedLoaded);
 	TestTrue(TEXT("Shows with the account id and grant id for SSV"), F.Ads->GetRewardedState() == EDominonlineRewardedAdState::Showing
-		&& F.Provider->RewardedShows == 1 && F.Provider->ShownUserId == User && F.Provider->ShownCustomData == Grant);
+		&& F.Provider->RewardedShows == 1 && F.Provider->ShownUserId == User && F.Provider->ShownCustomData == AdGrantId);
 	TestTrue(TEXT("Counts as a full-screen ad"), F.Ads->IsFullscreenAdShowing());
 
 	F.Provider->Fire(EDominonlineAdEvent::RewardedEarned);
@@ -234,11 +234,11 @@ bool FDominonlineAdsRewardedTest::RunTest(const FString&)
 	TestEqual(TEXT("Watched: waits for the server"), F.Ads->GetRewardedState(), EDominonlineRewardedAdState::Verifying);
 	TestEqual(TEXT("No coins until the server confirms"), F.Ads->GetLastGrantedCoins(), int64(0));
 	F.Ads->TickForTest(1.6f);
-	TestEqual(TEXT("Polls the grant"), F.Http->LastBody(EDominonlineAccountRequest::AdResult), FString::Printf(TEXT("{\"p_grant\":\"%s\"}"), *Grant));
-	F.Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(Grant, TEXT("pending"), 0));
+	TestEqual(TEXT("Polls the grant"), F.Http->LastBody(EDominonlineAccountRequest::AdResult), FString::Printf(TEXT("{\"p_grant\":\"%s\"}"), *AdGrantId));
+	F.Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(AdGrantId, TEXT("pending"), 0));
 	TestEqual(TEXT("Pending keeps waiting"), F.Ads->GetRewardedState(), EDominonlineRewardedAdState::Verifying);
 	F.Ads->TickForTest(1.6f);
-	F.Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(Grant, TEXT("granted"), 25));
+	F.Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(AdGrantId, TEXT("granted"), 25));
 	TestTrue(TEXT("Granted with the server's coins"), F.Ads->GetRewardedState() == EDominonlineRewardedAdState::Granted && F.Ads->GetLastGrantedCoins() == 25);
 	TestEqual(TEXT("Profile refetch is the balance"), F.Http->Count(EDominonlineAccountRequest::Profile), 1);
 	F.Profile(125);
@@ -273,11 +273,11 @@ bool FDominonlineAdsRewardedEdgeTest::RunTest(const FString&)
 	for (int32 Step = 0; Step < 14; ++Step)
 	{
 		F.Ads->TickForTest(1.6f);
-		F.Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(Grant, TEXT("pending"), 0));
+		F.Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(AdGrantId, TEXT("pending"), 0));
 	}
 	TestTrue(TEXT("A slow server callback leaves the coins pending"), F.Ads->GetRewardedState() == EDominonlineRewardedAdState::Pending && F.Ads->GetMessage() == TEXT("Your coins will arrive in a moment."));
 	F.Ads->TickForTest(31.f);
-	F.Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(Grant, TEXT("granted"), 25));
+	F.Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(AdGrantId, TEXT("granted"), 25));
 	TestTrue(TEXT("A late check still credits the coins"), F.Ads->GetRewardedState() == EDominonlineRewardedAdState::Granted && F.Ads->GetLastGrantedCoins() == 25);
 	F.Profile(125);
 
@@ -287,13 +287,13 @@ bool FDominonlineAdsRewardedEdgeTest::RunTest(const FString&)
 		&& F.Ads->GetMessage() == TEXT("No more ads today. Come back tomorrow.") && F.Provider->RewardedShows == 2);
 
 	F.Ads->ShowRewarded(EDominonlineAdPlacement::DailyDouble);
-	F.Http->Reply(EDominonlineAccountRequest::AdBegin, BeginJson(Grant, 40));
+	F.Http->Reply(EDominonlineAccountRequest::AdBegin, BeginJson(AdGrantId, 40));
 	F.Provider->Fire(EDominonlineAdEvent::RewardedLoaded);
 	F.Provider->Fire(EDominonlineAdEvent::RewardedEarned);
 	F.Provider->Fire(EDominonlineAdEvent::RewardedClosed);
 	F.Ads->TickForTest(1.6f);
 	F.Account->Logout();
-	F.Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(Grant, TEXT("granted"), 40));
+	F.Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(AdGrantId, TEXT("granted"), 40));
 	TestTrue(TEXT("Logout drops the grant and ignores its late answer"), F.Ads->GetRewardedState() == EDominonlineRewardedAdState::Idle
 		&& F.Ads->GetLastGrantedCoins() == 0 && !F.Ads->GetStatus().bValid);
 	return true;

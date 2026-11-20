@@ -429,7 +429,7 @@ void UDominonlineAdsSubsystem::PollGrant()
 			Self.bStatusDirty = true;
 			Self.SetRewardedState(EDominonlineRewardedAdState::Granted, MsgGranted);
 			// The profile refetch is the authoritative balance.
-			if (Self.Account) Self.Account->FetchOwnProfile();
+			if (Self.Account) Self.Account->RefreshOwnProfileSilently();
 		}
 		else if (State == TEXT("rejected"))
 		{

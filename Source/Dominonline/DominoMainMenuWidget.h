@@ -21,6 +21,8 @@ class USizeBox;
 class UWrapBox;
 class UCanvasPanel;
 class UScrollBox;
+class UImage;
+class UTexture2D;
 class UDominonlineAccountSubsystem;
 class UDominonlineAccountWidget;
 class UDominonlineFriendRoomSubsystem;
@@ -81,6 +83,7 @@ public:
 	void ClosePanelForTest() { ReturnToMainPanel(); }
     void ShowOnlineBrowserForTest();
 	friend struct FDominoMasterFixTestAccessor;
+	friend struct FDominoWalletRefreshTestAccessor;
     friend struct FDominoMaster105GuestAccessor;
     friend struct FDominoAutonomousPerfectionAccessor;
 #endif
@@ -174,6 +177,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> LanModeControls;
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> CafeLogoBorder;
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> BrandLogoImage;
+	FDelegateHandle BrandLogoChangedHandle;
+	void RefreshBrandLogo(UTexture2D* OverrideTexture = nullptr);
 	UPROPERTY(Transient) TObjectPtr<UBorder> CafeModalDimmer;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> CafeWordmark;
 	UPROPERTY(Transient)
@@ -244,7 +251,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> FreeCoinsAdMessage;
 	class UDominonlineAdsSubsystem* GetAds() const;
 	void RefreshDailyAds();
-	bool IsDailyAdProfileRefreshing() const;
+	UFUNCTION() void HandleProfileRefreshed();
 #if WITH_DEV_AUTOMATION_TESTS
 	friend class FDominoAdsDailyWidgetTest;
 #endif

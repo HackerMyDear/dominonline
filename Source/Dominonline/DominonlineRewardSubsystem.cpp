@@ -173,7 +173,7 @@ void UDominonlineRewardSubsystem::Claim(bool bRewarded)
   Self->Event.Outcome=Self->Result.Outcome; Self->SetState(EDominonlineRewardState::Claimed); Self->ShowRewardPresentation();
   // A replay receipt can contain historical balances. Refetch authoritative
   // profile/progression instead of assigning the receipt into current cache.
-  Self->Account->FetchOwnProfile();
+  Self->Account->RefreshOwnProfileSilently();
  });
 }
 void UDominonlineRewardSubsystem::RetryRewardRequest()

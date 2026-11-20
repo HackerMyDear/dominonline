@@ -137,7 +137,7 @@ private:
     bool bRegister = false;
     bool bGuestAttempted = false;
     void Build();
-    void Refresh();
+    UFUNCTION() void Refresh();
     void UpdateResponsiveLayout(FVector2D LayoutSize = FVector2D::ZeroVector);
     void HandleViewportResize(FViewport* Viewport, uint32);
     void HandleKeyboardShown(FPlatformRect Rect);

@@ -153,7 +153,7 @@ void UDominonlineSocialSubsystem::RetryPendingTableGift()
             ClearPendingGift(); Notify(TEXT("The gift was paid in the previous match."));
         }
         else if (HasPendingTableGift()) Notify(Sent ? TEXT("The gift was paid. Waiting for table delivery confirmation.") : TEXT("The gift was paid. Reconnect and retry delivery with the same request."));
-        Account->FetchOwnProfile(); // Never replace a fresh wallet with the historical receipt balance.
+        Account->RefreshOwnProfileSilently(); // Never replace a fresh wallet with the historical receipt balance.
     });
 }
 

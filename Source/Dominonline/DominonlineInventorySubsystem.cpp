@@ -8,11 +8,12 @@ void UDominonlineInventorySubsystem::Initialize(FSubsystemCollectionBase& Collec
  Collection.InitializeDependency<UDominonlineAccountSubsystem>();Super::Initialize(Collection);
  Account=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();
  Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineInventorySubsystem::HandleAccountState);
+ Account->OnProfileRefreshed.AddUniqueDynamic(this,&UDominonlineInventorySubsystem::RefreshInventory);
  if(Account->IsReady())RefreshInventory();
 }
 void UDominonlineInventorySubsystem::Deinitialize()
 {
- Cancel();HideCosmetics();if(Account)Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineInventorySubsystem::HandleAccountState);
+ Cancel();HideCosmetics();if(Account){Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineInventorySubsystem::HandleAccountState);Account->OnProfileRefreshed.RemoveDynamic(this,&UDominonlineInventorySubsystem::RefreshInventory);}
  Account=nullptr;OnInventoryChanged.Clear();Super::Deinitialize();
 }
 void UDominonlineInventorySubsystem::Cancel()
@@ -93,7 +94,7 @@ void UDominonlineInventorySubsystem::Purchase(const FString& Key)
   {Self->SetState(EDominonlineInventoryState::Error,TEXT("Alış cavabı təsdiqlənmədi. Yenidən cəhd edin."));return;}
   Self->Receipt=Parsed;Self->PendingKey.Empty();Self->PendingReference.Empty();Self->SetState(EDominonlineInventoryState::Ready);
   // Receipts are historical. Fetch profile and then inventory again; no local coin arithmetic.
-  Self->Account->FetchOwnProfile();
+  Self->Account->RefreshOwnProfileSilently();
  });
 }
 void UDominonlineInventorySubsystem::Retry()
@@ -117,10 +118,10 @@ void UDominonlineInventorySubsystem::HideCosmetics()
 #if WITH_DEV_AUTOMATION_TESTS
 void UDominonlineInventorySubsystem::InstallAccountForTest(UDominonlineAccountSubsystem* InAccount)
 {
- Cancel();HideCosmetics();if(Account)Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineInventorySubsystem::HandleAccountState);
+ Cancel();HideCosmetics();if(Account){Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineInventorySubsystem::HandleAccountState);Account->OnProfileRefreshed.RemoveDynamic(this,&UDominonlineInventorySubsystem::RefreshInventory);}
  Account=InAccount;Snapshot={};Receipt={};PendingKey.Empty();PendingReference.Empty();
  UiActions.Empty();
- if(Account)Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineInventorySubsystem::HandleAccountState);
+ if(Account){Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineInventorySubsystem::HandleAccountState);Account->OnProfileRefreshed.AddUniqueDynamic(this,&UDominonlineInventorySubsystem::RefreshInventory);}
  SetState(EDominonlineInventoryState::Idle);if(Account && Account->IsReady())RefreshInventory();
 }
 #endif

@@ -197,7 +197,7 @@ void UDominonlineDailySubsystem::SendClaim(EDominonlineAccountRequest Kind, cons
 		}
 		Self->Changed(bReplay ? TEXT("Already collected.") : SuccessMessage);
 		// Receipts can be replays; the profile refetch is the authoritative balance.
-		if (Self->Account) Self->Account->FetchOwnProfile();
+		if (Self->Account) Self->Account->RefreshOwnProfileSilently();
 		Self->Refresh();
 	});
 }

@@ -11,11 +11,12 @@ void UDominonlineGiftSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
  Collection.InitializeDependency<UDominonlineInventorySubsystem>();Super::Initialize(Collection);
  Account=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();Inventory=GetGameInstance()->GetSubsystem<UDominonlineInventorySubsystem>();Store=DominonlineGiftServices::IntentStore();
- Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineGiftSubsystem::HandleAccount);Inventory->OnInventoryChanged.AddUniqueDynamic(this,&UDominonlineGiftSubsystem::HandleInventory);
+ Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineGiftSubsystem::HandleAccount);
+ Account->OnProfileRefreshed.AddUniqueDynamic(this,&UDominonlineGiftSubsystem::RefreshHistory);Inventory->OnInventoryChanged.AddUniqueDynamic(this,&UDominonlineGiftSubsystem::HandleInventory);
  if(Account->IsReady()){LoadPending();RefreshHistory();}
 }
 void UDominonlineGiftSubsystem::Deinitialize()
-{Cancel();if(Account)Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineGiftSubsystem::HandleAccount);if(Inventory)Inventory->OnInventoryChanged.RemoveDynamic(this,&UDominonlineGiftSubsystem::HandleInventory);OnGiftChanged.Clear();Super::Deinitialize();}
+{Cancel();if(Account){Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineGiftSubsystem::HandleAccount);Account->OnProfileRefreshed.RemoveDynamic(this,&UDominonlineGiftSubsystem::RefreshHistory);}if(Inventory)Inventory->OnInventoryChanged.RemoveDynamic(this,&UDominonlineGiftSubsystem::HandleInventory);OnGiftChanged.Clear();Super::Deinitialize();}
 void UDominonlineGiftSubsystem::Cancel(){++Generation;if(Request.IsValid()){Request->OnProcessRequestComplete().Unbind();Request->CancelRequest();Request.Reset();}}
 void UDominonlineGiftSubsystem::SetState(EDominonlineGiftState Value,const FString& Message){State=Value;UserMessage=Message;OnGiftChanged.Broadcast();}
 bool UDominonlineGiftSubsystem::CanRequest() const{return Account&&Account->IsReady()&&!Account->IsBusy()&&!IsBusy();}
@@ -65,7 +66,7 @@ void UDominonlineGiftSubsystem::SubmitPending()
   S->Receipt=MoveTemp(Parsed);if(S->Store->Clear(Intent.OwnerId))S->Pending={};
   S->SetState(EDominonlineGiftState::Success,TEXT("Hədiyyə göndərildi!"));
   // Historical receipt balances never overwrite the authoritative profile.
-  S->Account->FetchOwnProfile();
+  S->Account->RefreshOwnProfileSilently();
  });
 }
 void UDominonlineGiftSubsystem::RetryPending(){LoadPending();SubmitPending();}
@@ -101,9 +102,9 @@ void UDominonlineGiftSubsystem::HandleInventory(){if(Inventory&&Inventory->GetIn
 #if WITH_DEV_AUTOMATION_TESTS
 void UDominonlineGiftSubsystem::InstallForTest(UDominonlineAccountSubsystem* InAccount,UDominonlineInventorySubsystem* InInventory,TSharedRef<IDominonlineGiftIntentStore> InStore)
 {
- Cancel();if(Account)Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineGiftSubsystem::HandleAccount);if(Inventory)Inventory->OnInventoryChanged.RemoveDynamic(this,&UDominonlineGiftSubsystem::HandleInventory);
+ Cancel();if(Account){Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineGiftSubsystem::HandleAccount);Account->OnProfileRefreshed.RemoveDynamic(this,&UDominonlineGiftSubsystem::RefreshHistory);}if(Inventory)Inventory->OnInventoryChanged.RemoveDynamic(this,&UDominonlineGiftSubsystem::HandleInventory);
  Account=InAccount;Inventory=InInventory;Store=InStore;Pending={};Receipt={};LoadedOwner.Empty();Recipients.Empty();History.Empty();Unread=0;bIntentBlocked=false;State=EDominonlineGiftState::Idle;
- if(Account)Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineGiftSubsystem::HandleAccount);if(Inventory)Inventory->OnInventoryChanged.AddUniqueDynamic(this,&UDominonlineGiftSubsystem::HandleInventory);
+ if(Account){Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineGiftSubsystem::HandleAccount);Account->OnProfileRefreshed.AddUniqueDynamic(this,&UDominonlineGiftSubsystem::RefreshHistory);}if(Inventory)Inventory->OnInventoryChanged.AddUniqueDynamic(this,&UDominonlineGiftSubsystem::HandleInventory);
  if(Account&&Account->IsReady()){LoadPending();RefreshHistory();}
 }
 #endif

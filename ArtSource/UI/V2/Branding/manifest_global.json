@@ -1,0 +1,19 @@
+{
+  "canonical_sha256": "4bc658d7d33f073cd94f9cd00ed4c8b25ffe9a51cb430ddae5bc3798c6209e53",
+  "source_dimensions": [
+    1024,
+    1024
+  ],
+  "ui_dimensions": [
+    1024,
+    1024
+  ],
+  "bg_rgb": [
+    26.2,
+    26.2,
+    26.2
+  ],
+  "opaque_pixels": 744955,
+  "transparent_pixels": 289762,
+  "soft_pixels": 13859
+}

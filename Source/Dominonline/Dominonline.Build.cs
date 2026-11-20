@@ -10,7 +10,7 @@ public class Dominonline : ModuleRules
 	
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "RHI", "RenderCore", "HTTP", "Json", "WebSockets", "PacketHandler", "DominonlineTransport", "SSL", "Sockets", "ApplicationCore", "MoviePlayer" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "RHI", "RenderCore", "HTTP", "Json", "WebSockets", "PacketHandler", "DominonlineTransport", "SSL", "Sockets", "ApplicationCore", "MoviePlayer", "Media", "MediaAssets" });
 		if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("UnrealEd"); // Editor-only PIE interaction regression.
 		if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("HTTPServer"); // Editor-only local server for the venue download test.
 		AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");

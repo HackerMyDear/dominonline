@@ -1,4 +1,5 @@
 #include "DominoMainMenuWidget.h"
+#include "DominoBranding.h"
 #include "DominonlineAccountWidget.h"
 #include "DominoText.h"
 #include "DominoStitchBackdrop.h"
@@ -78,7 +79,8 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     auto* Header = WidgetTree->ConstructWidget<UHorizontalBox>(); CafeLogoBorder->SetContent(Header);
     auto* LogoSize = WidgetTree->ConstructWidget<USizeBox>(); LogoSize->SetWidthOverride(64); LogoSize->SetHeightOverride(64);
     auto* Logo = WidgetTree->ConstructWidget<UImage>();
-    Logo->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT("/Game/UI/V2/Branding/T_Official_Dominonline.T_Official_Dominonline")));
+    BrandLogoImage = Logo;
+    RefreshBrandLogo();
     LogoSize->SetContent(Logo); Header->AddChildToHorizontalBox(LogoSize)->SetVerticalAlignment(VAlign_Center);
     auto* Brand = WidgetTree->ConstructWidget<UVerticalBox>();
     auto* BrandSlot=Header->AddChildToHorizontalBox(Brand); BrandSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));

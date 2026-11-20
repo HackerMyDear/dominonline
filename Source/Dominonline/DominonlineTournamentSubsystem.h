@@ -64,4 +64,5 @@ private:
  void Notify(const FString& Text=FString());
  void Send(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
  UFUNCTION() void HandleAccount(EDominonlineAuthState State);
+ UFUNCTION() void HandleProfileRefreshed();
 };

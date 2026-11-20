@@ -53,11 +53,13 @@ void UDominonlineAccountSubsystem::Deinitialize()
     FCoreDelegates::OnActivatedByProtocol.Remove(ProtocolActivationHandle);
     FCoreDelegates::ApplicationHasEnteredForegroundDelegate.Remove(ForegroundHandle);
     CancelRequest(); Session.Clear(); ClearBackendPresentation(); ClearPendingGoogleFlow(false);
-    Transport.Reset(); Store.Reset(); OAuthStore.Reset(); OAuthBrowser.Reset(); OnAuthStateChanged.Clear(); Super::Deinitialize();
+    Transport.Reset(); Store.Reset(); OAuthStore.Reset(); OAuthBrowser.Reset();
+    OnAuthStateChanged.Clear(); OnProfileRefreshed.Clear(); Super::Deinitialize();
 }
 void UDominonlineAccountSubsystem::Tick(float)
 {
-    if (bRefreshRetryPending && !IsBusy())
+    if (IsBusy() || bSilentProfileRefreshInFlight) return;
+    if (bRefreshRetryPending)
     {
         if (Session.RefreshToken.IsEmpty()) { ClearTransientRefreshRetry(); return; }
         if (FPlatformTime::Seconds() >= NextRefreshRetryTime)
@@ -65,11 +67,18 @@ void UDominonlineAccountSubsystem::Tick(float)
             bRefreshRetryPending = false;
             NextRefreshRetryTime = 0.;
             RefreshAttempts = 0;
-            BeginRefresh();
+            if (IsReady())
+            {
+                bSilentProfileRefreshQueued = false;
+                bSilentProfileRefreshInFlight = true;
+                BeginSilentSessionRefresh();
+            }
+            else BeginRefresh();
         }
         return;
     }
-    if (IsReady() && !IsBusy() && Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp())) RefreshSession();
+    if (IsReady() && (bSilentProfileRefreshQueued || Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp())))
+        RefreshOwnProfileSilently();
 }
 bool UDominonlineAccountSubsystem::IsTickable() const { return !IsTemplate() && (IsReady() || bRefreshRetryPending); }
 TStatId UDominonlineAccountSubsystem::GetStatId() const { RETURN_QUICK_DECLARE_CYCLE_STAT(UDominonlineAccountSubsystem, STATGROUP_Tickables); }
@@ -89,7 +98,16 @@ void UDominonlineAccountSubsystem::SetState(EDominonlineAuthState NewState, cons
 void UDominonlineAccountSubsystem::CancelRequest()
 {
     ++Generation;
-    if (ActiveRequest.IsValid()) { ActiveRequest->OnProcessRequestComplete().Unbind(); ActiveRequest->CancelRequest(); ActiveRequest->SetContent(TArray<uint8>()); ActiveRequest.Reset(); }
+    bSilentProfileRefreshInFlight = false;
+    bSilentProfileRefreshQueued = false;
+    for (auto* Slot : {&ActiveRequest, &SilentProfileRequest})
+    {
+        auto Request = MoveTemp(*Slot);
+        if (!Request.IsValid()) continue;
+        Request->OnProcessRequestComplete().Unbind();
+        Request->CancelRequest();
+        Request->SetContent(TArray<uint8>());
+    }
 }
 bool UDominonlineAccountSubsystem::ClearLocalSession()
 {
@@ -108,16 +126,22 @@ bool UDominonlineAccountSubsystem::CheckConfiguration()
 #endif
     SetState(EDominonlineAuthState::AuthError, TEXT("Hesab xidməti hazır deyil. Daha sonra yenidən cəhd edin.")); return false;
 }
-void UDominonlineAccountSubsystem::Send(EDominonlineAccountRequest Kind, const FString& Body, FDominonlineHttpCompletion Completion)
+void UDominonlineAccountSubsystem::Send(EDominonlineAccountRequest Kind, const FString& Body, FDominonlineHttpCompletion Completion, bool bSilent)
 {
     const uint64 RequestGeneration = Generation;
     const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
-    ActiveRequest = Transport->Send(Kind, Body, Session.AccessToken, Session.UserId,
-        [Weak, RequestGeneration, Completion = MoveTemp(Completion)](const FDominonlineHttpResult& Result)
+    const auto Completed = MakeShared<bool>(false);
+    auto Request = Transport->Send(Kind, Body, Session.AccessToken, Session.UserId,
+        [Weak, RequestGeneration, bSilent, Completed, Completion = MoveTemp(Completion)](const FDominonlineHttpResult& Result)
     {
+        *Completed = true;
         if (!Weak.IsValid() || Weak->Generation != RequestGeneration) return;
-        Weak->ActiveRequest.Reset(); Completion(Result);
+        (bSilent ? Weak->SilentProfileRequest : Weak->ActiveRequest).Reset();
+        Completion(Result);
     });
+    // The transport can fail synchronously and the callback may already have sent the next request.
+    if (!*Completed && Generation == RequestGeneration)
+        (bSilent ? SilentProfileRequest : ActiveRequest) = MoveTemp(Request);
 }
 void UDominonlineAccountSubsystem::Register(const FString& Username, const FString& DisplayName,
     const FString& Email, const FString& Password, const FString& Confirmation)
@@ -374,10 +398,15 @@ void UDominonlineAccountSubsystem::CancelEmailConfirmation()
 void UDominonlineAccountSubsystem::AcceptSession(FDominonlineSession&& NewSession)
 {
     PendingConfirmationEmail.Empty(); NextSignupResendTime = 0.;
-    ClearTransientRefreshRetry(); Session.Clear(); ClearBackendPresentation(); Session = MoveTemp(NewSession);
+    ClearBackendPresentation();
+    SaveSession(MoveTemp(NewSession));
+    SetState(EDominonlineAuthState::Authenticated);
+}
+void UDominonlineAccountSubsystem::SaveSession(FDominonlineSession&& NewSession)
+{
+    ClearTransientRefreshRetry(); Session.Clear(); Session = MoveTemp(NewSession);
     bSessionPersisted = Store->Save(Session.RefreshToken);
     if (!bSessionPersisted) Store->Clear();
-    SetState(EDominonlineAuthState::Authenticated);
 }
 void UDominonlineAccountSubsystem::RestoreSavedSession()
 {
@@ -389,7 +418,7 @@ void UDominonlineAccountSubsystem::RestoreSavedSession()
 }
 void UDominonlineAccountSubsystem::RefreshSession()
 {
-    if (IsBusy() || !CheckConfiguration()) return;
+    if (IsBusy() || bSilentProfileRefreshInFlight || !CheckConfiguration()) return;
     ClearTransientRefreshRetry(); RefreshAttempts = 0; BeginRefresh();
 }
 void UDominonlineAccountSubsystem::BeginRefresh()
@@ -417,30 +446,101 @@ void UDominonlineAccountSubsystem::BeginRefresh()
             }
             SetState(EDominonlineAuthState::AuthError, DominonlineAccountProtocol::SafeError(Result.Status, Result.Json)); return;
         }
-        FDominonlineSession NewSession; bool bConfirmation = false;
-        if (!DominonlineAccountProtocol::ParseSession(Result.Json, FDateTime::UtcNow().ToUnixTimestamp(), NewSession, false, bConfirmation)
-            || (!Session.UserId.IsEmpty() && !Session.UserId.Equals(NewSession.UserId, ESearchCase::IgnoreCase)))
+        FDominonlineSession NewSession;
+        if (!ParseRefreshedSession(Result.Json, NewSession))
         { ClearLocalSession(); SetState(EDominonlineAuthState::AuthError, TEXT("Sessiya təsdiqlənmədi. Yenidən daxil olun.")); return; }
         AcceptSession(MoveTemp(NewSession)); BeginProfileFetch();
     });
 }
+bool UDominonlineAccountSubsystem::ParseRefreshedSession(const FString& Json, FDominonlineSession& NewSession) const
+{
+    bool bConfirmation = false;
+    return DominonlineAccountProtocol::ParseSession(Json, FDateTime::UtcNow().ToUnixTimestamp(), NewSession, false, bConfirmation)
+        && (Session.UserId.IsEmpty() || Session.UserId.Equals(NewSession.UserId, ESearchCase::IgnoreCase));
+}
 void UDominonlineAccountSubsystem::FetchOwnProfile()
 {
-    if (IsBusy() || !CheckConfiguration()) return;
+    if (IsBusy() || bSilentProfileRefreshInFlight || !CheckConfiguration()) return;
     RefreshAttempts = 0; BeginProfileFetch();
+}
+void UDominonlineAccountSubsystem::RefreshOwnProfileSilently()
+{
+    if (!IsReady() || !HasSession())
+    {
+        FetchOwnProfile();
+        return;
+    }
+    if (bSilentProfileRefreshInFlight || IsBusy() || bRefreshRetryPending)
+    {
+        bSilentProfileRefreshQueued = true;
+        return;
+    }
+    if (!Transport.IsValid() || !Store.IsValid()) return;
+
+    bSilentProfileRefreshQueued = false;
+    bSilentProfileRefreshInFlight = true;
+    RefreshAttempts = 0;
+    BeginProfileFetch();
+}
+void UDominonlineAccountSubsystem::BeginSilentSessionRefresh()
+{
+    ++RefreshAttempts;
+    Send(EDominonlineAccountRequest::Refresh, DominonlineAccountProtocol::RefreshBody(Session.RefreshToken), [this](const FDominonlineHttpResult& Result)
+    {
+        FDominonlineSession NewSession;
+        if (Result.bConnected && Result.Status >= 200 && Result.Status < 300 && ParseRefreshedSession(Result.Json, NewSession))
+        {
+            SaveSession(MoveTemp(NewSession));
+            BeginProfileFetch();
+            return;
+        }
+        const bool bCredentialRejected = Result.bConnected && (Result.Status == 400 || Result.Status == 401 || Result.Status == 403);
+        if (bCredentialRejected && Session.ExpiresAt <= FDateTime::UtcNow().ToUnixTimestamp())
+        {
+            ClearLocalSession();
+            SetState(EDominonlineAuthState::AuthError, TEXT("Sessiya başa çatıb. Yenidən daxil olun."));
+            return;
+        }
+        // Preserve the cached wallet during a network outage, even if the access token expires.
+        ScheduleTransientRefreshRetry(Result.RetryAfterSeconds);
+        FinishSilentProfileRefresh();
+    }, true);
+}
+void UDominonlineAccountSubsystem::FinishSilentProfileRefresh()
+{
+    bSilentProfileRefreshInFlight = false;
+    if (bSilentProfileRefreshQueued && !bRefreshRetryPending) RefreshOwnProfileSilently();
 }
 void UDominonlineAccountSubsystem::BeginProfileFetch()
 {
     if (!HasSession()) { SetState(EDominonlineAuthState::Unauthenticated); return; }
-    if (Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp())) { BeginRefresh(); return; }
-    ClearBackendPresentation(); SetState(EDominonlineAuthState::LoadingProfile);
+    if (Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
+    {
+        if (!bSilentProfileRefreshInFlight) BeginRefresh();
+        else if (RefreshAttempts == 0) BeginSilentSessionRefresh();
+        else
+        {
+            ScheduleTransientRefreshRetry(0);
+            FinishSilentProfileRefresh();
+        }
+        return;
+    }
+    if (!bSilentProfileRefreshInFlight)
+    {
+        ClearBackendPresentation();
+        SetState(EDominonlineAuthState::LoadingProfile);
+    }
     Send(EDominonlineAccountRequest::Profile, FString(), [this](const FDominonlineHttpResult& Result)
     {
         if (HandleReadFailure(Result)) return;
-        if (!DominonlineAccountProtocol::ParseProfile(Result.Json, Session.UserId, Profile))
-        { bHasProfile = false; SetState(EDominonlineAuthState::AuthError, TEXT("Profil yüklənmədi. Yenidən cəhd edin və ya hesabdan çıxın.")); return; }
-        bHasProfile = true; BeginRoleFetch();
-    });
+        FDominonlinePlayerProfile NewProfile;
+        if (!DominonlineAccountProtocol::ParseProfile(Result.Json, Session.UserId, NewProfile))
+        {
+            HandleProfileParseFailure(TEXT("Profil yüklənmədi. Yenidən cəhd edin və ya hesabdan çıxın."));
+            return;
+        }
+        BeginRoleFetch(MoveTemp(NewProfile));
+    }, bSilentProfileRefreshInFlight);
 }
 void UDominonlineAccountSubsystem::ClearBackendPresentation()
 {
@@ -468,6 +568,17 @@ void UDominonlineAccountSubsystem::ClearTransientRefreshRetry()
 }
 bool UDominonlineAccountSubsystem::HandleReadFailure(const FDominonlineHttpResult& Result)
 {
+    if (bSilentProfileRefreshInFlight)
+    {
+        if (Result.bConnected && Result.Status == 401 && RefreshAttempts == 0)
+        {
+            BeginSilentSessionRefresh();
+            return true;
+        }
+        if (Result.bConnected && Result.Status >= 200 && Result.Status < 300) return false;
+        FinishSilentProfileRefresh();
+        return true;
+    }
     if (Result.Status == 401)
     {
         if (RefreshAttempts < 1) BeginRefresh();
@@ -481,31 +592,54 @@ bool UDominonlineAccountSubsystem::HandleReadFailure(const FDominonlineHttpResul
     }
     return false;
 }
-void UDominonlineAccountSubsystem::BeginRoleFetch()
+void UDominonlineAccountSubsystem::HandleProfileParseFailure(const TCHAR* Message)
 {
-    Send(EDominonlineAccountRequest::Role,TEXT("{}"),[this](const FDominonlineHttpResult& Result)
+    if (bSilentProfileRefreshInFlight) FinishSilentProfileRefresh();
+    else
     {
-        if (HandleReadFailure(Result)) return;
-        if (!DominonlineAccountProtocol::ParseRole(Result.Json,AccountRole))
-        {
-            ClearBackendPresentation(); SetState(EDominonlineAuthState::AuthError,TEXT("Hesab rolu təsdiqlənmədi. Yenidən cəhd edin.")); return;
-        }
-        bRoleVerified = true; BeginProgressionFetch();
-    });
+        ClearBackendPresentation();
+        SetState(EDominonlineAuthState::AuthError, Message);
+    }
 }
-void UDominonlineAccountSubsystem::BeginProgressionFetch()
+void UDominonlineAccountSubsystem::BeginRoleFetch(FDominonlinePlayerProfile NewProfile)
 {
-    Send(EDominonlineAccountRequest::Progression,TEXT("{}"),[this](const FDominonlineHttpResult& Result)
+    Send(EDominonlineAccountRequest::Role, TEXT("{}"), [this, NewProfile = MoveTemp(NewProfile)](const FDominonlineHttpResult& Result) mutable
     {
         if (HandleReadFailure(Result)) return;
-        if (!DominonlineAccountProtocol::ParseProgression(Result.Json,Profile,Progression))
+        EDominonlineAccountRole NewRole;
+        if (!DominonlineAccountProtocol::ParseRole(Result.Json, NewRole))
         {
-            ClearBackendPresentation(); SetState(EDominonlineAuthState::AuthError,TEXT("Səviyyə məlumatı yüklənmədi. Yenidən cəhd edin.")); return;
+            HandleProfileParseFailure(TEXT("Hesab rolu təsdiqlənmədi. Yenidən cəhd edin."));
+            return;
         }
-        bHasProgression = true;
+        BeginProgressionFetch(MoveTemp(NewProfile), NewRole);
+    }, bSilentProfileRefreshInFlight);
+}
+void UDominonlineAccountSubsystem::BeginProgressionFetch(FDominonlinePlayerProfile NewProfile, EDominonlineAccountRole NewRole)
+{
+    Send(EDominonlineAccountRequest::Progression, TEXT("{}"), [this, NewProfile = MoveTemp(NewProfile), NewRole](const FDominonlineHttpResult& Result) mutable
+    {
+        if (HandleReadFailure(Result)) return;
+        FDominonlineLevelProgression NewProgression;
+        if (!DominonlineAccountProtocol::ParseProgression(Result.Json, NewProfile, NewProgression))
+        {
+            HandleProfileParseFailure(TEXT("Səviyyə məlumatı yüklənmədi. Yenidən cəhd edin."));
+            return;
+        }
+        Profile = MoveTemp(NewProfile);
+        Progression = MoveTemp(NewProgression);
+        AccountRole = NewRole;
+        bHasProfile = bHasProgression = bRoleVerified = true;
+        if (bSilentProfileRefreshInFlight)
+        {
+            const uint64 RefreshGeneration = Generation;
+            OnProfileRefreshed.Broadcast();
+            if (Generation == RefreshGeneration) FinishSilentProfileRefresh();
+            return;
+        }
         SetState(EDominonlineAuthState::Ready,bGoogleAuthenticatedThisSession ? TEXT("Giriş uğurla tamamlandı.")
             : bSignupVerifiedThisSession ? TEXT("E-poçt təsdiqləndi. Xoş gəlmisiniz!") : FString());
-    });
+    }, bSilentProfileRefreshInFlight);
 }
 void UDominonlineAccountSubsystem::ChangePassword(const FString& NewPassword, const FString& Confirmation)
 {
@@ -516,7 +650,10 @@ void UDominonlineAccountSubsystem::ChangePassword(const FString& NewPassword, co
     if (!DominonlineAccountProtocol::ValidatePasswordChange(NewPassword,Confirmation,MinimumPasswordLength,Error))
     { SetState(EDominonlineAuthState::Ready,Error); return; }
     if (Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
-    { RefreshAttempts = 0; BeginRefresh(); return; } // Do not retain a password while refreshing.
+    {
+        if (!bSilentProfileRefreshInFlight) { RefreshAttempts = 0; BeginRefresh(); }
+        return; // Do not retain a password while refreshing.
+    }
     bChangingPassword = true; SetState(EDominonlineAuthState::Ready,TEXT("Parol yenilənir…"));
     Send(EDominonlineAccountRequest::ChangePassword,DominonlineAccountProtocol::PasswordBody(NewPassword),[this](const FDominonlineHttpResult& Result)
     {
@@ -536,7 +673,10 @@ void UDominonlineAccountSubsystem::DeleteAccount()
     if (!IsReady())
     { SetState(EDominonlineAuthState::AuthError,TEXT("Hesabı silmək üçün hesabınıza daxil olun.")); return; }
     if (Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
-    { RefreshAttempts = 0; BeginRefresh(); return; }
+    {
+        if (!bSilentProfileRefreshInFlight) { RefreshAttempts = 0; BeginRefresh(); }
+        return;
+    }
     bDeletingAccount = true; SetState(EDominonlineAuthState::Ready,TEXT("Hesab silinir…"));
     // The fixed confirmation token makes the server refuse any call that did not come from the confirm step.
     Send(EDominonlineAccountRequest::DeleteAccount,TEXT("{\"confirmation\":\"DELETE_MY_ACCOUNT\"}"),[this](const FDominonlineHttpResult& Result)

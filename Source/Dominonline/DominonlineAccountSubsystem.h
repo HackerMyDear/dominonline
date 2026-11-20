@@ -9,6 +9,7 @@
 #include "DominonlineAccountSubsystem.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDominonlineAuthStateChanged, EDominonlineAuthState, State);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FDominonlineProfileRefreshed);
 
 UCLASS()
 class DOMINONLINE_API UDominonlineAccountSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
@@ -39,6 +40,7 @@ public:
     UFUNCTION(BlueprintCallable) void RefreshSession();
     UFUNCTION(BlueprintCallable) void RestoreSavedSession();
     UFUNCTION(BlueprintCallable) void FetchOwnProfile();
+    UFUNCTION(BlueprintCallable) void RefreshOwnProfileSilently();
     UFUNCTION(BlueprintCallable) void RetryConnection();
     UFUNCTION(BlueprintCallable) void ChangePassword(const FString& NewPassword, const FString& Confirmation);
     /** Permanently deletes the signed-in account and all of its server data (Google Play deletion policy). */
@@ -59,6 +61,7 @@ public:
     UFUNCTION(BlueprintPure) FString GetUserMessage() const { return UserMessage; }
     UFUNCTION(BlueprintPure) bool IsSessionPersisted() const { return bSessionPersisted; }
     UPROPERTY(BlueprintAssignable) FDominonlineAuthStateChanged OnAuthStateChanged;
+    UPROPERTY(BlueprintAssignable) FDominonlineProfileRefreshed OnProfileRefreshed;
     // Validate an internal transport credential without exposing the stored token.
     bool IsCurrentAccessToken(const FString& Value) const { return IsReady() && !Value.IsEmpty() && Value==Session.AccessToken; }
     // Narrow internal transport bridge. Tokens remain private; reward callbacks
@@ -109,6 +112,8 @@ private:
     bool bGoogleAuthenticatedThisSession = false;
     bool bWaitingForGoogleReturn = false;
     bool bRefreshRetryPending = false;
+    bool bSilentProfileRefreshInFlight = false;
+    bool bSilentProfileRefreshQueued = false;
     bool bConfigured = false;
     int32 MinimumPasswordLength = 8;
     int32 RefreshAttempts = 0;
@@ -120,6 +125,7 @@ private:
     TSharedPtr<IDominonlineOAuthFlowStore> OAuthStore;
     TSharedPtr<IDominonlineOAuthBrowser> OAuthBrowser;
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> ActiveRequest;
+    TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> SilentProfileRequest;
     FTSTicker::FDelegateHandle RestoreTicker;
     FTSTicker::FDelegateHandle GoogleReturnTicker;
     FDelegateHandle ProtocolActivationHandle;
@@ -135,15 +141,20 @@ private:
     bool CheckConfiguration();
     void AuthRequest(EDominonlineAccountRequest Kind, const FString& Body);
     void BeginRefresh();
+    void BeginSilentSessionRefresh();
+    void FinishSilentProfileRefresh();
     void BeginProfileFetch();
-    void BeginRoleFetch();
-    void BeginProgressionFetch();
+    void BeginRoleFetch(FDominonlinePlayerProfile NewProfile);
+    void BeginProgressionFetch(FDominonlinePlayerProfile NewProfile, EDominonlineAccountRole NewRole);
     void ClearBackendPresentation();
     void ScheduleTransientRefreshRetry(int32 RetryAfterSeconds);
     void ClearTransientRefreshRetry();
     bool HandleReadFailure(const FDominonlineHttpResult& Result);
+    void HandleProfileParseFailure(const TCHAR* Message);
+    bool ParseRefreshedSession(const FString& Json, FDominonlineSession& NewSession) const;
+    void SaveSession(FDominonlineSession&& NewSession);
     void AcceptSession(FDominonlineSession&& NewSession);
-    void Send(EDominonlineAccountRequest Kind, const FString& Body, FDominonlineHttpCompletion Completion);
+    void Send(EDominonlineAccountRequest Kind, const FString& Body, FDominonlineHttpCompletion Completion, bool bSilent = false);
     bool SavePendingGoogleFlow();
     bool LoadPendingGoogleFlow();
     void ClearPendingGoogleFlow(bool bClearProtectedStore = true);

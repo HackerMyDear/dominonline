@@ -41,4 +41,5 @@ private:
  void Send(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
  FString IntentPath()const;bool SaveIntent()const;bool LoadIntent();
  UFUNCTION()void HandleAccount(EDominonlineAuthState State);
+ UFUNCTION() void HandleProfileRefreshed();
 };

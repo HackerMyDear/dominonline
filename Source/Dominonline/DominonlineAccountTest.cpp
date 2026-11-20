@@ -14,7 +14,11 @@ namespace
     {
         return FString::Printf(TEXT("{\"access_token\":\"header.payload.signature\",\"refresh_token\":\"fixture-refresh\",\"token_type\":\"bearer\",\"expires_in\":%d,\"user\":{\"id\":\"%s\",\"user_metadata\":{\"role\":\"admin\"}}}"), Lifetime, *FixtureId);
     }
-    FString ProfileJson() { return TEXT("[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"username\":\"player_one\",\"display_name\":\"Player\",\"level\":1,\"xp\":0,\"coins\":0}]"); }
+    FString ProfileJson(int32 Coins = 0)
+    {
+        return FString::Printf(TEXT("[{\"id\":\"%s\",\"username\":\"player_one\",\"display_name\":\"Player\",\"level\":1,\"xp\":0,\"coins\":%d}]"),
+            *FixtureId, Coins);
+    }
     FString ProgressionJson() { return TEXT("[{\"level\":1,\"total_xp\":0,\"level_start_xp\":0,\"next_level\":2,\"next_level_xp\":100}]"); }
     class FMemoryStore : public IDominonlineSessionStore
     {
@@ -68,6 +72,84 @@ namespace
         void Verify(const TCHAR* Role = TEXT("\"player\"")) { Http->Reply(200,Role); Http->Reply(200,ProgressionJson()); }
         void Ready(const TCHAR* Role = TEXT("\"player\"")) { Account->Login(TEXT("player@example.invalid"), TEXT("fixture-password")); Http->Reply(200, SessionJson()); Http->Reply(200, ProfileJson()); Verify(Role); }
     };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountSilentProfileCoalescesTest, "Dominonline.Account.Unit.SilentProfileRefreshCoalesces",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountSilentProfileCoalescesTest::RunTest(const FString&)
+{
+    using ERequest = EDominonlineAccountRequest;
+    FFixture F;
+    F.Ready();
+    const auto ExpectRequest = [&](const TCHAR* Phase, ERequest Kind)
+    {
+        return TestEqual(Phase, F.Http->Pending.Num(), 1) && TestEqual(Phase, F.Http->Pending[0].Kind, Kind);
+    };
+
+    F.Account->RefreshOwnProfileSilently();
+    F.Account->RefreshOwnProfileSilently();
+    if (!ExpectRequest(TEXT("Two quick refreshes start one profile read"), ERequest::Profile)) return false;
+    TestTrue(TEXT("Pending refresh leaves the account usable"), F.Account->IsReady() && !F.Account->IsBusy());
+    F.Http->Reply(200, ProfileJson(25));
+    if (!ExpectRequest(TEXT("Role validates before the follow-up"), ERequest::Role)) return false;
+    F.Http->Reply(200, TEXT("\"player\""));
+    if (!ExpectRequest(TEXT("Progression validates before the follow-up"), ERequest::Progression)) return false;
+    TestEqual(TEXT("Partial read retains the prior balance"), F.Account->GetProfile().Coins, int64(0));
+    F.Http->Reply(200, ProgressionJson());
+    TestEqual(TEXT("First refresh publishes its balance"), F.Account->GetProfile().Coins, int64(25));
+    if (!ExpectRequest(TEXT("First refresh starts exactly one follow-up"), ERequest::Profile)) return false;
+    F.Http->Reply(200, ProfileJson(50));
+    F.Verify();
+    TestEqual(TEXT("Follow-up publishes the newer balance"), F.Account->GetProfile().Coins, int64(50));
+    TestTrue(TEXT("Refresh queue drains while the account remains Ready"), F.Http->Pending.IsEmpty() && F.Account->IsReady());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountSilentProfileFailureTest, "Dominonline.Account.Unit.SilentProfileRefreshFailureAndRenewal",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountSilentProfileFailureTest::RunTest(const FString&)
+{
+    FFixture F;
+    F.Ready(TEXT("\"admin\""));
+    F.Account->RefreshOwnProfileSilently();
+    F.Http->Reply(200, ProfileJson(25));
+    F.Http->Reply(200, TEXT("\"player\""));
+    F.Http->Reply(0, FString(), false);
+    TestTrue(TEXT("Offline progression leaves the prior profile and role usable"),
+        F.Account->IsReady() && F.Account->GetProfile().Coins == 0 && F.Account->CanOpenAdminPanel());
+    TestTrue(TEXT("Offline read leaves the account message untouched"), F.Account->GetUserMessage().IsEmpty());
+
+    F.Account->RefreshOwnProfileSilently();
+    F.Http->Reply(401, TEXT("{}"));
+    if (!TestEqual(TEXT("Unauthorized profile starts one renewal"), F.Http->Pending.Num(), 1)) return false;
+    TestEqual(TEXT("Renewal uses the refresh endpoint"), F.Http->Pending[0].Kind, EDominonlineAccountRequest::Refresh);
+    TestTrue(TEXT("Renewal keeps the account Ready"), F.Account->IsReady());
+    F.Http->Reply(200, SessionJson().Replace(TEXT("fixture-refresh"), TEXT("rotated-refresh")));
+    TestEqual(TEXT("Silent renewal saves the rotated credential"), F.Store->Refresh, FString(TEXT("rotated-refresh")));
+    TestTrue(TEXT("Renewal preserves profile until the new snapshot arrives"),
+        F.Account->IsReady() && F.Account->GetProfile().Coins == 0);
+    F.Http->Reply(200, ProfileJson(50));
+    F.Verify();
+    TestTrue(TEXT("Retried read publishes the complete verified snapshot"),
+        F.Account->IsReady() && F.Account->GetProfile().Coins == 50 && !F.Account->CanOpenAdminPanel());
+
+    F.Account->RefreshOwnProfileSilently();
+    F.Http->Reply(401, TEXT("{}"));
+    F.Http->Reply(0, FString(), false);
+    TestTrue(TEXT("Offline renewal preserves the account and balance"),
+        F.Account->IsReady() && F.Account->GetProfile().Coins == 50);
+    F.Account->RunTransientRefreshRetryForTest();
+    if (!TestEqual(TEXT("Offline renewal schedules one retry"), F.Http->Pending.Num(), 1)) return false;
+    TestEqual(TEXT("Retry renews the session"), F.Http->Pending[0].Kind, EDominonlineAccountRequest::Refresh);
+    F.Http->Reply(200, SessionJson());
+    F.Account->RefreshOwnProfileSilently();
+    F.Account->Logout();
+    F.Http->Reply(200, ProfileJson(75));
+    F.Http->Reply(204, FString());
+    TestTrue(TEXT("Logout discards the pending read and queued refresh"),
+        F.Account->GetAuthState() == EDominonlineAuthState::Unauthenticated
+        && F.Account->GetProfile().UserId.IsEmpty() && F.Http->Pending.IsEmpty());
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountGoogleProtocolTest,"Dominonline.Account.Unit.GoogleOAuthProtocol",

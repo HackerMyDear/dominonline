@@ -42,7 +42,7 @@ namespace DominonlineFriendRoomTestInternal
         return Object;
     }
 
-    TSharedRef<FJsonObject> Grant()
+    TSharedRef<FJsonObject> GrantJson()
     {
         const auto Object = Room();
         Object->SetStringField(TEXT("host"), TEXT("192.168.1.20"));
@@ -143,42 +143,42 @@ bool FFriendRoomGrantParsing::RunTest(const FString&)
     using namespace DominonlineFriendRoomProtocol;
     FDominonlineFriendRoomGrant Parsed;
     TestTrue(TEXT("Join response parses without list-only summary fields"),
-        ParseGrant(Json(Grant()), Parsed) && Parsed.Room.Id == RoomId && Parsed.Port == 7777 && Parsed.Reference == Reference && Parsed.KeyHex == KeyHex);
-    auto Object = Grant();
+        ParseGrant(Json(GrantJson()), Parsed) && Parsed.Room.Id == RoomId && Parsed.Port == 7777 && Parsed.Reference == Reference && Parsed.KeyHex == KeyHex);
+    auto Object = GrantJson();
     Object->SetStringField(TEXT("host"), TEXT("room.example.com"));
     TestTrue(TEXT("A hostname endpoint is accepted"), ParseGrant(Json(Object), Parsed));
     for (const TCHAR* Host : { TEXT("https://room.example.com"), TEXT("192.168.1.20:7777"),
         TEXT("room.example.com/path"), TEXT("room.example.com?listen"), TEXT("host example.com"), TEXT("[::1]") })
     {
-        Object = Grant();
+        Object = GrantJson();
         Object->SetStringField(TEXT("host"), Host);
         TestFalse(TEXT("Malformed endpoint cannot inject travel options"), ParseGrant(Json(Object), Parsed));
     }
     for (const double Port : { 0.0, 1023.0, 7777.5, 65536.0 })
     {
-        Object = Grant();
+        Object = GrantJson();
         Object->SetNumberField(TEXT("port"), Port);
         TestFalse(TEXT("Malformed port is rejected"), ParseGrant(Json(Object), Parsed));
     }
     for (const TCHAR* Field : { TEXT("encryption_reference"), TEXT("encryption_key") })
     {
-        Object = Grant();
+        Object = GrantJson();
         Object->RemoveField(Field);
         TestFalse(TEXT("Grant requires complete encryption material"), ParseGrant(Json(Object), Parsed));
-        Object = Grant();
+        Object = GrantJson();
         Object->SetStringField(Field, TEXT("invalid?listen"));
         TestFalse(TEXT("Encryption material rejects travel injection"), ParseGrant(Json(Object), Parsed));
     }
-    Object = Grant();
+    Object = GrantJson();
     Object->SetStringField(TEXT("encryption_key"), FString::ChrN(64, TEXT('A')));
     TestFalse(TEXT("Encryption key requires canonical lowercase hex"), ParseGrant(Json(Object), Parsed));
-    Object = Grant();
+    Object = GrantJson();
     Object->SetStringField(TEXT("encryption_reference"), FString::ChrN(31, TEXT('b')));
     TestFalse(TEXT("Reference length is checked"), ParseGrant(Json(Object), Parsed));
-    Object = Grant();
+    Object = GrantJson();
     Object->SetStringField(TEXT("expires_at"), (FDateTime::UtcNow() - FTimespan::FromSeconds(1)).ToIso8601());
     TestFalse(TEXT("Expired grants are rejected before travel"), ParseGrant(Json(Object), Parsed));
-    Object = Grant();
+    Object = GrantJson();
     Object->SetStringField(TEXT("expires_at"), (FDateTime::UtcNow() + FTimespan::FromHours(9)).ToIso8601());
     TestFalse(TEXT("Grants cannot exceed the room lifetime"), ParseGrant(Json(Object), Parsed));
     TestFalse(TEXT("Wrong password response cannot produce a grant"), ParseGrant(TEXT("{\"error\":\"friend_room_wrong_password\"}"), Parsed));

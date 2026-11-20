@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoMainMenuWidget.h"
+#include "DominoBranding.h"
 #include "DominonlineAdsSubsystem.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/ConfigCacheIni.h"
@@ -131,8 +132,20 @@ void UDominoMainMenuWidget::NativeConstruct()
 	});
 	if (const auto* Ads = GetAds())
 		bAdGrantObserved = Ads->GetRewardedState() == EDominonlineRewardedAdState::Granted;
+	if (auto* Brand = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominoBrandTransitionSubsystem>() : nullptr)
+	{
+		BrandLogoChangedHandle = Brand->OnBrandLogoChanged.AddWeakLambda(this, [this](UTexture2D* NewLogo)
+		{
+			RefreshBrandLogo(NewLogo);
+		});
+		RefreshBrandLogo(Brand->GetLogo());
+	}
 	AccountSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>() : nullptr;
-	if (AccountSubsystem) AccountSubsystem->OnAuthStateChanged.AddUniqueDynamic(this, &UDominoMainMenuWidget::HandleAccountState);
+	if (AccountSubsystem)
+	{
+		AccountSubsystem->OnAuthStateChanged.AddUniqueDynamic(this, &UDominoMainMenuWidget::HandleAccountState);
+		AccountSubsystem->OnProfileRefreshed.AddUniqueDynamic(this, &UDominoMainMenuWidget::HandleProfileRefreshed);
+	}
 	FriendRoomSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineFriendRoomSubsystem>() : nullptr;
 	if (FriendRoomSubsystem) FriendRoomSubsystem->OnChanged.AddUniqueDynamic(this, &UDominoMainMenuWidget::HandleFriendRoomsChanged);
 	if (FSlateApplication::IsInitialized())
@@ -158,6 +171,12 @@ void UDominoMainMenuWidget::NativeDestruct()
 		VenueContentChangedHandle.Reset();
 	}
 	FInternationalization::Get().OnCultureChanged().RemoveAll(this);
+	if (BrandLogoChangedHandle.IsValid())
+	{
+		if (auto* Brand = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominoBrandTransitionSubsystem>() : nullptr)
+			Brand->OnBrandLogoChanged.Remove(BrandLogoChangedHandle);
+		BrandLogoChangedHandle.Reset();
+	}
 	if (OwningDominoController && OwningDominoController->GetViewRig())
 		OwningDominoController->GetViewRig()->SetMenuPanelOpen(false);
 	ClearRoomPasswords();
@@ -169,16 +188,26 @@ void UDominoMainMenuWidget::NativeDestruct()
 		}
 	if (FriendRoomSubsystem) FriendRoomSubsystem->OnChanged.RemoveDynamic(this, &UDominoMainMenuWidget::HandleFriendRoomsChanged);
 	FriendRoomSubsystem = nullptr;
-	if (AccountSubsystem) AccountSubsystem->OnAuthStateChanged.RemoveDynamic(this, &UDominoMainMenuWidget::HandleAccountState);
+	if (AccountSubsystem)
+	{
+		AccountSubsystem->OnAuthStateChanged.RemoveDynamic(this, &UDominoMainMenuWidget::HandleAccountState);
+		AccountSubsystem->OnProfileRefreshed.RemoveDynamic(this, &UDominoMainMenuWidget::HandleProfileRefreshed);
+	}
 	AccountSubsystem = nullptr;
 	Super::NativeDestruct();
+}
+void UDominoMainMenuWidget::RefreshBrandLogo(UTexture2D* OverrideTexture)
+{
+	if (!BrandLogoImage) return;
+	UTexture2D* Texture = OverrideTexture ? OverrideTexture : UDominoBrandTransitionSubsystem::ResolveActiveLogo(this);
+	if (Texture) BrandLogoImage->SetBrushFromTexture(Texture, !bCafeLayout);
 }
 void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
 {
 	const bool bWasVisible = MainMenuSurface && MainMenuSurface->GetVisibility() == ESlateVisibility::Visible;
 	const bool bReady = AccountSubsystem && AccountSubsystem->IsReady();
 	const bool bOfflineGuest = AccountSubsystem && AccountSubsystem->IsOfflineGuest();
-	if (MainMenuSurface) MainMenuSurface->SetVisibility(bReady || bOfflineGuest || IsDailyAdProfileRefreshing()
+	if (MainMenuSurface) MainMenuSurface->SetVisibility(bReady || bOfflineGuest
 		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (ComputerActionButton) ComputerActionButton->SetIsEnabled(bReady || bOfflineGuest);
 	for (UButton* Button : { OnlineActionButton.Get(), LanActionButton.Get(), HostActionButton.Get(),
@@ -196,13 +225,23 @@ void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
 	if ((bReady || bOfflineGuest) && !bWasVisible && OwningDominoController && OwningDominoController->GetViewRig())
 		OwningDominoController->GetViewRig()->StartMenuIntro();
 	if (!bReady) ClearRoomPasswords();
-	if (bReady && bShowingSubPanel && LastPanelName == TEXT("DAILY"))
+	if (bReady) HandleProfileRefreshed();
+	RefreshFriendRoomControls();
+}
+void UDominoMainMenuWidget::HandleProfileRefreshed()
+{
+	if (!bShowingSubPanel) return;
+	if (LastPanelName == TEXT("DAILY"))
 	{
-		// Daily status is reset during the profile fetch triggered by a claim.
 		if (auto* Daily = GetDaily()) Daily->Refresh();
 		if (auto* Ads = GetAds()) Ads->RefreshStatus();
+		RefreshDailyControls();
 	}
-	RefreshFriendRoomControls();
+	else if (LastPanelName == TEXT("ACHIEVEMENTS"))
+	{
+		if (auto* Daily = GetDaily()) Daily->Refresh();
+		RefreshAchievementControls();
+	}
 }
 bool UDominoMainMenuWidget::IsAccountModalBlocking() const
 {
@@ -293,7 +332,9 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	auto* LogoSize=WidgetTree->ConstructWidget<USizeBox>();LogoSize->SetHeightOverride(160);
 	auto* Fit=WidgetTree->ConstructWidget<UScaleBox>();Fit->SetStretch(EStretch::ScaleToFit);LogoSize->SetContent(Fit);
 	auto* Logo=WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("MenuBrand"));
-	Logo->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr,TEXT("/Game/UI/V2/Branding/T_Official_Dominonline.T_Official_Dominonline")),true);Logo->SetDesiredSizeOverride(FVector2D(1024,1024));Fit->SetContent(Logo);
+	BrandLogoImage=Logo;
+	RefreshBrandLogo();
+	Logo->SetDesiredSizeOverride(FVector2D(1024,1024));Fit->SetContent(Logo);
 	Content->AddChildToVerticalBox(LogoSize);
 	AddText(Content, TEXT("MenuSubtitle"), TEXT("AZERBAIJANI TEA-HOUSE DOMINO"), 13, Gold);
 	AddText(Content, TEXT("MenuHint"), TEXT("Choose your table"), 18, Muted);
@@ -1377,8 +1418,7 @@ void UDominoMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
 		RefreshAdPrivacyControl();
     // The account layer is a sibling: keep its live 3D backdrop free of home controls.
     if (MainMenuSurface && AccountSubsystem)
-        MainMenuSurface->SetVisibility(IsDailyAdProfileRefreshing()
-            || ((AccountSubsystem->IsReady() || AccountSubsystem->IsOfflineGuest()) && !IsAccountModalBlocking())
+        MainMenuSurface->SetVisibility((AccountSubsystem->IsReady() || AccountSubsystem->IsOfflineGuest()) && !IsAccountModalBlocking()
             ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if(LastPanelName==TEXT("ONLAYN OYUN") && OwningDominoController)
     {

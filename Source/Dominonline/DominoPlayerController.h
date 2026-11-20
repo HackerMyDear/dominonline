@@ -300,6 +300,7 @@ private:
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDomino3DPrototypeTestAccessor;
 	friend struct FDominoViewModeTestAccessor;
+	friend struct FDominoWalletRefreshTestAccessor;
 	friend struct FDominoCharacterPresentationTestAccessor;
 	friend struct FDominoMobilePresentationTestAccessor;
 	friend struct FDominoCameraControlTestAccessor;

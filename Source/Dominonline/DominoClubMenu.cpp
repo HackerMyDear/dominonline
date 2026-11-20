@@ -274,19 +274,6 @@ UDominonlineAdsSubsystem* UDominoMainMenuWidget::GetAds() const
 	return GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineAdsSubsystem>() : nullptr;
 }
 
-bool UDominoMainMenuWidget::IsDailyAdProfileRefreshing() const
-{
-	// A confirmed reward refetches the same account's balance. Keep the already
-	// open Daily panel visible while its hidden account screen reloads.
-	if (!bShowingSubPanel || LastPanelName != TEXT("DAILY") || !AccountSubsystem
-		|| !AccountWidget || AccountWidget->GetVisibility() != ESlateVisibility::Collapsed
-		|| !AccountSubsystem->HasSession()) return false;
-	const auto State = AccountSubsystem->GetAuthState();
-	const auto* Ads = GetAds();
-	return (State == EDominonlineAuthState::LoadingProfile || State == EDominonlineAuthState::RefreshingSession)
-		&& Ads && Ads->GetRewardedState() == EDominonlineRewardedAdState::Granted;
-}
-
 void UDominoMainMenuWidget::RefreshDailyAds()
 {
 	using namespace DominoPresentationStyle;
@@ -315,9 +302,8 @@ void UDominoMainMenuWidget::RefreshDailyAds()
 	if (!bCelebrate) AdGrantUntil = 0.;
 
 	const bool bCanEarn = Ads->CanEarnCoins();
-	const bool bRefreshingProfile = IsDailyAdProfileRefreshing();
 	const auto& Status = Ads->GetStatus();
-	const int32 CellCount = (bCanEarn || bRefreshingProfile) && Status.bValid ? Status.FreeCoinsLadder.Num() : 0;
+	const int32 CellCount = bCanEarn && Status.bValid ? Status.FreeCoinsLadder.Num() : 0;
 	if (FreeCoinsLadder->GetChildrenCount() != CellCount)
 	{
 		FreeCoinsLadder->ClearChildren();
@@ -368,7 +354,7 @@ void UDominoMainMenuWidget::RefreshDailyAds()
 
 	const bool bFreeAvailable = bCanEarn && Status.bValid && Status.NextFreeCoins > 0;
 	const FText FreeOffer = bFreeAvailable ? FText::Format(DominoText::Text(TEXT("Watch an ad · +%lld coins")), Status.NextFreeCoins)
-		: DominoText::Text(bRefreshingProfile ? TEXT("Loading…") : !bCanEarn ? TEXT("Sign in for coins")
+		: DominoText::Text(!bCanEarn ? TEXT("Sign in for coins")
 			: Status.bValid ? TEXT("Come back tomorrow") : TEXT("Loading…"));
 	RefreshOffer(FreeCoinsAd, FreeCoinsAdMessage, EDominonlineAdPlacement::FreeCoins, bFreeAvailable, FreeOffer);
 	// The ad status already includes whether today's bonus was collected.
@@ -408,9 +394,6 @@ void UDominoMainMenuWidget::RefreshDailyControls()
 	using namespace DominoPresentationStyle;
 	const UDominonlineDailySubsystem* Daily = GetDaily();
 	RefreshDailyAds();
-	// A confirmed ad reward refetches the profile, which clears the daily status for a moment.
-	// Keep the panel as it was instead of reporting the rewards as unavailable.
-	if (IsDailyAdProfileRefreshing()) return;
 	if (!Daily || !DailyMessageText) return;
 	const FDominonlineDailyStatus& Status = Daily->GetStatus();
 	FString Message = Daily->GetMessage();

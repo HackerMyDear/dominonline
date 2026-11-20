@@ -6,8 +6,8 @@
 #include "Interfaces/IHttpRequest.h"
 #include "Dom/JsonObject.h"
 void UDominonlineTournamentSubsystem::Initialize(FSubsystemCollectionBase& C)
-{C.InitializeDependency<UDominonlineAccountSubsystem>();Super::Initialize(C);Account=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);if(Account->IsReady())HandleAccount(Account->GetAuthState());}
-void UDominonlineTournamentSubsystem::Deinitialize(){Cancel();Hide();if(Account)Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);OnTournamentChanged.Clear();Super::Deinitialize();}
+{C.InitializeDependency<UDominonlineAccountSubsystem>();Super::Initialize(C);Account=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);Account->OnProfileRefreshed.AddUniqueDynamic(this,&UDominonlineTournamentSubsystem::HandleProfileRefreshed);if(Account->IsReady())HandleAccount(Account->GetAuthState());}
+void UDominonlineTournamentSubsystem::Deinitialize(){Cancel();Hide();if(Account){Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);Account->OnProfileRefreshed.RemoveDynamic(this,&UDominonlineTournamentSubsystem::HandleProfileRefreshed);}OnTournamentChanged.Clear();Super::Deinitialize();}
 void UDominonlineTournamentSubsystem::Cancel(){++Generation;if(Request){Request->OnProcessRequestComplete().Unbind();Request->CancelRequest();Request.Reset();}bBusy=false;}
 void UDominonlineTournamentSubsystem::Notify(const FString& T){Message=T;OnTournamentChanged.Broadcast();}
 bool UDominonlineTournamentSubsystem::CanRequest() const{return Account&&Account->IsReady()&&!Account->IsBusy()&&!bBusy;}
@@ -23,7 +23,7 @@ void UDominonlineTournamentSubsystem::FetchList(bool AdminView,int32 InOffset)
 void UDominonlineTournamentSubsystem::FetchDetails(const FString& Id,int32 Page)
 {
  if(!CanRequest()||!DominonlineRewardProtocol::ValidId(Id))return;SelectedId=Id;auto O=MakeShared<FJsonObject>();O->SetStringField(TEXT("tournament_id"),Id);O->SetNumberField(TEXT("page_offset"),FMath::Max(0,Page));const FString Own=Account->GetProfile().UserId;
- Send(EDominonlineAccountRequest::TournamentDetails,DominonlineTournamentProtocol::Write(O),[this,Id,Own](const auto& R){FDominonlineTournamentDetails D;if(!R.bConnected||R.Status<200||R.Status>=300){Notify(DominonlineTournamentProtocol::SafeError(R.Status,R.Json));return;}if(!DominonlineTournamentProtocol::ParseDetails(R.Json,Id,Own,D)){Notify(TEXT("Turnir məlumatları təsdiqlənmədi."));return;}const bool RefreshProfile=D.Tournament.BracketVersion==2&&!D.OwnRewards.IsEmpty()&&(Details.Tournament.Id!=D.Tournament.Id||Details.OwnRewards.Num()!=D.OwnRewards.Num());Details=MoveTemp(D);Notify();if(RefreshProfile)Account->FetchOwnProfile();});
+ Send(EDominonlineAccountRequest::TournamentDetails,DominonlineTournamentProtocol::Write(O),[this,Id,Own](const auto& R){FDominonlineTournamentDetails D;if(!R.bConnected||R.Status<200||R.Status>=300){Notify(DominonlineTournamentProtocol::SafeError(R.Status,R.Json));return;}if(!DominonlineTournamentProtocol::ParseDetails(R.Json,Id,Own,D)){Notify(TEXT("Turnir məlumatları təsdiqlənmədi."));return;}const bool RefreshProfile=D.Tournament.BracketVersion==2&&!D.OwnRewards.IsEmpty()&&(Details.Tournament.Id!=D.Tournament.Id||Details.OwnRewards.Num()!=D.OwnRewards.Num());Details=MoveTemp(D);Notify();if(RefreshProfile)Account->RefreshOwnProfileSilently();});
 }
 void UDominonlineTournamentSubsystem::Join()
 {
@@ -37,13 +37,13 @@ void UDominonlineTournamentSubsystem::RetryJoin()
   if(!R.bConnected||R.Status<200||R.Status>=300){if(R.bConnected&&R.Status>=400&&R.Status<500&&R.Status!=408&&R.Status!=429){if(DominonlineTournamentProtocol::ClearIntent(Intent.Owner))Pending={};else bIntentBlocked=true;}Notify(DominonlineTournamentProtocol::SafeError(R.Status,R.Json));return;}
   FDominonlineTournamentRegistrationResult Parsed;if(!DominonlineTournamentProtocol::ParseReceipt(R.Json,Intent,Parsed)){Notify(TEXT("Qeydiyyat cavabı təsdiqlənmədi. Eyni sorğunu təkrar yoxlayın."));return;}Receipt=MoveTemp(Parsed);SelectedId=Receipt.TournamentId;
   if(DominonlineTournamentProtocol::ClearIntent(Intent.Owner))Pending={};else bIntentBlocked=true;
-  bRefreshDetails=true;Notify(TEXT("Qeydiyyat tamamlandı."));Account->FetchOwnProfile();
+  bRefreshDetails=true;Notify(TEXT("Qeydiyyat tamamlandı."));Account->RefreshOwnProfileSilently();
  });
 }
 void UDominonlineTournamentSubsystem::Withdraw()
 {
  if(!CanRequest()||!Details.bRegistered)return;auto O=MakeShared<FJsonObject>();O->SetStringField(TEXT("tournament_id"),Details.Tournament.Id);
- Send(EDominonlineAccountRequest::TournamentWithdraw,DominonlineTournamentProtocol::Write(O),[this](const auto& R){if(!R.bConnected||R.Status<200||R.Status>=300){Notify(DominonlineTournamentProtocol::SafeError(R.Status,R.Json));return;}bRefreshDetails=true;Notify(TEXT("Turnirdən çıxış təsdiqləndi."));Account->FetchOwnProfile();});
+ Send(EDominonlineAccountRequest::TournamentWithdraw,DominonlineTournamentProtocol::Write(O),[this](const auto& R){if(!R.bConnected||R.Status<200||R.Status>=300){Notify(DominonlineTournamentProtocol::SafeError(R.Status,R.Json));return;}bRefreshDetails=true;Notify(TEXT("Turnirdən çıxış təsdiqləndi."));Account->RefreshOwnProfileSilently();});
 }
 void UDominonlineTournamentSubsystem::AdminAction(const FString& Action,const FString& Payload)
 {
@@ -66,11 +66,21 @@ void UDominonlineTournamentSubsystem::HandleAccount(EDominonlineAuthState State)
  if(!Account||!Account->HasSession()||State==EDominonlineAuthState::Unauthenticated){Cancel();Hide();Tournaments.Empty();Details={};Receipt={};Pending={};Owner.Empty();SelectedId.Empty();Formats.Empty();Modes.Empty();Refunds.Empty();bIntentBlocked=false;bRefreshDetails=false;Notify();return;}
  if(!Account->IsReady()){if(bBusy){Cancel();bRefreshDetails=!SelectedId.IsEmpty();Notify(TEXT("Sessiya dəyişdi. Nəticəni yeniləyib yoxlayın."));}return;}
  const FString Id=Account->GetProfile().UserId;if(Owner!=Id){Cancel();Owner=Id;bIntentBlocked=!DominonlineTournamentProtocol::LoadIntent(Id,Pending);}
- if(bRefreshDetails&&!SelectedId.IsEmpty()){bRefreshDetails=false;FetchDetails(SelectedId);}else if(Tournaments.IsEmpty()&&!bBusy)FetchList(bAdminList&&Account->CanOpenAdminPanel(),Offset);else OnTournamentChanged.Broadcast();
+ HandleProfileRefreshed();
+}
+void UDominonlineTournamentSubsystem::HandleProfileRefreshed()
+{
+ if (CanRequest() && bRefreshDetails && !SelectedId.IsEmpty())
+ {
+  bRefreshDetails = false;
+  FetchDetails(SelectedId);
+ }
+ else if (CanRequest() && Tournaments.IsEmpty()) FetchList(bAdminList && Account->CanOpenAdminPanel(), Offset);
+ else OnTournamentChanged.Broadcast();
 }
 void UDominonlineTournamentSubsystem::Show(bool AdminView)
 {if(!Account||!Account->IsReady()||(AdminView&&!Account->CanOpenAdminPanel())||!GetWorld())return;if(!Presentation)Presentation=CreateWidget<UDominonlineTournamentWidget>(GetGameInstance(),UDominonlineTournamentWidget::StaticClass());Presentation->Configure(AdminView);if(!Presentation->IsInViewport())Presentation->AddToViewport(180);if(CanRequest())FetchList(AdminView);}
 void UDominonlineTournamentSubsystem::Hide(){if(Presentation)Presentation->RemoveFromParent();Presentation=nullptr;}
 #if WITH_DEV_AUTOMATION_TESTS
-void UDominonlineTournamentSubsystem::InstallAccountForTest(UDominonlineAccountSubsystem* In){Cancel();Hide();if(Account)Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);Account=In;Owner.Empty();Tournaments.Empty();Details={};Receipt={};Pending={};bIntentBlocked=false;bRefreshDetails=false;Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);if(Account->IsReady())HandleAccount(Account->GetAuthState());}
+void UDominonlineTournamentSubsystem::InstallAccountForTest(UDominonlineAccountSubsystem* In){Cancel();Hide();if(Account){Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);Account->OnProfileRefreshed.RemoveDynamic(this,&UDominonlineTournamentSubsystem::HandleProfileRefreshed);}Account=In;Owner.Empty();Tournaments.Empty();Details={};Receipt={};Pending={};bIntentBlocked=false;bRefreshDetails=false;Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineTournamentSubsystem::HandleAccount);Account->OnProfileRefreshed.AddUniqueDynamic(this,&UDominonlineTournamentSubsystem::HandleProfileRefreshed);if(Account->IsReady())HandleAccount(Account->GetAuthState());}
 #endif

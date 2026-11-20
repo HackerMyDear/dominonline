@@ -1,9 +1,11 @@
 #include "Misc/AutomationTest.h"
 #include "DominonlineAdsSubsystem.h"
 #include "DominonlineAccountSubsystem.h"
+#include "DominonlineAccountWidget.h"
 #include "DominoMainMenuWidget.h"
 #include "DominoMatchEndWidget.h"
 #include "DominoPlayerController.h"
+#include "DominoViewRig.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
@@ -24,10 +26,17 @@
 #include "UObject/StrongObjectPtr.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+struct FDominoWalletRefreshTestAccessor
+{
+	static void BindRig(ADominoPlayerController& Controller, ADominoViewRig& Rig) { Controller.ViewRig = &Rig; }
+	static UDominonlineAccountWidget* GetAccountWidget(UDominoMainMenuWidget& Menu) { return Menu.AccountWidget; }
+	static void TickMenu(UDominoMainMenuWidget& Menu) { Menu.NativeTick(FGeometry(), 0.f); }
+};
+
 namespace DominoAdsWidgetTestInternal
 {
 	const FString User = TEXT("11111111-1111-4111-8111-111111111111");
-	const FString Grant = TEXT("22222222-2222-4222-8222-222222222222");
+	const FString AdGrantId = TEXT("22222222-2222-4222-8222-222222222222");
 
 	FString StatusJson(int32 Used, int64 Next, bool bDoubleAvailable, bool bDoubleDone, int64 DoubleCoins)
 	{
@@ -105,9 +114,11 @@ namespace DominoAdsWidgetTestInternal
 		TSharedRef<FFakeProvider> Provider = MakeShared<FFakeProvider>();
 		FString PacingPath = TempIni(TEXT("Pacing"));
 
-		FFixture()
+		explicit FFixture(bool bCafe = false)
 		{
-			Owner->InitializeForMinimalNetRPC(FName(*(TEXT("/Temp/AdsWidgetV2_") + FGuid::NewGuid().ToString(EGuidFormats::Digits))));
+			const FString WorldName = FString(bCafe ? TEXT("/Temp/CafeGameplay_V2_") : TEXT("/Temp/AdsWidgetV2_"))
+				+ FGuid::NewGuid().ToString(EGuidFormats::Digits);
+			Owner->InitializeForMinimalNetRPC(FName(*WorldName));
 			Account = Owner->GetSubsystem<UDominonlineAccountSubsystem>();
 			Ads = Owner->GetSubsystem<UDominonlineAdsSubsystem>();
 			Account->InstallTestServices(Http, MakeShared<FSessionStore>());
@@ -153,7 +164,7 @@ namespace DominoAdsWidgetTestInternal
 		}
 		bool Watch(int64 Coins)
 		{
-			if (!Http->Reply(EDominonlineAccountRequest::AdBegin, BeginJson(Grant, Coins))) return false;
+			if (!Http->Reply(EDominonlineAccountRequest::AdBegin, BeginJson(AdGrantId, Coins))) return false;
 			Provider->Fire(EDominonlineAdEvent::RewardedLoaded);
 			Provider->Fire(EDominonlineAdEvent::RewardedEarned);
 			Provider->Fire(EDominonlineAdEvent::RewardedClosed);
@@ -162,7 +173,7 @@ namespace DominoAdsWidgetTestInternal
 		bool Confirm(int64 Coins)
 		{
 			Ads->TickForTest(1.6f);
-			return Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(Grant, TEXT("granted"), Coins));
+			return Http->Reply(EDominonlineAccountRequest::AdResult, ResultJson(AdGrantId, TEXT("granted"), Coins));
 		}
 		UDominoMainMenuWidget* Menu() const
 		{
@@ -190,7 +201,7 @@ bool FDominoAdsDailyWidgetTest::RunTest(const FString&)
 	TestTrue(TEXT("Offline guest is active"), F.Account->IsOfflineGuest());
 	const auto Slate = Menu->TakeWidget();
 	OpenDaily(*Menu);
-	auto TickMenu = [&] { Menu->NativeTick(FGeometry(), 0.f); };
+	auto TickMenu = [&] { FDominoWalletRefreshTestAccessor::TickMenu(*Menu); };
 	auto* Card = Menu->GetWidgetFromName(TEXT("FreeCoinsCard"));
 	auto* Free = Cast<UButton>(Menu->GetWidgetFromName(TEXT("FreeCoinsAd")));
 	auto* Label = Cast<UTextBlock>(Menu->GetWidgetFromName(TEXT("FreeCoinsAdLabel")));
@@ -238,7 +249,8 @@ bool FDominoAdsDailyWidgetTest::RunTest(const FString&)
 	TickMenu();
 	TestEqual(TEXT("Verifying label"), Label->GetText().ToString(), DominoText::String(TEXT("Checking the reward…")));
 	TestTrue(TEXT("Server grant received"), F.Confirm(50));
-	TestEqual(TEXT("Grant refetches the profile"), F.Account->GetAuthState(), EDominonlineAuthState::LoadingProfile);
+	TestEqual(TEXT("Grant refreshes the profile in the background"), F.Http->Count(EDominonlineAccountRequest::Profile), 1);
+	TestEqual(TEXT("Grant keeps the account ready"), F.Account->GetAuthState(), EDominonlineAuthState::Ready);
 	TickMenu();
 	TestTrue(TEXT("Daily panel stays visible during the grant's profile refresh"), Menu->IsMenuSurfaceVisibleForTest());
 	auto* Reward = Cast<UTextBlock>(Menu->GetWidgetFromName(TEXT("FreeCoinsAdMessage")));
@@ -255,6 +267,84 @@ bool FDominoAdsDailyWidgetTest::RunTest(const FString&)
 	TestEqual(TEXT("Required privacy shown"), Privacy->GetVisibility(), ESlateVisibility::Visible);
 	Privacy->OnClicked.Broadcast();
 	TestEqual(TEXT("Privacy opens through provider"), F.Provider->PrivacyShows, 1);
+	Menu->ReleaseSlateResources(true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoWalletRefreshWidgetTest, "Dominonline.Account.UI.WalletRefreshKeepsMenuOpen",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoWalletRefreshWidgetTest::RunTest(const FString&)
+{
+	using ERequest = EDominonlineAccountRequest;
+	FFixture F(true);
+	const TGuardValue<FString> SettingsIni(GGameUserSettingsIni, F.PacingPath);
+	auto* Rig = F.Owner->GetWorld()->SpawnActor<ADominoViewRig>();
+	if (!TestNotNull(TEXT("Front-end view rig"), Rig)) return false;
+	Rig->SetFrontEndComposition(true);
+	FDominoWalletRefreshTestAccessor::BindRig(*F.Controller, *Rig);
+	F.Ready();
+	auto* Menu = F.Menu();
+	const auto Slate = Menu->TakeWidget();
+	auto* AccountWidget = FDominoWalletRefreshTestAccessor::GetAccountWidget(*Menu);
+	if (!TestNotNull(TEXT("Account balance widget"), AccountWidget)) return false;
+	TestEqual(TEXT("Initial menu entry starts the intro"), Rig->GetMenuCameraState(), EDominoMenuCameraState::Establishing);
+	Rig->SkipMenuIntro();
+	OpenDaily(*Menu);
+
+	auto CheckMenu = [&](const TCHAR* Phase, int64 Coins)
+	{
+		FDominoWalletRefreshTestAccessor::TickMenu(*Menu);
+		const FString Context(Phase);
+		TestTrue(Context + TEXT(" keeps account Ready"), F.Account->IsReady());
+		TestTrue(Context + TEXT(" keeps menu surface visible"), Menu->IsMenuSurfaceVisibleForTest());
+		TestEqual(Context + TEXT(" keeps Daily open"), Menu->GetLastPanelName(), FString(TEXT("DAILY")));
+		TestEqual(Context + TEXT(" leaves intro skipped"), Rig->GetMenuCameraState(), EDominoMenuCameraState::Approaching);
+		TestEqual(Context + TEXT(" shows the authoritative coin balance"), AccountWidget->GetCompactCoinForTest(),
+			DominoText::Text(DominoText::Format(TEXT("%lld Coins"), static_cast<long long>(Coins))).ToString());
+	};
+	auto ReplyDailyStatus = [&](bool bClaimed)
+	{
+		const FString Json = FString::Printf(TEXT("{\"day\":\"2026-11-19\",\"claimed_today\":%s,\"streak_day\":1,\"ladder\":[25,30,35,40,45,50,60]}"),
+			bClaimed ? TEXT("true") : TEXT("false"));
+		TestTrue(TEXT("Daily panel requested current status"), F.Http->Count(ERequest::DailyStatus) > 0);
+		while (F.Http->Reply(ERequest::DailyStatus, Json)) {}
+		while (F.Http->Reply(ERequest::RatingMine, TEXT("{}"))) {}
+	};
+
+	ReplyDailyStatus(false);
+	CheckMenu(TEXT("Before the Daily claim"), 100);
+	auto* Claim = Cast<UButton>(Menu->GetWidgetFromName(TEXT("DailyClaim")));
+	auto* Free = Cast<UButton>(Menu->GetWidgetFromName(TEXT("FreeCoinsAd")));
+	if (!TestNotNull(TEXT("Daily claim button"), Claim) || !TestNotNull(TEXT("Free coins button"), Free)) return false;
+	TestTrue(TEXT("Daily claim is enabled"), Claim->GetIsEnabled());
+	Claim->OnClicked.Broadcast();
+	TestTrue(TEXT("Server confirms Daily claim"), F.Http->Reply(ERequest::DailyClaim, TEXT("{\"claimed\":true,\"coins\":25}")));
+	CheckMenu(TEXT("While the Daily wallet request is pending"), 100);
+	ReplyDailyStatus(true);
+	F.Profile(125);
+	CheckMenu(TEXT("After the Daily wallet response"), 125);
+	ReplyDailyStatus(true);
+	FDominoWalletRefreshTestAccessor::TickMenu(*Menu);
+	TestFalse(TEXT("Claimed bonus is disabled"), Claim->GetIsEnabled());
+
+	TestTrue(TEXT("Free coins status loaded"), F.Status(0, 25, true));
+	CheckMenu(TEXT("Before the ad"), 125);
+	TestTrue(TEXT("Free coins offer is enabled"), Free->GetIsEnabled());
+	Free->OnClicked.Broadcast();
+	TestTrue(TEXT("Ad reaches server verification"), F.Watch(25));
+	TestTrue(TEXT("Server confirms ad grant"), F.Confirm(25));
+	CheckMenu(TEXT("While the ad wallet request is pending"), 125);
+	F.Profile(150);
+	CheckMenu(TEXT("After the ad wallet response"), 150);
+	ReplyDailyStatus(true);
+	TestTrue(TEXT("Free coins status refreshed after the grant"),
+		F.Http->Reply(ERequest::AdStatus, StatusJson(1, 50, true, false, 40)));
+	FDominoWalletRefreshTestAccessor::TickMenu(*Menu);
+	TestEqual(TEXT("Next free coin offer reflects the grant"), F.Ads->GetStatus().NextFreeCoins, int64(50));
+	Menu->ClosePanelForTest();
+	TestTrue(TEXT("Returning home shows the account summary"), AccountWidget->IsVisible());
+	TestEqual(TEXT("Home summary shows the final balance"), AccountWidget->GetCompactCoinForTest(),
+		DominoText::Text(DominoText::Format(TEXT("%lld Coins"), static_cast<long long>(150))).ToString());
 	Menu->ReleaseSlateResources(true);
 	return true;
 }
