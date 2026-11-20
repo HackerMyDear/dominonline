@@ -3,6 +3,8 @@
 // rating. Off unless RESULT_FORWARDING is "on" and the service key secret is set,
 // so a deployment without the secret behaves exactly as before.
 
+import { serviceHeaders } from "../supabase/ServiceHeaders";
+
 export type ForwardEnv = {
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
@@ -44,11 +46,7 @@ export async function forwardFinalizations(
     try {
       response = await fetchImpl(endpoint, {
         method: "POST",
-        headers: {
-          apikey: key,
-          authorization: `Bearer ${key}`,
-          "content-type": "application/json",
-        },
+        headers: serviceHeaders(key),
         body: JSON.stringify({ p_result: JSON.parse(row.payload) }),
       });
     } catch {

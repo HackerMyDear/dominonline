@@ -22,7 +22,7 @@ function storage() {
 }
 const env = {
   SUPABASE_URL: "https://example.supabase.co",
-  SUPABASE_SERVICE_ROLE_KEY: "service-secret",
+  SUPABASE_SERVICE_ROLE_KEY: "eyJservice-secret",
   RESULT_FORWARDING: "on",
 };
 const payload = (id: string) => JSON.stringify({ matchId: id, finalizationId: `${id}:final:v1`, winner: 0 });
@@ -53,10 +53,24 @@ test("each finalization is sent once with the service key and the stored payload
   assert.equal(requests.length, 2);
   assert.equal(requests[0].url, "https://example.supabase.co/rest/v1/rpc/record_online_match_result");
   const headers = requests[0].init.headers as Record<string, string>;
-  assert.equal(headers.authorization, "Bearer service-secret");
+  assert.equal(headers.authorization, "Bearer eyJservice-secret");
+  assert.equal(headers.apikey, "eyJservice-secret");
+  assert.equal(headers["content-type"], "application/json");
   assert.equal(JSON.parse(String(requests[0].init.body)).p_result.matchId, "a");
   assert.equal(await forwardFinalizations(sql, env, fetchImpl), 0);
   assert.equal(requests.length, 2);
+});
+
+test("an sb_secret service key is sent only as apikey, never as a Bearer token", async () => {
+  const { db, sql } = storage();
+  db.prepare("INSERT INTO finalizations VALUES(?,?)").run("a:final:v1", payload("a"));
+  const requests: RequestInit[] = [];
+  const fetchImpl = (async (_url: URL | string, init?: RequestInit) => {
+    requests.push(init!);
+    return new Response(JSON.stringify({ recorded: true }));
+  }) as typeof fetch;
+  assert.equal(await forwardFinalizations(sql, { ...env, SUPABASE_SERVICE_ROLE_KEY: "sb_secret_abc" }, fetchImpl), 1);
+  assert.deepEqual(requests[0].headers, { apikey: "sb_secret_abc", "content-type": "application/json" });
 });
 
 test("a rejected or failed send is retried later and stops the batch", async () => {

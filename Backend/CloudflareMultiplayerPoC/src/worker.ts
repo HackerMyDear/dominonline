@@ -47,8 +47,13 @@ export default {
     // allocating room state. Never redirect an authenticated HTTP request.
     if (url.protocol !== "https:")
       return json({ error: "https_required" }, 403);
-    if (url.pathname === "/health" && request.method === "GET")
-      return json({ ok: true, protocol: 1 });
+    if (url.pathname === "/health" && request.method === "GET") {
+      const cf = (request as Request & { cf?: { country?: string; colo?: string } }).cf;
+      const country = typeof cf?.country === "string" ? cf.country.toUpperCase() : "";
+      const colo = typeof cf?.colo === "string" ? cf.colo.toUpperCase() : "";
+      const brand = country === "AZ" || colo === "GYD" ? "az" : "global";
+      return json({ ok: true, protocol: 1, brand, country, colo });
+    }
     // Google's signed rewarded-ad callback carries its proof in the query string.
     if (url.pathname === "/ads/admob-ssv") return handleAdMobSsv(request, env);
     // Optional venue paks: public, read-only, served from R2 (VENUE_R2_PLAN.md).

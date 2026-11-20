@@ -6,6 +6,8 @@
 // deployment without it behaves exactly as before. Without the service key the route still answers
 // AdMob's signed verify-URL probe, and asks Google to retry real grants until the key is set.
 
+import { serviceHeaders } from "../supabase/ServiceHeaders";
+
 export type AdsEnv = {
   ADMOB_SSV?: string;
   /** Optional comma-separated rewarded ad unit ids ("ca-app-pub-x/123" or "123"). */
@@ -143,13 +145,8 @@ function unitSuffix(unit: string): string {
   return slash < 0 ? trimmed : trimmed.slice(slash + 1);
 }
 
-// Legacy service_role keys are JWTs and go in both headers. The newer `sb_secret_...` keys are
-// not JWTs: Supabase accepts them only in `apikey` and refuses them as a Bearer token.
-export function serviceHeaders(key: string): Record<string, string> {
-  const headers: Record<string, string> = { apikey: key, "content-type": "application/json" };
-  if (key.startsWith("eyJ")) headers.authorization = `Bearer ${key}`;
-  return headers;
-}
+// Re-exported for existing imports; the shared module owns the key-format rule.
+export { serviceHeaders };
 
 // Logs the failing step and upstream status only; never the key or callback parameters.
 const unavailable = (error: string, detail: Record<string, unknown> = {}) => {

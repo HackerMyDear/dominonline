@@ -1,4 +1,5 @@
 import type { Match } from "./MatchEngine";
+import { serviceHeaders } from "../supabase/ServiceHeaders";
 
 type SocialEnv = { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string };
 export function socialRosterActive(m: Match, now = Date.now()): boolean {
@@ -22,8 +23,7 @@ export async function syncSocialRoster(env: SocialEnv, m: Match, fetchImpl: type
     if (endpoint.protocol !== "https:") return false;
     const response = await fetchImpl(endpoint, {
       method: "POST", signal: abort.signal,
-      headers: { "content-type": "application/json", apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-        authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
+      headers: serviceHeaders(env.SUPABASE_SERVICE_ROLE_KEY),
       body: JSON.stringify({ match_id: matchId, active,
         roster: active ? m.players.map(p => ({ userId: p.userId, seat: p.seat })) : [] }),
     });
