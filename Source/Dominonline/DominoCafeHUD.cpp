@@ -27,6 +27,14 @@
 #include "Components/ScrollBox.h"
 #include "Components/ButtonSlot.h"
 
+namespace
+{
+    constexpr float LandscapeHandTopInset = 184.f;
+    constexpr float CoachHandGap = 16.f;
+    // Narrower than the 584 hand so it clears the 56 px quick-reaction button above the hand's right edge.
+    constexpr float CoachLandscapeWidth = 440.f;
+}
+
 void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
 {
     using namespace DominoPresentationStyle;
@@ -106,7 +114,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     }
     Sound->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSoundToggleClicked);
 
-    UVerticalBox* Turn = PanelAt(TEXT("CafeTurn"), FVector2D(20, 18), FVector2D(216, 132));
+    UVerticalBox* Turn = PanelAt(TEXT("CafeTurn"), FVector2D(20, 18), FVector2D(280, 132));
     TurnIndicatorTextBlock = Label(Turn, TEXT("TurnIndicator"), 18);
     TurnIndicatorTextBlock->SetAutoWrapText(true);
     TimerTextBlock = Label(Turn, TEXT("TimerStatus"), 17, AntiqueGold);
@@ -148,7 +156,7 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
 
     // The touch rack is the large, readable representation of the owner's hand.
     // The physical 5 cm tiles remain at real scale on the table.
-    UVerticalBox* Hand = PanelAt(TEXT("CafeHand"), FVector2D(348, 536), FVector2D(584, 168));
+    UVerticalBox* Hand = PanelAt(TEXT("CafeHand"), FVector2D(348, 720.f - LandscapeHandTopInset), FVector2D(584, 168));
     Cast<UBorder>(Hand->GetParent())->SetPadding(FMargin(8.f,4.f));
     HandTextBlock = Label(Hand, TEXT("HandStatus"), 12, Muted);
     HandTextBlock->SetJustification(ETextJustify::Center);
@@ -238,13 +246,21 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     Action(VotePanel, TEXT("VoteNo"), TEXT("Finish"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleVoteNoClicked);
     VoteContainerBorder->SetVisibility(ESlateVisibility::Collapsed);
     CoachButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CafeCoach"));
+    // The solid gold action surface keeps the caption readable over the board.
     Button(CoachButton, true);
     CoachText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("CafeCoachText"));
-    Text(CoachText, 17, OnGold); CoachText->SetAutoWrapText(true); CoachText->SetJustification(ETextJustify::Center);
+    Text(CoachText, 17, OnGold);
+    CoachText->SetJustification(ETextJustify::Center);
     CoachText->SetColorAndOpacity(FSlateColor::UseForeground());
+    const float TextWidth = CoachLandscapeWidth - CoachButton->GetStyle().NormalPadding.GetTotalSpaceAlong<Orient_Horizontal>();
+    CoachText->SetWrapTextAt(TextWidth);
+    CoachText->SetMinDesiredWidth(TextWidth);
     CoachButton->SetContent(CoachText);
+    CastChecked<UButtonSlot>(CoachText->Slot)->SetPadding(FMargin(0.f));
     UCanvasPanelSlot* CoachSlot = Canvas->AddChildToCanvas(CoachButton);
-    CoachSlot->SetPosition(FVector2D(348, 460)); CoachSlot->SetSize(FVector2D(512, 68));
+    CoachSlot->SetAutoSize(true);
+    CoachSlot->SetAlignment(FVector2D(.5f, 1.f));
+    CoachSlot->SetPosition(FVector2D(640.f, 720.f - LandscapeHandTopInset - CoachHandGap));
     CoachButton->SetVisibility(ESlateVisibility::Collapsed);
     CoachButton->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleCoachClicked);
     // Quick reactions and gifts sit above the table and seat panels, below the game menu and seat lobby.
@@ -405,10 +421,12 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
     HandTextBlock->SetText(DominoText::Text(DominoText::Format(TEXT("YOUR HAND  /  %d %s"), DisplayedPrivateHand.Num(), DisplayedPrivateHand.Num() == 1 ? *DominoText::String(TEXT("TILE")) : *DominoText::String(TEXT("TILES")))));
     LegalMoveTextBlock->SetText(DominoText::Text(!bPlaying ? TEXT("") : !bLocalPlayerTurn ? TEXT("Select your next tile while you wait") : bPassRequired ? TEXT("")
         : SelectedHandIndex == INDEX_NONE ? TEXT("Tap a tile, then its place on the table") : TEXT("Tap a highlighted place on the table")));
+    LegalMoveTextBlock->SetVisibility(CoachButton->IsVisible() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     PassStateTextBlock->SetText(DominoText::Text(bPassRequired && bLocalPlayerTurn ? TEXT("No legal move. Passing automatically.") : TEXT("")));
     PassStateTextBlock->SetVisibility(bPassRequired && bLocalPlayerTurn ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-    FeedbackTextBlock->SetText(DominoText::Text(Now < FeedbackUntil && !bFeedbackWasSuccessful ? FeedbackSource : TEXT("")));
+    FeedbackTextBlock->SetText(DominoText::Text(Now < FeedbackUntil && !bFeedbackWasSuccessful && !ShouldSuppressCoachFeedback(FeedbackSource)
+        ? FeedbackSource : TEXT("")));
     FeedbackTextBlock->SetVisibility(FeedbackTextBlock->GetText().IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
     if (bHasScoreSnapshot && (State.TeamASetScore > PreviousAScore || State.TeamBSetScore > PreviousBScore))
     {
@@ -520,9 +538,21 @@ void UDominoPrototypeHUDWidget::UpdateCoach(bool bPlaying)
         CoachStepStart = Now;
         CoachPlayedCount = CoachStep == EDominoCoachStep::PlaceTile ? State.PlayedTileCount : INDEX_NONE;
         if (CoachStep == EDominoCoachStep::Finished) DominoOnboarding::MarkDone(GGameUserSettingsIni);
-        CoachText->SetText(DominoText::Text(DominoOnboarding::Message(CoachStep)));
     }
-    CoachButton->SetVisibility(DominoOnboarding::IsVisible(CoachStep, Input) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    const bool bVisible = DominoOnboarding::IsVisible(CoachStep, Input);
+    if (bVisible)
+    {
+        const FText Message = DominoText::Text(DominoOnboarding::Message(CoachStep));
+        if (!CoachText->GetText().IdenticalTo(Message)) CoachText->SetText(Message);
+    }
+    CoachButton->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+}
+
+bool UDominoPrototypeHUDWidget::ShouldSuppressCoachFeedback(const FString& Message) const
+{
+    return CoachButton && CoachButton->IsVisible() && (
+        Message == TEXT("Select a tile") || Message == TEXT("Select a valid tile") ||
+        Message == TEXT("This tile does not match either end"));
 }
 
 void UDominoPrototypeHUDWidget::HandleCoachClicked()
@@ -531,6 +561,7 @@ void UDominoPrototypeHUDWidget::HandleCoachClicked()
     CoachStep = EDominoCoachStep::Finished;
     DominoOnboarding::MarkDone(GGameUserSettingsIni);
     if (CoachButton) CoachButton->SetVisibility(ESlateVisibility::Collapsed);
+    UpdateCafePresentation();
 }
 
 void UDominoPrototypeHUDWidget::UpdateTablePlacementTargets()
@@ -628,11 +659,20 @@ void UDominoPrototypeHUDWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     Place(TEXT("CafeBrand"), FVector2D(24, 16), FVector2D(324, 60), FVector2D(20, 18), FVector2D(216, 58));
     Place(TEXT("CafeView"), FVector2D(472, 12), FVector2D(224, 64), FVector2D(W - 332, 18), FVector2D(312, 64));
     Place(TEXT("CafeScore"), FVector2D(24, 12), FVector2D(440, 64), FVector2D((W - 504) * .5f, 18), FVector2D(504, 70));
-    Place(TEXT("CafeTurn"), FVector2D(24, 84), FVector2D(672, 72), FVector2D(20, 18), FVector2D(216, 132));
-    Place(TEXT("CafeHand"), FVector2D(24, H - 200), FVector2D(672, 184), FVector2D((W - 584) * .5f, H - 184), FVector2D(584, 168));
+    Place(TEXT("CafeTurn"), FVector2D(24, 84), FVector2D(672, 72), FVector2D(20, 18), FVector2D(280, 132));
+    Place(TEXT("CafeHand"), FVector2D(24, H - 200), FVector2D(672, 184), FVector2D((W - 584) * .5f, H - LandscapeHandTopInset), FVector2D(584, 168));
     Place(TEXT("CafeLook"), FVector2D(24, H - 338), FVector2D(324, 102), FVector2D(20, H - 118), FVector2D(216, 102));
     Place(TEXT("CafeActions"), FVector2D(468, 88), FVector2D(224, 64), FVector2D(W - 332, H - 118), FVector2D(312, 102));
-    Place(TEXT("CafeCoach"), FVector2D(360, H - 338), FVector2D(248, 102), FVector2D((W - 584) * .5f, H - 260), FVector2D(512, 68));
+    if (CoachButton)
+    {
+        auto* CoachSlot = CastChecked<UCanvasPanelSlot>(CoachButton->Slot);
+        CoachSlot->SetPosition(bPortraitLayout ? FVector2D(484, H - 236)
+            : FVector2D(W * .5f, H - LandscapeHandTopInset - CoachHandGap));
+        const float Width = bPortraitLayout ? 248.f : CoachLandscapeWidth;
+        const float TextWidth = Width - CoachButton->GetStyle().NormalPadding.GetTotalSpaceAlong<Orient_Horizontal>();
+        CoachText->SetWrapTextAt(TextWidth);
+        CoachText->SetMinDesiredWidth(TextWidth);
+    }
     Place(TEXT("CafeResult"), FVector2D(160, 414), FVector2D(400, 54), FVector2D((W - 410) * .5f, 98), FVector2D(410, 54));
     Place(TEXT("CafeRoomInvite"), FVector2D(24, 310), FVector2D(672, 126), FVector2D((W - 680) * .5f, 110), FVector2D(680, 112));
     Place(TEXT("VoteContainer"), FVector2D(60, H * .5f - 65), FVector2D(600, 130), FVector2D((W - 520) * .5f, H * .5f - 106), FVector2D(520, 106));
@@ -926,8 +966,8 @@ bool UDominoPrototypeHUDWidget::IsCameraOrbitStartAllowed(const FVector2D& Scree
         if (!Widget || Widget->GetVisibility() == ESlateVisibility::Collapsed || Widget->GetVisibility() == ESlateVisibility::Hidden) continue;
         const UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Widget->Slot);
         if (!CanvasSlot) continue;
-        const FVector2D Position = CanvasSlot->GetPosition();
-        const FVector2D Size = CanvasSlot->GetSize();
+        const FVector2D Size = CanvasSlot->GetAutoSize() ? Widget->GetDesiredSize() : CanvasSlot->GetSize();
+        const FVector2D Position = CanvasSlot->GetPosition() - CanvasSlot->GetAlignment() * Size;
         if (Point.X >= Position.X && Point.Y >= Position.Y && Point.X <= Position.X + Size.X && Point.Y <= Position.Y + Size.Y)
         {
             return false;

@@ -304,6 +304,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UButton> CoachButton;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> CoachText;
 	void UpdateCoach(bool bPlaying);
+	bool ShouldSuppressCoachFeedback(const FString& Message) const;
 	UFUNCTION() void HandleCoachClicked();
 	/** Hand tile that shakes after a tap it cannot join the chain with. */
 	int32 ShakeHandIndex = INDEX_NONE;
@@ -467,6 +468,7 @@ private:
 	UFUNCTION() void HandleSettingsResumeClicked();
 	UFUNCTION() void HandleSettingsMainMenuClicked();
 #if WITH_DEV_AUTOMATION_TESTS
+	friend struct FDominoCoachReviewAccessor;
 	friend struct FDominoMobilePresentationTestAccessor;
 	friend struct FDominoMasterFixTestAccessor;
 	friend struct FDominoAutonomousPerfectionAccessor;

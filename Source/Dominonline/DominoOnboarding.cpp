@@ -37,9 +37,9 @@ const TCHAR* DominoOnboarding::Message(EDominoCoachStep Step)
 {
 	switch (Step)
 	{
-	case EDominoCoachStep::ChooseTile: return TEXT("Your turn. Bright tiles fit the table: tap one.");
-	case EDominoCoachStep::PlaceTile: return TEXT("Now tap the glowing spot on the table.");
-	case EDominoCoachStep::WellDone: return TEXT("Well played! No matching tile means an automatic pass.");
+	case EDominoCoachStep::ChooseTile: return TEXT("Tap a lit tile to select it.");
+	case EDominoCoachStep::PlaceTile: return TEXT("Tap a glowing spot on the table.");
+	case EDominoCoachStep::WellDone: return TEXT("Well played! No match? You pass automatically.");
 	default: return TEXT("");
 	}
 }

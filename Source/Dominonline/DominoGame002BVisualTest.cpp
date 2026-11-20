@@ -26,6 +26,7 @@
 #include "Engine/GameEngine.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/SWindow.h"
+#include "Widgets/Text/STextBlock.h"
 #include "GenericPlatform/GenericApplicationMessageHandler.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -38,6 +39,16 @@
 #include "DynamicRHI.h"
 #include "UnrealClient.h"
 #include "UObject/UObjectIterator.h"
+
+struct FDominoCoachReviewAccessor
+{
+    static void SeedStep(UDominoPrototypeHUDWidget& HUD, EDominoCoachStep Step)
+    {
+        HUD.CoachStep = Step;
+        HUD.CoachStepStart = FPlatformTime::Seconds();
+        HUD.CoachPlayedCount = INDEX_NONE;
+    }
+};
 
 namespace Game002BVisual
 {
@@ -94,6 +105,124 @@ class FReview final : public IAutomationLatentCommand
     int32 Screen=0;
     float TimerDeadline=0, TimerNow=0;
     bool bFullscreenReviewed=false;
+    enum : int32 { PrepareCoachFrame = 14, ReviewCoachFrame, VerifyCoachScreenshot };
+
+    void SetupCoach(EDominoCoachStep CoachStep)
+    {
+        auto* HUD = Controller->GetPrototypeHUDWidget();
+        auto* State = Controller->GetWorld()->GetGameState<ADominoGameState>();
+        auto* Player = Controller->GetPlayerState<ADominoPlayerState>();
+        const bool bPlaced = CoachStep == EDominoCoachStep::WellDone;
+        State->CurrentPlayerIndex = bPlaced ? (Player->SeatIndex + 1) % 4 : Player->SeatIndex;
+        State->CurrentTimerMode = EDominoPublicTimerMode::NormalMove;
+        State->ServerTimerEndTime = State->GetServerWorldTimeSeconds() + 20.f;
+        FDominoBoard Board;
+        Board.PlaceFirstTile(FDominoTile(6, 6));
+        if (bPlaced) Board.PlaceTile(FDominoTile(6, 5), EDominoBoardSide::Right);
+        ReviewBoard.Reset();
+        for (const auto& Tile : Board.GetPlayedTiles())
+            ReviewBoard.Add({Tile.PhysicalTile.Left, Tile.PhysicalTile.Right, Tile.OrientedLeft, Tile.OrientedRight, Tile.PlacementSequence, Tile.PlacementSide});
+        State->PublicPlayedTiles = ReviewBoard;
+        State->PlayedTileCount = ReviewBoard.Num();
+        State->LeftOpenPip = Board.GetLeftOpenPip();
+        State->RightOpenPip = Board.GetRightOpenPip();
+        Player->PrivateHand = {{6, 5}, {6, 4}, {4, 4}, {4, 3}, {3, 2}, {2, 1}, {1, 0}};
+        if (bPlaced) Player->PrivateHand.RemoveAt(0);
+        State->PublicSeatHandCounts = {7, 7, 7, 7};
+        State->PublicSeatHandCounts[(Player->SeatIndex + 3) % 4] = 6;
+        State->PublicSeatHandCounts[Player->SeatIndex] = Player->PrivateHand.Num();
+        if (auto* Visualizer = Controller->GetBoardVisualizer())
+        {
+            // Build the settled board while paused so the latest tile has no pending drop to advance.
+            const TArray<FDominoPublicBoardTile> EmptyBoard;
+            Visualizer->SetPresentationHistory(&EmptyBoard, true);
+            Visualizer->Tick(0);
+            Visualizer->SetPresentationHistory(&ReviewBoard, true);
+            Visualizer->Tick(0);
+            Visualizer->SetPresentationHistory(&ReviewBoard, false);
+        }
+        // Start from a known step without reading or updating the player's onboarding preference.
+        FDominoCoachReviewAccessor::SeedStep(*HUD, bPlaced ? CoachStep : EDominoCoachStep::ChooseTile);
+        HUD->TrySelectHandIndex(INDEX_NONE);
+        if (CoachStep == EDominoCoachStep::PlaceTile)
+            Test->TestTrue(TEXT("Coach fixture selects a playable tile"), HUD->TrySelectHandIndex(0));
+        HUD->SetFeedbackText(TEXT("This tile does not match either end"));
+    }
+
+    void CheckCoach(EDominoCoachStep CoachStep, const TCHAR* Name)
+    {
+        auto* HUD = Controller->GetPrototypeHUDWidget();
+        auto* Coach = HUD->GetWidgetFromName(TEXT("CafeCoach"));
+        auto* Text = Cast<UTextBlock>(HUD->GetWidgetFromName(TEXT("CafeCoachText")));
+        auto* Hint = HUD->GetWidgetFromName(TEXT("LegalMoveHint"));
+        auto* Feedback = HUD->GetWidgetFromName(TEXT("Feedback"));
+        if (!Test->TestNotNull(TEXT("Coach bubble exists"), Coach)
+            || !Test->TestNotNull(TEXT("Coach text exists"), Text)
+            || !Test->TestNotNull(TEXT("Hand instruction exists"), Hint)
+            || !Test->TestNotNull(TEXT("Hand feedback exists"), Feedback)) return;
+
+        const FString Case = FString::Printf(TEXT("%dx%d %s %s"), Expected.X, Expected.Y, *DominoText::GetLanguage(), Name);
+        Test->TestTrue(Case + TEXT(" displays the coach"), Coach->IsVisible());
+        Test->TestEqual(Case + TEXT(" displays the current step"),
+            Text->GetText().ToString(), DominoText::String(DominoOnboarding::Message(CoachStep)));
+        Test->TestEqual(Case + TEXT(" collapses the hand instruction"), Hint->GetVisibility(), ESlateVisibility::Collapsed);
+        Test->TestEqual(Case + TEXT(" collapses duplicate feedback after refresh"), Feedback->GetVisibility(), ESlateVisibility::Collapsed);
+        const FSlateRect Bounds = Coach->GetCachedGeometry().GetLayoutBoundingRect();
+        // The local seat has no separate panel. Its hand is checked below.
+        const FName LocalSeatPanel(*FString::Printf(TEXT("SeatPanel%d"), Controller->GetPlayerState<ADominoPlayerState>()->SeatIndex));
+        for (const TCHAR* PanelName : {TEXT("CafeHand"), TEXT("HandButtons"), TEXT("CafeTurn"), TEXT("CafeScore"),
+                                      TEXT("SeatPanel0"), TEXT("SeatPanel1"), TEXT("SeatPanel2"), TEXT("SeatPanel3")})
+        {
+            auto* Panel = HUD->GetWidgetFromName(PanelName);
+            if (!Test->TestNotNull(PanelName, Panel) || Panel->GetFName() == LocalSeatPanel) continue;
+            Test->TestTrue(Case + TEXT(" displays ") + PanelName, Panel->IsVisible());
+            const FSlateRect Other = Panel->GetCachedGeometry().GetLayoutBoundingRect();
+            Test->TestTrue(Case + TEXT(" arranges ") + PanelName, Other.Right > Other.Left && Other.Bottom > Other.Top);
+            Test->TestTrue(Case + TEXT(" clears ") + PanelName,
+                Bounds.Right <= Other.Left || Bounds.Left >= Other.Right || Bounds.Bottom <= Other.Top || Bounds.Top >= Other.Bottom);
+            if (FCString::Strcmp(PanelName, TEXT("CafeHand")) == 0)
+                Test->TestTrue(Case + TEXT(" leaves a gap above the hand"), Bounds.Bottom < Other.Top);
+        }
+
+        // The quick-reaction button lives in its own widget tree, above the hand's right edge.
+        if (auto* Reactions = Cast<UUserWidget>(HUD->GetWidgetFromName(TEXT("QuickReactions"))))
+            if (auto* Entry = Reactions->GetWidgetFromName(TEXT("SocialReactionEntry")); Entry && Entry->IsVisible())
+            {
+                const FSlateRect Other = Entry->GetCachedGeometry().GetLayoutBoundingRect();
+                Test->TestTrue(Case + TEXT(" clears the quick-reaction button"),
+                    Bounds.Right <= Other.Left || Bounds.Left >= Other.Right || Bounds.Bottom <= Other.Top || Bounds.Top >= Other.Bottom);
+            }
+
+        const FVector2D Desired = Text->GetDesiredSize();
+        const FVector2D TextSlot = Text->GetCachedGeometry().GetLocalSize();
+        const FVector2D BubbleSlot = Coach->GetCachedGeometry().GetLocalSize();
+        Test->TestTrue(Case + TEXT(" measures non-empty text"), !Text->GetText().IsEmpty() && Desired.Y > 0.f);
+        Test->TestTrue(Case + TEXT(" fits its text and button slots"),
+            Desired.X <= TextSlot.X + 1.f && Desired.Y <= TextSlot.Y + 1.f &&
+            Coach->GetDesiredSize().X <= BubbleSlot.X + 1.f && Coach->GetDesiredSize().Y <= BubbleSlot.Y + 1.f);
+        const TSharedRef<STextBlock> SingleLine = SNew(STextBlock).Font(Text->GetFont()).Text(FText::FromString(TEXT("Əla!")));
+        SingleLine->SlatePrepass(Text->GetCachedGeometry().GetAccumulatedLayoutTransform().GetScale());
+        // Two lines plus line spacing stay well below three; the prepass height can differ slightly from the laid-out line.
+        Test->TestTrue(Case + TEXT(" fits in at most two lines"), Desired.Y < 2.5f * SingleLine->GetDesiredSize().Y);
+
+        HUD->SetFeedbackText(TEXT("Illegal move"));
+        HUD->RefreshFromReplicatedState();
+        Test->TestTrue(Case + TEXT(" keeps distinct error feedback visible"), Feedback->IsVisible());
+        HUD->SetFeedbackText(TEXT("This tile does not match either end"));
+        Test->TestEqual(Case + TEXT(" immediately collapses duplicate feedback"), Feedback->GetVisibility(), ESlateVisibility::Collapsed);
+    }
+
+    void FinishCoachReview()
+    {
+        auto* HUD = Controller->GetPrototypeHUDWidget();
+        FDominoCoachReviewAccessor::SeedStep(*HUD, EDominoCoachStep::Finished);
+        HUD->RefreshFromReplicatedState();
+        if (const auto* Hint = HUD->GetWidgetFromName(TEXT("LegalMoveHint")))
+            Test->TestTrue(TEXT("Completing the coach restores the hand instruction"), Hint->IsVisible());
+        if (const auto* Feedback = HUD->GetWidgetFromName(TEXT("Feedback")))
+            Test->TestTrue(TEXT("Completing the coach restores unexpired hand feedback"), Feedback->IsVisible());
+        HUD->SetFeedbackText(FString());
+    }
 
     /** The fixed control may be a footer below the scroll or a header button above it; it must never cover scrolled content. */
     void CheckModal(UUserWidget* Widget, const TCHAR* FrameName, const TCHAR* ScrollName, const TCHAR* FooterName)
@@ -293,7 +422,9 @@ public:
         if(Stage==7)
         {
             auto* State=Controller->GetWorld()->GetGameState<ADominoGameState>();
-            if(!State||!State->bHandActive||Controller->IsGameplayPresentationBusy())return false;
+            // Wait for a running turn clock: right after the deal the deadline is still 0 and starts a moment later.
+            if(!State||!State->bHandActive||Controller->IsGameplayPresentationBusy()
+                ||State->ServerTimerEndTime<=State->GetServerWorldTimeSeconds()+1.f)return false;
             TimerDeadline=State->ServerTimerEndTime; TimerNow=State->GetServerWorldTimeSeconds();
             Controller->GetPrototypeHUDWidget()->SetSettingsVisible(true);
             FSlateApplication::Get().ProcessKeyDownEvent(FKeyEvent(EKeys::Escape,FModifierKeysState(),0,false,0,0));
@@ -342,6 +473,45 @@ public:
                 Stage=9;Next=Now+2.;return false;
             }
             Test->TestTrue(TEXT("Final screenshot was saved"),IFileManager::Get().FileSize(*LastScreenshot)>128);
+            SetupScreen(3);
+            Step=0;Stage=PrepareCoachFrame;return false;
+        }
+        if(Stage==PrepareCoachFrame || Stage==ReviewCoachFrame)
+        {
+            const EDominoCoachStep CoachSteps[] = {EDominoCoachStep::ChooseTile, EDominoCoachStep::PlaceTile, EDominoCoachStep::WellDone};
+            const TCHAR* CoachNames[] = {TEXT("ChooseTile"), TEXT("PlaceTile"), TEXT("WellDone")};
+            const FIntPoint CoachSizes[] = {{1280, 720}, {2000, 920}};
+            const int32 SizeIndex = Step / 6;
+            const int32 StepIndex = Step % 3;
+            const bool bAzerbaijani = (Step % 6) >= 3;
+            if (Stage == PrepareCoachFrame)
+            {
+                if (Step % 6 == 0) Resize(CoachSizes[SizeIndex]);
+                if (StepIndex == 0)
+                    Test->TestTrue(TEXT("Coach review sets its language"), DominoText::SetLanguage(bAzerbaijani ? TEXT("az") : TEXT("en"), FString()));
+                SetupCoach(CoachSteps[StepIndex]);
+                Stage=ReviewCoachFrame;Next=Now+(Step % 6 == 0 ? 3.2 : .7);return false;
+            }
+
+            int32 W=0,H=0;Controller->GetViewportSize(W,H);
+            Test->TestEqual(TEXT("Coach review viewport width"),W,Expected.X);
+            Test->TestEqual(TEXT("Coach review viewport height"),H,Expected.Y);
+            CheckCoach(CoachSteps[StepIndex], CoachNames[StepIndex]);
+            if (SizeIndex == 1 && bAzerbaijani)
+            {
+                LastScreenshot=Output/FString::Printf(TEXT("%dx%d_Coach_%s.png"),W,H,CoachNames[StepIndex]);
+                FScreenshotRequest::RequestScreenshot(LastScreenshot,true,false);
+                Manifest+=TEXT("- Azerbaijani coach: `")+LastScreenshot+TEXT("`\n");
+                Stage=VerifyCoachScreenshot;Next=Now+.7;return false;
+            }
+            ++Step;Stage=PrepareCoachFrame;return false;
+        }
+        if(Stage==VerifyCoachScreenshot)
+        {
+            Test->TestTrue(TEXT("Coach screenshot was saved"),IFileManager::Get().FileSize(*LastScreenshot)>128);
+            if (++Step < 12) {Stage=PrepareCoachFrame;return false;}
+            FinishCoachReview();
+            UGameEngine::EnableGameWindowSettingsOverride(false);
             const auto After=Account->GetProfile();
             Test->TestEqual(TEXT("UI review preserves XP"),After.XP,Profile.XP);Test->TestEqual(TEXT("UI review preserves coins"),After.Coins,Profile.Coins);
             Test->TestEqual(TEXT("UI review writes no additional session data"),Store->Writes,StoreWrites);

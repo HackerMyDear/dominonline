@@ -1519,7 +1519,11 @@ void UDominoPrototypeHUDWidget::SetFeedbackText(
 	if (FeedbackTextBlock)
 	{
 		FeedbackTextBlock->SetText(DominoText::Text(FeedbackText));
-		if(bCafeLayout) FeedbackTextBlock->SetVisibility(FeedbackText.IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
+		if (bCafeLayout)
+		{
+			const bool bShowFeedback = !FeedbackText.IsEmpty() && !ShouldSuppressCoachFeedback(Message);
+			FeedbackTextBlock->SetVisibility(bShowFeedback ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		}
 		FeedbackTextBlock->SetColorAndOpacity(bSuccess
 			? FSlateColor(DominoPresentationStyle::AmberHighlight)
 			: FSlateColor(DominoPresentationStyle::DangerText));
