@@ -126,6 +126,15 @@ void UDominoPresentationAudioState::StartAsyncPreload()
     }
 }
 
+void UDominoPresentationAudioState::ReleaseCafePreloadHandle()
+{
+    if (CafePreloadHandle.IsValid())
+    {
+        CafePreloadHandle->ReleaseHandle();
+        CafePreloadHandle.Reset();
+    }
+}
+
 void UDominoPresentationAudioState::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);

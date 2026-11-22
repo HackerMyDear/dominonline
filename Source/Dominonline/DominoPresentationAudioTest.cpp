@@ -2,8 +2,10 @@
 #include "Misc/AutomationTest.h"
 #include "DominoCafeEnvironmentV2.h"
 #include "DominoPresentationAudio.h"
+#include "Engine/GameInstance.h"
 #include "Sound/SoundClass.h"
 #include "Sound/SoundWave.h"
+#include "UObject/StrongObjectPtr.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoV2AudioAssetsTest, "Dominonline.CafeV2.AudioAssetIntegrity",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
@@ -107,6 +109,18 @@ bool FDominoV2AsyncPreloadTest::RunTest(const FString&)
         TestFalse(*FString::Printf(TEXT("No duplicate cafe preload path: %s"), *Path.ToString()), Seen.Contains(Path.ToString()));
         Seen.Add(Path.ToString());
     }
+    TStrongObjectPtr<UGameInstance> GI{NewObject<UGameInstance>()};
+    GI->Init();
+    UDominoPresentationAudioState* AudioState = GI->GetSubsystem<UDominoPresentationAudioState>();
+    if (TestNotNull(TEXT("Presentation audio subsystem initialized"), AudioState))
+    {
+        TestTrue(TEXT("Cafe preload handle is active after subsystem initialization"), AudioState->HasCafePreloadHandle());
+        AudioState->ReleaseCafePreloadHandle();
+        TestFalse(TEXT("Cafe preload handle is released after first cafe spawn"), AudioState->HasCafePreloadHandle());
+        AudioState->ReleaseCafePreloadHandle();
+        TestFalse(TEXT("Releasing cafe preload handle is idempotent"), AudioState->HasCafePreloadHandle());
+    }
+    GI->Shutdown();
     return true;
 }
 #endif

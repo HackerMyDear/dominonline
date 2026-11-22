@@ -1,10 +1,12 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoCafeEnvironmentV2.h"
+#include "DominoPresentationAudio.h"
 #include "DominoTablePresentation.h"
 #include "DominoPremiumTablePresentation.h"
 #include "DominoSeatedProxyV2.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
@@ -807,6 +809,13 @@ void ADominoCafeEnvironmentV2::BeginPlay()
 	ApplyChairTransforms();
 	ApplyPresentationAssets();
 	BackgroundActivity->Configure(AnimatedBackgroundPatrons);
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UDominoPresentationAudioState* AudioState = GI->GetSubsystem<UDominoPresentationAudioState>())
+		{
+			AudioState->ReleaseCafePreloadHandle();
+		}
+	}
 }
 
 float ADominoCafeEnvironmentV2::GetPatronAnimationInterval(float DistanceCm, bool bVisible)

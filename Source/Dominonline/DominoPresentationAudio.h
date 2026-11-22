@@ -54,6 +54,8 @@ public:
     /** Asset paths preloaded asynchronously before match start to avoid mid-match LoadObject hitches. */
     static TArray<FSoftObjectPath> GetPreloadAssetPaths();
     bool HasPreloadRequest() const { return AudioPreloadHandle.IsValid(); }
+    bool HasCafePreloadHandle() const { return CafePreloadHandle.IsValid(); }
+    void ReleaseCafePreloadHandle();
 
 private:
     friend class UDominoPresentationAudio;
