@@ -49,6 +49,7 @@ public:
     UFUNCTION(BlueprintPure) bool IsReady() const { return State == EDominonlineAuthState::Ready && bHasProfile && bRoleVerified && bHasProgression; }
     UFUNCTION(BlueprintPure) bool IsOfflineGuest() const { return State == EDominonlineAuthState::OfflineGuest; }
     UFUNCTION(BlueprintPure) bool IsBusy() const;
+    UFUNCTION(BlueprintPure) bool IsRefreshingProfileSilently() const { return bSilentProfileRefreshInFlight || bSilentProfileRefreshQueued; }
     UFUNCTION(BlueprintPure) bool HasSession() const { return !Session.RefreshToken.IsEmpty(); }
     UFUNCTION(BlueprintPure) FDominonlinePlayerProfile GetProfile() const { return Profile; }
     UFUNCTION(BlueprintPure) EDominonlineAccountRole GetAccountRole() const { return bRoleVerified ? AccountRole : EDominonlineAccountRole::Player; }

@@ -107,7 +107,7 @@ namespace
    if(Phase==5){Rewards->RetryRewardRequest();Phase=6;return false;}
    if(Phase==6)
    {
-    if(Rewards->IsBusy() || Account->IsBusy())return false;
+    if(Rewards->IsBusy() || Account->IsBusy() || Account->IsRefreshingProfileSilently())return false;
     if(!Test->TestTrue(TEXT("Live normal reward exactly1 coin and5XP; crosses level2"),Rewards->GetRewardState()==EDominonlineRewardState::Claimed && Account->IsReady() && Account->GetProfile().Coins==1 && Account->GetProfile().XP==100 && Account->GetProfile().Level==2 && Rewards->GetRewardResult().bLevelUp && !Rewards->GetRewardResult().bDuplicate))return Finish(true);
     if(auto* W=Widget())
     {
@@ -119,7 +119,7 @@ namespace
    if(Phase==7){Rewards->ClaimNormalReward();Phase=8;return false;}
    if(Phase==8)
    {
-    if(Rewards->IsBusy() || Account->IsBusy())return false;
+    if(Rewards->IsBusy() || Account->IsBusy() || Account->IsRefreshingProfileSilently())return false;
     Test->TestTrue(TEXT("Live retry is duplicate with no balance increase"),Rewards->GetRewardState()==EDominonlineRewardState::Claimed && Rewards->GetRewardResult().bDuplicate && Account->GetProfile().Coins==1 && Account->GetProfile().XP==100);
     if(auto* W=Widget())Test->TestTrue(TEXT("Duplicate UI does not repeat level-up celebration"),W->LevelUpForTest().IsEmpty());
     Capture(TEXT("04-duplicate-receipt"));Phase=9;Next=Now+1;return false;
@@ -134,7 +134,7 @@ namespace
    if(Phase==11){Rewards->ClaimRewardedAlternative();Phase=12;return false;}
    if(Phase==12)
    {
-    if(Rewards->IsBusy() || Account->IsBusy())return false;
+    if(Rewards->IsBusy() || Account->IsBusy() || Account->IsRefreshingProfileSilently())return false;
     Test->TestTrue(TEXT("Test-only rendered alternative is10total"),Rewards->GetRewardState()==EDominonlineRewardState::Claimed && Rewards->GetRewardResult().CoinsGained==10 && Account->GetProfile().Coins==10);
     Capture(TEXT("06-test-only-ten-total"));Phase=13;Next=Now+1;return false;
    }
