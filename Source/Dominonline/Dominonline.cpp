@@ -2,5 +2,17 @@
 
 #include "Dominonline.h"
 #include "Modules/ModuleManager.h"
+#include "DominoSaveMigration.h"
 
-IMPLEMENT_PRIMARY_GAME_MODULE( FDefaultGameModuleImpl, Dominonline, "Dominonline" );
+class FDominonlineGameModule : public FDefaultGameModuleImpl
+{
+public:
+	virtual void StartupModule() override
+	{
+#if PLATFORM_ANDROID
+		DominoSaveMigration::MigrateLegacyAndroidUserSettings();
+#endif
+	}
+};
+
+IMPLEMENT_PRIMARY_GAME_MODULE( FDominonlineGameModule, Dominonline, "Dominonline" );
