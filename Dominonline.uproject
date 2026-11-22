@@ -67,14 +67,14 @@
 		},
 		{
 			"Name": "MovieRenderPipeline",
-			"Enabled": true,
+			"Enabled": false,
 			"TargetAllowList": [
 				"Editor"
 			]
 		},
 		{
 			"Name": "PythonScriptPlugin",
-			"Enabled": true,
+			"Enabled": false,
 			"TargetAllowList": [
 				"Editor"
 			]
