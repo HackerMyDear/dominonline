@@ -123,6 +123,7 @@ void UDominonlineRewardSubsystem::Cancel()
 void UDominonlineRewardSubsystem::CancelOffline()
 {
  ++OfflineGeneration;
+ bPendingOfflineMatchBegin=false;
  if(OfflineRequest.IsValid()) { OfflineRequest->OnProcessRequestComplete().Unbind(); OfflineRequest->CancelRequest(); OfflineRequest->SetContent(TArray<uint8>()); OfflineRequest.Reset(); }
 }
 void UDominonlineRewardSubsystem::BeginOfflineMatch()
@@ -130,7 +131,8 @@ void UDominonlineRewardSubsystem::BeginOfflineMatch()
  CancelOffline();
  OfflineMatchId.Empty();
  OfflineMatchOwner.Empty();
- if(!Account || !Account->IsReady() || Account->IsBusy()) return;
+ if(!Account || !Account->HasSession()) return;
+ if(!Account->IsReady() || Account->IsBusy()) { bPendingOfflineMatchBegin=true; return; }
  const uint64 Stamp = OfflineGeneration;
  const FString Owner = Account->GetProfile().UserId;
  const TWeakObjectPtr<UDominonlineRewardSubsystem> Weak(this);
@@ -151,7 +153,14 @@ void UDominonlineRewardSubsystem::BeginOfflineMatch()
 void UDominonlineRewardSubsystem::FinishOfflineMatch(bool bWon)
 {
  CancelOffline();
- if(!Account || !Account->IsReady() || OfflineMatchId.IsEmpty()
+ if(!Account || !Account->HasSession())
+ {
+  OfflineMatchId.Empty();
+  OfflineMatchOwner.Empty();
+  SetState(EDominonlineRewardState::Error, TEXT("Coin qazanmaq üçün hesabınıza daxil olun."));
+  return;
+ }
+ if(!Account->IsReady() || OfflineMatchId.IsEmpty()
   || !OfflineMatchOwner.Equals(Account->GetProfile().UserId, ESearchCase::IgnoreCase))
  {
   OfflineMatchId.Empty();
@@ -187,10 +196,18 @@ void UDominonlineRewardSubsystem::FinishOfflineMatch(bool bWon)
   {
    Self->RequestCompletedMatchReward(Parsed.MatchId);
   }
-  else
+  else if(Parsed.bDuplicate)
+  {
+   Self->SetState(EDominonlineRewardState::Idle, TEXT("Bu matçın nəticəsi artıq qeydə alınıb."));
+  }
+  else if(Parsed.PaidToday >= Parsed.DailyPaidLimit)
   {
    Self->SetState(EDominonlineRewardState::Idle,
     FString::Printf(TEXT("Bugünkü offline coin limiti doldu (%d/%d)."), Parsed.PaidToday, Parsed.DailyPaidLimit));
+  }
+  else
+  {
+   Self->SetState(EDominonlineRewardState::Idle, TEXT("Bugünkü offline coin limiti doldu."));
   }
  });
 }
@@ -263,6 +280,8 @@ void UDominonlineRewardSubsystem::HandleAccountState(EDominonlineAuthState AuthS
  { Cancel(); CancelOffline(); Event={}; Result={}; OwnUser.Empty(); MatchId.Empty(); OfflineMatchId.Empty(); OfflineMatchOwner.Empty(); HideRewardPresentation(); SetState(EDominonlineRewardState::Idle); }
  else if(!Account->IsReady() && IsBusy())
  { Cancel(); SetState(EDominonlineRewardState::Error,TEXT("Sessiya yoxlanılır. Daha sonra yenidən cəhd edin.")); }
+ else if(AuthState==EDominonlineAuthState::Ready && Account->IsReady() && !Account->IsBusy() && bPendingOfflineMatchBegin)
+ { bPendingOfflineMatchBegin=false; BeginOfflineMatch(); }
 }
 void UDominonlineRewardSubsystem::ShowRewardPresentation()
 {

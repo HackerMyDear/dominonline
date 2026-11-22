@@ -153,6 +153,35 @@ bool FRewardOfflineMatchFlow::RunTest(const FString&)
  F.Http->Reply(TEXT("{\"error\":\"offline_match_too_short\",\"seconds_left\":95}"), 400);
  TestEqual(TEXT("Too-short sets Error state"), F.Rewards->GetRewardState(), EDominonlineRewardState::Error);
  TestTrue(TEXT("Too-short message shows 95s"), F.Rewards->GetRewardMessage().Contains(TEXT("95")));
+
+ // 6. Duplicate unrewarded finish_offline_match (e.g., paid_today=0) never displays 0/15 cap.
+ F.Rewards->BeginOfflineMatch();
+ F.Http->Reply(FString::Printf(TEXT("{\"match_id\":\"%s\",\"started_at\":\"2026-11-22T10:20:00Z\"}"), *Match));
+ F.Rewards->FinishOfflineMatch(true);
+ F.Http->Reply(FString::Printf(TEXT("{\"finished\":true,\"duplicate\":true,\"match_id\":\"%s\",\"won\":true,\"rewarded\":false,\"reward_event_id\":null,\"paid_today\":0,\"daily_paid_limit\":15}"), *Match));
+ TestTrue(TEXT("No RewardLookup on duplicate unrewarded finish"), F.Http->Queue.IsEmpty());
+ TestEqual(TEXT("Duplicate unrewarded finish sets Idle"), F.Rewards->GetRewardState(), EDominonlineRewardState::Idle);
+ TestFalse(TEXT("Duplicate unrewarded finish never shows 0/15"), F.Rewards->GetRewardMessage().Contains(TEXT("0/15")));
+ TestTrue(TEXT("Duplicate unrewarded finish explains already recorded"), F.Rewards->GetRewardMessage().Contains(TEXT("qeydə alınıb")));
+
+ // 7. BeginOfflineMatch while Account is busy queues and sends once Account becomes Ready.
+ F.Account->RefreshSession();
+ TestTrue(TEXT("Account is busy during RefreshSession"), F.Account->IsBusy());
+ F.Rewards->BeginOfflineMatch();
+ TestEqual(TEXT("Only Refresh request queued while Account is busy"), F.Http->Queue.Num(), 1);
+ TestEqual(TEXT("Queued request is Refresh"), F.Http->Queue[0].Kind, EDominonlineAccountRequest::Refresh);
+ F.Http->Reply(FString::Printf(TEXT("{\"access_token\":\"fixture.token.value2\",\"refresh_token\":\"fixture-refresh-2\",\"token_type\":\"bearer\",\"expires_in\":3600,\"user\":{\"id\":\"%s\"}}"), *User));
+ F.Profile(10, 100);
+ TestEqual(TEXT("Pending OfflineMatchBegin sent automatically when Account ready"), F.Http->Queue.Num(), 1);
+ TestEqual(TEXT("Auto-sent request is OfflineMatchBegin"), F.Http->Queue[0].Kind, EDominonlineAccountRequest::OfflineMatchBegin);
+ F.Http->Reply(FString::Printf(TEXT("{\"match_id\":\"%s\",\"started_at\":\"2026-11-22T10:25:00Z\"}"), *Match));
+
+ // 8. Offline guest / signed-out FinishOfflineMatch shows sign-in prompt.
+ F.Account->SignInAsGuest();
+ F.Rewards->FinishOfflineMatch(true);
+ TestTrue(TEXT("No RPC sent for guest"), F.Http->Queue.IsEmpty());
+ TestEqual(TEXT("Guest finish sets Error"), F.Rewards->GetRewardState(), EDominonlineRewardState::Error);
+ TestEqual(TEXT("Guest message prompts sign-in"), F.Rewards->GetRewardMessage(), FString(TEXT("Coin qazanmaq üçün hesabınıza daxil olun.")));
  return true;
 }
 }

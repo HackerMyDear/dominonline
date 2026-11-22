@@ -62,6 +62,7 @@ private:
  FDominonlineRewardResult Result;
  FString MatchId,OwnUser,Message;
  FString OfflineMatchId,OfflineMatchOwner;
+ bool bPendingOfflineMatchBegin=false;
  bool bLastRewarded=false;
  bool bAdProviderIntegrated=false; // No fake production watched-ad path.
  uint64 Generation=0;
