@@ -63,4 +63,26 @@ Desktop.ini
 
 
 # Firebase Android config (audit 2.5)
-Config/Firebase/google-services.json
+/Config/Firebase/
+google-services.json
+
+# Local build outputs
+/Build/Android_ASTC/
+/Build/Windows/ChunkLayerInfo/
+
+# Local AI tools and caches
+/.agents/
+/.claude/
+/.codex-attachments/
+/.wrangler/
+/skills-lock.json
+**/__pycache__/
+
+# Local Codex profile launchers
+/c1.bat
+/c1.ps1
+/c2.bat
+/c2.ps1
+
+# Unused third-party Unreal assets
+/Content/Polyphoria/
