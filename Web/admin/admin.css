@@ -1,0 +1,10 @@
+/* Admin-only layout; kept out of the page so a strict style-src CSP needs no inline styles. */
+.admin-wrap { max-width: 820px; }
+.spaced { margin-top: 16px; }
+.tabs { flex-wrap: wrap; }
+.tabs button { flex: 1 1 auto; }
+.table-scroll { overflow-x: auto; }
+table.rules th, table.rules td { padding: 6px 4px; text-align: left; vertical-align: middle; }
+table.rules input[type="number"] { width: 6.5em; margin: 0; }
+table.rules input[type="checkbox"] { width: auto; margin: 0; }
+table.rules .btn { padding: 6px 10px; font-size: 14px; }

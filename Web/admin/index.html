@@ -6,9 +6,10 @@
 <title>Admin panel — Dominonline</title>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="/assets/site.css?v=4">
+<link rel="stylesheet" href="/admin/admin.css?v=1">
 </head>
 <body>
-<main class="wrap" style="max-width:820px">
+<main class="wrap admin-wrap">
   <p class="muted" id="gate">Yoxlanılır…</p>
 
   <div id="panel" hidden>
@@ -20,11 +21,15 @@
       <button role="tab" data-tab="faq">Sual-cavab</button>
       <button role="tab" data-tab="settings">Elan və linklər</button>
       <button role="tab" data-tab="feedback">Rəylər <span id="fb-count"></span></button>
+      <button role="tab" data-tab="players">Oyunçular</button>
+      <button role="tab" data-tab="tournaments">Turnirlər</button>
+      <button role="tab" data-tab="rewards">Mükafatlar</button>
+      <button role="tab" data-tab="log">Jurnal</button>
     </div>
 
     <!-- News -->
     <section data-pane="news">
-      <section class="panel" style="margin-top:16px">
+      <section class="panel spaced">
         <h3 id="news-title">Yeni xəbər</h3>
         <form id="news-form">
           <input type="hidden" id="news-id">
@@ -39,7 +44,7 @@
           <label for="news-body">Mətn</label>
           <textarea id="news-body" maxlength="8000" required></textarea>
           <label class="check"><input type="checkbox" id="news-pub" checked> Saytda göstər</label>
-          <div class="btn-row" style="margin-top:14px">
+          <div class="btn-row spaced">
             <button class="btn primary" type="submit">Yadda saxla</button>
             <button class="btn" type="button" id="news-cancel" hidden>Ləğv et</button>
           </div>
@@ -51,7 +56,7 @@
 
     <!-- FAQ -->
     <section data-pane="faq" hidden>
-      <section class="panel" style="margin-top:16px">
+      <section class="panel spaced">
         <h3 id="faq-title">Yeni sual</h3>
         <form id="faq-form">
           <input type="hidden" id="faq-id">
@@ -62,7 +67,7 @@
           <label for="faq-order">Sıra (kiçik rəqəm yuxarıda)</label>
           <input id="faq-order" type="number" value="100" step="1">
           <label class="check"><input type="checkbox" id="faq-pub" checked> Saytda göstər</label>
-          <div class="btn-row" style="margin-top:14px">
+          <div class="btn-row spaced">
             <button class="btn primary" type="submit">Yadda saxla</button>
             <button class="btn" type="button" id="faq-cancel" hidden>Ləğv et</button>
           </div>
@@ -75,7 +80,7 @@
     <!-- Settings -->
     <section data-pane="settings" hidden>
       <form id="set-form">
-        <section class="panel" style="margin-top:16px">
+        <section class="panel spaced">
           <h3>Elan zolağı</h3>
           <p class="hint">Bütün səhifələrin yuxarısında sarı zolaq. Boş qoysan gizlənir.</p>
           <label for="set-bannerText">Elan mətni</label>
@@ -83,7 +88,7 @@
           <label for="set-bannerUrl">Elan linki (istəyə görə)</label>
           <input id="set-bannerUrl" type="url" maxlength="500" placeholder="https://…">
         </section>
-        <section class="panel" style="margin-top:16px">
+        <section class="panel spaced">
           <h3>Linklər</h3>
           <p class="hint">Yalnız https:// linklər. Boş link saytda gizlənir.</p>
           <label for="set-telegramUrl">Telegram kanalı</label><input id="set-telegramUrl" type="url" maxlength="500">
@@ -101,184 +106,85 @@
 
     <!-- Feedback -->
     <section data-pane="feedback" hidden>
-      <label class="check" style="margin-top:16px"><input type="checkbox" id="fb-all"> Həll olunanları da göstər</label>
+      <label class="check spaced"><input type="checkbox" id="fb-all"> Həll olunanları da göstər</label>
       <ul class="admin-list" id="fb-list"></ul>
+    </section>
+
+    <!-- Players -->
+    <section data-pane="players" hidden>
+      <section class="panel spaced">
+        <h3>Oyunçu axtar</h3>
+        <form id="pl-form">
+          <label for="pl-q">İstifadəçi adı, ad və ya ID</label>
+          <input id="pl-q" type="search" minlength="2" maxlength="64" required>
+          <button class="btn primary block" type="submit">Axtar</button>
+        </form>
+        <p class="hint">Blok oyunçunu bütün cihazlardan çıxarır; açıq sessiya ən çox 1 saat işləyir.</p>
+        <p class="msg" id="pl-msg" role="status"></p>
+      </section>
+      <ul class="admin-list" id="pl-list"></ul>
+      <h3 class="spaced">Bloklananlar</h3>
+      <ul class="admin-list" id="ban-list"></ul>
+    </section>
+
+    <!-- Tournaments -->
+    <section data-pane="tournaments" hidden>
+      <ul class="admin-list" id="tr-list"></ul>
+      <p class="msg" id="tr-msg" role="status"></p>
+      <section class="panel spaced">
+        <h3>Yeni turnir</h3>
+        <form id="tr-form">
+          <label for="tr-name">Ad</label><input id="tr-name" type="text" maxlength="100" required>
+          <label for="tr-key">Açar (kiçik latın hərfləri, rəqəm, _)</label><input id="tr-key" type="text" pattern="[a-z0-9_]{3,64}" required>
+          <label for="tr-desc">Təsvir</label><textarea id="tr-desc" maxlength="2000"></textarea>
+          <div class="row2">
+            <div><label for="tr-format">Format</label><select id="tr-format"><option value="single_elimination">Olimpiya sistemi</option><option value="league">Liqa</option></select></div>
+            <div><label for="tr-mode">Komanda</label><select id="tr-mode"><option value="team_2v2">2x2</option></select></div>
+          </div>
+          <div class="row2">
+            <div><label for="tr-reg-start">Qeydiyyat başlayır</label><input id="tr-reg-start" type="datetime-local" required></div>
+            <div><label for="tr-reg-end">Qeydiyyat bitir</label><input id="tr-reg-end" type="datetime-local" required></div>
+          </div>
+          <label for="tr-start">Turnir başlayır</label><input id="tr-start" type="datetime-local" required>
+          <div class="row2">
+            <div><label for="tr-max">Maksimum oyunçu</label><input id="tr-max" type="number" min="2" max="1024" value="16" required></div>
+            <div><label for="tr-fee">Giriş haqqı (coin)</label><input id="tr-fee" type="number" min="0" value="0"></div>
+          </div>
+          <button class="btn primary block" type="submit">Qaralama yarat</button>
+        </form>
+        <p class="hint">Mükafatlar və matç cədvəli oyundakı turnir idarəsindən təyin olunur.</p>
+      </section>
+    </section>
+
+    <!-- Reward rules -->
+    <section data-pane="rewards" hidden id="rw-pane">
+      <section class="panel spaced">
+        <h3>Matç coin-ləri</h3>
+        <p class="hint">Dəyişiklik bütün oyunçulara dərhal təsir edir. Reklamla coin yalnız matç reklamı qoşulanda işləyir.</p>
+        <div class="table-scroll"><table class="rules">
+          <thead><tr><th>Qayda</th><th>Coin</th><th>Reklamla</th><th>Açıq</th><th>Reklam</th><th></th></tr></thead>
+          <tbody id="rw-coin"></tbody></table></div>
+      </section>
+      <section class="panel spaced">
+        <h3>Matç XP-si</h3>
+        <div class="table-scroll"><table class="rules">
+          <thead><tr><th>Qayda</th><th>XP</th><th>Açıq</th><th></th></tr></thead>
+          <tbody id="rw-xp"></tbody></table></div>
+      </section>
+      <p class="msg" id="rw-msg" role="status"></p>
+    </section>
+
+    <!-- Audit log -->
+    <section data-pane="log" hidden>
+      <p class="msg" id="log-msg" role="status"></p>
+      <ul class="admin-list" id="log-list"></ul>
     </section>
   </div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
+        integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
 <script src="/assets/config.js?v=3"></script>
 <script src="/assets/site.js?v=3"></script>
-<script>
-  // Every write here is checked by Supabase row-level security against the account's backend
-  // 'admin' role; hiding the page from non-admins is only presentation.
-  const { client, $, esc, say } = site;
-  const SETTINGS = ["bannerText", "bannerUrl", "telegramUrl", "telegramChatUrl", "playStoreUrl",
-                    "instagramUrl", "tiktokUrl", "youtubeUrl", "contactEmail"];
-  const KIND = { bug: "Səhv", idea: "Təklif", other: "Digər" };
-  const fail = (el, error) => say(el, error?.code === "23505" ? "Bu link adı artıq var."
-    : error?.code === "23514" ? "Yanlış dəyər (linklər https:// ilə başlamalıdır)." : "Alınmadı: " + (error?.message || "xəta"));
-  const today = () => new Date().toISOString().slice(0, 10);
-  const slugify = t => t.toLowerCase()
-    .replace(/[əä]/g, "e").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ü/g, "u")
-    .replace(/ş/g, "s").replace(/ç/g, "c").replace(/ğ/g, "g")
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
-
-  // Tabs ------------------------------------------------------------------------------------------
-  document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
-    document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x === b));
-    document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab);
-  });
-
-  // News ------------------------------------------------------------------------------------------
-  let news = [];
-  function newsReset() {
-    $("news-form").reset(); $("news-id").value = ""; $("news-date").value = today();
-    $("news-title").textContent = "Yeni xəbər"; $("news-cancel").hidden = true; $("news-slug").dataset.touched = "";
-  }
-  $("news-head").oninput = () => { if (!$("news-id").value && !$("news-slug").dataset.touched) $("news-slug").value = slugify($("news-head").value); };
-  $("news-slug").oninput = () => { $("news-slug").dataset.touched = "1"; };
-  $("news-cancel").onclick = newsReset;
-
-  async function loadNews() {
-    const { data, error } = await client.from("site_news").select("*")
-      .order("published_on", { ascending: false }).order("created_at", { ascending: false });
-    if (error) return fail($("news-msg"), error);
-    news = data;
-    $("news-list").innerHTML = data.map(n => `<li>
-      <div class="grow"><b>${esc(n.title)}</b><small>${esc(n.published_on)}${n.tag ? " · " + esc(n.tag) : ""}</small></div>
-      <span class="badge${n.published ? " on" : ""}">${n.published ? "Görünür" : "Gizli"}</span>
-      <button class="btn" data-edit="${n.id}">Dəyiş</button>
-      <button class="btn danger" data-del="${n.id}">Sil</button></li>`).join("") || '<li class="muted">Xəbər yoxdur.</li>';
-  }
-  $("news-list").onclick = async e => {
-    const id = e.target.dataset.edit || e.target.dataset.del;
-    const n = news.find(x => x.id === id);
-    if (!n) return;
-    if (e.target.dataset.del) {
-      if (!confirm(`"${n.title}" silinsin?`)) return;
-      const { error } = await client.from("site_news").delete().eq("id", id);
-      if (error) return fail($("news-msg"), error);
-      if ($("news-id").value === id) newsReset();
-      say($("news-msg"), "Silindi.", true);
-      return loadNews();
-    }
-    $("news-id").value = n.id; $("news-head").value = n.title; $("news-date").value = n.published_on;
-    $("news-tag").value = n.tag; $("news-slug").value = n.slug; $("news-body").value = n.body; $("news-pub").checked = n.published;
-    $("news-title").textContent = "Xəbəri dəyiş"; $("news-cancel").hidden = false;
-    $("news-form").scrollIntoView({ behavior: "smooth", block: "center" });
-  };
-  $("news-form").onsubmit = async e => {
-    e.preventDefault();
-    const row = { title: $("news-head").value.trim(), published_on: $("news-date").value, tag: $("news-tag").value.trim(),
-                  slug: $("news-slug").value.trim(), body: $("news-body").value.trim(), published: $("news-pub").checked };
-    const id = $("news-id").value;
-    const { error } = id ? await client.from("site_news").update(row).eq("id", id)
-                         : await client.from("site_news").insert(row);
-    if (error) return fail($("news-msg"), error);
-    say($("news-msg"), id ? "Dəyişdirildi." : "Əlavə olundu.", true);
-    newsReset(); loadNews();
-  };
-
-  // FAQ -------------------------------------------------------------------------------------------
-  let faq = [];
-  function faqReset() {
-    $("faq-form").reset(); $("faq-id").value = ""; $("faq-title").textContent = "Yeni sual"; $("faq-cancel").hidden = true;
-  }
-  $("faq-cancel").onclick = faqReset;
-  async function loadFaq() {
-    const { data, error } = await client.from("site_faq").select("*").order("sort_order").order("created_at");
-    if (error) return fail($("faq-msg"), error);
-    faq = data;
-    $("faq-list").innerHTML = data.map(f => `<li>
-      <div class="grow"><b>${esc(f.question)}</b><small>Sıra ${f.sort_order}</small></div>
-      <span class="badge${f.published ? " on" : ""}">${f.published ? "Görünür" : "Gizli"}</span>
-      <button class="btn" data-edit="${f.id}">Dəyiş</button>
-      <button class="btn danger" data-del="${f.id}">Sil</button></li>`).join("") || '<li class="muted">Sual yoxdur.</li>';
-  }
-  $("faq-list").onclick = async e => {
-    const id = e.target.dataset.edit || e.target.dataset.del;
-    const f = faq.find(x => x.id === id);
-    if (!f) return;
-    if (e.target.dataset.del) {
-      if (!confirm(`"${f.question}" silinsin?`)) return;
-      const { error } = await client.from("site_faq").delete().eq("id", id);
-      if (error) return fail($("faq-msg"), error);
-      if ($("faq-id").value === id) faqReset();
-      say($("faq-msg"), "Silindi.", true);
-      return loadFaq();
-    }
-    $("faq-id").value = f.id; $("faq-q").value = f.question; $("faq-a").value = f.answer;
-    $("faq-order").value = f.sort_order; $("faq-pub").checked = f.published;
-    $("faq-title").textContent = "Sualı dəyiş"; $("faq-cancel").hidden = false;
-    $("faq-form").scrollIntoView({ behavior: "smooth", block: "center" });
-  };
-  $("faq-form").onsubmit = async e => {
-    e.preventDefault();
-    const row = { question: $("faq-q").value.trim(), answer: $("faq-a").value.trim(),
-                  sort_order: parseInt($("faq-order").value, 10) || 0, published: $("faq-pub").checked };
-    const id = $("faq-id").value;
-    const { error } = id ? await client.from("site_faq").update(row).eq("id", id)
-                         : await client.from("site_faq").insert(row);
-    if (error) return fail($("faq-msg"), error);
-    say($("faq-msg"), id ? "Dəyişdirildi." : "Əlavə olundu.", true);
-    faqReset(); loadFaq();
-  };
-
-  // Settings --------------------------------------------------------------------------------------
-  async function loadSettings() {
-    const { data, error } = await client.from("site_settings").select("key,value");
-    if (error) return fail($("set-msg"), error);
-    const map = Object.fromEntries(data.map(r => [r.key, r.value]));
-    SETTINGS.forEach(k => { $("set-" + k).value = map[k] ?? ""; });
-  }
-  $("set-form").onsubmit = async e => {
-    e.preventDefault();
-    const rows = SETTINGS.map(k => ({ key: k, value: $("set-" + k).value.trim() }));
-    const bad = rows.find(r => r.key.endsWith("Url") && r.value && !r.value.startsWith("https://"));
-    if (bad) return say($("set-msg"), "Linklər https:// ilə başlamalıdır.");
-    const { error } = await client.from("site_settings").upsert(rows);
-    if (error) return fail($("set-msg"), error);
-    say($("set-msg"), "Yadda saxlandı. Sayt yenilənəndə görünəcək.", true);
-  };
-
-  // Feedback --------------------------------------------------------------------------------------
-  async function loadFeedback() {
-    let q = client.from("site_feedback").select("*").order("created_at", { ascending: false }).limit(200);
-    if (!$("fb-all").checked) q = q.eq("resolved", false);
-    const { data, error } = await q;
-    if (error) { $("fb-list").innerHTML = `<li class="msg">${esc(error.message)}</li>`; return; }
-    const open = data.filter(f => !f.resolved).length;
-    $("fb-count").textContent = open ? `(${open})` : "";
-    $("fb-list").innerHTML = data.map(f => `<li>
-      <div class="grow"><b style="white-space:pre-line">${esc(f.message)}</b>
-        <small>${KIND[f.kind] || esc(f.kind)} · ${new Date(f.created_at).toLocaleString("az-AZ")}${f.contact ? " · " + esc(f.contact) : ""}</small></div>
-      <button class="btn" data-done="${f.id}" data-val="${!f.resolved}">${f.resolved ? "Yenidən aç" : "Həll olundu"}</button>
-      <button class="btn danger" data-del="${f.id}">Sil</button></li>`).join("") || '<li class="muted">Yeni rəy yoxdur.</li>';
-  }
-  $("fb-all").onchange = loadFeedback;
-  $("fb-list").onclick = async e => {
-    const t = e.target;
-    if (t.dataset.done) await client.from("site_feedback").update({ resolved: t.dataset.val === "true" }).eq("id", t.dataset.done);
-    else if (t.dataset.del && confirm("Rəy silinsin?")) await client.from("site_feedback").delete().eq("id", t.dataset.del);
-    else return;
-    loadFeedback();
-  };
-
-  // Gate ------------------------------------------------------------------------------------------
-  (async () => {
-    const s = await site.session();
-    if (!s) return location.replace("/login/");
-    const { data: role, error } = await client.rpc("get_my_role");
-    if (error || role !== "admin") {
-      $("gate").textContent = error ? "Rol yoxlanmadı. Səhifəni yenilə." : "Bu səhifə yalnız adminlər üçündür.";
-      return;
-    }
-    $("gate").hidden = true;
-    $("panel").hidden = false;
-    newsReset();
-    loadNews(); loadFaq(); loadSettings(); loadFeedback();
-  })();
-</script>
+<script src="/admin/admin.js?v=1"></script>
 </body>
 </html>

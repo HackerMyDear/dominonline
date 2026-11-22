@@ -123,7 +123,7 @@
   </section>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
 <script src="/assets/config.js?v=3"></script>
 <script src="/assets/site.js?v=3"></script>
 <script>
@@ -133,7 +133,7 @@
       `<li><time>${site.esc(n.date)}</time><a href="/news/#${site.esc(n.id)}">${site.esc(n.title)}</a></li>`).join("");
   }).catch(() => { document.getElementById("news-mini").innerHTML = '<li class="muted">Xəbərlər yüklənmədi.</li>'; });
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
 <script src="/assets/domino-scene.js?v=8"></script>
 </body>
 </html>

@@ -1,25 +1,156 @@
 {
   "hosting": {
     "public": ".",
-    "ignore": ["firebase.json", ".firebaserc", "README.md", "**/.*"],
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      "README.md",
+      "**/.*"
+    ],
     "cleanUrls": true,
     "trailingSlash": true,
     "headers": [
       {
         "source": "**",
         "headers": [
-          { "key": "X-Content-Type-Options", "value": "nosniff" },
-          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-          { "key": "X-Frame-Options", "value": "DENY" }
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Strict-Transport-Security",
+            "value": "max-age=31536000; includeSubDomains"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co; frame-src 'none'; worker-src 'none'"
+          }
         ]
       },
       {
         "source": "/assets/**",
-        "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }]
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
+          }
+        ]
       },
       {
         "source": "/news.json",
-        "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }]
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=300"
+          }
+        ]
+      },
+      {
+        "regex": "^/account-deletion(/(index(\\.html)?/?)?)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-w6kKHBr3SgpB7SIL6FealdJWPqLc9B0Cr0N0OyOe+1M='; script-src-attr 'none'; style-src 'self' 'sha256-JzQbV7hDQaE9vZQ9CPLAETWkRhkI5qcWlT/PSJbmsOY='; style-src-attr 'unsafe-hashes' 'sha256-sSQ43noXghKMWfdS7ORH6s1wamZRWs176zEIklvHE8Q=' 'sha256-q3nqK4VzeI/SowYCYQ/tCfo056B/JMutuSpzbJbHczk='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co; frame-src 'none'; worker-src 'none'"
+          }
+        ]
+      },
+      {
+        "regex": "^/admin(/(index(\\.html)?/?)?)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-hashes' 'sha256-uAV/1Dlr0/PK5r0V2kt82Ovpr7zZ2GUYdMixX3FhYTE='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co; frame-src 'none'; worker-src 'none'"
+          }
+        ]
+      },
+      {
+        "regex": "^/faq(/(index(\\.html)?/?)?)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-VMr3Bhl7Mk5JHswxRXCXIOOjvlpj6bLpMTnDbEoBvYc='; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-hashes' 'sha256-7uP4UMn0lzlm+J1RYqmY7+9oGVF+O/z16924/Q7zptE=' 'sha256-Yh8W857A5maISDq3nw/PecavDly5VsvN4jazzY+QOjk='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co; frame-src 'none'; worker-src 'none'"
+          }
+        ]
+      },
+      {
+        "regex": "^/(index(\\.html)?/?)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-FZbgSR1BOC/K4aNhvxkpGPGSCS8EOftS/xBtZW9KOyM=' https://cdnjs.cloudflare.com; script-src-attr 'none'; style-src 'self' 'sha256-VY4+fOJ/WZOMFGs2aQ8w1ryFPNBvAxEfnvG+o3knGo0='; style-src-attr 'none'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co; frame-src 'none'; worker-src 'none'"
+          }
+        ]
+      },
+      {
+        "regex": "^/leaderboard(/(index(\\.html)?/?)?)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-1S0gKqiKkc5iO7HBLQDzEJw41SvRjJIHnZwBVSp2v/E='; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-hashes' 'sha256-Yh8W857A5maISDq3nw/PecavDly5VsvN4jazzY+QOjk=' 'sha256-2xx/KFhFY5/PbnDCjukJORgA/whyTTNEP5fy9bQjk84='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co; frame-src 'none'; worker-src 'none'"
+          }
+        ]
+      },
+      {
+        "regex": "^/login(/(index(\\.html)?/?)?)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-WUq7xPuM2O79bzvmwGnI5I5z+dyOJOOC1Za3UvulEXE=' https://accounts.google.com/gsi/client; script-src-attr 'none'; style-src 'self' https://accounts.google.com/gsi/style 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'none'"
+          }
+        ]
+      },
+      {
+        "regex": "^/news(/(index(\\.html)?/?)?)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-fwmHG4NKdXzykZcG2zckJoof9pjEvDKhbuovy5v9NO4='; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-hashes' 'sha256-KeNgmcD1BHa79k+1u4imRlYNvbkR4MMqi+EqFc1VguQ=' 'sha256-Yh8W857A5maISDq3nw/PecavDly5VsvN4jazzY+QOjk=' 'sha256-uAV/1Dlr0/PK5r0V2kt82Ovpr7zZ2GUYdMixX3FhYTE='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co; frame-src 'none'; worker-src 'none'"
+          }
+        ]
+      },
+      {
+        "regex": "^/privacy(/(index(\\.html)?/?)?)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; script-src-attr 'none'; style-src 'self' 'sha256-U+c9uf2zLuHFVFVgqg7wCl7pAk6NcEJOzkIzf5caScE='; style-src-attr 'unsafe-hashes' 'sha256-SUsI5mGeScZB+t5Fsc/YQtG5o//YKBRH7FS9g8jJ6gg='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co; frame-src 'none'; worker-src 'none'"
+          }
+        ]
+      },
+      {
+        "regex": "^/profile(/(index(\\.html)?/?)?)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-OU3ck40C2FlXKG/gtEFNMMZDOgRMFWrwFcMLFNZFqzc='; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-hashes' 'sha256-ksGPa9rBx3qdJd85P0QDyQNATrJagvS5YtLUpHxWuto='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co; frame-src 'none'; worker-src 'none'"
+          }
+        ]
+      },
+      {
+        "regex": "^/reset-password(/(index(\\.html)?/?)?)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-TROMmsf+kRtamYPG4TQ8yYTghzZwhmIOyqaRrrIQZd8='; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co; frame-src 'none'; worker-src 'none'"
+          }
+        ]
+      },
+      {
+        "regex": "^/terms(/(index(\\.html)?/?)?)?$",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; script-src-attr 'none'; style-src 'self'; style-src-attr 'unsafe-hashes' 'sha256-Yh8W857A5maISDq3nw/PecavDly5VsvN4jazzY+QOjk='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cgrwidizrbruqaturueb.supabase.co wss://cgrwidizrbruqaturueb.supabase.co; frame-src 'none'; worker-src 'none'"
+          }
+        ]
       }
     ]
   }
