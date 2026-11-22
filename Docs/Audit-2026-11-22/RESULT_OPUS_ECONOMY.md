@@ -278,3 +278,47 @@ social 118 · rewarded-ads 18 · online-rating 6 · daily-rewards 8 · friend-ro
 - `complete_push_batch` girişi: `[{id, result}]`. Token göndərmək lazım deyil.
 - Nəticə payload-unda bot oturacaqlarının player sətirlərini göndərmək məcburi deyil. Göndərilsə, userId yoxlanmır.
 - Profil: `POST /rest/v1/rpc/get_quickplay_profile {"p_user": "<uuid>"}`.
+
+## Wave 5 — O11
+
+Miqrasiya: `supabase/migrations/20261122150000_friends_vs_bots_daily_limit.sql` (push edilməyib).
+Test: `supabase/tests/friends_vs_bots.sql` (runner-ə əlavə olunub). Lokal suite: **293 passed, 0 failed**.
+
+### Nə dəyişdi
+- `friends_vs_bots` nəticəsinin coin-i offline ilə **ortaq gündəlik sayğaca** bağlıdır: oyunçu başına 15 ödənişli matç / Bakı günü (offline + friends_vs_bots birlikdə).
+- Hər insan ayrıca yoxlanır. Limitə çatmayan dost reward event alır (online qaydası: 5 coin + online XP, qalib `online_match_win`). Limitdən keçən dost heç nə almır (coin də, XP də yox), amma matç yazılır və nailiyyət/gündəlik tapşırıqlara sayılır — ödənişsiz offline matç kimi.
+- `finish_offline_match` indi friends_vs_bots ödənişli matçlarını da limitə sayır (`paid_today` ikisini birlikdə göstərir).
+- O9 qaydası qalır: reytinq dəyişmir. Hədiyyə qapısına (5 online matç) bot matçları heç vaxt sayılmır.
+- `mode` göndərməyən köhnə axın və Quick Play (`bot_seats` var, `mode` yoxdur) dəyişməyib, limitə düşmür.
+- Yeni obyektlər: `online_match_results.mode` sütunu, `dominonline_private.fvb_match_players` (sayğac sətirləri, private), `dominonline_private.daily_paid_matches(user, day_start)`. `completed_play_record` ödənişsiz friends_vs_bots matçlarını da sayır.
+
+### Codex üçün dəqiq payload (C12)
+`POST /rest/v1/rpc/record_online_match_result` (service_role), `{"p_result": {...}}`:
+```json
+{
+  "matchId": "<32 hex>",
+  "finalizationId": "<matchId>:final:v1",
+  "winner": 0,
+  "completedAt": 1795000000000,
+  "mode": "friends_vs_bots",
+  "bot_seats": [1, 3],
+  "players": [
+    {"seat": 0, "team": 0, "userId": "<host uuid>"},
+    {"seat": 2, "team": 0, "userId": "<friend uuid>"}
+  ]
+}
+```
+- `mode`: dəqiq `"friends_vs_bots"` sətri. Başqa sətir və ya sətir olmayan dəyər → `result_invalid`. `null`/yoxdur/`"online"` → köhnə axın.
+- `bot_seats` (və ya `botSeats`): friends_vs_bots üçün məcburidir. Bütün insanlar bir komandada olmalıdır (seat % 2 eyni), əks halda `result_invalid`. Adi halda `[1,3]` və ya `[0,2]`.
+- Bot oturacaqlarının player sətirləri göndərilə bilər, nəzərə alınmır.
+- Cavab (friends_vs_bots): `{recorded, match_id, mode, rating_changes: [], bot_seats, rated: false, rewarded, paid_users: [uuid], unpaid_users: [uuid], daily_paid_limit: 15}`. `rewarded` = ən azı bir dost ödənildi. Təkrar göndəriş → `{duplicate: true}`.
+- 1 insan + 3 bot friends_vs_bots: yazılır, ödəniş və sayğac yoxdur (O9 kimi).
+- Client (G16) `unpaid_users`-də olan oyunçuya "Bugünkü mükafat limiti doldu" göstərə bilər.
+
+### Boşluq qərarları
+- Coin məbləği online qaydasıdır (5), vs_computer (10) deyil: matç server Worker-dən gəlir, online kimi qeyd olunur.
+- Limit yalnız `mode: "friends_vs_bots"` üçündür. Quick Play-də 2 insan + 2 bot limitsizdir, çünki partnyor təsadüfidir. Farm görünsə, eyni sayğacı oraya da bağlamaq bir sətirlik dəyişiklikdir.
+- Sayğac vaxtı serverin qeyd anıdır (`clock_timestamp()`), `completedAt` deyil — client saatına güvənilmir.
+
+### İstifadəçi addımı
+- `supabase db push` (20261122150000). Worker C12 bu miqrasiyadan sonra deploy olunmalıdır, yoxsa `mode` sahəsi köhnə funksiyada nəzərə alınmaz və matçlar limitsiz ödənər.
