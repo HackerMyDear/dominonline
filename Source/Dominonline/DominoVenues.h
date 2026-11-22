@@ -7,13 +7,14 @@
 #include "DominoVenues.generated.h"
 
 class ADominoCafeEnvironmentV2;
+class UPointLightComponent;
 class UPrimitiveComponent;
 class UStaticMeshComponent;
 
 /**
  * Selectable café venues. Purely local and cosmetic: the hero table, chairs,
- * players, camera, lights and every rule stay exactly as in the classic café.
- * A venue only swaps the room around the table for an imported backdrop mesh.
+ * players, camera and rules are shared with the classic café.
+ * The optional backdrop owns the room mesh and its localized table fill.
  */
 namespace DominoVenues
 {
@@ -68,6 +69,9 @@ public:
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Domino|Venue")
 	TObjectPtr<UStaticMeshComponent> VenueMesh;
+
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> TableFill;
 
 	FName VenueId;
 	TWeakObjectPtr<ADominoCafeEnvironmentV2> Environment;

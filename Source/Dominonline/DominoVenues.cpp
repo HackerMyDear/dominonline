@@ -2,6 +2,7 @@
 
 #include "DominoVenues.h"
 
+#include "Components/PointLightComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DominoCafeEnvironmentV2.h"
@@ -139,6 +140,22 @@ ADominoVenueBackdrop::ADominoVenueBackdrop()
 	VenueMesh->SetGenerateOverlapEvents(false);
 	VenueMesh->SetCanEverAffectNavigation(false);
 	VenueMesh->bReceivesDecals = false;
+	// The baked room uses the café background channel. Keep the playing lights on the furniture.
+	VenueMesh->SetLightingChannels(false, true, false);
+	VenueMesh->SetCastShadow(false);
+
+	TableFill = CreateDefaultSubobject<UPointLightComponent>(TEXT("VenueTableFill"));
+	TableFill->SetupAttachment(VenueMesh);
+	TableFill->SetRelativeLocation(FVector(-20.f, -12.f, 195.f));
+	TableFill->SetMobility(EComponentMobility::Movable);
+	TableFill->SetIntensityUnits(ELightUnits::Lumens);
+	TableFill->SetIntensity(820.f);
+	TableFill->SetAttenuationRadius(255.f);
+	TableFill->SetSourceRadius(32.f);
+	TableFill->SetUseTemperature(true);
+	TableFill->SetTemperature(4450.f);
+	TableFill->SetCastShadows(false);
+	TableFill->SetVisibility(false);
 }
 
 bool ADominoVenueBackdrop::Configure(ADominoCafeEnvironmentV2* InEnvironment, FName InVenueId)
@@ -152,6 +169,7 @@ bool ADominoVenueBackdrop::Configure(ADominoCafeEnvironmentV2* InEnvironment, FN
 	Environment = InEnvironment;
 	VenueId = Venue->Id;
 	VenueMesh->SetStaticMesh(Mesh);
+	TableFill->SetVisibility(true);
 	SetActorTransform(InEnvironment->GetActorTransform());
 	AttachToActor(InEnvironment, FAttachmentTransformRules::KeepWorldTransform);
 
@@ -176,6 +194,7 @@ bool ADominoVenueBackdrop::Configure(ADominoCafeEnvironmentV2* InEnvironment, FN
 
 void ADominoVenueBackdrop::RestoreCafe()
 {
+	TableFill->SetVisibility(false);
 	for (const TWeakObjectPtr<UPrimitiveComponent>& Component : HiddenCafeComponents)
 		if (Component.IsValid()) Component->SetHiddenInGame(false);
 	HiddenCafeComponents.Reset();

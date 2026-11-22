@@ -1,151 +1,132 @@
-"""Import the three exported cafe venue FBX files into UE 5.8 as single static meshes.
-Run: UnrealEditor-Cmd Dominonline.uproject -run=pythonscript -script=<this file> -unattended -nop4 -nosplash -NoAutoSave"""
-import json, re
+"""Import mobile_venues.py output. Run with UnrealEditor-Cmd -run=pythonscript -script=<this file>."""
+import json
+import re
 from pathlib import Path
 
-import unreal
+import unreal as ue
 
-root = Path(unreal.Paths.project_dir()) / "ArtSource" / "Venues"
-tools = unreal.AssetToolsHelpers.get_asset_tools()
-mel = unreal.MaterialEditingLibrary
-VENUES = ["Atelye", "GolSahili", "NarHeyeti"]
-
-
-def slug(s):
-    return re.sub(r"[^A-Za-z0-9]+", "_", s).strip("_")
+ROOT = Path(ue.Paths.project_dir()).resolve() / "ArtSource" / "Venues"
+lib = ue.EditorAssetLibrary
+mel = ue.MaterialEditingLibrary
+tools = ue.AssetToolsHelpers.get_asset_tools()
+prop = ue.MaterialProperty
 
 
-def import_texture(dest, name, file, kind):
-    t = unreal.AssetImportTask()
-    t.filename = str(root / "textures" / file)
-    t.destination_path = dest + "/Textures"
-    t.destination_name = name
-    t.automated = True; t.save = True; t.replace_existing = True
-    tools.import_asset_tasks([t])
-    tex = unreal.EditorAssetLibrary.load_asset(dest + "/Textures/" + name)
-    if not tex:
-        raise RuntimeError("texture import failed " + file)
-    tex.set_editor_property("max_texture_size", 1024)
-    if kind == "normal":
-        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
-        tex.set_editor_property("srgb", False)
-    elif kind == "rough":
-        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
-        tex.set_editor_property("srgb", False)
-    else:
-        tex.set_editor_property("srgb", True)
-    unreal.EditorAssetLibrary.save_loaded_asset(tex)
-    return tex
+def parquet_texture():
+    folder = "/Game/Venues/Atelye/Textures"
+    name = "T_Atelye_Laid_parquet_BC"
+    path = folder + "/" + name
+    if not lib.does_asset_exist(path):
+        task = ue.AssetImportTask()
+        task.filename = str(ROOT / "textures/rectangular_parquet_diff_1k.png")
+        task.destination_path = folder
+        task.destination_name = name
+        task.automated = task.save = True
+        tools.import_asset_tasks([task])
+    texture = lib.load_asset(path)
+    if not texture:
+        raise RuntimeError("Missing parquet albedo " + path)
+    return texture
 
 
-def const(mat, v, x, y):
-    n = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, x, y)
-    n.set_editor_property("r", v)
-    return n
+def material(venue, key):
+    folder = f"/Game/Venues/{venue}/Materials"
+    name = f"M_{venue}_{key}"
+    path = folder + "/" + name
+    mat = lib.load_asset(path) if lib.does_asset_exist(path) else tools.create_asset(
+        name, folder, ue.Material, ue.MaterialFactoryNew())
+    mel.delete_all_material_expressions(mat)
 
+    def node(kind, x, y):
+        return mel.create_material_expression(mat, kind, x, y)
 
-def make_material(dest, venue, mname, d):
-    name = "M_%s_%s" % (venue, slug(mname))
-    path = dest + "/Materials/" + name
-    mat = unreal.EditorAssetLibrary.load_asset(path)
-    if not mat:
-        mat = tools.create_asset(name, dest + "/Materials", unreal.Material, unreal.MaterialFactoryNew())
-    for old in mel.get_material_expressions(mat):
-        mel.delete_material_expression(mat, old)
-    tex = d.get("tex", {})
-    # base colour
-    if "base" in tex:
-        n = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -400, 0)
-        n.set_editor_property("texture", import_texture(dest, "T_%s_%s_BC" % (venue, slug(mname)), tex["base"], "base"))
-        mel.connect_material_property(n, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
-    else:
-        c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -400, 0)
-        b = d["base"]
-        c.set_editor_property("constant", unreal.LinearColor(b[0], b[1], b[2], 1.0))
-        mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    # roughness
-    if "rough" in tex:
-        n = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -400, 220)
-        n.set_editor_property("texture", import_texture(dest, "T_%s_%s_R" % (venue, slug(mname)), tex["rough"], "rough"))
-        mel.connect_material_property(n, "R", unreal.MaterialProperty.MP_ROUGHNESS)
-    else:
-        mel.connect_material_property(const(mat, d["rough"], -400, 220), "", unreal.MaterialProperty.MP_ROUGHNESS)
-    if "normal" in tex:
-        n = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -400, 440)
-        n.set_editor_property("texture", import_texture(dest, "T_%s_%s_N" % (venue, slug(mname)), tex["normal"], "normal"))
-        mel.connect_material_property(n, "RGB", unreal.MaterialProperty.MP_NORMAL)
-    if d["metal"] > 0.001:
-        mel.connect_material_property(const(mat, d["metal"], -400, 660), "", unreal.MaterialProperty.MP_METALLIC)
-    if d.get("emis"):
-        e = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -400, 800)
-        e.set_editor_property("constant", unreal.LinearColor(*d["emis"], 1.0))
-        mel.connect_material_property(e, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    opacity = d["alpha"]
-    if d.get("transmission", 0) > 0.5:
-        opacity = 0.12
-    if opacity < 0.99:
-        mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-        mel.connect_material_property(const(mat, max(opacity, 0.05), -400, 900), "", unreal.MaterialProperty.MP_OPACITY)
-    else:
-        mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+    def scalar(value, target, y):
+        constant = node(ue.MaterialExpressionConstant, -250, y)
+        constant.set_editor_property("r", value)
+        assert mel.connect_material_property(constant, "", target)
+
+    color = node(ue.MaterialExpressionVertexColor, -650, 0)
+    if key == "Parquet":
+        sample = node(ue.MaterialExpressionTextureSample, -850, -120)
+        sample.set_editor_property("texture", parquet_texture())
+        tint = node(ue.MaterialExpressionConstant3Vector, -850, 40)
+        tint.set_editor_property("constant", ue.LinearColor(1.12, .79, .52, 1))
+        color = node(ue.MaterialExpressionMultiply, -560, 0)
+        assert mel.connect_material_expressions(sample, "", color, "A")
+        assert mel.connect_material_expressions(tint, "", color, "B")
+    unlit = key in ("Sky", "Glow")
+    mat.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_UNLIT if unlit else ue.MaterialShadingModel.MSM_DEFAULT_LIT)
+    if not unlit:
+        assert mel.connect_material_property(color, "", prop.MP_BASE_COLOR)
+        scalar(.34 if key == "Metal" else .68, prop.MP_ROUGHNESS, 200)
+        if key == "Metal":
+            scalar(.55, prop.MP_METALLIC, 300)
+    bounce = node(ue.MaterialExpressionMultiply, -260, 60)
+    factor = node(ue.MaterialExpressionConstant, -520, 120)
+    factor.set_editor_property("r", {"Sky": 1.7, "Glow": 4.0, "Parquet": .18}.get(key, .84))
+    assert mel.connect_material_expressions(factor, "", bounce, "B")
+    assert mel.connect_material_expressions(color, "", bounce, "A")
+    assert mel.connect_material_property(bounce, "", prop.MP_EMISSIVE_COLOR)
     mel.recompile_material(mat)
-    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    lib.save_loaded_asset(mat)
     return mat
 
 
-for venue in VENUES:
-    dest = "/Game/Venues/" + venue
-    mats = json.load(open(root / ("materials_%s.json" % venue)))
-    made = {k: make_material(dest, venue, k, v) for k, v in mats.items()}
-
-    t = unreal.AssetImportTask()
-    t.filename = str(root / ("SM_Venue_%s.fbx" % venue))
-    t.destination_path = dest
-    t.destination_name = "SM_Venue_" + venue
-    t.automated = True; t.save = True; t.replace_existing = True; t.replace_existing_settings = True
-    o = unreal.FbxImportUI()
-    o.import_mesh = True
-    o.import_as_skeletal = False
-    o.import_materials = False
-    o.import_textures = False
-    o.import_animations = False
-    o.static_mesh_import_data = unreal.FbxStaticMeshImportData()
-    o.static_mesh_import_data.combine_meshes = True
-    o.static_mesh_import_data.auto_generate_collision = False
-    o.static_mesh_import_data.generate_lightmap_u_vs = False
-    o.static_mesh_import_data.build_nanite = False
-    t.options = o
-    tools.import_asset_tasks([t])
-    mesh = unreal.EditorAssetLibrary.load_asset(dest + "/SM_Venue_" + venue)
-    if not mesh:
-        raise RuntimeError("mesh import failed " + venue)
+def import_venue(venue, keys):
+    folder = "/Game/Venues/" + venue
+    name = "SM_Venue_" + venue
+    mats = {key: material(venue, key) for key in keys}
+    task = ue.AssetImportTask()
+    task.filename = str(ROOT / "mobile" / (name + ".fbx"))
+    task.destination_path = folder
+    task.destination_name = name
+    task.automated = True
+    task.replace_existing = True
+    task.replace_existing_settings = True
+    task.save = True
+    opts = ue.FbxImportUI()
+    opts.import_mesh = True
+    opts.import_materials = opts.import_textures = opts.import_animations = False
+    data = opts.static_mesh_import_data
+    data.combine_meshes = True
+    data.auto_generate_collision = data.generate_lightmap_u_vs = data.build_nanite = False
+    data.vertex_color_import_option = ue.VertexColorImportOption.REPLACE
+    task.options = opts
+    # A fresh import drops historical FBX material slots (otherwise reimport keeps them).
+    path = folder + "/" + name
+    if lib.does_asset_exist(path):
+        old = lib.load_asset(path)
+        if {str(s.material_slot_name) for s in old.get_editor_property("static_materials")} != set(keys):
+            if not lib.delete_asset(path):
+                raise RuntimeError("Cannot replace generated mesh " + path)
+    tools.import_asset_tasks([task])
+    mesh = lib.load_asset(path)
+    if not mesh or not 0 < mesh.get_num_triangles(0) <= 60000:
+        raise RuntimeError("Missing or over-budget mesh " + path)
     for i, slot in enumerate(mesh.get_editor_property("static_materials")):
-        sn = str(slot.material_slot_name)
-        m = made.get(sn) or next((made[k] for k in made if slug(k) == slug(sn)), None)
-        if m:
-            mesh.set_material(i, m)
-        else:
-            unreal.log_warning("VENUE no material for slot " + sn)
-    try:
-        mesh.set_editor_property("nanite_settings", unreal.MeshNaniteSettings(enabled=False))
-    except Exception as e:
-        unreal.log_warning("nanite set: %s" % e)
-    unreal.EditorStaticMeshLibrary.remove_collisions(mesh)
-    unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+        mesh.set_material(i, mats[str(slot.material_slot_name)])
+    if len(mesh.get_editor_property("static_materials")) != len(keys):
+        raise RuntimeError("Unexpected slot count " + path)
+    subsystem = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem) or ue.new_object(ue.StaticMeshEditorSubsystem)
+    subsystem.enable_section_cast_shadow(mesh, False, 0, mesh.get_material_index("Sky"))
+    subsystem.remove_collisions(mesh)
+    lib.save_loaded_asset(mesh)
+    # The labels cook the whole directory. Retire only assets generated by the old recipe.
+    recipes = json.loads((ROOT / f"materials_{venue}.json").read_text())
+    for old_name, recipe in recipes.items():
+        slug = re.sub(r"[^A-Za-z0-9]+", "_", old_name).strip("_")
+        old = folder + f"/Materials/M_{venue}_{slug}"
+        if lib.does_asset_exist(old):
+            lib.delete_asset(old)
+        for kind in recipe["tex"]:
+            suffix = {"base": "BC", "rough": "R", "normal": "N"}[kind]
+            old = folder + f"/Textures/T_{venue}_{slug}_{suffix}"
+            if (slug, suffix) != ("Laid_parquet", "BC") and lib.does_asset_exist(old):
+                lib.delete_asset(old)
+    ue.log(f"VENUE_MOBILE {venue} {mesh.get_num_triangles(0)} triangles {len(keys)} slots")
 
-for venue in VENUES:
-    mesh = unreal.EditorAssetLibrary.load_asset("/Game/Venues/%s/SM_Venue_%s" % (venue, venue))
-    b = mesh.get_bounding_box()
-    sub = unreal.EditorStaticMeshLibrary
-    try:
-        tris = sub.get_number_verts(mesh, 0)
-        polys = "verts=%s" % tris
-    except Exception as e:
-        polys = "verts=?"
-    try:
-        tri = sub.get_number_polygons(mesh, 0)
-    except Exception:
-        tri = "?"
-    unreal.log("VENUE_REPORT %s min=(%.0f,%.0f,%.0f) max=(%.0f,%.0f,%.0f) %s tris=%s slots=%d nanite=%s" % (
-        venue, b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z, polys, tri,
-        len(mesh.get_editor_property("static_materials")), mesh.get_editor_property("nanite_settings").enabled))
+
+for venue, keys in {"Atelye": ("Paint", "Metal", "Parquet", "Sky"),
+                    "GolSahili": ("Paint", "Metal", "Sky"),
+                    "NarHeyeti": ("Paint", "Metal", "Glow", "Sky")}.items():
+    import_venue(venue, keys)

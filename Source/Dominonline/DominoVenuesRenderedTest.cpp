@@ -5,6 +5,8 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR && PLATFORM_WINDOWS
 #include "DominoCafeEnvironmentV2.h"
 #include "DominoGameState.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "DominoPlayerController.h"
 #include "DominoVenues.h"
 #include "DominoViewRig.h"
@@ -64,6 +66,20 @@ public:
 			Test.AddInfo(TEXT("Captured: ") + PendingFile);
 			PendingFile.Reset();
 			Test.TestTrue(TEXT("Hand is still running after the venue swap"), State && State->bHandActive);
+			if (Index > 0 && !ReviewCamera.IsValid())
+			{
+				PreviousTarget = Controller->GetViewTarget();
+				const float Yaw = Index == 1 ? -80.f : Index == 2 ? 25.f : -10.f;
+				const FTransform Pose = Env->GetActorTransform();
+				ReviewCamera = World->SpawnActor<ACameraActor>(Pose.TransformPosition(FVector(-75, 0, 155)),
+					Pose.TransformRotation(FRotator(2.f, Yaw, 0.f).Quaternion()).Rotator());
+				if (!Test.TestNotNull(TEXT("Exterior review camera"), ReviewCamera.Get())) { Finish(); return true; }
+				ReviewCamera->GetCameraComponent()->SetFieldOfView(86.f);
+				Controller->SetViewTarget(ReviewCamera.Get());
+				CaptureAt = Now + 2.0;
+				return false;
+			}
+			RestoreView();
 			if (++Index == DominoVenues::All().Num())
 			{
 				Finish();
@@ -74,7 +90,7 @@ public:
 		}
 		if (Now >= CaptureAt)
 		{
-			PendingFile = Output / FString::Printf(TEXT("%02d_%s.png"), Index, *DominoVenues::All()[Index].Id.ToString());
+			PendingFile = Output / FString::Printf(TEXT("%02d_%s%s.png"), Index, *DominoVenues::All()[Index].Id.ToString(), ReviewCamera.IsValid() ? TEXT("_Exterior") : TEXT(""));
 			FScreenshotRequest::RequestScreenshot(PendingFile, false, false);
 		}
 		return false;
@@ -90,6 +106,18 @@ private:
 	FString PendingFile;
 	TWeakObjectPtr<ADominoCafeEnvironmentV2> Env;
 
+	TWeakObjectPtr<ACameraActor> ReviewCamera;
+	TWeakObjectPtr<AActor> PreviousTarget;
+
+	void RestoreView()
+	{
+		if (!ReviewCamera.IsValid()) return;
+		if (auto* PC = ReviewCamera->GetWorld()->GetFirstPlayerController(); PC && PreviousTarget.IsValid())
+			PC->SetViewTarget(PreviousTarget.Get());
+		ReviewCamera->Destroy();
+		ReviewCamera.Reset();
+	}
+
 	void BeginVenue()
 	{
 		const DominoVenues::FVenueInfo& Venue = DominoVenues::All()[Index];
@@ -101,6 +129,7 @@ private:
 
 	void Finish()
 	{
+		RestoreView();
 		if (Env.IsValid()) DominoVenues::Apply(Env.Get(), DominoVenues::DefaultId());
 	}
 };
