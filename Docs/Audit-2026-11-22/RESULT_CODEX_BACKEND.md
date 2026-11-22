@@ -567,3 +567,41 @@ Mövcud ignore edilmiş shim yalnız Windows sandbox-dakı `uv_os_get_passwd ...
 Codex bu işi başlamamış ChatGPT usage limitinə çatdı. Düzəlişi Claude etdi, yalnız bir test sətri dəyişdi.
 - `test/pilot.test.ts:326` ("match create limits … ten-minute/day windows"): `const start = Date.now()` əvəzinə cari UTC günün 12:00-ı götürülür: `Math.floor(Date.now()/86400000)*86400000 + 12*3600000`. Saxta clock 30 dəqiqə irəliləsə də eyni gün bucket-ində qalır.
 - `src/` dəyişmədi. `npm run check` keçdi. `npm test` 00:12 UTC-də işlədi: **224/224 keçdi**. Əvvəllər bu test 23:30–00:00 UTC aralığında uğursuz olurdu.
+
+## Wave 4 — C10/C11
+
+### Nə edildi
+
+- **C10 — Quick Play.** JWT ilə qorunan join, status və cancel endpoint-ləri tək `QuickPlayQueue` Durable Object-inə gedir. O10 profili reytinqi və ban vəziyyətini verir. Axtarış ±150-dən başlayır, hər 5 saniyədə hər iki namizəd üçün 100 xal genişlənir və 15 saniyə sonra boş oturacaqlar botlarla doldurulur. PilotGuard limiti dolanda `busy` qaytarılır. Profil sorğusu gecikəndə ləğv edilmiş join növbəyə yazılmır. Yarımçıq rezervasiya eyni otaq ID-si ilə təkrarlanır və daimi imtinada slot buraxılır.
+- İnsanlar mövcud join → ticket → WebSocket axını ilə qoşulur. Bütün təyin edilmiş insanlar WebSocket-ə qoşulanda otaq 2×2 formatında başlayır. Botlar C7 auto-move seçimindən istifadə edir və botun növbəsi üçün alarm 600–1800 ms aralığında qurulur. Snapshot sxemi v1 olaraq qalır və yalnız qoşulan oyunçunun əli göndərilir. `bot_seats` `matched` cavabına və final nəticəyə əlavə olunur. O9 mükafat və reytinq qaydasını tətbiq edir. Adi otaqlar mövcud join və siyahı müqaviləsini saxlayır.
+- **C11 — Push göndərici.** Dəqiqəlik cron `claim_push_batch` vasitəsilə 20-yə qədər sətri götürür, FCM HTTP v1 ilə göndərir və `complete_push_batch`-ə hər sətrin nəticəsini ötürür. OAuth JWT WebCrypto vasitəsilə RS256 ilə imzalanır. Access token Worker instansında keşlənir. FCM `UNREGISTERED` → `invalid_token`, 429, 5xx və şəbəkə xətaları → `retry`, uğurlu cavab → `sent`. Limitlər, sakit saatlar və tokenin silinməsi O8-də icra olunur. Android kanalları `friends`, `tournaments` və `daily` olaraq xəritələnir. [FCM HTTP v1](https://firebase.google.com/docs/cloud-messaging/send/v1-api), [FCM xəta kodları](https://firebase.google.com/docs/cloud-messaging/error-codes)
+- `QUICKPLAY=off` olduqda HTTPS Quick Play endpoint-ləri 404 qaytarır. `PUSH_SENDING=off` olduqda push üçün xarici sorğu getmir. Hər iki flag Wrangler konfiqurasiyalarında `off`-dur.
+- Təyinat cavabı 3 dəqiqə saxlanılır. Bir qrupun rezervasiya cəhdi müvəqqəti xətalarda 30 saniyəyədək təkrarlanır. Bot olan otaqlarda ödənişli masa hədiyyələri bağlıdır, çünki mövcud Supabase roster RPC-si dörd real hesab tələb edir.
+
+### Fayllar
+
+- `src/worker.ts`, `src/quickplay/QuickPlayQueue.ts` və `src/pilot/PilotGuard.ts`
+- `src/match/MatchDurableObject.ts`, `src/match/MatchEngine.ts` və `src/match/SocialRoster.ts`
+- `src/push/PushSender.ts` və `src/supabase/ServiceRpc.ts`
+- `wrangler.jsonc`, `wrangler.staging.jsonc` və `wrangler.pilot.example.jsonc`
+- `test/quickplay.test.ts` və `test/push-sender.test.ts`
+
+### Yoxlamalar
+
+- `npm run check` və `npm run pilot:check` keçdi. Production bundle-da test fixture importu yoxdur.
+- `npm run pretest` native qaydaları yığdı. Tam serial suite `node --import tsx --test --test-concurrency=1 test/*.test.ts` ilə **235/235** keçdi.
+- Əvvəlki tam icralardan birində `test/pilot.test.ts:1060` lokal Miniflare sorğusu `ECONNRESET` ilə kəsildi. Son tam icrada həmin test də keçdi.
+- Wave 4 üzrə 11 test keçdi. Dörd insan, bir insanla üç bot, reytinq pəncərəsi, gecikmiş join zamanı cancel və ban, PilotGuard `busy`, imtina edilmiş rezervasiyadan sonra bərpa, C7 gedişi, əllərin məxfiliyi, legacy otaq axını, flag-lər, OAuth imzası və FCM nəticələri yoxlanıldı.
+- O8/O9/O10 miqrasiyaları iş zamanı checkout-a gəldi. Worker onların service-role PostgREST interfeyslərinə uyğun işləyir. Testlərdə O8/O10 RPC-ləri və FCM mock edildi. Canlı Supabase, Cloudflare cron və telefona göndəriş bu lokal testlərlə təsdiqlənməyib.
+
+### Yük testi
+
+- Əvvəl `npm run load` lokal fixture serveri hazır olmadan `setup_failed` verdi. Server təmiz lokal state ilə başladıldıqdan sonra baza ölçümü keçdi.
+- **Əvvəl** 1 matç, 4 müştəri, 13 qəbul edilmiş əməl, 1 təkrar qoşulma, 4 şəxsi snapshot, 0 xəta. Ümumi vaxt **1476.5 ms**, əməl gecikməsi p95 **140.27 ms**.
+- **Sonra** eyni ssenari üzrə 1 matç, 4 müştəri, 13 qəbul edilmiş əməl, 1 təkrar qoşulma, 4 şəxsi snapshot, 0 xəta. Ümumi vaxt **577.8 ms**, əməl gecikməsi p95 **30.4 ms**. Bu ölçümlər tam test suite-indən ayrı işlədilən bir lokal sintetik matça aiddir. Serial testlə paralel işlədilən əlavə sonrakı keçid də 0 xəta verdi və 10362 ms çəkdi.
+
+### İstifadəçi addımları
+
+1. Quick Play-i açmazdan əvvəl O9 və O10 miqrasiyalarını hədəf Supabase mühitində tətbiq et. Push üçün O8-i tətbiq et və Worker-də mövcud `SUPABASE_SERVICE_ROLE_KEY` secret-inin həmin layihəyə aid olduğunu yoxla.
+2. Hədəf layihədə FCM HTTP v1 API-ni aktiv et. Firebase Console → Project settings → Service accounts → **Generate new private key** yolu ilə hədəf FCM layihəsinin service account JSON faylını götür. Worker qovluğunda `wrangler secret put FCM_SERVICE_ACCOUNT` əmrini hədəf Worker konfiqurasiyası ilə işlət və tam JSON-u daxil et. [Firebase service account təlimatı](https://firebase.google.com/docs/cloud-messaging/send/v1-api)
+3. Hədəf Wrangler konfiqurasiyasında `v3-quickplay` miqrasiyası və dəqiqəlik cron aktiv olduqdan, G14/G15 client inteqrasiyası hazır olduqdan sonra staging-də müvafiq flag-i ayrıca `on` et. C11 üçün Android cihazında bildirişin gəlməsini və toxunduqda düzgün ekranın açılmasını yoxla.

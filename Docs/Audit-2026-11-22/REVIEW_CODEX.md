@@ -196,3 +196,21 @@ Qeyd: düzəldilmiş surətdə emulator mənim mühitimdə əlaqəsiz `getTime` 
 - G7 routing müqaviləsi `WAVE2_TASKS.md` G7 bölməsinin altına yazıldı.
 
 ## Codex işi tam bağlandı: A1–A4, C5, C6, C7b, C8, C9, O5 Host, pilot test.
+
+## Wave 4 — C10/C11 (Opus auditor, 22.11)
+**QƏBUL.**
+- **Yoxlamalar:** `npm run check` keçdi. Serial suite 235/235 keçdi (özüm işlətdim).
+- **Müqavilə A/B uyğundur:**
+  - `/quickplay/join|status|cancel` `QUICKPLAY=on` olmayanda 404 qaytarır;
+  - `bot_seats` nəticədə var;
+  - Quick Play otaqları public room rezervasiyasına düşmür, ona görə köhnə client-lər onları görmür.
+- **Deploy qeydi:** real deploy gitignore-dakı `wrangler.pilot.local.jsonc` ilə gedir. Deploydan əvvəl ona da bunları əlavə et:
+  - `QUICKPLAY_QUEUE` DO binding-i;
+  - `v3-quickplay` migration tag-i;
+  - `QUICKPLAY`/`PUSH_SENDING` var-ları.
+  Əks halda deploy xəta verəcək.
+- **Deploy sırası:**
+  1. db push O8/O9/O10;
+  2. Worker deploy, flag-lər off;
+  3. client;
+  4. staging-də flag-lər on.

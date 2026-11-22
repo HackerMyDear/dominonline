@@ -198,3 +198,83 @@ Rate-limit: `begin_offline_match` yeni çağırışda açıq matçı ləğv edir
   - canlı `gift_cosmetic` mətnində yaş qaydası yoxdur.
 - Nəticə: `run-local-economy-audit` 144 passed, 0 failed. social, rewarded-ads, online-rating, daily-rewards, friend-rooms və rewards.sql (62) keçir.
 - Supervisor-un istəyi ilə `120100` də düzəldildi: 183-185-ci sətirlərdə şərt artıq yalnız `online_play_record(who).matches < 5`-dir. `130300` eyni qaydanı təkrarlayır və zərərsizdir. Hər iki fayl push olunmayıb. Yenidən işə salındı: 144 passed, 0 failed.
+
+## Wave 4 — O8/O9/O10
+Köhnə (artıq push olunmuş) miqrasiyalara toxunulmayıb. Yalnız yeni fayllar yazılıb, contract B-dəki RPC adları və imzaları saxlanılıb.
+
+### O8 — Push backend (`20261122140000_push_notifications.sql`)
+- **Cədvəllər:**
+  - `public.push_devices`: token PK, `user_id`, `platform` (android/ios), `locale`. RLS: oyunçu yalnız öz cihazlarını görür.
+  - `public.push_prefs`: `friends`, `tournaments`, `daily`; default true.
+  - `dominonline_private.push_notices`: məntiqi bildiriş, dedupe və limit uçotu.
+  - `dominonline_private.push_outbox`: hər cihaz üçün bir sətir.
+- **Client RPC-ləri (authenticated):**
+  - `register_push_device(p_token text, p_platform text, p_locale text)` → `{registered}`
+  - `unregister_push_device(p_token text)` → `{unregistered}`
+  - `set_push_prefs(p_friends bool, p_tournaments bool, p_daily bool)` → `{friends, tournaments, daily}`
+  - Əlavə: `get_push_prefs()`. Parametrlər ekranı cari dəyərləri göstərə bilsin deyə.
+  - Xəta kodları: `push_auth_required`, `push_token_invalid`, `push_platform_invalid`, `push_locale_invalid`, `push_prefs_invalid`.
+- **Worker RPC-ləri (yalnız service_role):**
+  - `claim_push_batch(p_limit int)` → `[{id, token, platform, kind, title, body, data}]`.
+  - `complete_push_batch(p_results jsonb)`: giriş `[{id, result: "sent"|"invalid_token"|"retry"}]`, cavab `{sent, invalid_token, retry, failed, ignored}`.
+  - Hər ikisi həm `dominonline_private`-də, həm də `public` wrapper kimi var.
+- **Producer-lər:**
+  - `friend_invite`: `public.room_invites` cədvəlinə AFTER INSERT trigger (`send_room_invite`). Mətn: "<ad> səni masaya dəvət edir.". `target` = `room:<room code>`, data-da əlavə `invite_id` var. Push xətası dəvəti heç vaxt bloklamır.
+  - `tournament_start`: pg_cron hər dəqiqə `run_tournament_start_pushes()`. Şərt: qeydiyyatdan keçdiyin turnir 10 dəqiqə ərzində başlayır. Mətn: `"<ad>" turniri N dəqiqəyə başlayır.`, `target` = `tournament:<id>`.
+  - `daily_reminder`: pg_cron `0 15 * * *` (19:00 Bakı) ilə `run_daily_push_reminders()`. Mətn: "Bugünkü bonusun səni gözləyir. Gün bitməmiş götür!", `target` = `daily`.
+- **Qaydalar** (enqueue zamanı yoxlanır):
+  - prefs bağlıdırsa göndərilmir;
+  - cihazı yoxdursa göndərilmir;
+  - sakit saatlar 23:00–09:00 Bakı;
+  - gündə maksimum 2 (`friend_invite` sayılmır);
+  - `friend_invite` saatda 5;
+  - dedupe: dəvət id-si, turnir id-si, Bakı günü.
+  - Claim zamanı: lease 5 dəqiqədir, cavabsız lease yenidən claim olunur, maksimum 5 cəhd. `invalid_token` cihazı silir və həmin tokenin qalan sətirlərini dayandırır. Vaxtı keçmiş sətirlər `expired` olur. Sakit saatlarda claim boş qaytarır.
+
+**Müqavilədəki boşluqlar — seçdiyim təhlükəsiz variantlar:**
+1. Turnir tick funksiyası artıq push olunub, ona görə dəyişdirilmədi. `tournament_start` ayrıca hər dəqiqəlik cron job-dur (`dominonline-push-tournament-start`). Nəticə eynidir.
+2. Sakit saatlarda bildiriş **saxlanmır, atılır** (suppressed). Səbəb: dəvət 10 dəqiqəyə, turnir xatırlatması start vaxtına, gündəlik xatırlatma 23:00-a köhnəlir.
+3. "Aktiv oyunçu" = son 7 gündə gündəlik bonus götürüb, amma bu gün götürməyib. Bu, "bonus yanmaq üzrədir" mənasına tam uyğundur.
+4. Claim hər cihaz üçün ayrı sətir qaytarır. `id` = outbox sətri, ona görə `complete` üçün token lazım deyil.
+5. Cihaz limiti: oyunçu başına 10 (ən köhnələr silinir). Eyni token başqa hesabla qeydiyyatdan keçəndə o hesaba keçir.
+6. `claim_push_batch_at(p_limit, p_now)` yalnız testlər üçündür, heç kimə açıq deyil.
+
+### O9 — Bot matç nəticəsi (`20261122140100_bot_match_results.sql`)
+- `record_online_match_result(p_result jsonb)`: imza eynidir. `bot_seats` yoxdursa, köhnə Worker axını tam eyni qalır.
+- `bot_seats` (alias `botSeats`): 0..3 arası təkrarsız tam ədədlər, maksimum 3. Bot oturacağındakı player sətri, userId nə olursa olsun, nəzərə alınmır. Hər insan oturacağı üçün real profil lazımdır.
+- **Nəticə qaydaları:**
+  - insan < 2: nəticə qeyd olunur, reytinq yoxdur, reward event yoxdur;
+  - insan ≥ 2: yalnız insanlar üçün reward event (coin/XP);
+  - reytinq yalnız hər iki komandada ən azı bir insan olanda dəyişir. Komanda reytinqi insanların ortalamasıdır.
+  - Seçim: 2 insan 2 bota qarşı oynayanda reytinq dəyişmir, çünki botları udmaq reytinq farm etməməlidir.
+- `online_match_results` cədvəlinə `bot_seats`, `rated`, `rewarded` sütunları əlavə olunub. Cavabda da `bot_seats`, `rated`, `rewarded` qaytarılır.
+- **Təhlükəsizlik seçimi:** `online_play_record` (gift gate) artıq bot olan matçları saymır. Əks halda 2 alt-hesab və botlarla 5 matç gate-i açardı. Achievement və daily sayımı (`completed_play_record`) bu matçları sayır.
+
+### O10 — Quick Play profili (`20261122140200_quickplay_profile.sql`)
+- `dominonline_private.get_quickplay_profile(p_user uuid)` və `public.get_quickplay_profile(p_user uuid)` (yalnız service_role) → `{rating, matches, banned}`.
+  - Reytinqi olmayan oyunçu: 1000 / 0.
+  - `banned`: aktiv admin bloku (`player_bans`) və ya Auth `banned_until`.
+  - Naməlum oyunçu: `{"error":"quickplay_unknown_player"}`.
+
+### Testlər
+```
+node supabase/tests/run-local-economy-audit.cjs Saved/GoogleSignin/pglite-deps
+242 passed, 0 failed
+  (əvvəlki 144 + push_notifications.sql 58 + quickplay_bots.sql 40)
+social 118 · rewarded-ads 18 · online-rating 6 · daily-rewards 8 · friend-rooms 10 qrup · admin_ban_days 18 · rewards.sql 62 — hamısı keçir
+```
+- Push testləri bunları yoxlayır: icazələr, RLS, limit (gün/saat), sakit saat (23:30, 08:59, 09:00), prefs bağlı, cihaz yoxdur, vaxtı keçib, dedupe, idempotent claim, lease bitməsi, `sent`/`invalid_token`/`retry`/replay, üç producer, unregister.
+- Bot testləri bunları yoxlayır: köhnə payload, 1+3, sintetik bot id-ləri, 2 insan bir komandada, 3+1 (reytinq ortalaması), etibarsız payload-lar, gift gate.
+
+### Push sırası
+`supabase db push`: 20261122140000 → 140100 → 140200. Əvvəlki 9 miqrasiya artıq push olunub.
+
+### İstifadəçi addımları
+1. `supabase db push`, sonra cron job-ları yoxla: `select jobname, schedule from cron.job where jobname like 'dominonline-push-%';`
+2. FCM: `wrangler secret put FCM_SERVICE_ACCOUNT` (Codex C11). `PUSH_SENDING=off` olduğu müddətdə outbox dolur, amma heç nə göndərilmir. Sətirlər vaxtı keçəndə `expired` olur, problem yaratmır.
+3. Quick Play: `QUICKPLAY=on`-dan əvvəl Worker `get_quickplay_profile` və `bot_seats` göndərməlidir (Codex C10).
+
+### Codex üçün qeyd (C10/C11)
+- `complete_push_batch` girişi: `[{id, result}]`. Token göndərmək lazım deyil.
+- Nəticə payload-unda bot oturacaqlarının player sətirlərini göndərmək məcburi deyil. Göndərilsə, userId yoxlanmır.
+- Profil: `POST /rest/v1/rpc/get_quickplay_profile {"p_user": "<uuid>"}`.

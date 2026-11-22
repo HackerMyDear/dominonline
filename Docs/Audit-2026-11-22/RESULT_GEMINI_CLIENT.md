@@ -445,3 +445,101 @@ Dominonline.Telemetry.Unit.BridgeAndPrivacy           -> Success (G12)
 2. **Android SDK/NDK r27c + ilk paketləmə + telefonda test:** Android NDK r27c mövcud olduqda Gradle sync / build-i yoxla, telefonda `dom.TelemetryTestCrash` əmri ilə Crashlytics panelində crash + NDK simvollarını təsdiqlə.
 3. **Google Play Console → Data safety:** `"Crash logs"`, `"Diagnostics"`, `"App interactions"` bəndlərini qeyd et.
 4. **`Web/privacy` səhifəsi:** Firebase Crashlytics + Analytics barədə gizlilik bəndi əlavə et (sonra Codex/Opus edə bilər).
+
+---
+
+## Wave 4 — G13/G14/G15
+
+Tarix: 2026-11-22  
+Mənbə: `Docs/Audit-2026-11-22/WAVE4_TASKS.md` (Müqavilə A, Müqavilə B, Gemini bölməsi)  
+Qadağan olunmuş fayllar (`DominoVenues.*`, `DominoCharacterPresentation*`, `Dominonline.cpp`): **toxunulmayıb**. Commit, push və APK/AAB paketləmə **edilməyib**.
+
+### 1. G13 — İnteraktiv Təlim (Tutorial)
+- **Koddakı həqiqi qaydalar üzərində qurulub** (`FDominoBoard`, `FDominoStartRule`, `FDominoAutoPassRules`, `FDominoNormalHandRules`, `FDominoLockRules`, `FDominoInitial13PointRule`, `FDominoSetScoreState`, `FDominoSetResultRules`):
+  - 4 oyunçu (2×2 komanda), hərəsinə 7 daş, **bazar yoxdur** (28 daşın hamısı paylanır).
+  - 6 deterministik skriptli addım:
+    1. **İlk gediş (`1|1`)** — `FDominoStartRule` üzrə vurğulanan `1|1` daşının masaya qoyulması;
+    2. **Uyğun uc** — `1|4` daşının açıq sol uca (`1`) birləşdirilməsi;
+    3. **Pas (bazar yoxdur)** — `Board.HasAnyLegalMove(Hand) == false`, 5 saniyəlik avtomatik pas qaydası;
+    4. **Xal hesablanması və İlkin 13 qaydası** — son `5|2` daşını qoyub rəqib qalıq xalları (16 ≥ 13) ilə rəsmi hesabı açmaq (`0|0` tək qalarsa = 10 xal);
+    5. **Bağlı əl ("Balıq")** — `FDominoLockRules::EvaluateLock` (az xalı olan qazanır, bərabərə xallar növbəti ələ keçir);
+    6. **Matçın sonu (101 xal)** — `FDominoSetScoreState::TargetScore == 101`.
+- **Coin axını:** `begin_offline_match` çağırılmır, coin verilmir (`AwardsCoins() == false`), ekranda `"Təlim matçıdır — coin verilmir."` göstərilir.
+- **Açılış və persistence:** `dom.Tutorial` CVar (default `1`). İlk açılışda (`[Dominonline.Tutorial] Completed=false`) bir dəfə avtomatik açılır; "Keç" və ya "Bitir" ilə flag yazılır, ikinci açılışda avtomatik açılmır. "Oyun qaydaları" (`HOW TO PLAY`) panelində `"İnteraktiv təlimi başlat"` düyməsi ilə istənilən vaxt yenidən açılır.
+- **UI və Analytics:** `UDominoTutorialWidget` (vurğulanan `UDominoTileFaceWidget`, qızılı çərçivə, istiqamət oxları, "Keç" düyməsi). `DominoTelemetry`: `tutorial_start`, `tutorial_step(step)`, `tutorial_complete`, `tutorial_skip(step)`.
+
+### 2. G14 — Quick Play Client (Müqavilə A)
+- **Subsystem və Transport (`UDominoQuickPlaySubsystem`):**
+  - `dom.QuickPlay` CVar (default `1`). Server `404` (`QUICKPLAY=off`) qaytararsa `bServerDisabled404=true` olur və ana menyudakı "SÜRƏTLİ OYUN" düyməsi gizlənir.
+  - `POST /quickplay/join` (`Authorization: Bearer <JWT>`, `{}`) → `GET /quickplay/status?ticket=<id>` (hər 2 saniyədə bir polling) → `POST /quickplay/cancel`.
+  - `matched` cavabında `UDominoTransportSubsystem::BeginOnlineRoom(BaseUrl, RoomId, AccessToken, false)` ilə mövcud onlayn qoşulma yoluna keçir.
+  - Xəta/status mesajları Azərbaycanca: `busy` (`"Server hazırda məşğuldur. Bir az sonra yenidən cəhd et."`), `expired` (`"Axtarış vaxtı bitdi. Yenidən cəhd et."`), `404` (`"Sürətli oyun hazırda aktiv deyil."`).
+- **Bot oturacaqları və mükafatsız matç:**
+  - `DominoMatchViewModel.h/.cpp`: `bot_seats` / `botSeats` və `isBot` / `bot` sahələri oxunur; bot oturacaqları `"Bot"` kimi göstərilir.
+  - `DominoMatchEndWidget.cpp`: insan sayı `< 2` (`BotSeats.Num() >= 3`) olduqda matç sonunda `"Botlarla matç — mükafat yoxdur"` göstərilir.
+- **UI və Analytics:** `DominoCafeMenu.cpp`-də ana menyuda böyük `"SÜRƏTLİ OYUN"` düyməsi (`GetPrimaryActionCount()` = 7 saxlanılıb), axtarış ekranında saniyə sayğacı + `"Ləğv et"`. `DominoTelemetry`: `quickplay_start`, `quickplay_matched(waited_s, bots)`, `quickplay_cancel(waited_s)`.
+
+### 3. G15 — Push Bildirişlər Client (Müqavilə B)
+- **Android UPL (`DominoFirebase_Android.xml`, XML sintaksisi yoxlanıb: `root=root children=9`):**
+  - `implementation 'com.google.firebase:firebase-messaging'` (mövcud `firebase-bom:33.10.0` ilə).
+  - `<addPermission android:name="android.permission.POST_NOTIFICATIONS"/>`, default ikon (`@drawable/icon`), default kanal (`daily`).
+  - `onCreate`-də 3 kanal yaradılır: `friends` ("Dost dəvətləri"), `tournaments` ("Turnirlər"), `daily` ("Gündəlik xatırlatmalar").
+  - `POST_NOTIFICATIONS` runtime icazə thunk-ları + `onRequestPermissionsResult` + FCM token thunk + `onCreate`/`onNewIntent` deep link intent oxunması.
+- **Supabase RPC-ləri (`DominonlineAccountServices.h/.cpp`, `DominonlineAccountSubsystem.h/.cpp`):**
+  - `register_push_device(p_token, p_platform, p_locale)`, `unregister_push_device(p_token)`, `set_push_prefs(p_friends, p_tournaments, p_daily)`.
+  - `SendPushRequest(...)` və `OnBeforeLogout` (token logout zamanı JWT silinməzdən əvvəl `unregister_push_device` çağırır).
+- **Subsystem (`UDominoPushSubsystem`):**
+  - `dom.Push` CVar (default `1`). Windows və iOS-da tam no-op (`FDominoNullPushPlatformBridge`).
+  - **Android 13+ icazə qaydası:** İlk açılışda soruşmur. İlk bitmiş matçdan sonra (`DominoMatchEndWidget::Present` → `NotifyMatchCompleted()`) öz Azərbaycanca izah ekranımızı (`"İcazə ver"` / `"Sonra"`) göstərir; imtinadan sonra avtomatik təkrar soruşmur.
+  - **Parametrlər ekranı:** 3 keçid (`Dost dəvətləri`, `Turnir bildirişləri`, `Gündəlik xatırlatma`) + Android icazə keçidi.
+  - **Deep link parser (`FDominoPushDeepLink::Parse`):** `"tournament:<id>"` → Turnirlər, `"room:<id>"` → Onlayn otaq, `"daily"` → Gündəlik ekran.
+
+### 4. Yeni və Dəyişdirilən Fayllar
+- **Yeni fayllar:**
+  - `Source/Dominonline/DominoTextCatalogWave4.inl`
+  - `Source/Dominonline/DominoTutorial.h`, `DominoTutorial.cpp`, `DominoTutorialWidget.h`, `DominoTutorialWidget.cpp`, `DominoTutorialTest.cpp`
+  - `Source/Dominonline/DominoQuickPlaySubsystem.h`, `DominoQuickPlaySubsystem.cpp`, `DominoQuickPlayTest.cpp`
+  - `Source/Dominonline/DominoPushSubsystem.h`, `DominoPushSubsystem.cpp`, `DominoPushTest.cpp`
+- **Dəyişdirilən fayllar:**
+  - `Source/Dominonline/DominoTelemetry.h`, `DominoTelemetry.cpp`
+  - `Source/Dominonline/DominoText.cpp`
+  - `Source/Dominonline/DominoMainMenuWidget.h`, `DominoMainMenuWidget.cpp`, `DominoCafeMenu.cpp`
+  - `Source/Dominonline/DominoMatchViewModel.h`, `DominoMatchViewModel.cpp`
+  - `Source/Dominonline/DominoMatchEndWidget.cpp`
+  - `Source/Dominonline/DominonlineAccountServices.h`, `DominonlineAccountServices.cpp`
+  - `Source/Dominonline/DominonlineAccountSubsystem.h`, `DominonlineAccountSubsystem.cpp`
+  - `Source/Dominonline/DominoFirebase_Android.xml`
+  - `Source/Dominonline/DominonlineAdsTest.cpp` (unity-build `User` ad kölgələnməsi düzəlişi: `AdsTestUser`)
+
+### 5. Build və Test Nəticələri
+- **Win64 Editor Build (`DominonlineEditor Win64 Development`, `-NoUBA -NoXGE -MaxParallelActions=2`):** `Result: Succeeded` (0 xəta).
+- **Automation Testləri (`-culture=az`) — 14 / 14 PASS (`EXIT CODE: 0`):**
+```text
+Dominonline.Tutorial.Unit.ScriptedRulesAndPersistence   -> Success (G13)
+Dominonline.QuickPlay.Unit.StateMachineAndTransport     -> Success (G14)
+Dominonline.Push.Unit.NoOpTokenFlowPrefsAndDeepLink     -> Success (G15)
+Dominonline.Telemetry.Unit.BridgeAndPrivacy             -> Success
+Dominonline.PremiumMenu2.CameraSeparation               -> Success
+Dominonline.PremiumMenu2.Navigation                     -> Success
+Dominonline.PremiumMenu2.Responsive                     -> Success
+Dominonline.MainMenu.VenueDownloadButtons               -> Success
+Dominonline.MainMenu.VenueSelector                      -> Success
+Dominonline.Reward.Unit.NormalRetryAndLogout            -> Success
+Dominonline.Reward.Unit.OfflineMatchCoinFlow            -> Success
+Dominonline.Reward.Unit.Protocol                        -> Success
+Dominonline.Reward.Unit.TrustedAlternativeAndErrors     -> Success
+Dominonline.Daily.Protocol                              -> Success
+**** TEST COMPLETE. EXIT CODE: 0 ****
+```
+- **Android Compile-Only yoxlaması (`Build.bat Dominonline Android Development -NoUBA -NoXGE -MaxParallelActions=2`):**
+  - Bu maşında Android NDK `r27c` quraşdırılmadığı üçün UBT SDK yoxlamasında dayandı (`Platform Android is not a valid platform to build. SDK validation failed: Sdk: not found. Required version r27c.`). APK/AAB yaradılmayıb.
+
+### 6. Telefonda yoxlanmalı (Android)
+1. **Android NDK r27c kompilyasiya & Gradle:** NDK r27c olan mühitdə `Dominonline Android Development` kompilyasiyası və `DominoFirebase_Android.xml` (`firebase-messaging` + `POST_NOTIFICATIONS` + 3 kanal) Gradle sinxronizasiyası.
+2. **G13 (Tutorial):** Təmiz quraşdırmada ilk açılışda tutorial-ın bir dəfə avtomatik açılması, 6 addımın toxunuşla rahat keçilməsi, "Keç" / "Bitir" sonrası ikinci açılışda təkrar açılmaması və "Oyun qaydaları" → "İnteraktiv təlimi başlat" ilə yenidən açılması.
+3. **G14 (Quick Play):** `QUICKPLAY=off` ikən 404 mesajı və düymənin gizlənməsi; `QUICKPLAY=on` ikən axtarış taymeri, "Ləğv et", 15 saniyədə botla dolma ("Bot" adları) və 1 insan + 3 bot matçının sonunda `"Botlarla matç — mükafat yoxdur"` mətni.
+4. **G15 (Push bildirişlər):**
+   - İlk açılışda `POST_NOTIFICATIONS` sistem dialoqunun **soruşulmaması**;
+   - İlk bitmiş matçdan sonra öz izah ekranımızın göstərilməsi → "İcazə ver" sonrası Android 13+ sistem dialoqu, "Sonra" sonrası təkrar soruşulmaması;
+   - Login-də `register_push_device`, logout-da `unregister_push_device`, Parametrlərdə 3 keçidin `set_push_prefs` yazması;
+   - Real FCM test bildirişinə toxunanda `tournament:<id>`, `room:<id>`, `daily` ekranlarının açılması və 3 bildiriş kanalının (`friends`, `tournaments`, `daily`) Android tətbiq ayarlarında görünməsi.
