@@ -36,6 +36,7 @@ struct DOMINONLINE_API FDominoRemoteSeatView
 {
 	bool bAssigned = false;
 	bool bReady = false;
+	bool bIsBot = false;
 	int32 HandCount = 0;
 	int32 Team = INDEX_NONE;
 	FString DisplayName;
@@ -85,6 +86,8 @@ struct DOMINONLINE_API FDominoRemoteMatchView
 	TArray<FDominoRemoteResolvedHand> ResolvedHands;
 	bool bInitial13Available=false,bInitial13Active=false,bInitial13WasActive=false,bInitial13Committed=false;
 	int32 PhantomTeam=INDEX_NONE,PhantomPoints=0,PhantomHands=0,OfficialAward=0;
+	TArray<int32> BotSeats;
+	bool IsBotOnlyNoRewardMatch() const { return BotSeats.Num() >= 3; }
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FDominoRemoteMatchViewChanged, const FDominoRemoteMatchView&);

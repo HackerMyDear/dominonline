@@ -12,6 +12,7 @@
 class ADominoPlayerController;
 class UBorder;
 enum class EDominoVenueInstall : uint8;
+enum class EDominoQuickPlayState : uint8;
 class UTextBlock;
 class UVerticalBox;
 class UHorizontalBox;
@@ -387,6 +388,43 @@ private:
 	UFUNCTION() void HandleAmbienceClicked();
 	UFUNCTION() void HandleHapticsClicked();
 	UFUNCTION() void HandleComputerLevelChosen(const FString& Level);
+
+	// --- Wave 4: G13 (Tutorial), G14 (Quick Play), G15 (Push Notifications) ---
+	UPROPERTY(Transient) TObjectPtr<class UDominoTutorialWidget> TutorialOverlay;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> HowToPlayTutorialControls;
+	UPROPERTY(Transient) TObjectPtr<UButton> HowToPlayTutorialButton;
+	bool bCheckedFirstLaunchTutorial = false;
+	UFUNCTION() void HandleStartTutorialClicked();
+	void MaybeAutoOpenTutorial();
+
+	UPROPERTY(Transient) TObjectPtr<UButton> QuickPlayActionButton;
+	UPROPERTY(Transient) TObjectPtr<USizeBox> QuickPlayActionSize;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> QuickPlayControls;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> QuickPlayStatusText;
+	UPROPERTY(Transient) TObjectPtr<UButton> QuickPlayCancelButton;
+	FDelegateHandle QuickPlayStateHandle;
+	UFUNCTION() void HandleQuickPlayClicked();
+	UFUNCTION() void HandleQuickPlayCancelClicked();
+	void HandleQuickPlayStateChanged(EDominoQuickPlayState NewState, const FString& Message);
+	void RefreshQuickPlayControls();
+
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> PushFriendsLabel;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> PushTournamentsLabel;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> PushDailyLabel;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> PushPermissionLabel;
+	UPROPERTY(Transient) TObjectPtr<UButton> PushPermissionButton;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> PushPrimerControls;
+	FDelegateHandle PushPrimerHandle;
+	FDelegateHandle PushDeepLinkHandle;
+	UFUNCTION() void HandlePushFriendsToggle();
+	UFUNCTION() void HandlePushTournamentsToggle();
+	UFUNCTION() void HandlePushDailyToggle();
+	UFUNCTION() void HandlePushPermissionSettingsClicked();
+	UFUNCTION() void HandlePushPrimerAllowClicked();
+	UFUNCTION() void HandlePushPrimerLaterClicked();
+	void RefreshPushSettingsControls();
+	void HandlePushPermissionPrimerRequested();
+	void HandlePushDeepLink(const struct FDominoPushDeepLink& Link);
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDominoMobilePresentationTestAccessor;
 	friend struct FDominoFriendRoomVisualTestAccessor;

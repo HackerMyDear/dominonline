@@ -13,7 +13,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 namespace DominonlineAdsTestInternal
 {
-	const FString User = TEXT("11111111-1111-4111-8111-111111111111");
+	const FString AdsTestUser = TEXT("11111111-1111-4111-8111-111111111111");
 	const FString AdGrantId = TEXT("22222222-2222-4222-8222-222222222222");
 	const FString OtherGrant = TEXT("33333333-3333-4333-8333-333333333333");
 
@@ -105,14 +105,14 @@ namespace DominonlineAdsTestInternal
 		~FFixture() { GConfig->UnloadFile(PacingPath); IFileManager::Get().Delete(*PacingPath, false, true); }
 		void Profile(int64 Coins)
 		{
-			Http->Reply(EDominonlineAccountRequest::Profile, FString::Printf(TEXT("[{\"id\":\"%s\",\"username\":\"ad_viewer\",\"display_name\":\"Baxan\",\"level\":3,\"xp\":200,\"coins\":%lld}]"), *User, static_cast<long long>(Coins)));
+			Http->Reply(EDominonlineAccountRequest::Profile, FString::Printf(TEXT("[{\"id\":\"%s\",\"username\":\"ad_viewer\",\"display_name\":\"Baxan\",\"level\":3,\"xp\":200,\"coins\":%lld}]"), *AdsTestUser, static_cast<long long>(Coins)));
 			Http->Reply(EDominonlineAccountRequest::Role, TEXT("\"player\""));
 			Http->Reply(EDominonlineAccountRequest::Progression, TEXT("[{\"level\":3,\"total_xp\":200,\"level_start_xp\":150,\"next_level\":4,\"next_level_xp\":300}]"));
 		}
 		void Ready()
 		{
 			Account->Login(TEXT("qa@example.invalid"), TEXT("fixture-password"));
-			Http->Reply(EDominonlineAccountRequest::Login, FString::Printf(TEXT("{\"access_token\":\"fixture.token.value\",\"refresh_token\":\"fixture-refresh\",\"token_type\":\"bearer\",\"expires_in\":3600,\"user\":{\"id\":\"%s\"}}"), *User));
+			Http->Reply(EDominonlineAccountRequest::Login, FString::Printf(TEXT("{\"access_token\":\"fixture.token.value\",\"refresh_token\":\"fixture-refresh\",\"token_type\":\"bearer\",\"expires_in\":3600,\"user\":{\"id\":\"%s\"}}"), *AdsTestUser));
 			Profile(100);
 		}
 		/** Runs the free-coins flow up to the point where the ad is on screen. */
@@ -226,7 +226,7 @@ bool FDominonlineAdsRewardedTest::RunTest(const FString&)
 	TestEqual(TEXT("Waits for the video"), F.Ads->GetRewardedState(), EDominonlineRewardedAdState::Loading);
 	F.Provider->Fire(EDominonlineAdEvent::RewardedLoaded);
 	TestTrue(TEXT("Shows with the account id and grant id for SSV"), F.Ads->GetRewardedState() == EDominonlineRewardedAdState::Showing
-		&& F.Provider->RewardedShows == 1 && F.Provider->ShownUserId == User && F.Provider->ShownCustomData == AdGrantId);
+		&& F.Provider->RewardedShows == 1 && F.Provider->ShownUserId == AdsTestUser && F.Provider->ShownCustomData == AdGrantId);
 	TestTrue(TEXT("Counts as a full-screen ad"), F.Ads->IsFullscreenAdShowing());
 
 	F.Provider->Fire(EDominonlineAdEvent::RewardedEarned);

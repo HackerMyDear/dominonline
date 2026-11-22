@@ -1,6 +1,10 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoMainMenuWidget.h"
+#include "DominoTutorial.h"
+#include "DominoTutorialWidget.h"
+#include "DominoQuickPlaySubsystem.h"
+#include "DominoPushSubsystem.h"
 #include "DominoBranding.h"
 #include "DominonlineAdsSubsystem.h"
 #include "HAL/PlatformTime.h"
@@ -109,6 +113,13 @@ TSharedRef<SWidget> UDominoMainMenuWidget::RebuildWidget()
 			auto* AccountSlot = GateRoot->AddChildToOverlay(AccountWidget);
 			AccountSlot->SetHorizontalAlignment(HAlign_Fill); AccountSlot->SetVerticalAlignment(VAlign_Fill);
 		}
+		TutorialOverlay = CreateWidget<UDominoTutorialWidget>(this, UDominoTutorialWidget::StaticClass());
+		if (TutorialOverlay)
+		{
+			TutorialOverlay->SetVisibility(ESlateVisibility::Collapsed);
+			auto* TutSlot = GateRoot->AddChildToOverlay(TutorialOverlay);
+			TutSlot->SetHorizontalAlignment(HAlign_Fill); TutSlot->SetVerticalAlignment(VAlign_Fill);
+		}
 	}
 	return Super::RebuildWidget();
 }
@@ -148,6 +159,29 @@ void UDominoMainMenuWidget::NativeConstruct()
 	}
 	FriendRoomSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineFriendRoomSubsystem>() : nullptr;
 	if (FriendRoomSubsystem) FriendRoomSubsystem->OnChanged.AddUniqueDynamic(this, &UDominoMainMenuWidget::HandleFriendRoomsChanged);
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UDominoQuickPlaySubsystem* QP = GI->GetSubsystem<UDominoQuickPlaySubsystem>())
+		{
+			QuickPlayStateHandle = QP->OnStateChanged.AddUObject(this, &UDominoMainMenuWidget::HandleQuickPlayStateChanged);
+		}
+		if (UDominoPushSubsystem* Push = GI->GetSubsystem<UDominoPushSubsystem>())
+		{
+			PushPrimerHandle = Push->OnPermissionPrimerRequested.AddUObject(this, &UDominoMainMenuWidget::HandlePushPermissionPrimerRequested);
+			PushDeepLinkHandle = Push->OnDeepLinkReceived.AddUObject(this, &UDominoMainMenuWidget::HandlePushDeepLink);
+			FDominoPushDeepLink PendingLink;
+			if (Push->ConsumePendingDeepLink(PendingLink))
+			{
+				HandlePushDeepLink(PendingLink);
+			}
+			else if (Push->ShouldShowPermissionPrimer() && !GIsAutomationTesting)
+			{
+				HandlePushPermissionPrimerRequested();
+			}
+		}
+	}
+	RefreshQuickPlayControls();
+	RefreshPushSettingsControls();
 	if (FSlateApplication::IsInitialized())
 		if (auto Application = FSlateApplication::Get().GetPlatformApplication())
 		{
@@ -188,6 +222,20 @@ void UDominoMainMenuWidget::NativeDestruct()
 		}
 	if (FriendRoomSubsystem) FriendRoomSubsystem->OnChanged.RemoveDynamic(this, &UDominoMainMenuWidget::HandleFriendRoomsChanged);
 	FriendRoomSubsystem = nullptr;
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (QuickPlayStateHandle.IsValid())
+		{
+			if (UDominoQuickPlaySubsystem* QP = GI->GetSubsystem<UDominoQuickPlaySubsystem>())
+				QP->OnStateChanged.Remove(QuickPlayStateHandle);
+			QuickPlayStateHandle.Reset();
+		}
+		if (UDominoPushSubsystem* Push = GI->GetSubsystem<UDominoPushSubsystem>())
+		{
+			if (PushPrimerHandle.IsValid()) { Push->OnPermissionPrimerRequested.Remove(PushPrimerHandle); PushPrimerHandle.Reset(); }
+			if (PushDeepLinkHandle.IsValid()) { Push->OnDeepLinkReceived.Remove(PushDeepLinkHandle); PushDeepLinkHandle.Reset(); }
+		}
+	}
 	if (AccountSubsystem)
 	{
 		AccountSubsystem->OnAuthStateChanged.RemoveDynamic(this, &UDominoMainMenuWidget::HandleAccountState);
@@ -227,6 +275,9 @@ void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
 	if (!bReady) ClearRoomPasswords();
 	if (bReady) HandleProfileRefreshed();
 	RefreshFriendRoomControls();
+	RefreshQuickPlayControls();
+	RefreshPushSettingsControls();
+	if (bReady || bOfflineGuest) MaybeAutoOpenTutorial();
 }
 void UDominoMainMenuWidget::HandleProfileRefreshed()
 {
@@ -729,10 +780,19 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 	if (ComputerLevelControls) ComputerLevelControls->SetVisibility(Title == TEXT("COMPUTER LEVELS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (LanguageControls) LanguageControls->SetVisibility(Title == TEXT("SETTINGS")
 		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (HowToPlayTutorialControls) HowToPlayTutorialControls->SetVisibility(
+		Title == TEXT("HOW TO PLAY") && DominoTutorial::IsFeatureEnabled()
+		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (QuickPlayControls) QuickPlayControls->SetVisibility(
+		Title == TEXT("QUICK PLAY") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (PushPrimerControls) PushPrimerControls->SetVisibility(
+		Title == TEXT("NOTIFICATIONS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	RefreshAudioControls();
 	RefreshLanguageControls();
 	RefreshAdPrivacyControl();
 	RefreshFriendRoomControls();
+	RefreshQuickPlayControls();
+	RefreshPushSettingsControls();
 	LastLayoutViewport = FIntPoint::ZeroValue;
 	if (OwningDominoController) UpdateResponsiveLayout(OwningDominoController->GetPresentationViewport());
 	if (PanelBackButton) PanelBackButton->SetKeyboardFocus();
@@ -1614,5 +1674,228 @@ void UDominoMainMenuWidget::ResumeFromExternalSheet()
     {
         SetVisibility(VisibilityBeforeSheet);
         if (IsVisible()) SetKeyboardFocus();
+    }
+}
+
+// --- Wave 4: G13 (Tutorial), G14 (Quick Play), G15 (Push Notifications) ---
+
+void UDominoMainMenuWidget::MaybeAutoOpenTutorial()
+{
+    if (bCheckedFirstLaunchTutorial || GIsAutomationTesting || IsAccountModalBlocking())
+    {
+        return;
+    }
+    bCheckedFirstLaunchTutorial = true;
+    if (TutorialOverlay && DominoTutorial::ShouldAutoOpenOnFirstLaunch(GGameUserSettingsIni))
+    {
+        TutorialOverlay->OpenTutorial(GGameUserSettingsIni);
+    }
+}
+
+void UDominoMainMenuWidget::HandleStartTutorialClicked()
+{
+    PlayClick();
+    if (TutorialOverlay)
+    {
+        TutorialOverlay->OpenTutorial(GGameUserSettingsIni);
+    }
+}
+
+void UDominoMainMenuWidget::RefreshQuickPlayControls()
+{
+    const UGameInstance* GI = GetGameInstance();
+    const UDominoQuickPlaySubsystem* QP = GI ? GI->GetSubsystem<UDominoQuickPlaySubsystem>() : nullptr;
+    const bool bAvailable = QP ? QP->IsQuickPlayAvailable() : false;
+    const bool bReady = AccountSubsystem && AccountSubsystem->IsReady();
+
+    if (QuickPlayActionSize)
+    {
+        QuickPlayActionSize->SetVisibility(bAvailable ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    }
+    if (QuickPlayActionButton)
+    {
+        QuickPlayActionButton->SetIsEnabled(bAvailable && bReady);
+    }
+    if (QuickPlayStatusText && QP)
+    {
+        QuickPlayStatusText->SetText(FText::FromString(QP->GetStatusMessage()));
+    }
+    if (QuickPlayCancelButton && QP)
+    {
+        QuickPlayCancelButton->SetVisibility(QP->IsSearchingOrJoining() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    }
+}
+
+void UDominoMainMenuWidget::HandleQuickPlayClicked()
+{
+    PlayClick();
+    if (ShowGuestFeaturePrompt(TEXT("QUICK PLAY")))
+    {
+        return;
+    }
+    UGameInstance* GI = GetGameInstance();
+    UDominoQuickPlaySubsystem* QP = GI ? GI->GetSubsystem<UDominoQuickPlaySubsystem>() : nullptr;
+    if (!QP)
+    {
+        return;
+    }
+    ShowPanel(TEXT("QUICK PLAY"), TEXT("Instant 2x2 online match"));
+    QP->StartQuickPlay();
+    RefreshQuickPlayControls();
+}
+
+void UDominoMainMenuWidget::HandleQuickPlayCancelClicked()
+{
+    PlayClick();
+    if (UGameInstance* GI = GetGameInstance())
+    {
+        if (UDominoQuickPlaySubsystem* QP = GI->GetSubsystem<UDominoQuickPlaySubsystem>())
+        {
+            QP->CancelQuickPlay();
+        }
+    }
+    ReturnToMainPanel();
+}
+
+void UDominoMainMenuWidget::HandleQuickPlayStateChanged(EDominoQuickPlayState NewState, const FString& Message)
+{
+    RefreshQuickPlayControls();
+    if (QuickPlayStatusText && !Message.IsEmpty())
+    {
+        QuickPlayStatusText->SetText(FText::FromString(Message));
+    }
+    if (NewState == EDominoQuickPlayState::Idle && LastPanelName == TEXT("QUICK PLAY"))
+    {
+        ReturnToMainPanel();
+    }
+}
+
+void UDominoMainMenuWidget::RefreshPushSettingsControls()
+{
+    const UGameInstance* GI = GetGameInstance();
+    const UDominoPushSubsystem* Push = GI ? GI->GetSubsystem<UDominoPushSubsystem>() : nullptr;
+    if (!Push)
+    {
+        return;
+    }
+    const FDominoPushPreferences& Prefs = Push->GetPreferences();
+    const FString OnStr = DominoText::String(TEXT("ON"));
+    const FString OffStr = DominoText::String(TEXT("OFF"));
+
+    if (PushFriendsLabel)
+    {
+        PushFriendsLabel->SetText(FText::FromString(DominoText::Format(TEXT("Friend invites: %s"), Prefs.bFriends ? *OnStr : *OffStr)));
+    }
+    if (PushTournamentsLabel)
+    {
+        PushTournamentsLabel->SetText(FText::FromString(DominoText::Format(TEXT("Tournament reminders: %s"), Prefs.bTournaments ? *OnStr : *OffStr)));
+    }
+    if (PushDailyLabel)
+    {
+        PushDailyLabel->SetText(FText::FromString(DominoText::Format(TEXT("Daily bonus reminders: %s"), Prefs.bDaily ? *OnStr : *OffStr)));
+    }
+    if (PushPermissionLabel && PushPermissionButton)
+    {
+        const bool bSupported = Push->IsPlatformSupported();
+        if (UWidget* Parent = PushPermissionButton->GetParent())
+        {
+            Parent->SetVisibility(bSupported ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+        }
+        const FString PermState = DominoText::String(Push->HasOsPermission() ? TEXT("Granted") : TEXT("Off"));
+        PushPermissionLabel->SetText(FText::FromString(DominoText::Format(TEXT("Notification permission: %s"), *PermState)));
+    }
+}
+
+void UDominoMainMenuWidget::HandlePushFriendsToggle()
+{
+    PlayClick();
+    if (UDominoPushSubsystem* Push = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominoPushSubsystem>() : nullptr)
+    {
+        Push->ToggleFriendsPref();
+    }
+    RefreshPushSettingsControls();
+}
+
+void UDominoMainMenuWidget::HandlePushTournamentsToggle()
+{
+    PlayClick();
+    if (UDominoPushSubsystem* Push = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominoPushSubsystem>() : nullptr)
+    {
+        Push->ToggleTournamentsPref();
+    }
+    RefreshPushSettingsControls();
+}
+
+void UDominoMainMenuWidget::HandlePushDailyToggle()
+{
+    PlayClick();
+    if (UDominoPushSubsystem* Push = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominoPushSubsystem>() : nullptr)
+    {
+        Push->ToggleDailyPref();
+    }
+    RefreshPushSettingsControls();
+}
+
+void UDominoMainMenuWidget::HandlePushPermissionSettingsClicked()
+{
+    PlayClick();
+    if (UDominoPushSubsystem* Push = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominoPushSubsystem>() : nullptr)
+    {
+        Push->RequestPermissionFromSettings();
+    }
+    RefreshPushSettingsControls();
+}
+
+void UDominoMainMenuWidget::HandlePushPermissionPrimerRequested()
+{
+    if (GIsAutomationTesting)
+    {
+        return;
+    }
+    ShowPanel(TEXT("NOTIFICATIONS"),
+        TEXT("Turn on notifications to get friend table invites, 10-minute tournament reminders, and daily bonus alerts."));
+}
+
+void UDominoMainMenuWidget::HandlePushPrimerAllowClicked()
+{
+    PlayClick();
+    if (UDominoPushSubsystem* Push = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominoPushSubsystem>() : nullptr)
+    {
+        Push->AcceptPermissionPrimer();
+    }
+    ReturnToMainPanel();
+}
+
+void UDominoMainMenuWidget::HandlePushPrimerLaterClicked()
+{
+    PlayClick();
+    if (UDominoPushSubsystem* Push = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominoPushSubsystem>() : nullptr)
+    {
+        Push->DeclinePermissionPrimer();
+    }
+    ReturnToMainPanel();
+}
+
+void UDominoMainMenuWidget::HandlePushDeepLink(const FDominoPushDeepLink& Link)
+{
+    if (!Link.IsValid())
+    {
+        return;
+    }
+    switch (Link.Kind)
+    {
+    case EDominoPushTargetKind::Tournament:
+        HandleTournamentsClicked();
+        break;
+    case EDominoPushTargetKind::Daily:
+        HandleDailyClicked();
+        break;
+    case EDominoPushTargetKind::Room:
+        // friend_invite targets carry a 6-char friend-room code, not a public match id,
+        // and joining needs the invite grant. Open the social widget, where the invite is listed.
+        HandleMyFriendsClicked();
+        break;
+    default:
+        break;
     }
 }

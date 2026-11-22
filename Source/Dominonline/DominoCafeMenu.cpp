@@ -161,6 +161,35 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     };
     ComputerActionButton=Action(TEXT("Play"),TEXT("OYNA"),TEXT("Kompüter, onlayn və yerli şəbəkə"),EDominoPresentationGlyph::Domino,true);
     ComputerActionButton->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandlePlayClicked);
+    {
+        // Wave 4 (G14): Large "Quick Play" button alongside primary Play card without altering CafeActionSizes count.
+        auto* PrimaryRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PrimaryActionRow"));
+        CafePrimaryBorder->ClearChildren();
+        CafePrimaryBorder->SetContent(PrimaryRow);
+        CafePrimaryActionSize->SetWidthOverride(486.f);
+        auto* PlaySlot = PrimaryRow->AddChildToHorizontalBox(CafePrimaryActionSize);
+        PlaySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        PlaySlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+
+        QuickPlayActionButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("QuickPlay"));
+        RaisedGlassButton(QuickPlayActionButton, LoungeEmerald, false);
+        auto* QpCol = WidgetTree->ConstructWidget<UVerticalBox>();
+        auto* QpTitle = Label(TEXT("QUICK PLAY"), 24, LoungeGold);
+        BrandText(QpTitle, 24);
+        QpTitle->SetColorAndOpacity(LoungeGold);
+        QpTitle->SetJustification(ETextJustify::Center);
+        auto* QpHint = Label(TEXT("Instant 2x2 online match"), 15, LoungeIvory);
+        QpHint->SetJustification(ETextJustify::Center);
+        QpCol->AddChildToVerticalBox(QpTitle);
+        QpCol->AddChildToVerticalBox(QpHint)->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
+        QuickPlayActionButton->SetContent(QpCol);
+        QuickPlayActionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleQuickPlayClicked);
+        QuickPlayActionSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("QuickPlaySize"));
+        QuickPlayActionSize->SetWidthOverride(332.f);
+        QuickPlayActionSize->SetHeightOverride(128.f);
+        QuickPlayActionSize->SetContent(QuickPlayActionButton);
+        PrimaryRow->AddChildToHorizontalBox(QuickPlayActionSize);
+    }
     CosmeticsActionButton=Action(TEXT("Cosmetics"),TEXT("Mağaza"),nullptr,EDominoPresentationGlyph::Bag);
     CosmeticsActionButton->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleCosmeticsClicked);
     Action(TEXT("Friends"),TEXT("Dostlar"),nullptr,EDominoPresentationGlyph::People)->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleFriendsClicked);
@@ -391,7 +420,86 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     ExtraButton(TEXT("VenueToggle"), VenueLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleVenueClicked);
     VenueActionButton = ExtraButton(TEXT("VenueAction"), VenueActionLabel);
     VenueActionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleVenueActionClicked);
+
+    // Wave 4 (G15): Push notification preferences (3 toggles + Android OS permission shortcut).
+    auto* PushHeading = WidgetTree->ConstructWidget<UTextBlock>();
+    Text(PushHeading, 18, LoungeGold);
+    PushHeading->SetText(DominoText::Text(TEXT("NOTIFICATIONS")));
+    SoundExtraControls->AddChildToVerticalBox(PushHeading)->SetPadding(FMargin(0.f, 12.f, 0.f, 4.f));
+    ExtraButton(TEXT("PushFriendsToggle"), PushFriendsLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushFriendsToggle);
+    ExtraButton(TEXT("PushTournamentsToggle"), PushTournamentsLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushTournamentsToggle);
+    ExtraButton(TEXT("PushDailyToggle"), PushDailyLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushDailyToggle);
+    PushPermissionButton = ExtraButton(TEXT("PushPermissionToggle"), PushPermissionLabel);
+    PushPermissionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushPermissionSettingsClicked);
     SoundExtraControls->SetVisibility(ESlateVisibility::Collapsed);
+
+    // Wave 4 (G13): Replay interactive tutorial button inside How To Play panel.
+    HowToPlayTutorialControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HowToPlayTutorialControls"));
+    ScrollContent->AddChildToVerticalBox(HowToPlayTutorialControls)->SetPadding(FMargin(0.f, 12.f, 0.f, 8.f));
+    HowToPlayTutorialButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("StartTutorialButton"));
+    LoungeButton(HowToPlayTutorialButton, true);
+    auto* TutBtnLabel = WidgetTree->ConstructWidget<UTextBlock>();
+    Text(TutBtnLabel, 22, OnGold);
+    TutBtnLabel->SetText(DominoText::Text(TEXT("Start interactive tutorial")));
+    TutBtnLabel->SetJustification(ETextJustify::Center);
+    HowToPlayTutorialButton->SetContent(TutBtnLabel);
+    HowToPlayTutorialButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleStartTutorialClicked);
+    auto* TutBtnSize = WidgetTree->ConstructWidget<USizeBox>();
+    TutBtnSize->SetMinDesiredHeight(84.f);
+    TutBtnSize->SetContent(HowToPlayTutorialButton);
+    HowToPlayTutorialControls->AddChildToVerticalBox(TutBtnSize);
+    HowToPlayTutorialControls->SetVisibility(ESlateVisibility::Collapsed);
+
+    // Wave 4 (G14): Quick Play searching & cancel panel.
+    QuickPlayControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("QuickPlayControls"));
+    ScrollContent->AddChildToVerticalBox(QuickPlayControls)->SetPadding(FMargin(0.f, 10.f, 0.f, 8.f));
+    QuickPlayStatusText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("QuickPlayStatusText"));
+    Text(QuickPlayStatusText, 22, LoungeGold);
+    QuickPlayStatusText->SetAutoWrapText(true);
+    QuickPlayStatusText->SetJustification(ETextJustify::Center);
+    QuickPlayControls->AddChildToVerticalBox(QuickPlayStatusText)->SetPadding(FMargin(0.f, 8.f, 0.f, 16.f));
+    QuickPlayCancelButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("QuickPlayCancelButton"));
+    LoungeButton(QuickPlayCancelButton, false, true);
+    auto* QpCancelLabel = WidgetTree->ConstructWidget<UTextBlock>();
+    Text(QpCancelLabel, 22, LoungeIvory);
+    QpCancelLabel->SetText(DominoText::Text(TEXT("Cancel")));
+    QpCancelLabel->SetJustification(ETextJustify::Center);
+    QuickPlayCancelButton->SetContent(QpCancelLabel);
+    QuickPlayCancelButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleQuickPlayCancelClicked);
+    auto* QpCancelSize = WidgetTree->ConstructWidget<USizeBox>();
+    QpCancelSize->SetMinDesiredHeight(84.f);
+    QpCancelSize->SetContent(QuickPlayCancelButton);
+    QuickPlayControls->AddChildToVerticalBox(QpCancelSize);
+    QuickPlayControls->SetVisibility(ESlateVisibility::Collapsed);
+
+    // Wave 4 (G15): Post-first-match push notification permission explanation controls.
+    PushPrimerControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PushPrimerControls"));
+    ScrollContent->AddChildToVerticalBox(PushPrimerControls)->SetPadding(FMargin(0.f, 10.f, 0.f, 8.f));
+    auto* PushAllowBtn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("PushPrimerAllowButton"));
+    LoungeButton(PushAllowBtn, true);
+    auto* PushAllowLbl = WidgetTree->ConstructWidget<UTextBlock>();
+    Text(PushAllowLbl, 22, OnGold);
+    PushAllowLbl->SetText(DominoText::Text(TEXT("Allow notifications")));
+    PushAllowLbl->SetJustification(ETextJustify::Center);
+    PushAllowBtn->SetContent(PushAllowLbl);
+    PushAllowBtn->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushPrimerAllowClicked);
+    auto* PushAllowSize = WidgetTree->ConstructWidget<USizeBox>();
+    PushAllowSize->SetMinDesiredHeight(84.f);
+    PushAllowSize->SetContent(PushAllowBtn);
+    PushPrimerControls->AddChildToVerticalBox(PushAllowSize)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+    auto* PushLaterBtn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("PushPrimerLaterButton"));
+    LoungeButton(PushLaterBtn);
+    auto* PushLaterLbl = WidgetTree->ConstructWidget<UTextBlock>();
+    Text(PushLaterLbl, 20, LoungeIvory);
+    PushLaterLbl->SetText(DominoText::Text(TEXT("Not now")));
+    PushLaterLbl->SetJustification(ETextJustify::Center);
+    PushLaterBtn->SetContent(PushLaterLbl);
+    PushLaterBtn->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushPrimerLaterClicked);
+    auto* PushLaterSize = WidgetTree->ConstructWidget<USizeBox>();
+    PushLaterSize->SetMinDesiredHeight(76.f);
+    PushLaterSize->SetContent(PushLaterBtn);
+    PushPrimerControls->AddChildToVerticalBox(PushLaterSize);
+    PushPrimerControls->SetVisibility(ESlateVisibility::Collapsed);
 
     LanguageControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MenuLanguageChoices"));
     ScrollContent->AddChildToVerticalBox(LanguageControls)->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));

@@ -38,6 +38,7 @@ dependencies {
     implementation platform('com.google.firebase:firebase-bom:33.10.0')
     implementation 'com.google.firebase:firebase-crashlytics-ndk'
     implementation 'com.google.firebase:firebase-analytics'
+    implementation 'com.google.firebase:firebase-messaging'
 }
 
 if (file('google-services.json').exists()) {
@@ -85,7 +86,45 @@ if (file('google-services.json').exists()) {
     <addAttribute tag="$DominoFbConsentAdPersonalization" name="android:name" value="google_analytics_default_allow_ad_personalization_signals"/>
     <addAttribute tag="$DominoFbConsentAdPersonalization" name="android:value" value="false"/>
     <addElement tag="application" name="DominoFbConsentAdPersonalization"/>
+
+    <!-- Push notifications (Wave 4 / G15): Android 13+ permission + default icon & channel. -->
+    <addPermission android:name="android.permission.POST_NOTIFICATIONS"/>
+
+    <setElement result="DominoFcmDefaultIcon" value="meta-data"/>
+    <addAttribute tag="$DominoFcmDefaultIcon" name="android:name" value="com.google.firebase.messaging.default_notification_icon"/>
+    <addAttribute tag="$DominoFcmDefaultIcon" name="android:resource" value="@drawable/icon"/>
+    <addElement tag="application" name="DominoFcmDefaultIcon"/>
+
+    <setElement result="DominoFcmDefaultChannel" value="meta-data"/>
+    <addAttribute tag="$DominoFcmDefaultChannel" name="android:name" value="com.google.firebase.messaging.default_notification_channel_id"/>
+    <addAttribute tag="$DominoFcmDefaultChannel" name="android:value" value="daily"/>
+    <addElement tag="application" name="DominoFcmDefaultChannel"/>
   </androidManifestUpdates>
+
+  <gameActivityOnCreateAdditions>
+    <insert><![CDATA[
+    dominoCreatePushChannels();
+    dominoCapturePushIntent(getIntent(), false);
+    ]]></insert>
+  </gameActivityOnCreateAdditions>
+
+  <gameActivityOnNewIntentAdditions>
+    <insert><![CDATA[
+    dominoCapturePushIntent(newIntent, true);
+    ]]></insert>
+  </gameActivityOnNewIntentAdditions>
+
+  <gameActivityOnRequestPermissionsResultAdditions>
+    <insert><![CDATA[
+    if (requestCode == DOMINO_PUSH_PERMISSION_REQ_CODE) {
+        boolean granted = grantResults != null && grantResults.length > 0
+            && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        try {
+            nativeOnDominonlinePushPermissionResult(granted);
+        } catch (Throwable ignored) { }
+    }
+    ]]></insert>
+  </gameActivityOnRequestPermissionsResultAdditions>
 
   <gameActivityClassAdditions>
     <insert><![CDATA[
@@ -180,6 +219,111 @@ if (file('google-services.json').exists()) {
         runOnUiThread(new Runnable() { @Override public void run() {
             throw new RuntimeException("Dominonline Crashlytics test crash (dom.TelemetryTestCrash)");
         }});
+    }
+
+    // --- Push Notifications (Wave 4 / G15) ---
+    private static final int DOMINO_PUSH_PERMISSION_REQ_CODE = 7412;
+    private String dominoPendingPushKind = "";
+    private String dominoPendingPushTarget = "";
+
+    public native void nativeOnDominonlinePushToken(String token);
+    public native void nativeOnDominonlinePushPermissionResult(boolean granted);
+    public native void nativeOnDominonlinePushTarget(String kind, String target);
+
+    private void dominoCreatePushChannels() {
+        if (android.os.Build.VERSION.SDK_INT < 26) return;
+        try {
+            android.app.NotificationManager nm =
+                (android.app.NotificationManager) getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            android.app.NotificationChannel chFriends = new android.app.NotificationChannel(
+                "friends", "Dost dəvətləri", android.app.NotificationManager.IMPORTANCE_HIGH);
+            android.app.NotificationChannel chTournaments = new android.app.NotificationChannel(
+                "tournaments", "Turnirlər", android.app.NotificationManager.IMPORTANCE_HIGH);
+            android.app.NotificationChannel chDaily = new android.app.NotificationChannel(
+                "daily", "Gündəlik xatırlatmalar", android.app.NotificationManager.IMPORTANCE_DEFAULT);
+            nm.createNotificationChannel(chFriends);
+            nm.createNotificationChannel(chTournaments);
+            nm.createNotificationChannel(chDaily);
+        } catch (Throwable ignored) { }
+    }
+
+    private void dominoCapturePushIntent(android.content.Intent intent, boolean dispatchImmediately) {
+        if (intent == null) return;
+        try {
+            android.os.Bundle extras = intent.getExtras();
+            if (extras == null) return;
+            String target = extras.getString("target", "");
+            String kind = extras.getString("kind", "");
+            if (target == null || target.isEmpty()) return;
+            if (dispatchImmediately) {
+                try {
+                    nativeOnDominonlinePushTarget(kind == null ? "" : kind, target);
+                } catch (Throwable ignored) {
+                    dominoPendingPushKind = kind == null ? "" : kind;
+                    dominoPendingPushTarget = target;
+                }
+            } else {
+                dominoPendingPushKind = kind == null ? "" : kind;
+                dominoPendingPushTarget = target;
+            }
+            intent.removeExtra("target");
+            intent.removeExtra("kind");
+        } catch (Throwable ignored) { }
+    }
+
+    public boolean AndroidThunkJava_DominonlinePushHasPermission() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return true;
+        try {
+            return checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public void AndroidThunkJava_DominonlinePushRequestPermission() {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            if (android.os.Build.VERSION.SDK_INT < 33) {
+                try { nativeOnDominonlinePushPermissionResult(true); } catch (Throwable ignored) { }
+                return;
+            }
+            if (AndroidThunkJava_DominonlinePushHasPermission()) {
+                try { nativeOnDominonlinePushPermissionResult(true); } catch (Throwable ignored) { }
+                return;
+            }
+            try {
+                requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, DOMINO_PUSH_PERMISSION_REQ_CODE);
+            } catch (Throwable ignored) { }
+        }});
+    }
+
+    public void AndroidThunkJava_DominonlinePushRequestToken() {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            if (!dominoFirebaseReady()) return;
+            try {
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken()
+                    .addOnCompleteListener(new com.google.android.gms.tasks.OnCompleteListener<String>() {
+                        @Override
+                        public void onComplete(com.google.android.gms.tasks.Task<String> task) {
+                            if (task != null && task.isSuccessful()) {
+                                String token = task.getResult();
+                                if (token != null && !token.isEmpty()) {
+                                    try { nativeOnDominonlinePushToken(token); } catch (Throwable ignored) { }
+                                }
+                            }
+                        }
+                    });
+            } catch (Throwable ignored) { }
+        }});
+    }
+
+    public String AndroidThunkJava_DominonlinePushConsumeLaunchTarget() {
+        if (dominoPendingPushTarget == null || dominoPendingPushTarget.isEmpty()) return "";
+        String packed = (dominoPendingPushKind == null ? "" : dominoPendingPushKind) + "|" + dominoPendingPushTarget;
+        dominoPendingPushKind = "";
+        dominoPendingPushTarget = "";
+        return packed;
     }
     ]]></insert>
   </gameActivityClassAdditions>

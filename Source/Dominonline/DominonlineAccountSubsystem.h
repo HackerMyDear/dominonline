@@ -78,6 +78,9 @@ public:
     /** Rewarded-ad status, grant start and grant result (ADS_PLAN.md). */
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendAdRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendFriendRoomRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    /** Push notification device registration and preferences (Wave 4, Contract B). */
+    TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendPushRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    FSimpleMulticastDelegate OnBeforeLogout;
 
 #if WITH_DEV_AUTOMATION_TESTS
     void InstallTestServices(TSharedRef<IDominonlineAccountTransport> InTransport, TSharedRef<IDominonlineSessionStore> InStore);
@@ -89,6 +92,7 @@ public:
 #endif
 private:
     friend class UDominoTransportSubsystem;
+    friend class UDominoQuickPlaySubsystem;
 public:
     /** Account-owned credential bridge; UI never receives an access token. */
     bool BeginCloudflareOnline(const FString& BaseUrl, const FString& MatchId, bool bCreate);

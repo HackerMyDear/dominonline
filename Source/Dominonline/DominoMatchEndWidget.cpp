@@ -1,6 +1,9 @@
 #include "DominoMatchEndWidget.h"
 #include "DominonlineAdsSubsystem.h"
 #include "DominonlineSecureGameInstance.h"
+#include "DominoPushSubsystem.h"
+#include "DominoQuickPlaySubsystem.h"
+#include "DominoTransportSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "DominoText.h"
 #include "DominoPlayerController.h"
@@ -32,7 +35,18 @@ void UDominoMatchEndWidget::Present(bool bShow, bool bLocalTeamWon, int32 OurSet
     // rooms and tournament clients use network play even when their seats have bots.
     bComputerMatch = bShow && Controller && IsOfflineComputerMatch(bCanRematch, ComputerLevel,
         Controller->GetNetMode() == NM_Standalone, Controller->IsCloudOnline() || (Runtime && Runtime->IsPlayerHostedRoom()));
-    if (bShow && !bShown) { ShownAt = FPlatformTime::Seconds(); bLeaving = false; }
+    if (bShow && !bShown)
+    {
+        ShownAt = FPlatformTime::Seconds();
+        bLeaving = false;
+        if (UGameInstance* GI = Controller ? Controller->GetGameInstance() : nullptr)
+        {
+            if (UDominoPushSubsystem* Push = GI->GetSubsystem<UDominoPushSubsystem>())
+            {
+                Push->NotifyMatchCompleted();
+            }
+        }
+    }
     bShown = bShow; bWon = bLocalTeamWon;
     SetVisibility(bShown ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (!bShown || !Outcome) return;
@@ -58,6 +72,18 @@ void UDominoMatchEndWidget::Present(bool bShow, bool bLocalTeamWon, int32 OurSet
     else if (bLadder && !bWon && NextLevel == INDEX_NONE && ComputerLevel < DominoComputerLevels::Count
         && ComputerLevel >= DominoComputerLevels::LoadUnlocked(GGameUserSettingsIni))
         ProgressLine = DominoText::Format(TEXT("Win this level to unlock level %d"), ComputerLevel + 1);
+    if (Controller && Controller->IsCloudOnline())
+    {
+        const UGameInstance* GI = Controller->GetGameInstance();
+        const UDominoTransportSubsystem* OnlineTransport = GI ? GI->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
+        const UDominoQuickPlaySubsystem* QuickPlay = GI ? GI->GetSubsystem<UDominoQuickPlaySubsystem>() : nullptr;
+        const bool bBotNoReward = (OnlineTransport && OnlineTransport->GetRemoteMatchView().IsBotOnlyNoRewardMatch())
+            || (QuickPlay && QuickPlay->IsBotOnlyNoRewardMatch());
+        if (bBotNoReward)
+        {
+            ProgressLine = DominoText::String(TEXT("Bot match — no rewards"));
+        }
+    }
     Progress->SetText(FText::FromString(ProgressLine));
     Progress->SetColorAndOpacity(bWon ? AntiqueGold : Muted);
     Progress->SetVisibility(ProgressLine.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);

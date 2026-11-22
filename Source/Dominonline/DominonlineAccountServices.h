@@ -22,7 +22,8 @@ enum class EDominonlineAccountRequest : uint8 { Signup, Login, Refresh, Profile,
     FriendsList, FriendRequest, FriendRespond, FriendRemove, PresenceTouch, RoomInviteSend, RoomInviteList, RoomInviteAccept, TableGiftSend,
     DailyStatus, DailyClaim, DailyTaskClaim, AchievementClaims, AchievementClaim, RatingMine,
     AdStatus, AdBegin, AdResult,
-    OfflineMatchBegin, OfflineMatchFinish };
+    OfflineMatchBegin, OfflineMatchFinish,
+    PushRegisterDevice, PushUnregisterDevice, PushSetPrefs };
 struct FDominonlineHttpResult { bool bConnected = false; int32 Status = 0; FString Json; int32 RetryAfterSeconds = 0; };
 using FDominonlineHttpCompletion = TFunction<void(const FDominonlineHttpResult&)>;
 

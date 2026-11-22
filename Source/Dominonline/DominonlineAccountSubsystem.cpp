@@ -705,6 +705,7 @@ void UDominonlineAccountSubsystem::RetryConnection()
 }
 void UDominonlineAccountSubsystem::Logout()
 {
+    OnBeforeLogout.Broadcast();
     const FString Access = Session.AccessToken;
     ClearPendingGoogleFlow();
     const bool bCleared = ClearLocalSession();
@@ -786,6 +787,29 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendA
     return Transport->Send(Kind,Body,Session.AccessToken,Session.UserId,
         [Weak,Stamp,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& Result)
         { if(Weak.IsValid() && Weak->Generation==Stamp) Completion(Result); });
+}
+
+TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendPushRequest(
+    EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
+{
+    const bool bAllowed = Kind == EDominonlineAccountRequest::PushRegisterDevice
+        || Kind == EDominonlineAccountRequest::PushUnregisterDevice
+        || Kind == EDominonlineAccountRequest::PushSetPrefs;
+    if (!bAllowed || !IsReady() || !Transport.IsValid() || Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
+    {
+        if (Completion) Completion({false, 0, FString()});
+        return nullptr;
+    }
+    const uint64 Stamp = Generation;
+    const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
+    return Transport->Send(Kind, Body, Session.AccessToken, Session.UserId,
+        [Weak, Stamp, Completion = MoveTemp(Completion)](const FDominonlineHttpResult& Result)
+        {
+            if (Completion && Weak.IsValid() && Weak->Generation == Stamp)
+            {
+                Completion(Result);
+            }
+        });
 }
 
 TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendInventoryRequest(

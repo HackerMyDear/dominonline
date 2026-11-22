@@ -218,7 +218,32 @@ EDominoMatchViewApplyResult FDominoMatchViewModel::ApplySnapshotInternal(
 	{ OutError = TEXT("invalid_snapshot_arrays"); return EDominoMatchViewApplyResult::Rejected; }
 	for (int32 Seat = 0; Seat < 4; ++Seat)
 	{
-		Next.Seats.Add({false, false, HandCounts[Seat], DominoTransportProtocol::TeamForSeat(Seat)});
+		FDominoRemoteSeatView SeatView;
+		SeatView.HandCount = HandCounts[Seat];
+		SeatView.Team = DominoTransportProtocol::TeamForSeat(Seat);
+		Next.Seats.Add(MoveTemp(SeatView));
+	}
+	const TArray<TSharedPtr<FJsonValue>>* BotSeatValues = nullptr;
+	if (!Public->TryGetArrayField(TEXT("bot_seats"), BotSeatValues))
+	{
+		Public->TryGetArrayField(TEXT("botSeats"), BotSeatValues);
+	}
+	if (BotSeatValues)
+	{
+		for (const TSharedPtr<FJsonValue>& BotVal : *BotSeatValues)
+		{
+			double SeatNum = -1.0;
+			if (BotVal.IsValid() && BotVal->TryGetNumber(SeatNum))
+			{
+				const int32 BotSeat = FMath::RoundToInt(SeatNum);
+				if (Next.Seats.IsValidIndex(BotSeat))
+				{
+					Next.BotSeats.AddUnique(BotSeat);
+					Next.Seats[BotSeat].bIsBot = true;
+					Next.Seats[BotSeat].DisplayName = TEXT("Bot");
+				}
+			}
+		}
 	}
 	const TArray<TSharedPtr<FJsonValue>>* Players = nullptr;
 	if (!Public->TryGetArrayField(TEXT("players"), Players) || !Players) { OutError = TEXT("invalid_snapshot_players"); return EDominoMatchViewApplyResult::Rejected; }
@@ -231,9 +256,22 @@ EDominoMatchViewApplyResult FDominoMatchViewModel::ApplySnapshotInternal(
 		if (!ReadInt(Player, TEXT("seat"), Seat) || !Next.Seats.IsValidIndex(Seat)) { OutError = TEXT("invalid_snapshot_seat"); return EDominoMatchViewApplyResult::Rejected; }
 		Next.Seats[Seat].bAssigned = true;
 		Next.Seats[Seat].bReady = Player->GetBoolField(TEXT("ready"));
+		bool bPlayerBot = false;
+		if ((Player->TryGetBoolField(TEXT("isBot"), bPlayerBot) || Player->TryGetBoolField(TEXT("bot"), bPlayerBot)) && bPlayerBot)
+		{
+			Next.Seats[Seat].bIsBot = true;
+			Next.BotSeats.AddUnique(Seat);
+		}
 		if (!DominoTransportProtocol::ReadTableProps(Player, Next.Seats[Seat].TableProps))
 		{ OutError = TEXT("invalid_snapshot_table_props"); return EDominoMatchViewApplyResult::Rejected; }
-		if(!Player->TryGetStringField(TEXT("displayName"),Next.Seats[Seat].DisplayName))Next.Seats[Seat].DisplayName=FString::Printf(TEXT("Oyunçu %d"),Seat+1);
+		if (Next.Seats[Seat].bIsBot)
+		{
+			Next.Seats[Seat].DisplayName = TEXT("Bot");
+		}
+		else if(!Player->TryGetStringField(TEXT("displayName"),Next.Seats[Seat].DisplayName))
+		{
+			Next.Seats[Seat].DisplayName=FString::Printf(TEXT("Oyunçu %d"),Seat+1);
+		}
 	}
 	const TArray<TSharedPtr<FJsonValue>>* BoardValues = nullptr;
 	if (!Public->TryGetArrayField(TEXT("board"), BoardValues) || !BoardValues) { OutError = TEXT("invalid_snapshot_board"); return EDominoMatchViewApplyResult::Rejected; }

@@ -209,6 +209,53 @@ void LogOnlineJoinFailed(const FString& Reason)
 	SendAnalyticsEvent(TEXT("online_join_failed"), TEXT("reason"), Reason);
 }
 
+void LogTutorialStart()
+{
+	SendAnalyticsEvent(TEXT("tutorial_start"), FString(), FString());
+}
+
+void LogTutorialStep(int32 Step)
+{
+	SendAnalyticsEvent(TEXT("tutorial_step"), TEXT("step"), FString::FromInt(FMath::Max(0, Step)));
+}
+
+void LogTutorialComplete()
+{
+	SendAnalyticsEvent(TEXT("tutorial_complete"), FString(), FString());
+}
+
+void LogTutorialSkip(int32 Step)
+{
+	if (Step >= 0)
+	{
+		SendAnalyticsEvent(TEXT("tutorial_skip"), TEXT("step"), FString::FromInt(Step));
+	}
+	else
+	{
+		SendAnalyticsEvent(TEXT("tutorial_skip"), FString(), FString());
+	}
+}
+
+void LogQuickPlayStart()
+{
+	SendAnalyticsEvent(TEXT("quickplay_start"), FString(), FString());
+}
+
+void LogQuickPlayMatched(int32 WaitedSeconds, int32 BotCount)
+{
+	SendAnalyticsEvent(
+		TEXT("quickplay_matched"),
+		TEXT("waited_s"),
+		FString::FromInt(FMath::Max(0, WaitedSeconds)),
+		TEXT("bots"),
+		FString::FromInt(FMath::Max(0, BotCount)));
+}
+
+void LogQuickPlayCancel(int32 WaitedSeconds)
+{
+	SendAnalyticsEvent(TEXT("quickplay_cancel"), TEXT("waited_s"), FString::FromInt(FMath::Max(0, WaitedSeconds)));
+}
+
 void SetAnalyticsConsent(bool bAllowed)
 {
 #if WITH_DEV_AUTOMATION_TESTS
