@@ -49,7 +49,36 @@ export class DisabledStateMatch extends VerificationMatch {
       return Response.json({
         ...snapshot(this.ctx),
         alarm: await this.ctx.storage.getAlarm(),
+        retry: await this.ctx.storage.get("finalization_retry"),
       });
+    if (path === "/__pause/old-retry") {
+      await this.ctx.storage.put("finalization_retry", { attempts: 10, firstFailure: Date.now() - 7 * 86400000, nextAt: 0 });
+      return Response.json({ ok: true });
+    }
+    if (path === "/__pause/retry-now") {
+      const retry = await this.ctx.storage.get<any>("finalization_retry");
+      if (retry) await this.ctx.storage.put("finalization_retry", { ...retry, nextAt: 0 });
+      return Response.json({ ok: true });
+    }
+    if (path === "/__pause/future-retry") {
+      await this.ctx.storage.put("finalization_retry", {
+        attempts: 4, firstFailure: Date.now() - 3600000, nextAt: Date.now() + 3600000,
+      });
+      return Response.json({ ok: true });
+    }
+    if (path === "/__pause/finalization") {
+      this.ctx.storage.sql.exec("INSERT INTO finalizations(id,payload) VALUES(?,?)", "fixture-final", JSON.stringify({ matchId: "fixture" }));
+      return Response.json({ ok: true });
+    }
+    if (path === "/__pause/finish") {
+      const m = JSON.parse(this.ctx.storage.sql.exec("SELECT payload FROM state WHERE id=1").one().payload as string);
+      try {
+        await (this as any).finish(m);
+        return Response.json({ ok: true });
+      } catch {
+        return Response.json({ error: "finish_failed" }, { status: 503 });
+      }
+    }
     if (path === "/__pause/wake") {
       await this.ctx.storage.setAlarm(Date.now() + 25);
       return Response.json({ ok: true });
@@ -111,6 +140,13 @@ export class DisabledStateMatch extends VerificationMatch {
 export class DisabledStateGuard extends PilotGuard {
   async fetch(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
+    if (path === "/__pause/fail-finish") {
+      await this.ctx.storage.put("fail_finish", true);
+      return Response.json({ ok: true });
+    }
+    if (path === "/control" && await this.ctx.storage.get("fail_finish") &&
+        (await request.clone().json() as { op?: string }).op === "finish")
+      return Response.json({ error: "pilot_unavailable" }, { status: 503 });
     if (path === "/__pause/wake") {
       await this.ctx.storage.setAlarm(Date.now() + 25);
       return Response.json({ ok: true });

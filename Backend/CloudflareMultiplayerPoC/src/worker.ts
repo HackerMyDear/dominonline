@@ -12,6 +12,7 @@ import {
   validateCreateRequest,
 } from "./protocol/validation";
 import { tablePropsHeader } from "./match/TableProps";
+import { tournamentScheduler, tournamentObjectName, type TournamentEnv } from "./tournaments/TournamentHost";
 import {
   authorize,
   guard,
@@ -27,8 +28,10 @@ export interface Env
     PilotEnv,
     Omit<ForwardEnv, "SUPABASE_URL">,
     Omit<AdsEnv, "SUPABASE_URL">,
+    Omit<TournamentEnv, "SUPABASE_URL">,
     VenueEnv {
   MATCHES: DurableObjectNamespace;
+  ROOM_LIST_LIMIT?: string;
 }
 const json = (x: unknown, status = 200, retry = 0) =>
   new Response(JSON.stringify(x), {
@@ -40,6 +43,9 @@ const json = (x: unknown, status = 200, retry = 0) =>
     },
   });
 export default {
+  scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(tournamentScheduler(env).catch(() => { console.error("TOURNAMENT_SCHEDULER_FAILED"); }));
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url),
       parts = url.pathname.split("/").filter(Boolean);
@@ -58,7 +64,8 @@ export default {
     if (url.pathname === "/ads/admob-ssv") return handleAdMobSsv(request, env);
     // Optional venue paks: public, read-only, served from R2 (VENUE_R2_PLAN.md).
     if (parts[0] === "venues") return handleVenueContent(request, env);
-    if (parts[0] !== "matches") return json({ error: "not_found" }, 404);
+    const tournament = parts[0] === "tournament-sessions";
+    if (parts[0] !== "matches" && !tournament) return json({ error: "not_found" }, 404);
     try {
       policy(env);
       if (url.search)
@@ -82,9 +89,14 @@ export default {
       }
       authorize(env, auth.userId);
       await guard(env, { op: "http", user: auth.userId });
-      if (request.method === "GET" && parts.length === 1) {
+      if (!tournament && request.method === "GET" && parts.length === 1) {
         const listing = await guard(env, { op: "list", user: auth.userId });
         const rooms = [];
+        const configuredLimit = Number(env.ROOM_LIST_LIMIT);
+        // Released clients reject a room list longer than two rows
+        // (Source/Dominonline/DominoOnlineTransport.cpp:24).
+        const roomLimit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0
+          ? configuredLimit : 2;
         for (const id of listing.matches as string[]) {
           const preview = await env.MATCHES.getByName(id).fetch("https://internal/lobby-preview", {
             headers: { "x-user": auth.userId, "x-match": id, "x-exp": String(auth.expiresAt) }
@@ -92,12 +104,11 @@ export default {
           if (!preview.ok) throw new PilotError("pilot_unavailable", 503);
           const lobby = await preview.json() as { joinable: boolean; players: number; resume: boolean };
           if (lobby.joinable) rooms.push({ matchId: id, players: lobby.players, capacity: 4, resume: lobby.resume });
-          // Released clients reject a room list longer than two rows.
-          if (rooms.length === 2) break;
+          if (rooms.length >= roomLimit) break;
         }
         return json({ v: 1, type: "rooms", rooms });
       }
-      if (request.method === "POST" && parts.length === 1) {
+      if (!tournament && request.method === "POST" && parts.length === 1) {
         await validateCreateRequest(request);
         const id = crypto.randomUUID().replaceAll("-", "");
         await guard(env, { op: "reserve", user: auth.userId, matchId: id });
@@ -117,9 +128,11 @@ export default {
           await guard(env, { op: "cancel", user: auth.userId, matchId: id });
         return r;
       }
-      if (parts.length !== 3 || !/^[0-9a-f]{32}$/.test(parts[1]))
+      if (parts.length !== 3 || !(tournament
+        ? /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(parts[1])
+        : /^[0-9a-f]{32}$/.test(parts[1])))
         return json({ error: "not_found" }, 404);
-      const id = parts[1],
+      const id = tournament ? tournamentObjectName(parts[1]) : parts[1],
         endpoint = parts[2],
         headers: Record<string, string> = {
           "x-user": auth.userId,
@@ -127,6 +140,7 @@ export default {
           "x-exp": String(auth.expiresAt),
           "x-display-name": encodeURIComponent(auth.displayName??""),
         };
+      if (tournament) headers["x-tournament-session"] = parts[1];
       if (request.headers.get(tablePropsHeader) === "1") headers[tablePropsHeader] = "1";
       let body: string | undefined;
       if (["action", "join"].includes(endpoint) && request.method === "POST") {
@@ -137,11 +151,16 @@ export default {
         } catch {
           throw Error("malformed_message");
         }
-        const envelope = parseEnvelope(data);
-        if (endpoint === "join" && envelope.action.type !== "join_match")
-          throw Error("malformed_message");
-        if (envelope.action.type === "join_match")
+        if (tournament && endpoint === "join") {
+          if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("malformed_message");
           await guard(env, { op: "join", user: auth.userId });
+        } else {
+          const envelope = parseEnvelope(data);
+          if (endpoint === "join" && envelope.action.type !== "join_match")
+            throw Error("malformed_message");
+          if (envelope.action.type === "join_match")
+            await guard(env, { op: "join", user: auth.userId });
+        }
       }
       if (endpoint === "ticket" && request.method === "POST")
         await guard(env, { op: "ticket", user: auth.userId });
@@ -151,7 +170,9 @@ export default {
         request.headers.get("Upgrade") === "websocket"
       )
         await guard(env, { op: "upgrade", user: auth.userId });
-      await guard(env, {
+      // Tournament objects are allocated from a service-only SQL roster. They
+      // aren't public rooms in PilotGuard; the DO enforces membership/admission.
+      if (!tournament) await guard(env, {
         op: "access",
         user: auth.userId,
         matchId: id,

@@ -481,7 +481,17 @@ export function onDeadline(
           )
             opts.push({ id, side });
       if (!opts.length) fail("no_auto_move");
-      const choice = opts[random(opts.length)];
+      // Rank only filtered legal moves; left precedes right for the same tile.
+      opts.sort((a, b) => {
+        const [al, ar] = pips(a.id), [bl, br] = pips(b.id);
+        return (
+          bl + br - (al + ar) ||
+          Number(bl === br) - Number(al === ar) ||
+          a.id - b.id ||
+          (a.side === b.side ? 0 : a.side === "left" ? -1 : 1)
+        );
+      });
+      const choice = opts[0];
       n.deadline = now + 1000;
       play(n, seat, choice.id, choice.side, now, random);
     }

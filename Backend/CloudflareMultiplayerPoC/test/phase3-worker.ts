@@ -3,6 +3,7 @@ import worker, { PilotGuard } from "../src/worker";
 import localHttpsWorker from "./local-https-worker";
 export { MatchDurableObject } from "../src/worker";
 export class VerificationPilotGuard extends PilotGuard {
+  private admissionTrace: string[] | null = null;
   protected now() {
     const exists = this.ctx.storage.sql
       .exec("SELECT name FROM sqlite_master WHERE name='verification_clock'")
@@ -16,6 +17,10 @@ export class VerificationPilotGuard extends PilotGuard {
   }
   async fetch(request: Request) {
     const path = new URL(request.url).pathname;
+    if (path === "/__test/trace") {
+      this.admissionTrace = [];
+      return Response.json({ ok: true });
+    }
     if (path === "/__test/clock") {
       const data = (await request.json()) as any;
       this.ctx.storage.sql.exec(
@@ -35,7 +40,13 @@ export class VerificationPilotGuard extends PilotGuard {
         connections: this.ctx.storage.sql
           .exec("SELECT * FROM connections")
           .toArray(),
+        admissions: this.admissionTrace,
       });
+    if (this.admissionTrace) {
+      const { op } = await request.clone().json() as { op: string };
+      if (["lease_check", "gameplay", "admit_gameplay"].includes(op))
+        this.admissionTrace.push(op);
+    }
     return super.fetch(request);
   }
 }

@@ -1,7 +1,7 @@
 import test, { before, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { Miniflare } from "miniflare";
+import { Miniflare, createFetchMock } from "miniflare";
 import { fileURLToPath } from "node:url";
 import { mkdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -20,6 +20,8 @@ let script: string,
   shortRoot: string,
   mf: Miniflare | undefined,
   persist: string;
+let resultMock: ReturnType<typeof createFetchMock> | undefined;
+let resultLogs: { level: string; message: string }[] = [];
 before(async () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   mkdirSync(join(root, ".verification"), { recursive: true });
@@ -48,6 +50,8 @@ afterEach(async () => {
   await mf?.dispose();
   lifecycle("disabled_dispose_end");
   mf = undefined;
+  resultMock = undefined;
+  resultLogs = [];
 });
 async function start(
   enabled: string,
@@ -71,6 +75,10 @@ async function start(
     },
     bindings: { ...pilotBindings, PILOT_ENABLED: enabled, ...extra },
     durableObjectsPersist: persist,
+    ...(resultMock ? { fetchMock: resultMock } : {}),
+    handleStructuredLogs: (log: { level: string; message: string }) => {
+      resultLogs.push(log);
+    },
   });
   await mf.ready;
   lifecycle("disabled_runtime_ready", {
@@ -403,4 +411,157 @@ test("timer resume grants one fresh phase interval and never executes an overdue
   assert.equal(resumeTimers(m, now).deadline, now + 5000);
   m.hands[0] = [tile(1, 2), tile(1, 3), tile(1, 4), tile(1, 5)];
   assert.equal(resumeTimers(m, now).deadline, now + 15000);
+});
+
+test("expired match retains pending result through three 503s and deletes only after success", async () => {
+  await seed(match("completed"));
+  await call("MATCHES", "/__pause/finalization");
+  resultMock = createFetchMock();
+  resultMock.disableNetConnect();
+  const upstream = resultMock.get("https://results.example");
+  for (let i = 0; i < 3; i++)
+    upstream
+      .intercept({
+        path: "/rest/v1/rpc/record_online_match_result",
+        method: "POST",
+      })
+      .reply(503, "unavailable");
+  upstream
+    .intercept({
+      path: "/rest/v1/rpc/record_online_match_result",
+      method: "POST",
+    })
+    .reply(
+      200,
+      { recorded: true },
+      { headers: { "content-type": "application/json" } },
+    );
+  await start("true", false, {
+    RESULT_FORWARDING: "on",
+    SUPABASE_URL: "https://results.example",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture-key",
+  });
+  let attempts = 0;
+  for (const delay of [5000, 30000, 300000]) {
+    const before = Date.now();
+    await call("MATCHES", "/__pause/alarm");
+    const state = await inspect("MATCHES");
+    assert.equal(state.rows.finalizations.length, 1);
+    assert.equal(state.rows.state.length, 1);
+    assert.equal(state.rows.forwarded_finalizations.length, 0);
+    assert.equal(state.retry.attempts, ++attempts);
+    assert.ok(
+      state.alarm >= before + delay && state.alarm <= Date.now() + delay,
+    );
+    await call("MATCHES", "/__pause/retry-now");
+  }
+  await call("MATCHES", "/__pause/alarm");
+  const state = await inspect("MATCHES");
+  assert.equal(state.rows.finalizations, undefined);
+  assert.equal(state.rows.state, undefined);
+  assert.equal(state.alarm, null);
+  assert.equal(state.retry, undefined);
+  assert.equal(resultMock.pendingInterceptors().length, 0);
+});
+
+test("result past the seven-day failure ceiling can be cleaned up", async () => {
+  await seed(match("completed"));
+  await call("MATCHES", "/__pause/finalization");
+  await call("MATCHES", "/__pause/old-retry");
+  resultMock = createFetchMock();
+  resultMock.disableNetConnect();
+  resultMock
+    .get("https://results.example")
+    .intercept({
+      path: "/rest/v1/rpc/record_online_match_result",
+      method: "POST",
+    })
+    .reply(503, "unavailable");
+  await start("true", false, {
+    RESULT_FORWARDING: "on",
+    SUPABASE_URL: "https://results.example",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture-key",
+  });
+  await call("MATCHES", "/__pause/alarm");
+  const state = await inspect("MATCHES");
+  assert.equal(state.rows.finalizations, undefined);
+  assert.equal(state.rows.state, undefined);
+  const deadline = Date.now() + 2000;
+  while (
+    !resultLogs.some((log) =>
+      log.message.includes("DOMINO_FINALIZATION_DROPPED"),
+    ) &&
+    Date.now() < deadline
+  )
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  const dropped = resultLogs.find((log) =>
+    log.message.includes("DOMINO_FINALIZATION_DROPPED"),
+  );
+  assert.ok(dropped, "full structured payload must be logged before cleanup");
+  assert.equal(dropped.level, "error");
+  const record = JSON.parse(dropped.message);
+  assert.equal(record.event, "DOMINO_FINALIZATION_DROPPED");
+  assert.equal(record.id, "fixture-final");
+  assert.deepEqual(JSON.parse(record.payload), { matchId: "fixture" });
+  assert.equal(record.attempts, 11);
+});
+
+test("consumed TTL alarm rearms a future retry without dropping pending storage", async () => {
+  await seed(match("completed"));
+  await call("MATCHES", "/__pause/finalization");
+  await call("MATCHES", "/__pause/future-retry");
+  const before = await inspect("MATCHES");
+  await call("MATCHES", "/__pause/consumed-alarm");
+  const after = await inspect("MATCHES");
+  assert.equal(after.rows.finalizations.length, 1);
+  assert.deepEqual(after.retry, before.retry);
+  assert.equal(after.alarm, before.retry.nextAt);
+});
+
+test("completion retries before TTL with persisted backoff through hourly retries", async () => {
+  const m = match("completed");
+  m.expiresAt = Date.now() + MATCH_TTL;
+  await seed(m);
+  await call("MATCHES", "/__pause/finalization");
+  // Disabled forwarding must also retain the outbox until enabled or logged.
+  for (const [index, delay] of [
+    5000, 30000, 300000, 3600000, 3600000,
+  ].entries()) {
+    const begin = Date.now();
+    await call(
+      "MATCHES",
+      index === 0 ? "/__pause/finish" : "/__pause/consumed-alarm",
+    );
+    const current = await inspect("MATCHES");
+    assert.equal(current.retry.attempts, index + 1);
+    assert.equal(current.rows.finalizations.length, 1);
+    assert.ok(
+      current.alarm >= begin + delay && current.alarm <= Date.now() + delay,
+    );
+    if (index === 0) {
+      await start("true");
+      assert.deepEqual((await inspect("MATCHES")).retry, current.retry);
+      await call("MATCHES", "/__pause/consumed-alarm");
+      assert.deepEqual(
+        (await inspect("MATCHES")).retry,
+        current.retry,
+        "early alarm must not consume an attempt",
+      );
+    }
+    await call("MATCHES", "/__pause/retry-now");
+  }
+});
+
+test("a failed PilotGuard finish cannot delay the durable result retry until TTL", async () => {
+  const m = match("completed");
+  m.expiresAt = Date.now() + MATCH_TTL;
+  await seed(m);
+  await call("MATCHES", "/__pause/finalization");
+  await call("PILOT_GUARD", "/__pause/fail-finish");
+  const begin = Date.now();
+  assert.equal((await call("MATCHES", "/__pause/finish")).status, 503);
+  const state = await inspect("MATCHES");
+  assert.equal(state.rows.finalizations.length, 1);
+  assert.equal(state.retry?.attempts, 1);
+  assert.ok(state.alarm >= begin + 5000 && state.alarm <= Date.now() + 5000);
 });

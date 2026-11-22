@@ -29,7 +29,12 @@ foreach($chunk in $venues.Keys){
         $target=Join-Path $OutDir $file.Name
         if($file.DirectoryName -ne (Resolve-Path $OutDir).Path){ Move-Item -LiteralPath $file.FullName -Destination $target -Force }
         $item=Get-Item -LiteralPath $target
-        $entries+=[ordered]@{name=$item.Name;size=$item.Length;sha1=(Get-FileHash -LiteralPath $target -Algorithm SHA1).Hash.ToLower()}
+        $entries+=[ordered]@{
+            name=$item.Name
+            size=$item.Length
+            sha1=(Get-FileHash -LiteralPath $target -Algorithm SHA1).Hash.ToLower()
+            sha256=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
     }
     if(-not ($entries | Where-Object { $_.name -like '*.pak' })){Write-Warning "No pak for chunk $chunk ($($venues[$chunk]))";continue}
     $catalog+=[ordered]@{id=$venues[$chunk];chunk=[int]$chunk;files=$entries}

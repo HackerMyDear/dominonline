@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { Miniflare } from "miniflare";
 import { handleVenueContent, venueKey } from "../src/venues/VenueContent";
 
@@ -72,6 +73,63 @@ test("missing, foreign, unsafe and write requests are refused", async () => {
     for (const method of ["PUT", "POST", "DELETE"])
       assert.equal(await status("/venues/1.0.0-beta.1/Android_ASTC/venues.json", { method, body: method === "DELETE" ? undefined : "x" }), 405);
     assert.equal(await venues.get("venues/1.0.0-beta.1/Android_ASTC/venues.json").then((o) => o?.size), 36, "nothing was overwritten");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+for (const platform of ["Windows", "Android_ASTC"]) {
+  test(`venue catalog preserves lowercase sha256 and transitional sha1 for ${platform}`, async () => {
+    const { mf, venues } = await bucket();
+    try {
+      // Known SHA-1 / SHA-256 vectors for the exact three bytes "abc".
+      const sha1 = "a9993e364706816aba3e25717850c26c9cd0d89d";
+      const sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+      const files = ["pak", "utoc", "ucas"].map((extension) => ({
+        name: `pakchunk101-${platform}.${extension}`, size: 3, sha1, sha256,
+      }));
+      const manifest = JSON.stringify({
+        build: "1.0.0-beta.1", venues: [{ id: "Atelye", chunk: 101, files }],
+      });
+      const prefix = `venues/1.0.0-beta.1/${platform}`;
+      await venues.put(`${prefix}/venues.json`, manifest);
+      for (const file of files) await venues.put(`${prefix}/${file.name}`, "abc");
+
+      const response = await handleVenueContent(new Request(`${base}/${prefix}/venues.json`), { VENUES: venues });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("content-type"), "application/json");
+      assert.equal(response.headers.get("cache-control"), "public, max-age=300");
+      assert.equal(await response.text(), manifest, "catalog bytes and both digest fields reach the client unchanged");
+
+      for (const file of files) {
+        const download = await handleVenueContent(new Request(`${base}/${prefix}/${file.name}`), { VENUES: venues });
+        assert.equal(download.status, 200);
+        const bytes = new Uint8Array(await download.arrayBuffer());
+        assert.equal(bytes.length, file.size);
+        assert.equal(createHash("sha256").update(bytes).digest("hex"), file.sha256);
+        assert.equal(createHash("sha1").update(bytes).digest("hex"), file.sha1);
+      }
+
+      const head = await handleVenueContent(new Request(`${base}/${prefix}/venues.json`, { method: "HEAD" }), { VENUES: venues });
+      assert.equal(head.status, 200);
+      assert.equal(head.headers.get("content-length"), String(Buffer.byteLength(manifest)));
+      assert.equal(head.headers.get("etag"), response.headers.get("etag"));
+      assert.equal(head.body, null);
+    } finally {
+      await mf.dispose();
+    }
+  });
+}
+
+test("legacy sha1-only venue catalogs remain readable during migration", async () => {
+  const { mf, venues } = await bucket();
+  try {
+    const manifest = '{"build":"1.0.0-beta.1","venues":[{"id":"Atelye","chunk":101,"files":[{"name":"pakchunk101-Android_ASTC.pak","size":3,"sha1":"a9993e364706816aba3e25717850c26c9cd0d89d"}]}]}';
+    const path = "/venues/1.0.0-beta.1/Android_ASTC/venues.json";
+    await venues.put(path.slice(1), manifest);
+    const response = await handleVenueContent(new Request(base + path), { VENUES: venues });
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), manifest);
   } finally {
     await mf.dispose();
   }

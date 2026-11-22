@@ -8,6 +8,8 @@ import {
   apply,
   createMatch,
   onDeadline,
+  privateState,
+  publicState,
   type Match,
 } from "../src/match/MatchEngine";
 import {
@@ -307,6 +309,77 @@ test("PASS, wrong turn, ownership, mandatory opening and timeout fixtures", () =
   const out = native(fs.map(encode));
   fs.forEach((f, i) => compare(f, out[i]));
 });
+test("timeout ranks legal moves by pips, double, canonical tile id and side without randomness", () => {
+  const cases: { name: string; fixture: Fixture; selected: number; side: Side }[] = [
+    {
+      name: "C7b [1|2, 1|3] chooses 1|3",
+      fixture: { board: [[8, "left"]], hands: [[9, 10], [17], [25], [33]], action: "timeout" },
+      selected: 10, side: "left",
+    },
+    {
+      name: "double wins equal pip sum even with a larger tile id",
+      fixture: { board: [], hands: [[12, 24], [25], [33], [41]], action: "timeout" },
+      selected: 24, side: "left",
+    },
+    {
+      name: "equal non-doubles use tile id before side and hand order",
+      fixture: { board: [[9, "left"]], hands: [[19, 13], [25], [33], [41]], action: "timeout" },
+      selected: 13, side: "left",
+    },
+    {
+      name: "higher pip sum wins over a lower double",
+      fixture: { board: [], hands: [[24, 20], [25], [33], [41]], action: "timeout" },
+      selected: 20, side: "left",
+    },
+    {
+      name: "unplayable high tile is excluded and right-only placement remains legal",
+      fixture: { board: [[9, "left"]], hands: [[48, 1, 20], [25], [33], [41]], action: "timeout" },
+      selected: 20, side: "right",
+    },
+    {
+      name: "mandatory opening precedes pip ranking",
+      fixture: { board: [], hands: [[48, 8], [25], [33], [41]], first: true, action: "timeout" },
+      selected: 8, side: "left",
+    },
+    {
+      name: "forbidden higher-pip tie lock is filtered before ranking",
+      fixture: { board: [[9, "left"]], hands: [[10, 11], [26], [41], [0]], carry: 12, action: "timeout" },
+      selected: 10, side: "left",
+    },
+  ];
+  for (const { name, fixture, selected, side } of cases) {
+    for (const hand of [fixture.hands[0], [...fixture.hands[0]].reverse()]) {
+      for (const choice of [0, 1, 2, 3, 999]) {
+        const f = { ...fixture, hands: [hand, ...fixture.hands.slice(1)], choice };
+        const n = native([encode(f)])[0];
+        assert.equal(n.accepted, true, name);
+        assert.equal(hand[n.selected], selected, name);
+        const c = cloud(f);
+        assert.equal(c.accepted, true, name);
+        const played = c.m.board.find((entry) => entry.sequence === fixture.board.length);
+        assert.equal(played?.id, selected, name);
+        assert.equal(played?.side, side, name);
+        compare(f, n);
+      }
+    }
+  }
+  const f = cases[0].fixture;
+  const before = state(f);
+  const after = onDeadline(before, before.deadline!, () => {
+    assert.fail("auto-move selection must not consume randomness");
+  })!;
+  assert.deepEqual(ends(after.board), [3, 1]);
+  assert.deepEqual(before.hands[0], [9, 10]);
+  assert.equal("hands" in publicState(after), false);
+  for (let seat = 0; seat < 4; ++seat) {
+    const snapshot = privateState(after, users[seat]);
+    assert.deepEqual(snapshot.hand, after.hands[seat]);
+    assert.equal("hands" in snapshot, false);
+    assert.equal("hand" in snapshot.public, false);
+    assert.equal("hands" in snapshot.public, false);
+  }
+});
+
 test("normal/locked/tie carry scores and 101 set versus match completion", () => {
   const fs: Fixture[] = [];
   for (const carry of [0, 12, 30])
@@ -372,7 +445,9 @@ test("regression: Unreal timeout selection filters forbidden tie-locks to match 
   assert.deepEqual(n.ends, ends(c.m.board));
   assert.equal(n.turn, c.m.turn);
   assert.equal(c.accepted, true);
-  assert.deepEqual(ends(c.m.board), [1, 1]);
+  // 1|3 on the left is permitted and outranks the old random 1|2 on the right.
+  assert.equal(n.selected, 1);
+  assert.deepEqual(ends(c.m.board), [3, 2]);
   assert.equal(c.m.turn, 1);
   assert.deepEqual(
     c.m.hands.map((h) => h.length),

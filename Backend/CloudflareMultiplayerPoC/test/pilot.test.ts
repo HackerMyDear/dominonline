@@ -17,7 +17,7 @@ const authUrl = "https://phase3-isolated.supabase.co",
   replacementAdmin = "b169a368-5062-4484-99f6-968eecd8e5a5",
   removedUser = "a492ffd5-1c7b-4b0c-927e-2ecd2f7b8838";
 let bindings: Record<string, string>;
-function runtime(persist?: string) {
+function runtimeOptions(persist?: string): ConstructorParameters<typeof Miniflare>[0] {
   const mock = createFetchMock();
   mock.disableNetConnect();
   mock
@@ -29,7 +29,7 @@ function runtime(persist?: string) {
       { headers: { "content-type": "application/json" } },
     )
     .persist();
-  return new Miniflare({
+  return {
     modules: true,
     script,
     compatibilityDate: "2026-07-30",
@@ -40,7 +40,10 @@ function runtime(persist?: string) {
     },
     fetchMock: mock,
     ...(persist ? { durableObjectsPersist: persist } : {}),
-  });
+  };
+}
+function runtime(persist?: string) {
+  return new Miniflare(runtimeOptions(persist));
 }
 before(async () => {
   const pair = await generateKeyPair("ES256");
@@ -321,7 +324,9 @@ test("last lobby member leaves without owner identity and frees active reservati
   assert.equal((await api("/matches", users[1], "POST")).status, 200);
 });
 test("match create limits charge denied attempts and enforce ten-minute/day windows", async () => {
-  const start = Date.now();
+  // Fixed 12:00 UTC start: the test advances the fake clock 30 minutes and
+  // must stay inside one UTC day bucket (floor(now / 86400000)).
+  const start = Math.floor(Date.now() / 86400000) * 86400000 + 12 * 3600000;
   await special("clock", { now: start });
   for (let i = 0; i < 2; i++) {
     const id = crypto.randomUUID().replaceAll("-", "");
@@ -886,4 +891,253 @@ test("measurement CLI runs locally without printing its JWT, private claims or t
   assert(!result.stdout.includes(secret));
   assert(!result.stdout.includes("PRIVATE-CLAIM"));
   assert(!result.stdout.includes("ticket"));
+});
+
+test("failed authentication in other buckets cannot block a legitimate preauth", async () => {
+  for (let bucket = 0; bucket < 5; bucket++)
+    for (let i = 0; i < 10; i++)
+      assert.equal((await control({ op: "auth_failure", bucket })).status, 200);
+  assert.equal((await control({ op: "preauth", bucket: 20 })).status, 200);
+});
+
+test("global preauth volume cannot block an unrelated bucket", async () => {
+  for (let bucket = 0; bucket < 6; bucket++)
+    for (let i = 0; i < 101; i++)
+      assert.equal((await control({ op: "preauth", bucket })).status, 200);
+  assert.equal((await control({ op: "preauth", bucket: 20 })).status, 200);
+});
+
+test("room list uses the configured limit", async () => {
+  for (const [setting, expected] of [
+    ["2", 2],
+    ["3", 3],
+  ] as const) {
+    await mf.dispose();
+    bindings = { ...bindings, PILOT_MAX_ACTIVE_MATCHES: "3", ROOM_LIST_LIMIT: setting };
+    mf = runtime();
+    await mf.ready;
+    for (const user of users.slice(0, 3))
+      assert.equal((await api("/matches", user, "POST")).status, 200);
+    const result = (await (await api("/matches", users[3])).json()) as any;
+    assert.equal(result.rooms.length, expected);
+  }
+});
+
+test("room list without ROOM_LIST_LIMIT returns only two of three joinable rooms", async () => {
+  await mf.dispose();
+  bindings = { ...bindings, PILOT_MAX_ACTIVE_MATCHES: "3" };
+  delete bindings.ROOM_LIST_LIMIT;
+  mf = runtime();
+  await mf.ready;
+  const matchIds: string[] = [];
+  for (const user of users.slice(0, 3)) {
+    const created = await api("/matches", user, "POST");
+    assert.equal(created.status, 200);
+    matchIds.push(((await created.json()) as any).matchId);
+  }
+  const response = await api("/matches", users[3]);
+  assert.equal(response.status, 200);
+  const result = (await response.json()) as any;
+  assert.equal(result.rooms.length, 2);
+  assert.equal(new Set(result.rooms.map((room: any) => room.matchId)).size, 2);
+  for (const room of result.rooms) {
+    assert.ok(matchIds.includes(room.matchId));
+    assert.equal(room.players, 1);
+    assert.equal(room.capacity, 4);
+    assert.equal(room.resume, false);
+  }
+});
+
+test("fifty failed auth attempts in one bucket leave another bucket usable", async () => {
+  for (let i = 0; i < 50; i++) await control({ op: "auth_failure", bucket: 1 });
+  assert.equal((await control({ op: "preauth", bucket: 1 })).status, 429);
+  assert.equal((await control({ op: "preauth", bucket: 2 })).status, 200);
+});
+
+test("room list honors a configured limit above twenty and defaults to two", async () => {
+  await mf.dispose();
+  bindings = {
+    ...bindings,
+    PILOT_OPEN_ACCESS: "true",
+    PILOT_MAX_ACTIVE_MATCHES: "21",
+    ROOM_LIST_LIMIT: "21",
+  };
+  mf = runtime();
+  await mf.ready;
+  for (let i = 1; i <= 21; i++) {
+    const user = `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
+    assert.equal((await api("/matches", user, "POST")).status, 200);
+  }
+  assert.equal(
+    ((await (await api("/matches")).json()) as any).rooms.length,
+    21,
+  );
+  for (const setting of [undefined, "", "0", "-1", "1.5", "invalid"]) {
+    if (setting === undefined) delete bindings.ROOM_LIST_LIMIT;
+    else bindings.ROOM_LIST_LIMIT = setting;
+    await mf.setOptions(runtimeOptions());
+    const result = (await (await api("/matches")).json()) as any;
+    assert.equal(result.rooms.length, 2, `setting=${setting}`);
+  }
+});
+
+test("combined admission validates the live lease before charging and touches activity even when rate limited", async () => {
+  const now = Math.floor(Date.now() / 60000) * 60000;
+  const matchId = "a".repeat(32);
+  await special("clock", { now });
+  assert.equal((await control({ op: "reserve", user: users[0], matchId })).status, 200);
+  const connect = async () => {
+    const r = await control({ op: "connect", user: users[0], matchId, expiresAt: now + 3600000 });
+    assert.equal(r.status, 200);
+    return ((await r.json()) as any).lease as string;
+  };
+  const lease = await connect();
+  const admit = (current = lease) => control({ op: "admit_gameplay", user: users[0], lease: current });
+  await special("clock", { now: now + 1000 });
+  assert.equal((await admit()).status, 200);
+  let state = (await (await special("inspect")).json()) as any;
+  assert.equal(state.matches[0].inactive_expires, now + 1000 + 180000);
+  assert.equal(state.limits.find((r: any) => r.key === `game:${users[0]}`).count, 1);
+  assert.equal(state.limits.find((r: any) => r.key === `game1:${users[0]}`).count, 1);
+  for (let i = 1; i < 8; i++) assert.equal((await admit()).status, 200);
+  await special("clock", { now: now + 1001 });
+  const limited = await admit();
+  assert.equal(limited.status, 429);
+  assert.deepEqual(await limited.json(), { error: "rate_limited", retryAfter: 1 });
+  state = (await (await special("inspect")).json()) as any;
+  assert.equal(state.matches[0].inactive_expires, now + 1001 + 180000);
+  assert.equal(state.limits.find((r: any) => r.key === `game:${users[0]}`).count, 8);
+  const replacement = await connect();
+  const before = await (await special("inspect")).json();
+  // No clock advance or TTL wait: a replaced lease must win over rate limiting.
+  const superseded = await admit();
+  assert.equal(superseded.status, 403);
+  assert.deepEqual(await superseded.json(), { error: "session_superseded", retryAfter: 0 });
+  assert.deepEqual(await (await special("inspect")).json(), before);
+  await special("clock", { now: now + 2000 });
+  assert.equal((await admit(replacement)).status, 200);
+  await control({ op: "disconnect", user: users[0], lease: replacement });
+  assert.equal((await admit(replacement)).status, 403);
+  assert.equal((await control({ op: "admit_gameplay", user: users[1] })).status, 403);
+});
+
+test("combined admission keeps account budgets across reconnect and rejects expired leases", async () => {
+  const now = Math.floor(Date.now() / 60000) * 60000;
+  await special("clock", { now });
+  const connect = async (user = users[0], expiresAt = now + 3600000) => {
+    const r = await control({ op: "connect", user, matchId: "a".repeat(32), expiresAt });
+    assert.equal(r.status, 200);
+    return ((await r.json()) as any).lease;
+  };
+  let lease = await connect();
+  for (let second = 0; second < 15; second++) {
+    await special("clock", { now: now + second * 1000 });
+    if (second === 7) lease = await connect();
+    for (let i = 0; i < 8; i++)
+      assert.equal((await control({ op: "admit_gameplay", user: users[0], lease })).status, 200);
+    assert.equal((await control({ op: "admit_gameplay", user: users[0], lease })).status, 429);
+  }
+  await special("clock", { now: now + 16000 });
+  assert.equal((await control({ op: "admit_gameplay", user: users[0], lease })).status, 429);
+  const expired = await connect(users[1], now + 17000);
+  await special("clock", { now: now + 17000 });
+  const denied = await control({ op: "admit_gameplay", user: users[1], lease: expired });
+  assert.equal(denied.status, 403);
+  assert.equal(((await denied.json()) as any).error, "session_superseded");
+  await special("clock", { now: now + 60000 });
+  assert.equal((await control({ op: "admit_gameplay", user: users[0], lease })).status, 200);
+});
+
+test("WebSocket uses one admission RPC per ping or snapshot, preserves social budgets and fences a Guard-only replacement immediately", async () => {
+  const { matchId } = await create();
+  const r = await open(matchId);
+  assert.equal(r.status, 101);
+  const ws = r.webSocket!;
+  const messages: string[] = [];
+  ws.addEventListener("message", e => messages.push(String(e.data)));
+  ws.accept();
+  await waitFor(() => messages.length > 0);
+  await special("trace", {});
+  const send = async (data: string) => {
+    const count = messages.length;
+    ws.send(data);
+    await waitFor(() => messages.length > count);
+  };
+  await send("ping");
+  assert.equal(messages.at(-1), "pong");
+  await send(JSON.stringify({ v: 1, type: "get_snapshot" }));
+  assert.equal(JSON.parse(messages.at(-1)!).type, "snapshot");
+  let state = (await (await special("inspect")).json()) as any;
+  assert.deepEqual(state.admissions, ["admit_gameplay", "admit_gameplay"]);
+  const budgets = state.limits.filter((r: any) => r.key.startsWith("game"));
+  assert.equal(budgets.find((r: any) => r.key === `game:${users[0]}`).count, 2);
+  await send(JSON.stringify({ v: 1, type: "social_hello" }));
+  await send(JSON.stringify({ v: 1, type: "social" }));
+  await send("{");
+  state = (await (await special("inspect")).json()) as any;
+  assert.deepEqual(state.admissions, ["admit_gameplay", "admit_gameplay", "lease_check", "lease_check", "lease_check"]);
+  assert.deepEqual(state.limits.filter((r: any) => r.key.startsWith("game")), budgets);
+  // Replace only the Guard lease, leaving the Match session/socket untouched.
+  const renewed = await control({ op: "connect", user: users[0], matchId, expiresAt: Date.now() + 3600000 });
+  assert.equal(renewed.status, 200);
+  const pongs = messages.filter(m => m === "pong").length;
+  await send("ping");
+  assert.equal(JSON.parse(messages.at(-1)!).error, "session_superseded");
+  assert.equal(messages.filter(m => m === "pong").length, pongs);
+  ws.close();
+});
+
+test("measures sequential and combined gameplay admission RPCs on the real local guard", async () => {
+  const now = Date.now();
+  await special("clock", { now });
+  const connected = await control({
+    op: "connect",
+    user: users[0],
+    matchId: "a".repeat(32),
+    expiresAt: now + 3600000,
+  });
+  assert.equal(connected.status, 200);
+  const { lease } = (await connected.json()) as { lease: string };
+  const leaseTimes: number[] = [],
+    gameplayTimes: number[] = [],
+    pairTimes: number[] = [],
+    combinedTimes: number[] = [];
+  for (let i = 0; i < 36; i++) {
+    await special("clock", { now: now + i * 1001 });
+    const begin = performance.now();
+    const checked = await control({ op: "lease_check", user: users[0], lease });
+    assert.equal(checked.status, 200);
+    await checked.json();
+    const middle = performance.now();
+    const gameplay = await control({ op: "gameplay", user: users[0] });
+    assert.equal(gameplay.status, 200);
+    await gameplay.json();
+    const end = performance.now();
+    const admitted = await control({ op: "admit_gameplay", user: users[0], lease });
+    assert.equal(admitted.status, 200);
+    await admitted.json();
+    const combinedEnd = performance.now();
+    if (i >= 4) {
+      leaseTimes.push(middle - begin);
+      gameplayTimes.push(end - middle);
+      pairTimes.push(end - begin);
+      combinedTimes.push(combinedEnd - end);
+    }
+  }
+  const percentiles = (values: number[]) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return { p50Ms: +sorted[15].toFixed(3), p95Ms: +sorted[30].toFixed(3) };
+  };
+  console.log(
+    JSON.stringify({
+      event: "DOMINO_PILOT_RPC_MEASUREMENT",
+      environment: "local Miniflare/workerd",
+      samples: 32,
+      leaseCheck: percentiles(leaseTimes),
+      gameplay: percentiles(gameplayTimes),
+      pair: percentiles(pairTimes),
+      combined: percentiles(combinedTimes),
+      admissionRPCs: { sequential: 2, combined: 1 },
+    }),
+  );
 });

@@ -14,11 +14,21 @@ import {
 } from "./MatchEngine";
 import { tablePropsHeader } from "./TableProps";
 import { socialRosterActive, syncSocialRoster } from "./SocialRoster";
+import { verifyTableProps, verifyTableGift } from "./TableCosmeticVerification";
+import {
+  TOURNAMENT_KEY, TOURNAMENT_HEARTBEAT, tournamentEnabled, pendingTournament, tournamentObjectName,
+  bootstrapTournament, refreshTournament, saveTournament, tournamentCommand,
+  admitTournament, connectTournament, disconnectTournament, flushTournamentDisconnects,
+  heartbeatTournament, completeTournament, type TournamentHostState,
+} from "../tournaments/TournamentHost";
 import { parseEnvelope } from "../protocol/validation";
 import { parseSocialEnvelope, parseSocialHello, socialHeader, type SocialMessage } from "../protocol/validation";
 import { readLimited } from "../protocol/validation";
 import type { Env } from "../worker";
-import { forwardFinalizations, forwardingEnabled } from "../results/ResultForwarder";
+import {
+  forwardFinalizations,
+  pendingFinalizations,
+} from "../results/ResultForwarder";
 import {
   authorize,
   guard,
@@ -45,6 +55,10 @@ type Attachment = {
   tableProps?: boolean;
   social?: boolean;
 };
+type FinalizationRetry = { attempts: number; firstFailure: number; nextAt: number };
+const FINALIZATION_RETRY_KEY = "finalization_retry";
+const FINALIZATION_RETRY_DELAYS = [5000, 30000, 300000, 3600000];
+const FINALIZATION_RETENTION = 7 * 86400000;
 const response = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), {
     status,
@@ -90,10 +104,97 @@ export class MatchDurableObject extends DurableObject<Env> {
   private socialRosterPhase: boolean | null = null;
   private socialRosterValidUntil = 0;
   private socialSync: Promise<void> = Promise.resolve();
+  private verifiedGiftReceipts = new Set<string>();
+  private tablePropAssignments = new Map<string, number>();
+  private tournamentQueue: Promise<unknown> = Promise.resolve();
+  // Serialize service transitions across HTTP, alarms and socket close events.
+  // The engine's existing storage transactions still own gameplay revisions.
+  private tournamentOperation<T>(op: (host: TournamentHostState) => Promise<T>): Promise<T> {
+    const run = async () => {
+      const host = await this.ctx.storage.get<TournamentHostState>(TOURNAMENT_KEY);
+      if (!host || !tournamentEnabled(this.env)) throw Error("tournament_unavailable");
+      return op(host);
+    };
+    const task = this.tournamentQueue.then(run, run);
+    this.tournamentQueue = task.catch(() => {});
+    return task;
+  }
+  private initializeTournament(host: TournamentHostState) {
+    if (this.read()) return;
+    this.initializeSchema();
+    const m = createMatch(tournamentObjectName(host.pending.session_id), host.pending.players[0].user_id, this.now());
+    m.players = host.pending.players.map(p => ({ userId: p.user_id, seat: p.seat, ready: true }));
+    m.status = "lobby_ready";
+    m.expiresAt = Date.parse(host.pending.expires_at);
+    this.ctx.storage.sql.exec("INSERT INTO state(id,payload,inactive_expires) VALUES(1,?,0)", JSON.stringify(m));
+  }
+  private async tournamentPulse() {
+    await this.tournamentOperation(async host => {
+      if (host.done) return;
+      // Pre-arm even on network failure, including a claim with no engine row yet.
+      host.nextAt = this.now() + TOURNAMENT_HEARTBEAT;
+      await saveTournament(this.ctx.storage, host);
+      await this.ctx.storage.setAlarm(host.nextAt);
+      if (this.now() >= Date.parse(host.pending.expires_at)) {
+        host.done = true;
+        await saveTournament(this.ctx.storage, host);
+        console.error("TOURNAMENT_SESSION_EXPIRED", host.pending.session_id);
+        if (!this.read()) {
+          await this.ctx.storage.deleteAlarm();
+          await this.ctx.storage.deleteAll();
+        }
+        return;
+      }
+      await refreshTournament(this.ctx.storage, this.env, host);
+      this.initializeTournament(host);
+      await flushTournamentDisconnects(this.ctx.storage, this.env, host);
+      // Re-read after network I/O: a gameplay action may have completed meanwhile.
+      let m = this.read()!;
+      if (m.status === "abandoned") {
+        await tournamentCommand(this.env, host, "failure");
+        host.done = true;
+        await saveTournament(this.ctx.storage, host);
+        return;
+      }
+      // Four real accepted WebSockets, not four calls to /join, start the game.
+      const liveUsers = new Set(this.ctx.getWebSockets().filter(ws => {
+        const a = ws.deserializeAttachment() as Attachment | null;
+        if (!a || a.expiresAt <= this.now() || ws.readyState !== WebSocket.OPEN) return false;
+        const latest = this.ctx.storage.sql.exec("SELECT session FROM sessions WHERE user=?", a.user).toArray()[0] as { session: string } | undefined;
+        return latest?.session === a.session;
+      }).map(ws => (ws.deserializeAttachment() as Attachment).user));
+      if (m.status === "lobby_ready" && host.pending.players.every(p => liveUsers.has(p.user_id)) &&
+          host.registration!.players.every(p => p.assignment_status === "connected")) {
+        const before = m;
+        m = apply(m, m.owner, { type: "start_match", target: 6 }, this.now());
+        this.ctx.storage.sql.exec("UPDATE state SET payload=? WHERE id=1", JSON.stringify(m));
+        this.broadcast(before, m, null);
+      }
+      await heartbeatTournament(this.ctx.storage, this.env, host, m);
+      if (m.status === "completed") {
+        if (await completeTournament(this.ctx.storage, this.env, host, m)) {
+          // Use the same authority outbox/receipt helper as normal games, while
+          // categorically keeping these rows away from the online finalizer.
+          for (const row of pendingFinalizations(this.ctx.storage.sql))
+            this.ctx.storage.sql.exec("INSERT OR IGNORE INTO forwarded_finalizations(id,forwarded_at) VALUES(?,?)", row.id, this.now());
+          await this.ctx.storage.delete(FINALIZATION_RETRY_KEY);
+        }
+      }
+    });
+  }
   protected now() {
     return Date.now();
   }
   private async pause() {
+    const startup = await this.ctx.storage.get<TournamentHostState>(TOURNAMENT_KEY);
+    if (startup && !startup.registration && this.now() < startup.startupRetryUntil) {
+      // A claim vanishes from pending before register. Preserve a bounded
+      // wakeup through SQL's three-minute startup window so a brief toggle
+      // cannot strand the only copy of its credentials. No service I/O while off.
+      this.paused = false;
+      await this.ctx.storage.setAlarm(Math.min(this.now() + TOURNAMENT_HEARTBEAT, startup.startupRetryUntil));
+      return;
+    }
     this.paused = true;
     await parkAlarm(this.ctx.storage);
   }
@@ -223,6 +324,13 @@ export class MatchDurableObject extends DurableObject<Env> {
       inactive > 0 && m.status !== "completed" && m.status !== "abandoned"
         ? inactive
         : Infinity;
+    const retry = await this.ctx.storage.get<FinalizationRetry>(
+      FINALIZATION_RETRY_KEY,
+    );
+    const retryTarget = retry?.nextAt ?? Infinity;
+    const tournament = await this.ctx.storage.get<TournamentHostState>(TOURNAMENT_KEY);
+    const retainingResult = m.expiresAt <= now && !!retry;
+    const matchTarget = retainingResult ? Infinity : m.expiresAt;
     const expiries = this.ctx
       .getWebSockets()
       .map(
@@ -234,8 +342,15 @@ export class MatchDurableObject extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(
       Math.max(
         now + 1,
-        Math.min(time ?? m.expiresAt, m.expiresAt, inactiveTarget,
-          socialRosterActive(m, now) ? now + 60000 : Infinity, ...expiries),
+        Math.min(
+          retainingResult ? Infinity : (time ?? m.expiresAt),
+          matchTarget,
+          retryTarget,
+          tournament && !tournament.done ? tournament.nextAt : Infinity,
+          inactiveTarget,
+          socialRosterActive(m, now) ? now + 60000 : Infinity,
+          ...expiries,
+        ),
       ),
     );
     this.paused = false;
@@ -246,21 +361,106 @@ export class MatchDurableObject extends DurableObject<Env> {
       return;
     }
     const a = ws.deserializeAttachment() as Attachment | null;
+    if (a && await this.ctx.storage.get(TOURNAMENT_KEY)) {
+      const latest = this.ctx.storage.sql.exec("SELECT session FROM sessions WHERE user=?", a.user).toArray()[0] as { session: string } | undefined;
+      if (latest?.session === a.session) {
+        try {
+          await this.tournamentOperation(host => {
+            // The queue may have yielded to a replacement socket since the
+            // first check; fence the old close again at the service transition.
+            const current = this.ctx.storage.sql.exec("SELECT session FROM sessions WHERE user=?", a.user).toArray()[0] as { session: string } | undefined;
+            if (host.done || current?.session !== a.session) return Promise.resolve();
+            // Error and close callbacks can both arrive for one socket. Retire
+            // its local generation before I/O so a duplicate cannot revoke the
+            // next SQL admission while it is waiting for a new WebSocket.
+            this.ctx.storage.sql.exec("DELETE FROM sessions WHERE user=? AND session=?", a.user, a.session);
+            return disconnectTournament(this.ctx.storage, this.env, host, a.user);
+          });
+        } catch { console.error("TOURNAMENT_DISCONNECT_RETRY"); }
+      }
+    }
     if (a?.lease)
       await guard(this.env, { op: "disconnect", user: a.user, lease: a.lease });
   }
   private async finish(m: Match) {
     if (!pilotActive(this.env)) return;
+    if (await this.ctx.storage.get(TOURNAMENT_KEY)) {
+      if (["completed", "abandoned"].includes(m.status)) {
+        try { await this.tournamentPulse(); }
+        catch { console.error("TOURNAMENT_FINALIZATION_RETRY"); }
+      }
+      return;
+    }
+    // Establish the outbox retry independently of the pilot registry RPC.
+    if (m.status === "completed") await this.retryFinalizations(m);
     if (["completed", "abandoned"].includes(m.status))
       await guard(this.env, {
         op: "finish",
         matchId: m.id,
         completed: m.status === "completed",
       });
-    // Rewards and rating (src/results/ResultForwarder.ts); a failed send retries on the next alarm.
-    if (m.status === "completed" && forwardingEnabled(this.env))
-      this.ctx.waitUntil(forwardFinalizations(this.ctx.storage.sql, this.env).catch(() => 0));
   }
+  private async retryFinalizations(m: Match) {
+    if (await this.ctx.storage.get(TOURNAMENT_KEY)) {
+      try { await this.tournamentPulse(); }
+      catch { console.error("TOURNAMENT_FINALIZATION_RETRY"); }
+      return;
+    }
+    const now = this.now();
+    const previous = await this.ctx.storage.get<FinalizationRetry>(
+      FINALIZATION_RETRY_KEY,
+    );
+    if (previous && previous.nextAt > now) return;
+    if (pendingFinalizations(this.ctx.storage.sql).length === 0) {
+      await this.ctx.storage.delete(FINALIZATION_RETRY_KEY);
+      return;
+    }
+    const attempts = (previous?.attempts ?? 0) + 1;
+    const firstFailure = previous?.firstFailure ?? now;
+    const delay = FINALIZATION_RETRY_DELAYS[
+      Math.min(attempts - 1, FINALIZATION_RETRY_DELAYS.length - 1)
+    ];
+    const dropAt = firstFailure + FINALIZATION_RETENTION;
+    const retry = {
+      attempts,
+      firstFailure,
+      nextAt: dropAt > now ? Math.min(now + delay, dropAt) : now + delay,
+    };
+    // Persist an alarm before the network call so eviction cannot strand the outbox.
+    await this.ctx.storage.put(FINALIZATION_RETRY_KEY, retry);
+    await this.schedule(m);
+    let pending: number;
+    try {
+      ({ pending } = await forwardFinalizations(this.ctx.storage.sql, this.env));
+    } catch (e) {
+      console.error("DOMINO_FINALIZATION_FORWARD_ERROR", String(e));
+      pending = pendingFinalizations(this.ctx.storage.sql).length;
+    }
+    if (pending === 0) {
+      await this.ctx.storage.delete(FINALIZATION_RETRY_KEY);
+    } else if (this.now() - retry.firstFailure >= FINALIZATION_RETENTION) {
+      for (const row of pendingFinalizations(this.ctx.storage.sql)) {
+        console.error(JSON.stringify({
+          event: "DOMINO_FINALIZATION_DROPPED",
+          matchId: m.id,
+          id: row.id,
+          attempts,
+          firstFailure,
+          payload: row.payload,
+        }));
+        this.ctx.storage.sql.exec("DELETE FROM finalizations WHERE id=?", row.id);
+      }
+      await this.ctx.storage.delete(FINALIZATION_RETRY_KEY);
+    }
+    // At expiry the caller performs cleanup. Scheduling an immediate expired
+    // alarm here could race that cleanup while the network request is yielding.
+    if (
+      m.expiresAt > this.now() ||
+      pendingFinalizations(this.ctx.storage.sql).length > 0
+    )
+      await this.schedule(m);
+  }
+
   private ensureMember(m: Match, user: string) {
     if (!m.players.some((p) => p.userId === user)) throw Error("not_member");
   }
@@ -322,9 +522,25 @@ export class MatchDurableObject extends DurableObject<Env> {
       if (current) this.broadcastSocialState(current);
     }).catch(() => { this.socialRosterEnabled = false; }));
   }
-  private broadcastSocial(user: string, social: SocialMessage, source: WebSocket) {
-    const m = this.read();
+  private async broadcastSocial(user: string, social: SocialMessage, source: WebSocket) {
+    let m = this.read();
     if (!m) throw Error("not_found");
+    // Validate the sender/target before spending a service RPC. Legacy local
+    // event rows are not payment evidence: only an explicit RPC true is cached.
+    socialEvent(m, user, social, this.now());
+    if (social.type === "table_gift") {
+      const key = JSON.stringify([user, social.eventId, social.itemKey]);
+      if (!this.verifiedGiftReceipts.has(key)) {
+        if (!this.socialRosterEnabled || this.socialRosterValidUntil <= this.now()) return;
+        if (!await verifyTableGift(this.env, user, social.eventId, social.itemKey)) return;
+        this.verifiedGiftReceipts.add(key);
+        if (this.verifiedGiftReceipts.size > 256)
+          this.verifiedGiftReceipts.delete(this.verifiedGiftReceipts.values().next().value!);
+      }
+      // The RPC yielded: a reconnect, departure or completion may have raced it.
+      m = this.read();
+      if (!m || !pilotActive(this.env) || this.paused || !this.socialSocket(source, m)) return;
+    }
     const now = this.now();
     const event = socialEvent(m, user, social, now);
     if (social.type === "reaction") {
@@ -349,8 +565,8 @@ export class MatchDurableObject extends DurableObject<Env> {
         return;
       }
       if (!this.socialRosterEnabled || this.socialRosterValidUntil <= now) return;
-      // Cosmetic V1: the receipt UUID is deduplicated, not verified as proof of
-      // payment. Only Supabase RPCs can debit Coins; this channel changes visuals.
+      // Payment has been verified above; persist before broadcasting so retries
+      // only acknowledge the owner and never duplicate the observer bubble.
       this.ctx.storage.sql.exec(
         "INSERT INTO social_gift_events(event_id,sender,payload,created_at) VALUES(?,?,?,?)",
         social.eventId, user, JSON.stringify(social), now,
@@ -443,6 +659,21 @@ export class MatchDurableObject extends DurableObject<Env> {
         const pausedMatch = this.read();
         if (pausedMatch) {
           this.ensureMember(pausedMatch, user);
+          const tournament = await this.ctx.storage.get<TournamentHostState>(TOURNAMENT_KEY);
+          if (tournament) {
+            if (!tournamentEnabled(this.env) || this.now() >= Date.parse(tournament.pending.expires_at))
+              throw Error("tournament_unavailable");
+            // These sessions have no public room reservation. SQL's original
+            // expiry remains authoritative across a Worker pause/restart.
+            const resumed = resumeTimers(pausedMatch, this.now());
+            resumed.expiresAt = Date.parse(tournament.pending.expires_at);
+            this.ctx.storage.sql.exec("UPDATE state SET payload=? WHERE id=1", JSON.stringify(resumed));
+            tournament.nextAt = this.now() + 1;
+            await saveTournament(this.ctx.storage, tournament);
+            this.paused = false;
+            await this.schedule(resumed);
+            return;
+          }
           if (!["completed", "abandoned"].includes(pausedMatch.status))
             await guard(this.env, {
               op: "resume",
@@ -494,6 +725,21 @@ export class MatchDurableObject extends DurableObject<Env> {
     joinCurrentRevision = false,
     displayName = "",
   ) {
+    const tournament = await this.ctx.storage.get<TournamentHostState>(TOURNAMENT_KEY);
+    if (tournament && ["join_match", "select_seat", "set_ready", "start_match", "leave_match"].includes(envelope.action.type))
+      throw Error("tournament_roster_fixed");
+    let propAssignment: number | undefined;
+    if (envelope.action.type === "set_table_props") {
+      authorize(this.env, user);
+      if (expiresAt <= this.now()) throw Error("auth_expired");
+      const current = this.read();
+      if (!current) throw Error("not_found");
+      this.ensureMember(current, user);
+      propAssignment = (this.tablePropAssignments.get(user) ?? 0) + 1;
+      this.tablePropAssignments.set(user, propAssignment);
+      envelope = { ...envelope, action: { ...envelope.action,
+        tableProps: await verifyTableProps(this.env, user, envelope.action.tableProps) } };
+    }
     let before!: Match,
       after!: Match,
       duplicate = false,
@@ -519,7 +765,8 @@ export class MatchDurableObject extends DurableObject<Env> {
         // completion leaves the current state intact.
         const seated = before.players.some(p => p.userId === user && p.seat !== null);
         const active = now < before.expiresAt && before.status !== "completed" && before.status !== "abandoned";
-        after = seated && active ? apply(before, user, envelope.action, now) : before;
+        const latestAssignment = this.tablePropAssignments.get(user) === propAssignment;
+        after = seated && active && latestAssignment ? apply(before, user, envelope.action, now) : before;
         if (after !== before)
           this.ctx.storage.sql.exec("UPDATE state SET payload=? WHERE id=1", JSON.stringify(after));
         else duplicate = true;
@@ -632,6 +879,23 @@ export class MatchDurableObject extends DurableObject<Env> {
     const tableProps = request.headers.get(tablePropsHeader) === "1";
     const social = request.headers.get(socialHeader) === "1";
     try {
+      // Only the private DO binding can reach bootstrap. The public gateway
+      // exposes a fixed endpoint allowlist and never forwards this path.
+      if (url.pathname === "/tournament-bootstrap" && request.method === "POST") {
+        if (!tournamentEnabled(this.env)) return error("tournament_unavailable", 503);
+        const pending = pendingTournament(await request.json(), this.now());
+        if (!pending) return error("tournament_session_invalid", 400);
+        for (const p of pending.players) authorize(this.env, p.user_id);
+        // Serialize startup with any in-flight alarm retries.
+        const task = this.tournamentQueue.then(async () => {
+          const host = await bootstrapTournament(this.ctx.storage, this.env, pending);
+          this.initializeTournament(host);
+          await this.schedule(this.read()!);
+        });
+        this.tournamentQueue = task.catch(() => {});
+        await task;
+        return response({ hosted: true });
+      }
       if (
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
           user,
@@ -641,6 +905,19 @@ export class MatchDurableObject extends DurableObject<Env> {
       if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now())
         return error("auth_expired", 401);
       authorize(this.env, user);
+      const tournament = await this.ctx.storage.get<TournamentHostState>(TOURNAMENT_KEY);
+      if (tournament) {
+        if (!tournamentEnabled(this.env)) return error("tournament_unavailable", 503);
+        if (request.headers.get("x-tournament-session") !== tournament.pending.session_id) return error("not_member", 403);
+        if (!tournament.pending.players.some(p => p.user_id === user)) return error("not_member", 403);
+        if (url.pathname === "/join" && request.method === "POST") {
+          const input = JSON.parse(await readLimited(request));
+          if (!input || typeof input !== "object" || Array.isArray(input)) return error("malformed_message", 400);
+          await this.tournamentOperation(host => admitTournament(this.ctx.storage, this.env, host, user, input, this.now()));
+          return response({ v: 1, type: "ack", matchId, stateVersion: this.read()?.version ?? 0, serverTime: this.now() });
+        }
+        if (!tournament.admissions[user]) return error("tournament_join_required", 403);
+      } else if (request.headers.has("x-tournament-session")) return error("not_found", 404);
       await this.resumeIfParked(user, expiresAt);
       authorize(this.env, user);
       if (expiresAt <= Date.now()) throw Error("auth_expired");
@@ -705,13 +982,31 @@ export class MatchDurableObject extends DurableObject<Env> {
           const m = this.read();
           if (!m) return error("not_found", 404);
           this.ensureMember(m, auth.user);
-          const connection = await guard(this.env, {
+          let connection;
+          try { connection = await guard(this.env, {
             op: "connect",
             user: auth.user,
             matchId: m.id,
             expiresAt: Math.min(auth.auth_expires, expiresAt, m.expiresAt),
-          });
+          }); } catch (e) {
+            // Expected tournament admission denials leave the concurrency gate
+            // normally so a full/competing connection doesn't reset the DO.
+            if (tournament && e instanceof PilotError)
+              return response({ v: 1, type: "error", error: e.code, serverTime: this.now() }, e.status);
+            throw e;
+          }
           pendingConnection = { user: auth.user, lease: connection.lease };
+          if (tournament) {
+            try {
+              await this.tournamentOperation(host => connectTournament(this.ctx.storage, this.env, host, user, this.now()));
+            } catch {
+              try { await this.tournamentOperation(host => disconnectTournament(this.ctx.storage, this.env, host, user)); }
+              catch { console.error("TOURNAMENT_DISCONNECT_RETRY"); }
+              await guard(this.env, { op: "disconnect", user, lease: connection.lease });
+              pendingConnection = null;
+              return error("tournament_unavailable", 503);
+            }
+          }
           authorize(this.env, user);
           if (Math.min(auth.auth_expires, expiresAt) <= Date.now())
             throw Error("auth_expired");
@@ -757,6 +1052,10 @@ export class MatchDurableObject extends DurableObject<Env> {
             if (current) this.sendSocialState(server, current);
           }));
           pendingConnection = null;
+          if (tournament) this.ctx.waitUntil(this.tournamentPulse().then(async () => {
+            const current = this.read();
+            if (current) await this.schedule(current);
+          }).catch(() => { console.error("TOURNAMENT_HEARTBEAT_RETRY"); }));
           return new Response(null, { status: 101, webSocket: client });
         });
       }
@@ -891,6 +1190,10 @@ export class MatchDurableObject extends DurableObject<Env> {
       const code = e instanceof Error ? e.message : "internal_error";
       const safe = [
         "not_member",
+        "tournament_unavailable",
+        "tournament_join_denied",
+        "tournament_join_required",
+        "tournament_roster_fixed",
         "pilot_forbidden",
         "pilot_disabled",
         "pilot_config_invalid",
@@ -933,7 +1236,7 @@ export class MatchDurableObject extends DurableObject<Env> {
         safe,
         safe === "pilot_forbidden"
           ? 403
-          : ["pilot_disabled", "pilot_config_invalid"].includes(safe)
+          : ["pilot_disabled", "pilot_config_invalid", "tournament_unavailable"].includes(safe)
             ? 503
             : safe === "resource_limit"
               ? 429
@@ -943,7 +1246,7 @@ export class MatchDurableObject extends DurableObject<Env> {
                   ? 401
                   : safe === "session_superseded"
                     ? 403
-                    : safe === "not_member"
+                    : ["not_member", "tournament_join_required", "tournament_join_denied", "tournament_roster_fixed"].includes(safe)
                       ? 403
                       : safe === "not_found"
                         ? 404
@@ -959,6 +1262,10 @@ export class MatchDurableObject extends DurableObject<Env> {
     if (!pilotActive(this.env)) {
       await this.pause();
       return ws.close(4003, "pilot_forbidden");
+    }
+    if (await this.ctx.storage.get(TOURNAMENT_KEY) && !tournamentEnabled(this.env)) {
+      await this.pause();
+      return ws.close(1013, "tournament_unavailable");
     }
     if (this.paused || (await this.ctx.storage.getAlarm()) === PAUSED_ALARM)
       return ws.close(1013, "resume_required");
@@ -995,15 +1302,23 @@ export class MatchDurableObject extends DurableObject<Env> {
     if (a.count > 120 || a.secondCount > 8)
       return ws.close(4008, "rate_limited");
     try {
+      let data: Record<string, unknown> | null = null;
+      let malformed = false;
+      try {
+        data = message === "ping" ? null : JSON.parse(message);
+      } catch {
+        malformed = true;
+      }
+      // Social and invalid JSON keep their lease-only admission. All other
+      // messages validate the lease and charge gameplay in one Guard call.
+      const leaseOnly = malformed || data?.type === "social_hello" || data?.type === "social";
       await guard(this.env, {
-        op: "lease_check",
+        op: leaseOnly ? "lease_check" : "admit_gameplay",
         user: a.user,
         lease: a.lease,
       });
-      const data = message === "ping" ? null : JSON.parse(message) as Record<string, unknown> | null;
-      if (data?.type !== "social_hello" && data?.type !== "social")
-        await guard(this.env, { op: "gameplay", user: a.user });
-      // Admission RPCs yield: recheck before serving even a read-only snapshot.
+      if (malformed) throw Error("malformed_message");
+      // Admission yields: recheck before serving even a read-only snapshot.
       const currentSession = this.ctx.storage.sql
         .exec("SELECT session FROM sessions WHERE user=?", a.user)
         .toArray()[0] as { session: string } | undefined;
@@ -1026,7 +1341,7 @@ export class MatchDurableObject extends DurableObject<Env> {
         if (social.type === "table_gift") await this.refreshSocialRoster();
         const current = this.read();
         if (current && this.socialSocket(ws, current))
-          this.broadcastSocial(a.user, social, ws);
+          await this.broadcastSocial(a.user, social, ws);
         return;
       }
       if (message === "ping") {
@@ -1080,6 +1395,7 @@ export class MatchDurableObject extends DurableObject<Env> {
       const code = e instanceof Error ? e.message : "malformed_message";
       const safe = [
         "not_member",
+        "tournament_roster_fixed",
         "social_self_denied",
         "pilot_forbidden",
         "resource_limit",
@@ -1168,8 +1484,25 @@ export class MatchDurableObject extends DurableObject<Env> {
       await this.pause();
       return;
     }
-    if (forwardingEnabled(this.env))
-      await forwardFinalizations(this.ctx.storage.sql, this.env).catch(() => 0);
+    const tournament = await this.ctx.storage.get<TournamentHostState>(TOURNAMENT_KEY);
+    if (tournament && !tournamentEnabled(this.env)) {
+      await this.pause();
+      return;
+    }
+    if (tournament && !tournament.done) {
+      try { await this.tournamentPulse(); }
+      catch { console.error("TOURNAMENT_ALARM_RETRY", tournament.pending.session_id); }
+      if (!this.read()) return;
+    }
+    const currentMatch = this.read();
+    const retry = await this.ctx.storage.get<FinalizationRetry>(
+      FINALIZATION_RETRY_KEY,
+    );
+    if (
+      !tournament && currentMatch?.status === "completed" &&
+      (!retry || retry.nextAt <= this.now())
+    )
+      await this.retryFinalizations(currentMatch);
     let before: Match | null = null,
       after: Match | null = null,
       terminatedByInactivity = false;
@@ -1259,7 +1592,14 @@ export class MatchDurableObject extends DurableObject<Env> {
         (before.status === "completed" || before.status === "abandoned")
       ) {
         for (const ws of this.ctx.getWebSockets()) ws.close(4004, "expired");
-        await this.ctx.storage.deleteAll();
+        const terminalTournament = await this.ctx.storage.get<TournamentHostState>(TOURNAMENT_KEY);
+        if (pendingFinalizations(this.ctx.storage.sql).length === 0 || terminalTournament?.done) {
+          await this.ctx.storage.deleteAlarm();
+          await this.ctx.storage.deleteAll();
+        } else {
+          // The TTL alarm may fire before nextAt and consume the only alarm.
+          await this.schedule(before);
+        }
       }
     });
     if (before && after) {

@@ -78,6 +78,18 @@ export class PilotGuard extends DurableObject<PilotEnv> {
   protected now() {
     return Date.now();
   }
+  private checkLease(user: string, lease: unknown, now: number) {
+    const row = this.ctx.storage.sql
+      .exec("SELECT lease,match_id FROM connections WHERE user=?", user)
+      .toArray()[0] as { lease: string; match_id: string } | undefined;
+    if (!row || row.lease !== lease)
+      throw new PilotError("session_superseded", 403);
+    this.ctx.storage.sql.exec(
+      "UPDATE matches SET inactive_expires=MAX(inactive_expires,?) WHERE id=? AND active=1",
+      now + INACTIVITY_TTL,
+      row.match_id,
+    );
+  }
   private budgets(budgets: Budget[], now: number, charge = true) {
     policy(this.env);
     const rows = budgets.map(([key, limit, window]) => {
@@ -134,8 +146,9 @@ export class PilotGuard extends DurableObject<PilotEnv> {
               data.bucket >= 64
             )
               throw new PilotError("invalid_control", 400);
+            // Authentication failures and preauth traffic must only throttle
+            // their IP bucket; a shared budget lets one sender block everyone.
             const failure: Budget[] = [
-              ["fail:global", 40, 60000],
               [`fail:${data.bucket}`, 10, 60000],
             ];
             if (data.op === "auth_failure") this.budgets(failure, now);
@@ -143,7 +156,6 @@ export class PilotGuard extends DurableObject<PilotEnv> {
               this.budgets(failure, now, false);
               this.budgets(
                 [
-                  ["pre:global", 600, 60000],
                   [`pre:${data.bucket}`, 120, 60000],
                 ],
                 now,
@@ -163,7 +175,7 @@ export class PilotGuard extends DurableObject<PilotEnv> {
           else if (data.op === "list") {
             this.budgets([[`list:${data.user}`, 12, 60000]], now);
             result = { ok: true, matches: this.ctx.storage.sql.exec(
-              "SELECT id FROM matches WHERE active=1 AND expires>? ORDER BY id LIMIT 20", now
+              "SELECT id FROM matches WHERE active=1 AND expires>? ORDER BY id LIMIT ?", now, config.maxMatches
             ).toArray().map(row => row.id) };
           }
           else if (data.op === "join")
@@ -190,7 +202,11 @@ export class PilotGuard extends DurableObject<PilotEnv> {
               ],
               now,
             );
-          else if (data.op === "gameplay")
+          else if (data.op === "gameplay" || data.op === "admit_gameplay") {
+            // Lease fencing, activity touch and budget admission share the same
+            // transaction. Check the live lease on every WebSocket message.
+            if (data.op === "admit_gameplay")
+              this.checkLease(data.user, data.lease, now);
             this.budgets(
               [
                 [`game:${data.user}`, 120, 60000],
@@ -198,6 +214,7 @@ export class PilotGuard extends DurableObject<PilotEnv> {
               ],
               now,
             );
+          }
           else if (data.op === "reserve") {
             if (!/^[0-9a-f]{32}$/.test(data.matchId))
               throw new PilotError("invalid_control", 400);
@@ -296,16 +313,7 @@ export class PilotGuard extends DurableObject<PilotEnv> {
             );
             result = { ok: true, lease };
           } else if (data.op === "lease_check") {
-            const row = this.ctx.storage.sql
-              .exec("SELECT lease,match_id FROM connections WHERE user=?", data.user)
-              .toArray()[0] as any;
-            if (row?.lease !== data.lease)
-              throw new PilotError("session_superseded", 403);
-            this.ctx.storage.sql.exec(
-              "UPDATE matches SET inactive_expires=MAX(inactive_expires,?) WHERE id=? AND active=1",
-              now + INACTIVITY_TTL,
-              row.match_id,
-            );
+            this.checkLease(data.user, data.lease, now);
           } else if (data.op === "disconnect") {
             const existing = this.ctx.storage.sql
               .exec(

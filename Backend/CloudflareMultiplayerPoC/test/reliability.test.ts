@@ -1,6 +1,6 @@
 import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { Miniflare } from "miniflare";
+import { Miniflare, createFetchMock } from "miniflare";
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 import { mkdir } from "node:fs/promises";
@@ -18,6 +18,11 @@ const users = [1, 2, 3, 4].map(
 let mf: Miniflare, script: string;
 let persist: string;
 function runtime() {
+  const fetchMock = createFetchMock();
+  fetchMock.disableNetConnect();
+  fetchMock.get("https://props-fixture.supabase.co")
+    .intercept({ path: "/rest/v1/rpc/verify_table_props", method: "POST" })
+    .reply(200, ["drink_cola", "prop_hookah_royal", "drink_ayran", "snack_nuts"]).persist();
   return new Miniflare({
     name: "verification",
     modules: true,
@@ -27,7 +32,9 @@ function runtime() {
       MATCHES: { className: "VerificationMatch", useSQLite: true },
       PILOT_GUARD: { className: "VerificationGuard", useSQLite: true },
     },
-    bindings: pilotBindings,
+    bindings: { ...pilotBindings, SUPABASE_URL: "https://props-fixture.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "sb_secret_fixture" },
+    fetchMock,
     durableObjectsPersist: persist,
   });
 }
@@ -754,7 +761,7 @@ test("websocket round transition explicitly clears obsolete continue and vote fi
   );
   a.ws.close();
 });
-test("durable finalization row is once-only and expired completed match cleans all SQL", async () => {
+test("durable finalization row is once-only and survives expiry while not forwarded", async () => {
   const m = fixture();
   m.target = 3;
   m.hands[0] = [tile(1, 2)];
@@ -767,8 +774,9 @@ test("durable finalization row is once-only and expired completed match cleans a
   assert.equal((await inspect(s)).finalizations, 1);
   await call(s, "/__test/expire", users[0], {});
   await call(s, "/__test/alarm", users[0], {});
-  assert.equal((await inspect(s)).state, null);
-  assert.equal((await call(s, "/snapshot")).status, 404);
+  const retained = await inspect(s);
+  assert.equal(retained.state.status, "completed");
+  assert.equal(retained.finalizations, 1);
 });
 test("MASTER7 final result is member-only, authority-derived, stable and never accepts client rewards", async () => {
   const m = fixture();

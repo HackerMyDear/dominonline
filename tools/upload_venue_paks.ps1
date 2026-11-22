@@ -28,6 +28,10 @@ foreach($venue in $catalog.venues){
         $item=Get-Item -LiteralPath $path
         if($item.Length -ne [int64]$file.size){throw "Size mismatch $($file.name)"}
         if((Get-FileHash -LiteralPath $path -Algorithm SHA1).Hash.ToLower() -ne $file.sha1){throw "SHA-1 mismatch $($file.name)"}
+        if($file.sha256 -isnot [string] -or $file.sha256 -cnotmatch '\A[0-9a-f]{64}\z'){
+            throw "Missing or invalid lowercase sha256 for $($file.name). Re-run tools/split_venue_paks.ps1."
+        }
+        if((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -cne $file.sha256){throw "SHA-256 mismatch $($file.name)"}
         $uploads+=[pscustomobject]@{Path=$path;Name=$file.name;Size=$item.Length;Venue=$venue.id}
     }
 }

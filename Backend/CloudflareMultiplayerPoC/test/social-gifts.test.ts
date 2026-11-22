@@ -23,6 +23,8 @@ test("paid gift presentation persists across actual TCP reconnect and stays outs
   const synced:Promise<any>[]=[];
   let bridgeFailed=false;
   mock.disableNetConnect();
+  mock.get("https://social-fixture.supabase.co").intercept({path:"/rest/v1/rpc/verify_table_gift",method:"POST"})
+    .reply(200,"true").persist();
   mock.get("https://social-fixture.supabase.co").intercept({path:"/rest/v1/rpc/sync_social_match_roster",method:"POST"})
     .reply(options=>{
       synced.push(new Response(options.body as any).text().then(text=>JSON.parse(text)));

@@ -2,6 +2,7 @@
   "name": "dominonline-multiplayer-poc",
   "main": "src/worker.ts",
   "compatibility_date": "2026-10-14",
+  "triggers": { "crons": ["* * * * *"] },
   "durable_objects": {
     "bindings": [
       {
@@ -31,7 +32,11 @@
   "vars": {
     "SUPABASE_URL": "https://YOUR_PROJECT.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "REPLACE_WITH_PUBLIC_PUBLISHABLE_KEY",
-    "PILOT_MAX_ACTIVE_MATCHES": "1"
+    "PILOT_MAX_ACTIVE_MATCHES": "1",
+    "ROOM_LIST_LIMIT": "2",
+    "TOURNAMENT_HOSTING": "off",
+    "TOURNAMENT_TICK_FALLBACK": "off",
+    "TOURNAMENT_WORKER_HOST": ""
   },
   "observability": {
     "enabled": false
