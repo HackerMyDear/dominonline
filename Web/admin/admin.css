@@ -1,10 +1,10 @@
 /* Admin-only layout; kept out of the page so a strict style-src CSP needs no inline styles. */
-.admin-wrap { max-width: 820px; }
-.spaced { margin-top: 16px; }
+.admin-wrap { max-width: 860px; }
 .tabs { flex-wrap: wrap; }
 .tabs button { flex: 1 1 auto; }
-.table-scroll { overflow-x: auto; }
-table.rules th, table.rules td { padding: 6px 4px; text-align: left; vertical-align: middle; }
-table.rules input[type="number"] { width: 6.5em; margin: 0; }
-table.rules input[type="checkbox"] { width: auto; margin: 0; }
-table.rules .btn { padding: 6px 10px; font-size: 14px; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.rules { min-width: 520px; }
+table.rules th, table.rules td { padding: 8px 6px; text-align: left; vertical-align: middle; }
+table.rules input[type="number"] { width: 6.5em; min-height: 38px; padding: 6px 10px; margin: 0; }
+table.rules input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--gold); margin: 0; }
+table.rules .btn { min-height: 36px; padding: 6px 12px; font-size: 13.5px; }

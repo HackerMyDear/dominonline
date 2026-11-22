@@ -3,137 +3,196 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#160c06">
 <title>Dominonline — onlayn domino</title>
 <meta name="description" content="Dominonline: dostlarınla və bütün Azərbaycanla onlayn domino oyna. Qeydiyyat, reytinq, xəbərlər və Telegram icması.">
 <meta property="og:title" content="Dominonline — onlayn domino">
 <meta property="og:description" content="Kafe atmosferində 3D onlayn domino. Dostlarınla oyna, reytinqdə yüksəl.">
-<link rel="stylesheet" href="/assets/site.css?v=4">
-<style>
-  body { background: var(--bg); }
-  #scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; }
-  .site-header, .site-footer, .story { position: relative; z-index: 1; }
-  .site-footer { background: var(--bg); }
-  .story section { min-height: 100vh; display: flex; align-items: center; padding: 80px 0; }
-  .story section.right { justify-content: flex-end; }
-  .story .wrap { display: flex; }
-  .story section.right .wrap { justify-content: flex-end; }
-  .glass { max-width: 460px; background: rgba(28, 17, 10, .78); backdrop-filter: blur(6px); border: 1px solid rgba(201, 169, 90, .55); border-radius: 18px; padding: 28px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
-  .glass p { margin: 0 0 14px; }
-  .glass .lead { font-size: 18px; color: var(--muted); }
-  .kicker { font-size: 13px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--rim); margin-bottom: 8px; }
-  /* Last section sits at the bottom so the domino word above it stays visible. */
-  .story section#s-download { align-items: flex-end; padding-bottom: 40px; }
-  .story section#s-download .wrap { justify-content: center; }
-  #s-download .glass { max-width: 560px; text-align: center; }
-  #s-download .btn-row { justify-content: center; }
-  .scroll-hint { margin-top: 22px; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
-  .scroll-hint i { display: inline-block; width: 18px; height: 28px; border: 2px solid var(--muted); border-radius: 10px; position: relative; }
-  .scroll-hint i::after { content: ""; position: absolute; left: 50%; top: 5px; width: 4px; height: 6px; margin-left: -2px; background: var(--gold); border-radius: 2px; animation: wheel 1.6s infinite; }
-  @keyframes wheel { to { transform: translateY(9px); opacity: 0; } }
-  .news-mini { list-style: none; padding: 0; margin: 0 0 14px; }
-  .news-mini li { padding: 10px 0; border-bottom: 1px solid #4a3a2c; }
-  .news-mini time { display: block; font-size: 12px; color: var(--muted); }
-  .progress { position: fixed; right: 14px; top: 50%; transform: translateY(-50%); z-index: 2; display: flex; flex-direction: column; gap: 8px; }
-  .progress span { width: 8px; height: 8px; border-radius: 50%; background: rgba(245, 222, 209, .3); transition: background .3s, transform .3s; }
-  .progress span.on { background: var(--gold); transform: scale(1.4); }
-  /* Without WebGL or with reduced motion the page is a normal, readable column. */
-  .no-3d #scene, .no-3d .progress { display: none; }
-  .no-3d .story section { min-height: 0; padding: 32px 0; }
-  .no-3d .story section.right .wrap { justify-content: flex-start; }
-  @media (max-width: 720px) {
-    .story section, .story section.right { align-items: flex-end; padding: 70px 0 40px; }
-    .story section.right .wrap { justify-content: flex-start; }
-    .glass { padding: 20px; }
-    .progress { display: none; }
-  }
-</style>
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dominonline-az.web.app/assets/img/og-cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/img/icon-192.png">
+<link rel="stylesheet" href="/assets/site.css?v=5">
+<link rel="stylesheet" href="/assets/home.css?v=5">
 </head>
-<body>
+<body class="home-page">
 <canvas id="scene" aria-hidden="true"></canvas>
-<div class="progress" id="progress" aria-hidden="true"></div>
+<div class="progress" id="progress" aria-label="Səhifə bölmələri"></div>
 
 <main class="story">
-  <section id="s-hero">
-    <div class="wrap"><div class="glass">
-      <div class="kicker">Onlayn domino</div>
-      <h1>Daşı qoy, zənciri qur, masanı al.</h1>
-      <p class="lead">Dominonline kafe atmosferində 3D domino oyunudur. Dostlarınla otaq aç, kompüterə qarşı məşq et, reytinqdə yüksəl.</p>
-      <div class="btn-row">
-        <a class="btn primary" data-link="playStoreUrl" target="_blank" rel="noopener">Google Play-dən yüklə</a>
-        <a class="btn" href="/login/#register">Qeydiyyat</a>
+  <section id="s-hero" data-label="Başlanğıc">
+    <div class="wrap wide">
+      <div class="glass">
+        <div class="hero-lockup">
+          <img class="hero-crest" src="/assets/img/logo.webp" alt="Dominonline emblemi" width="96" height="96">
+          <div>
+            <div class="kicker">Azərbaycan onlayn dominosu</div>
+            <p class="hero-sub">Kafe atmosferində real 3D masa</p>
+          </div>
+        </div>
+        <h1>Daşı qoy, zənciri qur, masanı al.</h1>
+        <p class="lead">Dostlarınla özəl otaq aç, 7 səviyyəli kompüterə qarşı məşq et, turnirlərdə yarış və liqa reytinqində yüksəl.</p>
+        <div class="btn-row">
+          <a class="btn primary" data-link="playStoreUrl" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.6v16.8c0 .8.9 1.3 1.6.9l13.6-8.4c.7-.4.7-1.4 0-1.8L6.6 2.7C5.9 2.3 5 2.8 5 3.6z"/></svg>
+            Google Play-dən yüklə
+          </a>
+          <a class="btn" href="/login/#register">Qeydiyyat</a>
+        </div>
+        <div class="hero-chips">
+          <span class="chip">Pulsuz</span>
+          <span class="chip">Android Beta</span>
+          <span class="chip">2×2 &amp; 1×1</span>
+          <span class="chip">Oflayn + Onlayn</span>
+        </div>
+        <div class="scroll-hint"><i></i>Aşağı sürüşdür, daşlar yıxılsın</div>
       </div>
-      <div class="scroll-hint"><i></i>Aşağı sürüşdür, daşlar yıxılsın</div>
-    </div></div>
+    </div>
   </section>
 
-  <section id="s-account" class="right">
-    <div class="wrap"><div class="glass">
-      <div class="kicker">Bir hesab</div>
-      <h2>Oyunda və saytda eyni hesab</h2>
-      <p>Saytda qeydiyyatdan keçsən, həmin e-poçt və parolla oyuna da daxil olursan. Google hesabı ilə də giriş var.</p>
-      <p class="muted">Səviyyən, XP-n və coin-lərin profil səhifəndə görünür.</p>
-      <a class="btn primary" href="/login/#register">Hesab yarat</a>
-    </div></div>
-  </section>
-
-  <section id="s-modes">
-    <div class="wrap"><div class="glass">
-      <div class="kicker">Oyun rejimləri</div>
-      <h2>Kimlə istəsən oyna</h2>
-      <p><b>Onlayn</b>: real oyunçulara qarşı.<br>
-         <b>Dost otağı</b>: kodu paylaş, dostların qoşulsun.<br>
-         <b>Kompüter</b>: 7 çətinlik səviyyəsi.<br>
-         <b>Turnirlər</b>: komanda ilə qeydiyyat və mükafatlar.</p>
-      <a class="btn" href="/leaderboard/">Reytinqə bax</a>
-    </div></div>
-  </section>
-
-  <section id="s-telegram" class="right">
-    <div class="wrap"><div class="glass">
-      <div class="kicker">İcma</div>
-      <h2>Telegram-da bizə qoşul</h2>
-      <p>Yeniliklər, beta dəvətləri, turnir elanları və oyunçu söhbətləri Telegram-dadır. Səhv tapsan, təklifin olsa, oradan yaz.</p>
-      <div class="btn-row">
-        <a class="btn tg" data-link="telegramUrl" target="_blank" rel="noopener">Telegram kanalı</a>
-        <a class="btn" data-link="telegramChatUrl" target="_blank" rel="noopener">Oyunçu qrupu</a>
+  <section id="s-account" class="right" data-label="Hesab">
+    <div class="wrap wide">
+      <div class="glass">
+        <div class="kicker">Bir hesab</div>
+        <h2>Oyunda və saytda eyni hesab</h2>
+        <p>Saytda qeydiyyatdan keçsən, həmin e-poçt və parolla oyuna da daxil olursan. Google hesabı ilə də bir toxunuşla giriş var.</p>
+        <div class="mini-profile" aria-hidden="true">
+          <div class="mini-profile-top">
+            <div class="mini-user">
+              <span class="mini-badge">U</span>
+              <div><b>Səviyyə 14 · Usta</b><span>Profil sinxronlaşdırılıb</span></div>
+            </div>
+            <span class="mini-coins">2 450 Coin</span>
+          </div>
+          <div class="mini-bar"><span></span></div>
+        </div>
+        <p class="muted">Səviyyən, XP-n və coin-lərin profil səhifəndə görünür.</p>
+        <div class="btn-row">
+          <a class="btn primary" href="/login/#register">Hesab yarat</a>
+          <a class="btn" href="/login/">Daxil ol</a>
+        </div>
       </div>
-      <p class="muted" id="tg-soon" hidden>Kanal tezliklə açılacaq. Linki burada paylaşacağıq.</p>
-    </div></div>
+    </div>
   </section>
 
-  <section id="s-news">
-    <div class="wrap"><div class="glass">
-      <div class="kicker">Xəbərlər</div>
-      <h2>Son yeniliklər</h2>
-      <ul class="news-mini" id="news-mini"><li class="muted">Yüklənir…</li></ul>
-      <a class="btn" href="/news/">Bütün xəbərlər</a>
-    </div></div>
-  </section>
-
-  <section id="s-download" class="right">
-    <div class="wrap"><div class="glass">
-      <div class="kicker">Hazırsan?</div>
-      <h2>Masaya otur</h2>
-      <p>Oyun hazırda Android üçün beta mərhələsindədir. Yüklə, hesab yarat, ilk oyununu oyna.</p>
-      <div class="btn-row">
-        <a class="btn primary" data-link="playStoreUrl" target="_blank" rel="noopener">Google Play</a>
-        <a class="btn tg" data-link="telegramUrl" target="_blank" rel="noopener">Telegram</a>
+  <section id="s-modes" data-label="Rejimlər">
+    <div class="wrap wide">
+      <div class="glass">
+        <div class="kicker">Oyun rejimləri</div>
+        <h2>Kimlə istəsən oyna</h2>
+        <div class="mode-grid">
+          <div class="mode-tile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+            <b>Onlayn</b>
+            <span>Real oyunçularla reytinqli 101 və Klassik masalar</span>
+          </div>
+          <div class="mode-tile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <b>Dost otağı</b>
+            <span>Otaq kodunu paylaş, dostlarınla bir masada oyna</span>
+          </div>
+          <div class="mode-tile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+            <b>Kompüter</b>
+            <span>İnternetsiz 7 çətinlik səviyyəsində taktika məşqi</span>
+          </div>
+          <div class="mode-tile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9H4a2 2 0 0 1-2-2V5h4M18 9h2a2 2 0 0 0 2-2V5h-4M6 4h12v7a6 6 0 0 1-12 0V4zM12 17v4M8 21h8"/></svg>
+            <b>Turnirlər</b>
+            <span>Komanda qeydiyyatı, Olimpiya cədvəli və mükafatlar</span>
+          </div>
+        </div>
+        <a class="btn" href="/leaderboard/">Reytinqə bax</a>
       </div>
-    </div></div>
+    </div>
+  </section>
+
+  <section id="s-venues" class="right" data-label="Məkanlar">
+    <div class="wrap wide">
+      <div class="glass glass-wide">
+        <div class="kicker">3D Məkanlar</div>
+        <h2>İstədiyin çayxana atmosferi</h2>
+        <p>Qoz ağacından masa, zümrüd mahud örtük, armudu stəkan və Azərbaycan memarlığından ilhamlanan 4 fərqli 3D məkan.</p>
+        <div class="venue-grid">
+          <figure class="venue-card">
+            <img src="/assets/img/venue-classic.webp" alt="Klassik Çayxana 3D domino masası" loading="lazy" width="640" height="400">
+            <figcaption>Klassik Çayxana</figcaption>
+          </figure>
+          <figure class="venue-card">
+            <img src="/assets/img/venue-atelye.webp" alt="Atelye Kafe 3D interyeri" loading="lazy" width="640" height="400">
+            <figcaption>Atelye Kafe</figcaption>
+          </figure>
+          <figure class="venue-card">
+            <img src="/assets/img/venue-golsahili.webp" alt="Göl Sahili kafesi 3D görünüşü" loading="lazy" width="640" height="400">
+            <figcaption>Göl Sahili</figcaption>
+          </figure>
+          <figure class="venue-card">
+            <img src="/assets/img/venue-narheyeti.webp" alt="Nar Həyəti axşam həyəti" loading="lazy" width="640" height="400">
+            <figcaption>Nar Həyəti</figcaption>
+          </figure>
+        </div>
+        <a class="btn" href="/faq/">Suallar və dəstək</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-telegram" data-label="İcma">
+    <div class="wrap wide">
+      <div class="glass glass-tg">
+        <div class="kicker">İcma</div>
+        <h2>Telegram-da bizə qoşul</h2>
+        <p>Yeniliklər, beta dəvətləri, turnir elanları və oyunçu söhbətləri Telegram-dadır. Səhv tapsan, təklifin olsa, oradan yaz.</p>
+        <div class="btn-row">
+          <a class="btn tg" data-link="telegramUrl" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.5 4.2 3.3 11.2c-1.2.5-1.2 1.2-.2 1.5l4.7 1.5 10.8-6.8c.5-.3 1-.1.6.2L10.4 15.5l-.3 4.8c.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3-14.4c.3-1.3-.5-1.9-1.4-1.7z"/></svg>
+            Telegram kanalı
+          </a>
+          <a class="btn" data-link="telegramChatUrl" target="_blank" rel="noopener">Oyunçu qrupu</a>
+        </div>
+        <p class="muted" id="tg-soon" hidden>Kanal tezliklə açılacaq. Linki burada paylaşacağıq.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-news" class="right" data-label="Xəbərlər">
+    <div class="wrap wide">
+      <div class="glass">
+        <div class="kicker">Xəbərlər</div>
+        <h2>Son yeniliklər</h2>
+        <ul class="news-mini" id="news-mini"><li class="muted">Yüklənir…</li></ul>
+        <a class="btn" href="/news/">Bütün xəbərlər</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-download" data-label="Yüklə">
+    <div class="wrap wide">
+      <div class="glass">
+        <div class="dock-head">
+          <img src="/assets/img/brand-mark.webp" alt="" width="40" height="40" loading="lazy">
+          <div class="kicker">Hazırsan?</div>
+        </div>
+        <h2>Masaya otur</h2>
+        <p>Oyun hazırda Android üçün beta mərhələsindədir. Yüklə, hesab yarat, ilk oyununu oyna.</p>
+        <div class="btn-row">
+          <a class="btn primary" data-link="playStoreUrl" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.6v16.8c0 .8.9 1.3 1.6.9l13.6-8.4c.7-.4.7-1.4 0-1.8L6.6 2.7C5.9 2.3 5 2.8 5 3.6z"/></svg>
+            Google Play
+          </a>
+          <a class="btn" href="/login/#register">Hesab yarat</a>
+          <a class="btn tg" data-link="telegramUrl" target="_blank" rel="noopener">Telegram</a>
+        </div>
+      </div>
+    </div>
   </section>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
-<script src="/assets/config.js?v=3"></script>
-<script src="/assets/site.js?v=3"></script>
-<script>
-  site.ready.then(cfg => { document.getElementById("tg-soon").hidden = !!cfg.telegramUrl; });
-  site.news(3).then(items => {
-    document.getElementById("news-mini").innerHTML = items.slice(0, 3).map(n =>
-      `<li><time>${site.esc(n.date)}</time><a href="/news/#${site.esc(n.id)}">${site.esc(n.title)}</a></li>`).join("");
-  }).catch(() => { document.getElementById("news-mini").innerHTML = '<li class="muted">Xəbərlər yüklənmədi.</li>'; });
-</script>
+<script src="/assets/config.js?v=5"></script>
+<script src="/assets/site.js?v=5"></script>
+<script src="/assets/pages/home.js?v=5"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
-<script src="/assets/domino-scene.js?v=8"></script>
+<script src="/assets/domino-scene.js?v=9"></script>
 </body>
 </html>

@@ -3,91 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#160c06">
 <title>Dominonline məxfilik siyasəti</title>
-<link rel="stylesheet" href="/assets/site.css?v=4">
-<style>
-  :root { --bg:#1c110a; --gold:#f2ca50; --ink:#f5ded1; --muted:#d0c5af; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width:720px; margin:0 auto; padding:32px 16px 48px; }
-  h1 { color:var(--gold); font-size:28px; margin:0 0 4px; }
-  h2 { color:var(--gold); font-size:19px; margin:28px 0 8px; }
-  p, li { color:var(--ink); }
-  small, .muted { color:var(--muted); }
-  a { color:var(--gold); }
-  table { width:100%; border-collapse:collapse; font-size:15px; }
-  th, td { text-align:left; vertical-align:top; padding:8px; border-bottom:1px solid #4a3a2c; }
-  th { color:var(--gold); }
-  .tablewrap { overflow-x:auto; }
-</style>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/img/icon-192.png">
+<link rel="stylesheet" href="/assets/site.css?v=5">
 </head>
 <body>
-<main>
-  <h1>Məxfilik siyasəti</h1>
-  <p class="muted">Dominonline · Son yenilənmə: 22 noyabr 2026</p>
+<main class="wrap wrap-md">
+  <div class="page-head">
+    <div class="kicker">Məxfilik</div>
+    <h1>Məxfilik siyasəti</h1>
+    <p class="lead">Dominonline · Son yenilənmə: 22 noyabr 2026</p>
+    <div class="ornament" aria-hidden="true"><span></span></div>
+  </div>
 
-  <p>Bu siyasət Android üçün <b>Dominonline</b> domino oyununun ("oyun") hansı məlumatları topladığını, nə üçün istifadə etdiyini və onları necə silə biləcəyinizi izah edir. Oyunu Əhmədov Sənan ("biz") hazırlayır. Əlaqə: <a href="mailto:poslandika@gmail.com">poslandika@gmail.com</a>.</p>
+  <article class="panel walnut prose">
+    <p>Bu siyasət Android üçün <b>Dominonline</b> domino oyununun ("oyun") hansı məlumatları topladığını, nə üçün istifadə etdiyini və onları necə silə biləcəyinizi izah edir. Oyunu Əhmədov Sənan ("biz") hazırlayır. Əlaqə: <a href="mailto:poslandika@gmail.com">poslandika@gmail.com</a>.</p>
 
-  <h2>1. Topladığımız məlumatlar</h2>
-  <div class="tablewrap"><table>
-    <tr><th>Məlumat</th><th>Nə vaxt</th><th>Nə üçün</th></tr>
-    <tr><td>E-poçt ünvanı və parol</td><td>E-poçtla qeydiyyatdan keçəndə</td><td>Hesaba giriş. Parolu biz görmürük, o yalnız şifrələnmiş (hash) şəkildə saxlanılır.</td></tr>
-    <tr><td>Google hesabının e-poçtu və adı</td><td>"Google ilə daxil ol" seçəndə</td><td>Hesaba giriş</td></tr>
-    <tr><td>İstifadəçi adı və görünən ad</td><td>Hesab yaradılanda</td><td>Digər oyunçulara göstərmək</td></tr>
-    <tr><td>İstifadəçi adı, görünən ad, səviyyə və XP</td><td>Ən yaxşı 50 oyunçu sırasına düşəndə</td><td>Saytdakı açıq reytinq cədvəli. E-poçt və Coin göstərilmir.</td></tr>
-    <tr><td>Oyun irəliləyişi: səviyyə, XP, Coin, kosmetika, hədiyyələr, turnir və otaq iştirakı</td><td>Oynadıqca</td><td>Oyunun funksiyaları və hesabınızın vəziyyətini saxlamaq</td></tr>
-    <tr><td>Onlayn oyunun gedişləri və oturduğunuz yer</td><td>Onlayn oyun zamanı</td><td>Matçı idarə etmək və nəticəni hesabınıza yazmaq</td></tr>
-    <tr><td>Reklam identifikatoru (Android Advertising ID), cihaz modeli, dil, IP ünvanı və reklamla qarşılıqlı əlaqə</td><td>Oyunda reklam göstəriləndə</td><td>Google AdMob reklam seçir, göstərir, ölçür və fırıldaqçılığın qarşısını alır. Avropa İqtisadi Zonası və Böyük Britaniyada reklamın fərdiləşdirilməsi yalnız razılığınızla olur.</td></tr>
-    <tr><td>Hesab identifikatoru və mükafat nömrəsi</td><td>"Pulsuz coin" və ya "ikiqat bonus" üçün reklama baxanda</td><td>Google reklamın sonadək izləndiyini serverimizə imzalı şəkildə təsdiqləyir, Coin hesabınıza yazılır.</td></tr>
-    <tr><td>IP ünvanı və texniki sorğu jurnalları</td><td>Serverə hər qoşulmada</td><td>Xidməti təhlükəsiz və işlək saxlamaq. Bu jurnalları xidmət təminatçılarımız qısa müddət saxlayır.</td></tr>
-    <tr><td>Qəza hesabatları (Firebase Crashlytics), diaqnostika və razılığa əsaslanan tətbiq hadisələri (Firebase Analytics: matç başlanğıcı/sonu, mükafat alışı, qoşulma xətaları, yalnız anonim hesab UUID-si)</td><td>Oyunda xəta/qəza baş verəndə və ya istifadəçi razılıq verdikdə</td><td>Xətaları tapıb düzəltmək, performansı və sabitliyi yaxşılaşdırmaq. E-poçt, ad və digər şəxsi məlumatlar göndərilmir; bu məlumatlar satılmır və reklam məqsədilə üçüncü tərəflərlə paylaşılmır.</td></tr>
-  </table></div>
-  <p><b>Qonaq rejimi:</b> İnternetsiz qonaq kimi oynayanda serverə heç bir şəxsi məlumat göndərilmir. Onlayn qonaq hesabı e-poçt tələb etmir, sadəcə anonim hesab yaradır.</p>
-  <p><b>Cihazda saxlananlar:</b> giriş sessiyası (Android Keystore ilə şifrələnmiş), səs və dil ayarları, kompüter səviyyələrindəki irəliləyiş. Bunlar cihazınızda qalır.</p>
-  <p><b>Toplamadıqlarımız:</b> dəqiq yer, kontaktlar, fotolar, mikrofon. Analitika toplanması susmaya görə bağlıdır və yalnız istifadəçi razılığından sonra işə düşür; Firebase telemetriyasına e-poçt və ad kimi şəxsi məlumatlar ötürülmür.</p>
+    <h2>1. Topladığımız məlumatlar</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Məlumat</th><th>Nə vaxt</th><th>Nə üçün</th></tr>
+      <tr><td>E-poçt ünvanı və parol</td><td>E-poçtla qeydiyyatdan keçəndə</td><td>Hesaba giriş. Parolu biz görmürük, o yalnız şifrələnmiş (hash) şəkildə saxlanılır.</td></tr>
+      <tr><td>Google hesabının e-poçtu və adı</td><td>"Google ilə daxil ol" seçəndə</td><td>Hesaba giriş</td></tr>
+      <tr><td>İstifadəçi adı və görünən ad</td><td>Hesab yaradılanda</td><td>Digər oyunçulara göstərmək</td></tr>
+      <tr><td>İstifadəçi adı, görünən ad, səviyyə və XP</td><td>Ən yaxşı 50 oyunçu sırasına düşəndə</td><td>Saytdakı açıq reytinq cədvəli. E-poçt və Coin göstərilmir.</td></tr>
+      <tr><td>Oyun irəliləyişi: səviyyə, XP, Coin, kosmetika, hədiyyələr, turnir və otaq iştirakı</td><td>Oynadıqca</td><td>Oyunun funksiyaları və hesabınızın vəziyyətini saxlamaq</td></tr>
+      <tr><td>Onlayn oyunun gedişləri və oturduğunuz yer</td><td>Onlayn oyun zamanı</td><td>Matçı idarə etmək və nəticəni hesabınıza yazmaq</td></tr>
+      <tr><td>Reklam identifikatoru (Android Advertising ID), cihaz modeli, dil, IP ünvanı və reklamla qarşılıqlı əlaqə</td><td>Oyunda reklam göstəriləndə</td><td>Google AdMob reklam seçir, göstərir, ölçür və fırıldaqçılığın qarşısını alır. Avropa İqtisadi Zonası və Böyük Britaniyada reklamın fərdiləşdirilməsi yalnız razılığınızla olur.</td></tr>
+      <tr><td>Hesab identifikatoru və mükafat nömrəsi</td><td>"Pulsuz coin" və ya "ikiqat bonus" üçün reklama baxanda</td><td>Google reklamın sonadək izləndiyini serverimizə imzalı şəkildə təsdiqləyir, Coin hesabınıza yazılır.</td></tr>
+      <tr><td>IP ünvanı və texniki sorğu jurnalları</td><td>Serverə hər qoşulmada</td><td>Xidməti təhlükəsiz və işlək saxlamaq. Bu jurnalları xidmət təminatçılarımız qısa müddət saxlayır.</td></tr>
+      <tr><td>Qəza hesabatları (Firebase Crashlytics), diaqnostika və razılığa əsaslanan tətbiq hadisələri (Firebase Analytics: matç başlanğıcı/sonu, mükafat alışı, qoşulma xətaları, yalnız anonim hesab UUID-si)</td><td>Oyunda xəta/qəza baş verəndə və ya istifadəçi razılıq verdikdə</td><td>Xətaları tapıb düzəltmək, performansı və sabitliyi yaxşılaşdırmaq. E-poçt, ad və digər şəxsi məlumatlar göndərilmir; bu məlumatlar satılmır və reklam məqsədilə üçüncü tərəflərlə paylaşılmır.</td></tr>
+    </table></div>
+    <p class="mt-16"><b>Qonaq rejimi:</b> İnternetsiz qonaq kimi oynayanda serverə heç bir şəxsi məlumat göndərilmir. Onlayn qonaq hesabı e-poçt tələb etmir, sadəcə anonim hesab yaradır.</p>
+    <p><b>Cihazda saxlananlar:</b> giriş sessiyası (Android Keystore ilə şifrələnmiş), səs və dil ayarları, kompüter səviyyələrindəki irəliləyiş. Bunlar cihazınızda qalır.</p>
+    <p><b>Toplamadıqlarımız:</b> dəqiq yer, kontaktlar, fotolar, mikrofon. Analitika toplanması susmaya görə bağlıdır və yalnız istifadəçi razılığından sonra işə düşür; Firebase telemetriyasına e-poçt və ad kimi şəxsi məlumatlar ötürülmür.</p>
 
-  <p><b>Reklam:</b> Oyunda Google AdMob reklamları var: kompüterlə bəzi matçlardan sonra tam ekran reklam, bir də özünüz seçəndə mükafatlı video. Onlayn və turnir matçlarında reklam göstərilmir. Reklam seçimlərinizi idarə etmək üçün:</p>
-  <ul>
-    <li>Android: <b>Parametrlər → Google → Reklamlar</b>. Burada reklam identifikatorunu silə və ya sıfırlaya bilərsiniz.</li>
-    <li>Avropa İqtisadi Zonası və Böyük Britaniya: oyun ilk açılışda razılıq soruşur. Fikrinizi istənilən vaxt oyunda <b>Parametrlər → Reklam məxfiliyi</b> bölməsində dəyişə bilərsiniz.</li>
-  </ul>
+    <p><b>Reklam:</b> Oyunda Google AdMob reklamları var: kompüterlə bəzi matçlardan sonra tam ekran reklam, bir də özünüz seçəndə mükafatlı video. Onlayn və turnir matçlarında reklam göstərilmir. Reklam seçimlərinizi idarə etmək üçün:</p>
+    <ul>
+      <li>Android: <b>Parametrlər → Google → Reklamlar</b>. Burada reklam identifikatorunu silə və ya sıfırlaya bilərsiniz.</li>
+      <li>Avropa İqtisadi Zonası və Böyük Britaniya: oyun ilk açılışda razılıq soruşur. Fikrinizi istənilən vaxt oyunda <b>Parametrlər → Reklam məxfiliyi</b> bölməsində dəyişə bilərsiniz.</li>
+    </ul>
 
-  <h2>2. Məlumatları kimlə bölüşürük</h2>
-  <p>Məlumatları satmırıq. Onları yalnız oyunu işlətmək üçün bu xidmət təminatçıları emal edir:</p>
-  <ul>
-    <li><b>Supabase</b>: hesab, giriş və oyun irəliləyişi verilənlər bazası.</li>
-    <li><b>Cloudflare</b>: onlayn matç serveri.</li>
-    <li><b>Google</b>: "Google ilə daxil ol" seçəndə.</li>
-    <li><b>Google AdMob</b>: reklam göstərmək üçün. Google məlumatı necə istifadə edir: <a href="https://policies.google.com/technologies/partner-sites">policies.google.com/technologies/partner-sites</a>.</li>
-    <li><b>Google Firebase (Crashlytics və Analytics)</b>: yalnız tətbiq qəzalarını (crash logs), texniki diaqnostikanı və razılığınız olduqda anonim tətbiq hadisələrini emal edir. Məqsəd oyunun sabitliyini qorumaq və xətaları düzəltməkdir; bu məlumatlar satılmır və üçüncü tərəflərlə reklam məqsədilə paylaşılmır.</li>
-  </ul>
-  <p>Qanun tələb edərsə, məlumatı səlahiyyətli dövlət orqanlarına təqdim edə bilərik.</p>
+    <h2>2. Məlumatları kimlə bölüşürük</h2>
+    <p>Məlumatları satmırıq. Onları yalnız oyunu işlətmək üçün bu xidmət təminatçıları emal edir:</p>
+    <ul>
+      <li><b>Supabase</b>: hesab, giriş və oyun irəliləyişi verilənlər bazası.</li>
+      <li><b>Cloudflare</b>: onlayn matç serveri.</li>
+      <li><b>Google</b>: "Google ilə daxil ol" seçəndə.</li>
+      <li><b>Google AdMob</b>: reklam göstərmək üçün. Google məlumatı necə istifadə edir: <a href="https://policies.google.com/technologies/partner-sites">policies.google.com/technologies/partner-sites</a>.</li>
+      <li><b>Google Firebase (Crashlytics və Analytics)</b>: yalnız tətbiq qəzalarını (crash logs), texniki diaqnostikanı və razılığınız olduqda anonim tətbiq hadisələrini emal edir. Məqsəd oyunun sabitliyini qorumaq və xətaları düzəltməkdir; bu məlumatlar satılmır və üçüncü tərəflərlə reklam məqsədilə paylaşılmır.</li>
+    </ul>
+    <p>Qanun tələb edərsə, məlumatı səlahiyyətli dövlət orqanlarına təqdim edə bilərik.</p>
 
-  <h2>3. Təhlükəsizlik</h2>
-  <p>Bütün bağlantılar HTTPS ilə şifrələnir. Parollar hash şəklində saxlanılır. Verilənlər bazasına çıxış sətir səviyyəsində qaydalarla (row level security) məhdudlaşdırılıb.</p>
+    <h2>3. Təhlükəsizlik</h2>
+    <p>Bütün bağlantılar HTTPS ilə şifrələnir. Parollar hash şəklində saxlanılır. Verilənlər bazasına çıxış sətir səviyyəsində qaydalarla (row level security) məhdudlaşdırılıb.</p>
 
-  <h2>4. Saxlama müddəti və hesabın silinməsi</h2>
-  <p>Məlumatlarınızı hesabınız açıq qaldığı müddətdə saxlayırıq. Hesabı istənilən vaxt silə bilərsiniz:</p>
-  <ul>
-    <li>Oyunda: <b>Hesab → HESABI SİL</b></li>
-    <li>Vebdə: <a href="/account-deletion/">https://dominonline-az.web.app/account-deletion/</a></li>
-    <li>E-poçtla: <a href="mailto:poslandika@gmail.com">poslandika@gmail.com</a> (30 gün ərzində)</li>
-  </ul>
-  <p>Silinmə dərhal baş verir: hesab, profil, irəliləyiş, Coin, kosmetika, hədiyyələr və otaqlar silinir. Turnir jurnallarında əməliyyatın özü qalır, amma sizinlə əlaqəsi silinir. Texniki jurnallar təminatçıların öz saxlama müddəti bitəndə silinir.</p>
+    <h2>4. Saxlama müddəti və hesabın silinməsi</h2>
+    <p>Məlumatlarınızı hesabınız açıq qaldığı müddətdə saxlayırıq. Hesabı istənilən vaxt silə bilərsiniz:</p>
+    <ul>
+      <li>Oyunda: <b>Hesab → HESABI SİL</b></li>
+      <li>Vebdə: <a href="/account-deletion/">https://dominonline-az.web.app/account-deletion/</a></li>
+      <li>E-poçtla: <a href="mailto:poslandika@gmail.com">poslandika@gmail.com</a> (30 gün ərzində)</li>
+    </ul>
+    <p>Silinmə dərhal baş verir: hesab, profil, irəliləyiş, Coin, kosmetika, hədiyyələr və otaqlar silinir. Turnir jurnallarında əməliyyatın özü qalır, amma sizinlə əlaqəsi silinir. Texniki jurnallar təminatçıların öz saxlama müddəti bitəndə silinir.</p>
 
-  <h2>5. Uşaqlar</h2>
-  <p>Oyun 13 yaşdan kiçik uşaqlar üçün nəzərdə tutulmayıb. Bilmədən belə bir uşağın məlumatını toplamışıqsa, bizə yazın, həmin məlumatı silək.</p>
+    <h2>5. Uşaqlar</h2>
+    <p>Oyun 13 yaşdan kiçik uşaqlar üçün nəzərdə tutulmayıb. Bilmədən belə bir uşağın məlumatını toplamışıqsa, bizə yazın, həmin məlumatı silək.</p>
 
-  <h2>6. Hüquqlarınız</h2>
-  <p>Məlumatlarınızın surətini istəmək, onları düzəltmək və ya silmək üçün <a href="mailto:poslandika@gmail.com">poslandika@gmail.com</a> ünvanına yazın.</p>
+    <h2>6. Hüquqlarınız</h2>
+    <p>Məlumatlarınızın surətini istəmək, onları düzəltmək və ya silmək üçün <a href="mailto:poslandika@gmail.com">poslandika@gmail.com</a> ünvanına yazın.</p>
 
-  <h2>7. Dəyişikliklər</h2>
-  <p>Siyasət dəyişəndə yeni versiyanı bu səhifədə tarixi ilə dərc edirik. Əhəmiyyətli dəyişikliklər oyunda da bildirilir.</p>
+    <h2>7. Dəyişikliklər</h2>
+    <p>Siyasət dəyişəndə yeni versiyanı bu səhifədə tarixi ilə dərc edirik. Əhəmiyyətli dəyişikliklər oyunda da bildirilir.</p>
 
-  <hr style="border-color:#4a3a2c; margin:32px 0">
-  <p class="muted"><small>English summary: Dominonline stores your email (or Google email and name), username, and game progress (level, XP, coins, cosmetics, gifts, tournaments, rooms) with Supabase, and runs online matches on Cloudflare. The game shows Google AdMob ads (a full-screen ad after some computer matches, and optional rewarded videos); AdMob uses your device's advertising ID, and in the EEA/UK personalised ads need your consent, which you can change in Settings → Ad privacy. No ads appear in online or tournament matches. We also use Firebase Crashlytics (crash logs and diagnostics) and consent-gated Firebase Analytics (basic gameplay/reward events with only an anonymous user UUID, no email or name) solely to fix crashes and improve stability; this telemetry data is never sold or shared for advertising. Offline guest play sends no account data. Delete your account in the game (Account → Delete account), at https://dominonline-az.web.app/account-deletion/, or by emailing poslandika@gmail.com.</small></p>
+    <div class="legal-note">
+      <p class="muted"><small>English summary: Dominonline stores your email (or Google email and name), username, and game progress (level, XP, coins, cosmetics, gifts, tournaments, rooms) with Supabase, and runs online matches on Cloudflare. The game shows Google AdMob ads (a full-screen ad after some computer matches, and optional rewarded videos); AdMob uses your device's advertising ID, and in the EEA/UK personalised ads need your consent, which you can change in Settings → Ad privacy. No ads appear in online or tournament matches. We also use Firebase Crashlytics (crash logs and diagnostics) and consent-gated Firebase Analytics (basic gameplay/reward events with only an anonymous user UUID, no email or name) solely to fix crashes and improve stability; this telemetry data is never sold or shared for advertising. Offline guest play sends no account data. Delete your account in the game (Account → Delete account), at https://dominonline-az.web.app/account-deletion/, or by emailing poslandika@gmail.com.</small></p>
+    </div>
+  </article>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
-<script src="/assets/config.js?v=3"></script>
-<script src="/assets/site.js?v=3"></script>
+<script src="/assets/config.js?v=5"></script>
+<script src="/assets/site.js?v=5"></script>
 </body>
 </html>

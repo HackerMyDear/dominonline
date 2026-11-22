@@ -3,28 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#160c06">
 <title>Admin panel — Dominonline</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="/assets/site.css?v=4">
-<link rel="stylesheet" href="/admin/admin.css?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/img/icon-192.png">
+<link rel="stylesheet" href="/assets/site.css?v=5">
+<link rel="stylesheet" href="/admin/admin.css?v=2">
 </head>
 <body>
 <main class="wrap admin-wrap">
   <p class="muted" id="gate">Yoxlanılır…</p>
 
   <div id="panel" hidden>
-    <h1>Admin panel</h1>
-    <p class="muted">Burada etdiyin dəyişikliklər saytda dərhal görünür.</p>
+    <div class="page-head">
+      <div class="kicker">İdarəetmə</div>
+      <h1>Admin panel</h1>
+      <p class="lead">Burada etdiyin dəyişikliklər saytda dərhal görünür.</p>
+      <div class="ornament" aria-hidden="true"><span></span></div>
+    </div>
 
     <div class="tabs" role="tablist">
-      <button role="tab" data-tab="news" aria-selected="true">Xəbərlər</button>
-      <button role="tab" data-tab="faq">Sual-cavab</button>
-      <button role="tab" data-tab="settings">Elan və linklər</button>
-      <button role="tab" data-tab="feedback">Rəylər <span id="fb-count"></span></button>
-      <button role="tab" data-tab="players">Oyunçular</button>
-      <button role="tab" data-tab="tournaments">Turnirlər</button>
-      <button role="tab" data-tab="rewards">Mükafatlar</button>
-      <button role="tab" data-tab="log">Jurnal</button>
+      <button type="button" role="tab" data-tab="news" aria-selected="true">Xəbərlər</button>
+      <button type="button" role="tab" data-tab="faq">Sual-cavab</button>
+      <button type="button" role="tab" data-tab="settings">Elan və linklər</button>
+      <button type="button" role="tab" data-tab="feedback">Rəylər <span id="fb-count"></span></button>
+      <button type="button" role="tab" data-tab="players">Oyunçular</button>
+      <button type="button" role="tab" data-tab="tournaments">Turnirlər</button>
+      <button type="button" role="tab" data-tab="rewards">Mükafatlar</button>
+      <button type="button" role="tab" data-tab="log">Jurnal</button>
     </div>
 
     <!-- News -->
@@ -183,8 +190,8 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
-<script src="/assets/config.js?v=3"></script>
-<script src="/assets/site.js?v=3"></script>
-<script src="/admin/admin.js?v=1"></script>
+<script src="/assets/config.js?v=5"></script>
+<script src="/assets/site.js?v=5"></script>
+<script src="/admin/admin.js?v=2"></script>
 </body>
 </html>

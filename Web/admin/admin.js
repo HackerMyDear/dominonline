@@ -139,7 +139,7 @@
     const open = data.filter(f => !f.resolved).length;
     $("fb-count").textContent = open ? `(${open})` : "";
     $("fb-list").innerHTML = data.map(f => `<li>
-      <div class="grow"><b style="white-space:pre-line">${esc(f.message)}</b>
+      <div class="grow"><b class="preline">${esc(f.message)}</b>
         <small>${KIND[f.kind] || esc(f.kind)} · ${new Date(f.created_at).toLocaleString("az-AZ")}${f.contact ? " · " + esc(f.contact) : ""}</small></div>
       <button class="btn" data-done="${f.id}" data-val="${!f.resolved}">${f.resolved ? "Yenidən aç" : "Həll olundu"}</button>
       <button class="btn danger" data-del="${f.id}">Sil</button></li>`).join("") || '<li class="muted">Yeni rəy yoxdur.</li>';

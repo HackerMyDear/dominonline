@@ -3,30 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#160c06">
 <title>Profil — Dominonline</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="/assets/site.css?v=4">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/img/icon-192.png">
+<link rel="stylesheet" href="/assets/site.css?v=5">
 </head>
 <body>
 <main class="wrap narrow">
   <p class="muted" id="loading">Yüklənir…</p>
 
   <div id="profile" hidden>
-    <h1 id="p-display"></h1>
-    <p class="muted">@<span id="p-username"></span> · <span id="p-email"></span></p>
+    <section class="profile-hero">
+      <div class="avatar-crest" id="p-avatar" aria-hidden="true">D</div>
+      <div class="profile-meta">
+        <div class="kicker">Oyunçu profili</div>
+        <h1 id="p-display"></h1>
+        <p class="muted">@<span id="p-username"></span> · <span id="p-email"></span></p>
+      </div>
+    </section>
 
     <div class="stats">
-      <div class="stat"><b id="p-level">–</b><span>Səviyyə</span></div>
-      <div class="stat"><b id="p-xp">–</b><span>XP</span></div>
-      <div class="stat"><b id="p-coins">–</b><span>Coin</span></div>
+      <div class="stat">
+        <div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 7h7l-5.5 4.2L18.5 21 12 16.8 5.5 21l2-7.8L2 9h7z"/></svg></div>
+        <b id="p-level">–</b><span>Səviyyə</span>
+      </div>
+      <div class="stat">
+        <div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h7l-1 8 10-12h-7z"/></svg></div>
+        <b id="p-xp">–</b><span>XP</span>
+      </div>
+      <div class="stat">
+        <div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h4.5a1.5 1.5 0 0 1 0 3H9m0 0h4.5a1.5 1.5 0 0 1 0 3H9"/></svg></div>
+        <b id="p-coins">–</b><span>Coin</span>
+      </div>
     </div>
-    <div style="margin-top:16px">
+
+    <div class="xp-box">
+      <div class="xp-head">
+        <span class="muted" id="p-next"></span>
+        <b id="p-pct"></b>
+      </div>
       <div class="bar"><div id="p-bar"></div></div>
-      <p class="hint" id="p-next"></p>
     </div>
 
     <h2>Görünən ad</h2>
-    <section class="panel">
+    <section class="panel walnut">
       <form id="name-form">
         <label for="name">Oyunda və reytinqdə görünən ad</label>
         <input id="name" type="text" maxlength="64" required>
@@ -39,62 +61,15 @@
     <div class="btn-row">
       <a class="btn primary" href="/admin/" id="admin-link" hidden>Admin panel</a>
       <a class="btn" href="/leaderboard/">Reytinqdə yerim</a>
-      <button class="btn" id="logout">Çıxış</button>
+      <button class="btn" type="button" id="logout">Çıxış</button>
       <a class="btn danger" href="/account-deletion/">Hesabı sil</a>
     </div>
-    <p class="hint" style="margin-top:16px">Coin və XP yalnız oyunda qazanılır. Sayt onları dəyişə bilmir.</p>
+    <p class="hint mt-16">Coin və XP yalnız oyunda qazanılır. Sayt onları dəyişə bilmir.</p>
   </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
-<script src="/assets/config.js?v=3"></script>
-<script src="/assets/site.js?v=3"></script>
-<script>
-  const { client, $, say } = site;
-  const fmt = n => Number(n).toLocaleString("az-AZ");
-
-  async function load() {
-    const s = await site.session();
-    if (!s) return location.replace("/login/");
-    const [{ data: p, error }, { data: prog }] = await Promise.all([
-      client.from("profiles").select("username,display_name,level,xp,coins").eq("id", s.user.id).single(),
-      client.rpc("get_my_progression")
-    ]);
-    $("loading").hidden = true;
-    if (error || !p) { $("loading").hidden = false; $("loading").textContent = "Profil yüklənmədi. Səhifəni yenilə."; return; }
-    $("profile").hidden = false;
-    $("p-display").textContent = p.display_name;
-    $("p-username").textContent = p.username;
-    $("p-email").textContent = s.user.email || "";
-    $("p-level").textContent = p.level;
-    $("p-xp").textContent = fmt(p.xp);
-    $("p-coins").textContent = fmt(p.coins);
-    $("name").value = p.display_name;
-    client.rpc("get_my_role").then(({ data }) => { $("admin-link").hidden = data !== "admin"; });
-
-    const g = Array.isArray(prog) ? prog[0] : prog;
-    if (g && g.next_level_xp != null) {
-      const pct = (g.total_xp - g.level_start_xp) / (g.next_level_xp - g.level_start_xp) * 100;
-      $("p-bar").style.width = Math.max(0, Math.min(100, pct)) + "%";
-      $("p-next").textContent = `${g.next_level}-ci səviyyəyə ${fmt(g.next_level_xp - g.total_xp)} XP qalıb`;
-    } else if (g) {
-      $("p-bar").style.width = "100%";
-      $("p-next").textContent = "Ən yüksək səviyyədəsən!";
-    }
-  }
-
-  $("name-form").onsubmit = async e => {
-    e.preventDefault();
-    const name = $("name").value.trim();
-    if (!name) return say($("msg"), "Ad boş ola bilməz.");
-    const s = await site.session();
-    const { error } = await client.from("profiles").update({ display_name: name }).eq("id", s.user.id);
-    if (error) return say($("msg"), "Saxlamaq alınmadı.");
-    $("p-display").textContent = name;
-    say($("msg"), "Yadda saxlandı.", true);
-  };
-
-  $("logout").onclick = async () => { await client.auth.signOut(); location.replace("/"); };
-  load();
-</script>
+<script src="/assets/config.js?v=5"></script>
+<script src="/assets/site.js?v=5"></script>
+<script src="/assets/pages/profile.js?v=5"></script>
 </body>
 </html>

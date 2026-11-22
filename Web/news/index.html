@@ -3,29 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#160c06">
 <title>Xəbərlər — Dominonline</title>
-<link rel="stylesheet" href="/assets/site.css?v=4">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/img/icon-192.png">
+<link rel="stylesheet" href="/assets/site.css?v=5">
 </head>
 <body>
-<main class="wrap" style="max-width:720px">
-  <h1>Xəbərlər</h1>
-  <p class="muted">Yeniliklər və elanlar. Ən təzə xəbərlər əvvəlcə <a data-link="telegramUrl" target="_blank" rel="noopener">Telegram kanalında</a> çıxır.</p>
-  <div id="list" style="margin-top:28px"><p class="muted">Yüklənir…</p></div>
+<main class="wrap wrap-md">
+  <div class="page-head">
+    <div class="kicker">Yeniliklər</div>
+    <h1>Xəbərlər</h1>
+    <p class="lead">Yeniliklər və elanlar. <span id="news-tg-note" hidden>Ən təzə xəbərlər əvvəlcə <a data-link="telegramUrl" target="_blank" rel="noopener">Telegram kanalında</a> çıxır.</span></p>
+    <div class="ornament" aria-hidden="true"><span></span></div>
+  </div>
+  <div class="news-list" id="list"><p class="muted">Yüklənir…</p></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
-<script src="/assets/config.js?v=3"></script>
-<script src="/assets/site.js?v=3"></script>
-<script>
-  // News are published from /admin/ (table site_news); /news.json is only the fallback.
-  const { $, esc } = site;
-  site.news().then(items => {
-    if (!items.length) { $("list").innerHTML = '<p class="muted">Hələ xəbər yoxdur.</p>'; return; }
-    $("list").innerHTML = items.map(n => `<article class="news-item" id="${esc(n.id)}">
-      <time datetime="${esc(n.date)}">${esc(n.date)}</time>
-      <h3>${esc(n.title)}${n.tag ? `<span class="tag">${esc(n.tag)}</span>` : ""}</h3>
-      <p style="white-space:pre-line">${esc(n.body)}</p></article>`).join("");
-    if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
-  }).catch(() => { $("list").innerHTML = '<p class="muted">Xəbərlər yüklənmədi.</p>'; });
-</script>
+<script src="/assets/config.js?v=5"></script>
+<script src="/assets/site.js?v=5"></script>
+<script src="/assets/pages/news.js?v=5"></script>
 </body>
 </html>

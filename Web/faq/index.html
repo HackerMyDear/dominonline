@@ -3,15 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#160c06">
 <title>Sual-cavab — Dominonline</title>
 <meta name="description" content="Dominonline haqqında tez-tez verilən suallar və bizə yazmaq üçün forma.">
-<link rel="stylesheet" href="/assets/site.css?v=4">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/img/icon-192.png">
+<link rel="stylesheet" href="/assets/site.css?v=5">
 </head>
 <body>
-<main class="wrap" style="max-width:720px">
-  <h1>Sual-cavab</h1>
-  <p class="muted">Tez-tez verilən suallar. Cavabını tapmadın? Aşağıdakı formadan bizə yaz.</p>
-  <div class="faq" id="faq" style="margin-top:20px"><p class="muted">Yüklənir…</p></div>
+<main class="wrap wrap-md">
+  <div class="page-head">
+    <div class="kicker">Dəstək</div>
+    <h1>Sual-cavab</h1>
+    <p class="lead">Tez-tez verilən suallar. Cavabını tapmadın? Aşağıdakı formadan bizə yaz.</p>
+    <div class="ornament" aria-hidden="true"><span></span></div>
+  </div>
+  <div class="faq" id="faq"><p class="muted">Yüklənir…</p></div>
 
   <h2 id="feedback">Bizə yaz</h2>
   <section class="panel">
@@ -33,36 +40,8 @@
   </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
-<script src="/assets/config.js?v=3"></script>
-<script src="/assets/site.js?v=3"></script>
-<script>
-  // Questions are edited in /admin/ (table site_faq); messages land in the admin inbox.
-  const { client, $, esc, say } = site;
-
-  client.from("site_faq").select("question,answer").eq("published", true)
-    .order("sort_order").order("created_at").then(({ data, error }) => {
-      if (error) { $("faq").innerHTML = '<p class="muted">Suallar yüklənmədi.</p>'; return; }
-      $("faq").innerHTML = data.length ? data.map(f =>
-        `<details><summary>${esc(f.question)}</summary><p>${esc(f.answer)}</p></details>`).join("")
-        : '<p class="muted">Hələ sual əlavə olunmayıb.</p>';
-    });
-
-  site.session().then(s => { $("fb-form").hidden = !s; $("fb-login").hidden = !!s; });
-
-  $("fb-form").onsubmit = async e => {
-    e.preventDefault();
-    const message = $("fb-message").value.trim();
-    if (message.length < 5) return say($("fb-msg"), "Mesaj çox qısadır.");
-    const btn = e.submitter; btn.disabled = true;
-    const { error } = await client.from("site_feedback").insert({
-      kind: $("fb-kind").value, message, contact: $("fb-contact").value.trim()
-    });
-    btn.disabled = false;
-    if (error) return say($("fb-msg"), /rate limit/i.test(error.message)
-      ? "Çox mesaj göndərdin, bir az sonra yenə yaz." : "Göndərmək alınmadı.");
-    $("fb-form").reset();
-    say($("fb-msg"), "Təşəkkürlər! Mesajın bizə çatdı.", true);
-  };
-</script>
+<script src="/assets/config.js?v=5"></script>
+<script src="/assets/site.js?v=5"></script>
+<script src="/assets/pages/faq.js?v=5"></script>
 </body>
 </html>
