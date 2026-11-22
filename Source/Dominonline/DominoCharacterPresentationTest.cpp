@@ -10,10 +10,13 @@
 #include "DominoViewRig.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/Texture.h"
+#include "HAL/IConsoleManager.h"
 #include "Rendering/SkeletalMeshRenderData.h"
 #include "Rendering/SkeletalMeshLODRenderData.h"
 #include "Materials/MaterialInterface.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "Domino3DPrototype.h"
 #include "DominoCafeEnvironmentV2.h"
 #include "Engine/World.h"
@@ -284,6 +287,46 @@ bool FDominoV2IdentityAssetTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoAvatarAssetsTest, "Dominonline.CharacterPresentation.AvatarAssets", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoAvatarAssetsTest::RunTest(const FString& Parameters)
+{
+	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Art/V2/Characters/Avatar/SK_Avatar.SK_Avatar"));
+	UMaterial* Material = LoadObject<UMaterial>(nullptr, TEXT("/Game/Art/V2/Characters/Avatar/Materials/M_Avatar.M_Avatar"));
+	TestNotNull(TEXT("Avatar mesh loads"), Mesh);
+	TestNotNull(TEXT("Avatar material loads"), Material);
+	if (Material) TestTrue(TEXT("Material supports skeletal meshes"), Material->GetUsageByFlag(MATUSAGE_SkeletalMesh));
+	if (Mesh)
+	{
+		TestTrue(TEXT("Avatar has a material slot"), Mesh->GetMaterials().Num() > 0);
+		if (Mesh->GetMaterials().Num() > 0) TestEqual(TEXT("Avatar slot uses M_Avatar"), Mesh->GetMaterials()[0].MaterialInterface.Get(), static_cast<UMaterialInterface*>(Material));
+		TestTrue(TEXT("Avatar has three LODs"), Mesh->GetLODNum() >= 3);
+		if (const FSkeletalMeshRenderData* Render = Mesh->GetResourceForRendering())
+		{
+			for (int32 Index = 0; Index < Render->LODRenderData.Num(); ++Index)
+			{
+				uint32 Triangles = 0;
+				for (const FSkelMeshRenderSection& Section : Render->LODRenderData[Index].RenderSections) Triangles += Section.NumTriangles;
+				AddInfo(FString::Printf(TEXT("Avatar LOD%d triangles: %u"), Index, Triangles));
+			}
+		}
+	}
+	for (const TCHAR* Name : { TEXT("Idle_Mature"), TEXT("PlayDomino"), TEXT("Shuffle") })
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Art/V2/Characters/Avatar/Animations/A_Avatar_V2_%s.A_Avatar_V2_%s"), Name, Name);
+		UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
+		if (TestNotNull(*Path, Clip) && Mesh) TestEqual(TEXT("Avatar animation skeleton matches"), Clip->GetSkeleton(), Mesh->GetSkeleton());
+	}
+	for (const TCHAR* Name : { TEXT("BaseColor"), TEXT("Normal"), TEXT("Roughness"), TEXT("Metallic") })
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Art/V2/Characters/Avatar/Textures/T_Avatar_%s.T_Avatar_%s"), Name, Name);
+		UTexture* Texture = LoadObject<UTexture>(nullptr, *Path);
+		if (TestNotNull(*Path, Texture)) TestEqual(TEXT("Avatar texture uses capped group"), Texture->LODGroup, TEXTUREGROUP_Project01);
+	}
+	IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("dom.AvatarTest"));
+	if (TestNotNull(TEXT("Avatar test cvar exists"), CVar)) TestEqual(TEXT("Avatar test defaults to zero"), CVar->GetDefaultValue(), FString(TEXT("0")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoV2ConfirmedTilePresentationTest, "Dominonline.CharacterPresentation.ConfirmedTile",
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 bool FDominoV2ConfirmedTilePresentationTest::RunTest(const FString& Parameters)
@@ -327,6 +370,22 @@ bool FDominoV2ConfirmedTilePresentationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Result observer leaves score untouched"), GS->TeamBSetScore, 18);
 	TestEqual(TEXT("Result observer leaves board untouched"), GS->PlayedTileCount, 0);
 	Character->TriggerConfirmedTilePlay(2, 3, FTransform(FVector(0, 0, 75)));
+	USkeletalMesh* Avatar = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Art/V2/Characters/Avatar/SK_Avatar.SK_Avatar"));
+	UAnimSequence* AvatarPlay = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Art/V2/Characters/Avatar/Animations/A_Avatar_V2_PlayDomino.A_Avatar_V2_PlayDomino"));
+	UAnimSequence* AvatarShuffle = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Art/V2/Characters/Avatar/Animations/A_Avatar_V2_Shuffle.A_Avatar_V2_Shuffle"));
+	if (TestNotNull(TEXT("Avatar mesh loads"), Avatar) && TestNotNull(TEXT("Avatar play loads"), AvatarPlay) && TestNotNull(TEXT("Avatar shuffle loads"), AvatarShuffle))
+	{
+		Mesh->SetSkeletalMesh(Avatar);
+		Mesh->SetVisibility(true);
+		TestEqual(TEXT("Avatar play skeleton matches"), AvatarPlay->GetSkeleton(), Avatar->GetSkeleton());
+		TestEqual(TEXT("Avatar shuffle skeleton matches"), AvatarShuffle->GetSkeleton(), Avatar->GetSkeleton());
+		TestTrue(TEXT("Avatar confirmed presentation starts"), Character->TriggerConfirmedTilePlay(2, 3, FTransform(FVector(0, 0, 75))));
+		if (TestNotNull(TEXT("Avatar animation instance"), Mesh->GetSingleNodeInstance()))
+			TestEqual(TEXT("Avatar plays its own gesture"), Mesh->GetSingleNodeInstance()->GetCurrentAsset(), static_cast<UAnimationAsset*>(AvatarPlay));
+		Character->TriggerShuffleReaction();
+		if (TestNotNull(TEXT("Avatar shuffle instance"), Mesh->GetSingleNodeInstance()))
+			TestEqual(TEXT("Avatar plays its own shuffle"), Mesh->GetSingleNodeInstance()->GetCurrentAsset(), static_cast<UAnimationAsset*>(AvatarShuffle));
+	}
 	Character->Destroy();
 	World->EndPlay(EEndPlayReason::Quit);
 	World->DestroyWorld(false);

@@ -13,6 +13,27 @@
 #include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
+#include "HAL/IConsoleManager.h"
+
+namespace
+{
+	// Test hook for the Rodin selfie avatar. Off by default; enable with
+	// "dom.AvatarTest 1" (or -ExecCmds) to put SK_Avatar in the Across seat.
+	TAutoConsoleVariable<int32> CVarDominoAvatarTest(TEXT("dom.AvatarTest"), 0,
+		TEXT("1 = show the Rodin avatar (SK_Avatar) in the Across seat for visual testing."));
+	TAutoConsoleVariable<float> CVarDominoAvatarZ(TEXT("dom.AvatarTestZ"), 0.f,
+		TEXT("Extra vertical offset (cm) for the test avatar while its seat pose is tuned."));
+	TAutoConsoleVariable<float> CVarDominoAvatarYaw(TEXT("dom.AvatarTestYaw"), 0.f,
+		TEXT("Extra yaw (degrees) for the test avatar while its facing is tuned."));
+
+	const TCHAR* AvatarMeshPath = TEXT("/Game/Art/V2/Characters/Avatar/SK_Avatar.SK_Avatar");
+	const TCHAR* AvatarIdlePath = TEXT("/Game/Art/V2/Characters/Avatar/Animations/A_Avatar_V2_Idle_Mature.A_Avatar_V2_Idle_Mature");
+
+	bool IsAvatarMesh(const USkeletalMeshComponent* Mesh)
+	{
+		return Mesh && Mesh->GetSkeletalMeshAsset() && Mesh->GetSkeletalMeshAsset()->GetFName() == TEXT("SK_Avatar");
+	}
+}
 
 ADominoCharacterPresentation::ADominoCharacterPresentation()
 {
@@ -221,7 +242,9 @@ void ADominoCharacterPresentation::EndPlay(const EEndPlayReason::Type EndPlayRea
 
 bool ADominoCharacterPresentation::TriggerConfirmedTilePlay(int32 LeftPip, int32 RightPip, const FTransform& Placement)
 {
-	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2")) || !PlayAnimation ||
+	UAnimSequence* Gesture = IsAvatarMesh(CharacterMesh) ? LoadObject<UAnimSequence>(nullptr,
+		TEXT("/Game/Art/V2/Characters/Avatar/Animations/A_Avatar_V2_PlayDomino.A_Avatar_V2_PlayDomino")) : PlayAnimation.Get();
+	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2")) || !Gesture ||
 		!IsUsingSkeletalCharacter() || CharacterMesh->GetBoneIndex(TEXT("CC_Base_R_Hand")) == INDEX_NONE) return false;
 	if (HandTile) HandTile->Destroy();
 	HandTile = GetWorld()->SpawnActor<ADominoTileActor>();
@@ -238,8 +261,8 @@ bool ADominoCharacterPresentation::TriggerConfirmedTilePlay(int32 LeftPip, int32
 	TilePlacement = Placement;
 	TileInteractionElapsed = 0.f;
 	bTileReleased = false;
-	CharacterMesh->PlayAnimation(PlayAnimation, false);
-	IdleResumeTime = GetWorld()->GetTimeSeconds() + PlayAnimation->GetPlayLength();
+	CharacterMesh->PlayAnimation(Gesture, false);
+	IdleResumeTime = GetWorld()->GetTimeSeconds() + Gesture->GetPlayLength();
 	TriggerReaction(EDominoCharacterReaction::Play, 0.9f);
 	return true;
 }
@@ -344,8 +367,9 @@ void ADominoCharacterPresentation::TriggerShuffleReaction()
 {
 	if (!CharacterMesh || !GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2"))) return;
 	if (HandTile) { HandTile->Destroy(); HandTile = nullptr; }
-	if (auto* Animation = LoadObject<UAnimSequence>(nullptr,
-		TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_Shuffle.A_V2_Shuffle")))
+	if (auto* Animation = LoadObject<UAnimSequence>(nullptr, IsAvatarMesh(CharacterMesh)
+		? TEXT("/Game/Art/V2/Characters/Avatar/Animations/A_Avatar_V2_Shuffle.A_Avatar_V2_Shuffle")
+		: TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_Shuffle.A_V2_Shuffle")))
 	{
 		CharacterMesh->PlayAnimation(Animation, false);
 		IdleResumeTime = GetWorld()->GetTimeSeconds() + Animation->GetPlayLength();
@@ -428,10 +452,13 @@ void ADominoCharacterPresentation::UpdateV2Motion(float DeltaTime)
 		// chair contact, with no whole-body forward/up translation.
 		Pitch *= 0.22f;
 		Yaw *= 0.28f;
-		const FRotator Rotation(Pitch, -90.f + Yaw, 0.f);
+		const bool bAvatar = IsAvatarMesh(CharacterMesh);
+		const float AvatarYaw = bAvatar ? CVarDominoAvatarYaw.GetValueOnGameThread() : 0.f;
+		const float AvatarZ = bAvatar ? 3.f + CVarDominoAvatarZ.GetValueOnGameThread() : 0.f;
+		const FRotator Rotation(Pitch, -90.f + AvatarYaw + Yaw, 0.f);
 		const FVector PelvisPivot(0.f, 0.f, 98.f);
-		const FVector PivotCompensation = FRotator(0.f, -90.f, 0.f).RotateVector(PelvisPivot) - Rotation.RotateVector(PelvisPivot);
-		CharacterMesh->SetRelativeLocation(FVector(0.f, 0.f, -98.f) + PivotCompensation);
+		const FVector PivotCompensation = FRotator(0.f, -90.f + AvatarYaw, 0.f).RotateVector(PelvisPivot) - Rotation.RotateVector(PelvisPivot);
+		CharacterMesh->SetRelativeLocation(FVector(0.f, 0.f, -98.f + AvatarZ) + PivotCompensation);
 		CharacterMesh->SetRelativeRotation(Rotation);
 		return;
 	}
@@ -482,6 +509,28 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 		// for every local seat without adding replicated/gameplay state.
 		const TCHAR* Identity = Role == EDominoCharacterRole::Right ? TEXT("Elder")
 			: Role == EDominoCharacterRole::Across ? TEXT("Mature") : TEXT("Young");
+		if (!bOwnerShuffleArmsOnly && Role == EDominoCharacterRole::Across && CVarDominoAvatarTest.GetValueOnGameThread() != 0)
+		{
+			USkeletalMesh* Avatar = LoadObject<USkeletalMesh>(nullptr, AvatarMeshPath);
+			if (Avatar && CharacterMesh->GetSkeletalMeshAsset() != Avatar)
+			{
+				// Keep the avatar's own M_Avatar PBR material; the role tint slots don't exist on it.
+				CharacterMesh->SetSkeletalMesh(Avatar);
+				CharacterMesh->EmptyOverrideMaterials();
+				CharacterMaterials.Reset();
+				LeftPupilFallback->SetVisibility(false);
+				RightPupilFallback->SetVisibility(false);
+				IdleAnimation = LoadObject<UAnimSequence>(nullptr, AvatarIdlePath);
+				IdleResumeTime = -1.f;
+				StartIdentityIdle();
+			}
+			if (Avatar)
+			{
+				CharacterMesh->SetRelativeScale3D(FVector(0.9f));
+				CharacterMesh->SetRelativeRotation(FRotator(0.f, -90.f + CVarDominoAvatarYaw.GetValueOnGameThread(), 0.f));
+				return;
+			}
+		}
 		const FString MeshPath = bOwnerShuffleArmsOnly
 			? TEXT("/Game/Art/V2/AndroidHotfix/Sleeve/SK_AH_OwnerArms.SK_AH_OwnerArms")
 			: FString::Printf(TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_V2_Seated_%s.SK_V2_Seated_%s"), Identity, Identity);
@@ -610,7 +659,7 @@ bool ADominoCharacterPresentation::HasAuthoredIdentity() const
 	if (!CharacterMesh || !CharacterMesh->GetSkeletalMeshAsset()) return false;
 	const FName Name = CharacterMesh->GetSkeletalMeshAsset()->GetFName();
 	return Name == TEXT("SK_V2_Seated_Elder") || Name == TEXT("SK_V2_Seated_Mature") || Name == TEXT("SK_V2_Seated_Young")
-		|| Name == TEXT("SK_Ref_ShuffleArms") || Name == TEXT("SK_AH_OwnerArms");
+		|| Name == TEXT("SK_Ref_ShuffleArms") || Name == TEXT("SK_AH_OwnerArms") || Name == TEXT("SK_Avatar");
 }
 
 void ADominoCharacterPresentation::StartIdentityIdle()
