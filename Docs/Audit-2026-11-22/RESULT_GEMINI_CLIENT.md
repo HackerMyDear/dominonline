@@ -543,3 +543,86 @@ Dominonline.Daily.Protocol                              -> Success
    - İlk bitmiş matçdan sonra öz izah ekranımızın göstərilməsi → "İcazə ver" sonrası Android 13+ sistem dialoqu, "Sonra" sonrası təkrar soruşulmaması;
    - Login-də `register_push_device`, logout-da `unregister_push_device`, Parametrlərdə 3 keçidin `set_push_prefs` yazması;
    - Real FCM test bildirişinə toxunanda `tournament:<id>`, `room:<id>`, `daily` ekranlarının açılması və 3 bildiriş kanalının (`friends`, `tournaments`, `daily`) Android tətbiq ayarlarında görünməsi.
+
+---
+
+## Wave 5 — G17 (Yeni Giriş və Yükləmə Videosu)
+
+### 1. Nə edildi
+- **Variant A (UE 5.8 Sequencer + Movie Render Queue — HAZIR):**
+  - `Dominonline.uproject`-də yalnız Editor üçün (`TargetAllowList: ["Editor"]`) `MovieRenderPipeline` və `PythonScriptPlugin` aktivləşdirildi (C++ fayllarına toxunulmayıb).
+  - `Content/Cinematics/Branding/` altında 4 asset yaradıldı:
+    - `LS_Branding_Intro.uasset` — `CafeGameplay_V2` çayxanası içində 5.0 s (150 kadr @ 30 fps) yumşaq kamera yaxınlaşması (divar xalçaları, çay şkafı, dəri kreslolar, armudu stəkanlar, qənd qabı və yaşıl mahud masa üzərində fiziki dəqiq `SM_Domino_*` zənciri).
+    - `LS_Branding_Loading.uasset` — 4.0 s (120 kadr @ 30 fps) riyazi olaraq qapalı elliptik dövrə (`kadr 0 == kadr 120`, hamar tikişsiz loop).
+    - `MRQ_Branding_Intro_1080p30.uasset` və `MRQ_Branding_Loading_1080p30.uasset` — `1920x1080`, `30 fps`, PNG ardıcıllığı, `MoviePipelineGameMode` override (HUD, DEV nişanı, debug mətni və DefaultPawn yoxdur), 4 temporal nümunə ilə AA + yumşaq motion blur, `r.DepthOfFieldQuality 0` (kəskin fokus).
+  - Bütün arxa plan patron komponentləri (`BgTable*Patron*`) və köhnə ağ `FrontEndDominoChain` Sequencer görünürlük treki ilə gizlədildi — kadrda qüsurlu insan pozası, HUD və ya DEV nişanı yoxdur.
+  - `tools/make_loading_videos.ps1` yeniləndi: `1920x1080`, `30 fps`, `H.264 High` (`-profile:v high -level:v 4.1`), `CRF 18` (`-maxrate 10M -bufsize 20M`), `yuv420p`, `+faststart`, səssiz (`-an`), Intro sonunda rəsmi `T_Official_Dominonline.png` loqosu + 1920x1080 `IntroHold.png` çıxarışı və 15 MB ümumi ölçü yoxlaması.
+  - `Content/Movies/` qovluğuna **heç nə yazılmayıb** (istifadəçi seçimi üçün).
+- **Variant B (AI Video Generasiyası — BLOKLANIB: Kredit / API açarı yoxdur):**
+  - Variant A-nın təmiz 1080p kadrları (`Saved/MovieRenders/Intro/.0000.png`, `.0149.png`, `Saved/MovieRenders/Loading/.0000.png`) istinad kimi `higgsfield generate create seedance_2_5` (`--mode omni_reference --resolution 1080p --aspect_ratio 16:9 --generate_audio false`) ilə çağırıldı.
+  - Cavab: `Error: {"billing_period":"monthly","error_type":"not_enough_credits","plan_type":"ultra","workspace":{"role":"owner","type":"private"}}` (`higgsfield account status` → `abbsovxozu@gmail.com — ultra plan, 0 credits`).
+  - Digər 1080p Higgsfield video modelləri də kredit tələb edir (`seedance_2_5`: 35, `seedance_2_0`: 22.5, `gemini_omni_flash_1_1`: 24, `veo3_1`: 32, `kling3_0`: 8.75, `kling3_0_turbo`: 7.5, `grok_video_v15`: 22.5 kredit). Mühitdə `GEMINI_API_KEY` və ya digər video API açarı təyin olunmayıb.
+  - Saxta upscale və ya Variant A-nın surəti yaradılmadı; `B_Intro.mp4` və `B_Loading.mp4` üçün kredit/açar əlavə edildikdən sonra birbaşa işə salınacaq hazır prompt-lar aşağıda verilib.
+
+### 2. Fayl Yolları və Ölçülər
+
+| Fayl | Ölçü | Qeyd |
+| --- | --- | --- |
+| `Saved/VideoCheck/A_Intro.mp4` | 3.69 MB (3,872,713 B) | 5.0 s, 1920x1080, 30 fps, sonda rəsmi Dominonline loqosu |
+| `Saved/VideoCheck/A_Loading.mp4` | 3.27 MB (3,433,768 B) | 4.0 s, 1920x1080, 30 fps, tikişsiz dövr (loop) |
+| **Variant A birlikdə (Intro + Loading)** | **6.97 MB (7,306,481 B)** | **< 15 MB limiti daxilində** |
+| `Saved/VideoCheck/A_IntroHold.png` | 1920x1080 PNG | `A_Intro.mp4`-ün son loqo kadrı |
+| `Saved/VideoCheck/A_Frame1_IntroStart.png` | 1920x1080 PNG | Yoxlama kadrı 1 (Intro başlanğıc — çayxana ümumi plan) |
+| `Saved/VideoCheck/A_Frame2_IntroLogo.png` | 1920x1080 PNG | Yoxlama kadrı 2 (Intro sonu — rəsmi loqo kadrı) |
+| `Saved/VideoCheck/A_Frame3_LoadingMid.png` | 1920x1080 PNG | Yoxlama kadrı 3 (Loading orta kadr — təmiz masa və daşlar) |
+| `Content/Cinematics/Branding/LS_Branding_Intro.uasset` | Sequencer asset | 150 kadr @ 30 fps |
+| `Content/Cinematics/Branding/LS_Branding_Loading.uasset` | Sequencer asset | 120 kadr @ 30 fps (loop) |
+| `Content/Cinematics/Branding/MRQ_Branding_Intro_1080p30.uasset` | MRQ Preset | 1080p30 PNG, AA 4x temporal, GameMode override |
+| `Content/Cinematics/Branding/MRQ_Branding_Loading_1080p30.uasset` | MRQ Preset | 1080p30 PNG, AA 4x temporal, GameMode override |
+| `tools/make_loading_videos.ps1` | Yenilənib | H.264 High, CRF 18, maxrate 10M, yuv420p, +faststart, səssiz |
+| `Dominonline.uproject` | Yenilənib | Editor-only `MovieRenderPipeline` + `PythonScriptPlugin` |
+
+### 3. `ffprobe` Çıxışı (Variant A)
+
+**`Saved/VideoCheck/A_Intro.mp4`:**
+```text
+codec_name=h264
+profile=High
+width=1920
+height=1080
+pix_fmt=yuv420p
+r_frame_rate=30/1
+bit_rate=6192072
+duration=5.000000
+size=3872713
+format.bit_rate=6196340
+```
+
+**`Saved/VideoCheck/A_Loading.mp4`:**
+```text
+codec_name=h264
+profile=High
+width=1920
+height=1080
+pix_fmt=yuv420p
+r_frame_rate=30/1
+bit_rate=6862936
+duration=4.000000
+size=3433768
+format.bit_rate=6867536
+```
+
+### 4. Variant B üçün İstifadə Olunan Prompt-lar (Kredit əlavə olunduqda hazır)
+- **B_Intro (`seedance_2_5`, `mode=omni_reference`, `1080p`, `16:9`, `duration=5`, `--start-image Saved/MovieRenders/Intro/.0000.png --end-image Saved/MovieRenders/Intro/.0149.png`, `--generate_audio false`):**
+  > `Smooth cinematic slow dolly-in camera gliding gracefully across the warm Azerbaijani teahouse toward the green-felt walnut domino table with ivory domino tiles, armudu tea glasses with subtle rising steam, brass sugar dish, leather lounge chairs, and traditional woven carpets under warm golden pendant lighting. Photorealistic game cinematic, crisp focus, steady camera, no people, no text, no logos, no letters, no UI.`
+- **B_Loading (`seedance_2_5`, `mode=omni_reference`, `1080p`, `16:9`, `duration=4`, `--start-image Saved/MovieRenders/Loading/.0000.png --end-image Saved/MovieRenders/Loading/.0000.png`, `--generate_audio false`):**
+  > `Seamless smooth 4-second looping camera gently hovering and breathing in a subtle elliptical arc above the green-felt walnut domino table with ivory domino tiles, glowing armudu tea glasses with faint wispy steam, brass sugar dish, and warm Azerbaijani teahouse ambience. Returns smoothly to the exact starting frame. Crisp focus, no people, no text, no logos, no letters, no UI.`
+- **Loqo və kodlama addımı (AI ilə yazı/loqo yaradılmır, ffmpeg ilə üstə qoyulur):**
+  ```powershell
+  .\tools\make_loading_videos.ps1 -IntroSource <raw_B_intro.mp4> -LoadingSource <raw_B_loading.mp4> -OutputDir Saved/VideoCheck -OutputPrefix B_ -NoUpscale
+  ```
+
+### 5. Test Nəticələri və İstifadəçi Addımları
+- **`Dominonline.Branding.*` automation testləri (`tools/run_automation_filter.ps1 -Filter "Dominonline.Branding"`):** **4 / 4 PASS** (`succeeded=4, failed=0, notRun=0`).
+- **`Content/Movies/` statusu:** Toxunulmayıb. İstifadəçi Variant A-nı seçərsə, birbaşa kopyalamaq və ya `.\tools\make_loading_videos.ps1 -IntroSequenceDir Saved/MovieRenders/Intro -LoadingSequenceDir Saved/MovieRenders/Loading` işlətmək kifayətdir.
+- **Windows standalone `-game` və telefonda yoxlanmalı:** Seçilmiş variant `Content/Movies/`-ə yerləşdirildikdən sonra Windows `-game` və Android cihazda (`telefonda yoxlanmalı`) intro, `IntroHold.png` keçidi və loading loop-unun donmadan oynaması təsdiqlənməlidir.
