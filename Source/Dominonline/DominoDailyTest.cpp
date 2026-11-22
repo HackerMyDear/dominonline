@@ -31,6 +31,30 @@ bool FDominoDailyProtocolTest::RunTest(const FString&)
     TestTrue(TEXT("A replay is accepted as a replay"), DominonlineDailyProtocol::ParseClaim(TEXT(R"({"already_claimed":true})"), Coins, bReplay, Error) && bReplay);
     TestFalse(TEXT("A claim error fails"), DominonlineDailyProtocol::ParseClaim(TEXT(R"({"error":"daily_task_not_today"})"), Coins, bReplay, Error));
     TestEqual(TEXT("The error code is kept"), Error, FString(TEXT("daily_task_not_today")));
+
+    const FString AchOnlineMsg = DominonlineDailyProtocol::FormatClaimError(
+        TEXT(R"({"error":"achievement_not_earned","matches":0,"matches_needed":10,"wins":0,"wins_needed":0,"online_only":true})"));
+    TestTrue(TEXT("Online-only achievement error mentions online matç and counts"),
+        AchOnlineMsg.Contains(TEXT("online matç")) && AchOnlineMsg.Contains(TEXT("0/10")));
+    TestFalse(TEXT("Raw achievement_not_earned code not exposed"), AchOnlineMsg.Contains(TEXT("achievement_not_earned")));
+
+    const FString AchMixedMsg = DominonlineDailyProtocol::FormatClaimError(
+        TEXT(R"({"error":"achievement_not_earned","matches":1,"matches_needed":3,"wins":0,"wins_needed":1,"online_only":false})"));
+    TestTrue(TEXT("Offline-eligible achievement error mentions matç and qələbə"),
+        AchMixedMsg.Contains(TEXT("1/3")) && AchMixedMsg.Contains(TEXT("0/1")) && AchMixedMsg.Contains(TEXT("qələbə")));
+    TestFalse(TEXT("Offline-eligible achievement error does not say online"), AchMixedMsg.Contains(TEXT("online")));
+
+    const FString DailyOnlineMsg = DominonlineDailyProtocol::FormatClaimError(
+        TEXT(R"({"error":"daily_task_not_earned","matches_today":0,"matches_needed":2,"wins_today":0,"wins_needed":0,"online_only":true})"));
+    TestTrue(TEXT("Online-only daily task error mentions online matç and counts"),
+        DailyOnlineMsg.Contains(TEXT("online matç")) && DailyOnlineMsg.Contains(TEXT("0/2")));
+    TestFalse(TEXT("Raw daily_task_not_earned code not exposed"), DailyOnlineMsg.Contains(TEXT("daily_task_not_earned")));
+
+    const FString DailyWinMsg = DominonlineDailyProtocol::FormatClaimError(
+        TEXT(R"({"error":"daily_task_not_earned","matches_today":1,"matches_needed":1,"wins_today":0,"wins_needed":1,"online_only":false})"));
+    TestTrue(TEXT("Daily win task error mentions qələbə and counts"),
+        DailyWinMsg.Contains(TEXT("qələbə")) && DailyWinMsg.Contains(TEXT("0/1")));
+    TestFalse(TEXT("Daily offline-eligible win task does not say online"), DailyWinMsg.Contains(TEXT("online")));
     return true;
 }
 

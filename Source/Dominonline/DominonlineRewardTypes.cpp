@@ -30,6 +30,32 @@ FString DominonlineRewardProtocol::LookupBody(const FString& MatchId)
 { auto Obj=MakeShared<FJsonObject>(); Obj->SetStringField(TEXT("completed_match"),MatchId); return RewardWrite(Obj); }
 FString DominonlineRewardProtocol::ClaimBody(const FString& EventId,bool bRewarded)
 { auto Obj=MakeShared<FJsonObject>(); Obj->SetStringField(TEXT("reward_event"),EventId); Obj->SetStringField(TEXT("reward_choice"),bRewarded?TEXT("rewarded"):TEXT("normal")); return RewardWrite(Obj); }
+FString DominonlineRewardProtocol::OfflineFinishBody(const FString& MatchId,bool bWon)
+{ auto Obj=MakeShared<FJsonObject>(); Obj->SetStringField(TEXT("p_match"),MatchId); Obj->SetBoolField(TEXT("p_won"),bWon); return RewardWrite(Obj); }
+bool DominonlineRewardProtocol::ParseOfflineBegin(const FString& Json,FString& OutMatchId)
+{
+ OutMatchId.Empty(); TSharedPtr<FJsonObject> Obj; FString MatchId;
+ if (!RewardObject(Json,Obj) || Obj->HasField(TEXT("error")) || !Obj->TryGetStringField(TEXT("match_id"),MatchId) || !ValidId(MatchId)) return false;
+ OutMatchId = MatchId;
+ return true;
+}
+bool DominonlineRewardProtocol::ParseOfflineFinish(const FString& Json,FDominonlineOfflineMatchFinish& Out)
+{
+ Out={}; TSharedPtr<FJsonObject> Obj;
+ if (!RewardObject(Json,Obj) || Obj->HasField(TEXT("error"))) return false;
+ FDominonlineOfflineMatchFinish Parsed;
+ int64 PaidToday = 0, DailyLimit = 15;
+ if (!Obj->TryGetBoolField(TEXT("finished"),Parsed.bFinished) || !Parsed.bFinished
+  || !Obj->TryGetStringField(TEXT("match_id"),Parsed.MatchId) || !ValidId(Parsed.MatchId)
+  || !Obj->TryGetBoolField(TEXT("rewarded"),Parsed.bRewarded)) return false;
+ Obj->TryGetBoolField(TEXT("duplicate"),Parsed.bDuplicate);
+ Obj->TryGetBoolField(TEXT("won"),Parsed.bWon);
+ Obj->TryGetStringField(TEXT("reward_event_id"),Parsed.RewardEventId);
+ if (RewardInteger(Obj,TEXT("paid_today"),PaidToday)) Parsed.PaidToday = FMath::Clamp(static_cast<int32>(PaidToday), 0, 10000);
+ if (RewardInteger(Obj,TEXT("daily_paid_limit"),DailyLimit)) Parsed.DailyPaidLimit = FMath::Clamp(static_cast<int32>(DailyLimit), 1, 10000);
+ Out = MoveTemp(Parsed);
+ return true;
+}
 bool DominonlineRewardProtocol::ParseEvent(const FString& Json,const FString& OwnUser,const FString& MatchId,FDominonlineRewardEvent& Event)
 {
  Event={}; TSharedPtr<FJsonObject> Obj; FDominonlineRewardEvent Parsed;
@@ -57,11 +83,23 @@ bool DominonlineRewardProtocol::ParseResult(const FString& Json,const FString& O
 FString DominonlineRewardProtocol::SafeError(int32 Status,const FString& Json)
 {
  TSharedPtr<FJsonObject> Obj; FString Message;
- if(RewardObject(Json,Obj)) Obj->TryGetStringField(TEXT("message"),Message);
+ if(RewardObject(Json,Obj) && !Obj->TryGetStringField(TEXT("message"),Message)) Obj->TryGetStringField(TEXT("error"),Message);
  if(Message.Equals(TEXT("reward_outcome_conflict"),ESearchCase::CaseSensitive)) return TEXT("Bu nəticə üçün digər mükafat artıq seçilib.");
  if(Message.Equals(TEXT("reward_completion_unverified"),ESearchCase::CaseSensitive)) return TEXT("Matç nəticəsi server tərəfindən təsdiqlənməyib. Mükafat hələ əlçatan deyil.");
  if(Message.Equals(TEXT("reward_ad_unavailable"),ESearchCase::CaseSensitive) || Message.Equals(TEXT("reward_ad_unverified"),ESearchCase::CaseSensitive)) return TEXT("Reklam mükafatı hazırda əlçatan deyil.");
  if(Message.Equals(TEXT("reward_rule_disabled"),ESearchCase::CaseSensitive)) return TEXT("Bu mükafat hazırda aktiv deyil.");
+ if(Message.Equals(TEXT("offline_auth_required"),ESearchCase::CaseSensitive)) return TEXT("Offline matç mükafatı üçün hesabınıza daxil olun.");
+ if(Message.Equals(TEXT("offline_match_invalid"),ESearchCase::CaseSensitive)) return TEXT("Offline matç məlumatı etibarlı deyil.");
+ if(Message.Equals(TEXT("offline_match_not_found"),ESearchCase::CaseSensitive)) return TEXT("Offline matç serverdə tapılmadı.");
+ if(Message.Equals(TEXT("offline_match_cancelled"),ESearchCase::CaseSensitive)) return TEXT("Bu offline matç ləğv edilib, mükafat verilmir.");
+ if(Message.Equals(TEXT("offline_match_expired"),ESearchCase::CaseSensitive)) return TEXT("Offline matçın müddəti bitib, mükafat verilmir.");
+ if(Message.Equals(TEXT("offline_match_too_short"),ESearchCase::CaseSensitive))
+ {
+  int64 SecondsLeft = 0;
+  if (Obj.IsValid() && RewardInteger(Obj, TEXT("seconds_left"), SecondsLeft) && SecondsLeft > 0)
+   return FString::Printf(TEXT("Matç coin qazanmaq üçün çox qısa oldu (daha %lld saniyə lazımdır)."), SecondsLeft);
+  return TEXT("Matç coin qazanmaq üçün çox qısa oldu (minimum 3 dəqiqə).");
+ }
  return DominonlineAccountProtocol::SafeError(Status,Json);
 }
 

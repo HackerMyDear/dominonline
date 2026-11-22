@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Firebase Crashlytics (with NDK symbols) + Google Analytics for Android.
+     If Config/Firebase/google-services.json is absent, logs a warning and builds without Firebase plugins. -->
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+  <init>
+    <setBool result="bHasGoogleServicesJson" value="false"/>
+    <isFileExist result="bHasGoogleServicesJson" file="$S(ProjectDir)/Config/Firebase/google-services.json"/>
+    <if condition="bHasGoogleServicesJson">
+      <true>
+        <log text="DominoFirebase: found Config/Firebase/google-services.json"/>
+      </true>
+      <false>
+        <log text="DominoFirebase: WARNING Config/Firebase/google-services.json not found; building without Firebase plugins."/>
+      </false>
+    </if>
+  </init>
+
+  <prebuildCopies>
+    <if condition="bHasGoogleServicesJson">
+      <true>
+        <copyFile src="$S(ProjectDir)/Config/Firebase/google-services.json" dst="$S(BuildDir)/gradle/app/google-services.json"/>
+      </true>
+    </if>
+  </prebuildCopies>
+
+  <buildscriptGradleAdditions>
+    <insert>
+dependencies {
+    classpath 'com.google.gms:google-services:4.4.2'
+    classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.3'
+}
+    </insert>
+  </buildscriptGradleAdditions>
+
+  <buildGradleAdditions>
+    <insert>
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:33.10.0')
+    implementation 'com.google.firebase:firebase-crashlytics-ndk'
+    implementation 'com.google.firebase:firebase-analytics'
+}
+
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+    apply plugin: 'com.google.firebase.crashlytics'
+    android {
+        buildTypes {
+            release {
+                firebaseCrashlytics {
+                    nativeSymbolUploadEnabled true
+                    unstrippedNativeLibsDir "${projectDir}/src/main/jniLibs"
+                }
+            }
+        }
+    }
+} else {
+    logger.warn('DominoFirebase: google-services.json missing in gradle/app; skipping google-services and crashlytics plugins.')
+}
+    </insert>
+  </buildGradleAdditions>
+
+  <androidManifestUpdates>
+    <!-- Privacy defaults: Analytics collection and ad consent signals stay OFF until UMP consent is granted. -->
+    <setElement result="DominoFbAnalyticsDefault" value="meta-data"/>
+    <addAttribute tag="$DominoFbAnalyticsDefault" name="android:name" value="firebase_analytics_collection_enabled"/>
+    <addAttribute tag="$DominoFbAnalyticsDefault" name="android:value" value="false"/>
+    <addElement tag="application" name="DominoFbAnalyticsDefault"/>
+
+    <setElement result="DominoFbConsentAnalytics" value="meta-data"/>
+    <addAttribute tag="$DominoFbConsentAnalytics" name="android:name" value="google_analytics_default_allow_analytics_storage"/>
+    <addAttribute tag="$DominoFbConsentAnalytics" name="android:value" value="false"/>
+    <addElement tag="application" name="DominoFbConsentAnalytics"/>
+
+    <setElement result="DominoFbConsentAdStorage" value="meta-data"/>
+    <addAttribute tag="$DominoFbConsentAdStorage" name="android:name" value="google_analytics_default_allow_ad_storage"/>
+    <addAttribute tag="$DominoFbConsentAdStorage" name="android:value" value="false"/>
+    <addElement tag="application" name="DominoFbConsentAdStorage"/>
+
+    <setElement result="DominoFbConsentAdUserData" value="meta-data"/>
+    <addAttribute tag="$DominoFbConsentAdUserData" name="android:name" value="google_analytics_default_allow_ad_user_data"/>
+    <addAttribute tag="$DominoFbConsentAdUserData" name="android:value" value="false"/>
+    <addElement tag="application" name="DominoFbConsentAdUserData"/>
+
+    <setElement result="DominoFbConsentAdPersonalization" value="meta-data"/>
+    <addAttribute tag="$DominoFbConsentAdPersonalization" name="android:name" value="google_analytics_default_allow_ad_personalization_signals"/>
+    <addAttribute tag="$DominoFbConsentAdPersonalization" name="android:value" value="false"/>
+    <addElement tag="application" name="DominoFbConsentAdPersonalization"/>
+  </androidManifestUpdates>
+
+  <gameActivityClassAdditions>
+    <insert><![CDATA[
+    // Dominonline Firebase Crashlytics + Analytics bridge. Safe no-op when google-services.json is absent.
+    private boolean dominoFirebaseReady() {
+        try {
+            return !com.google.firebase.FirebaseApp.getApps(this).isEmpty();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public void AndroidThunkJava_DominonlineTelemetrySetUserId(final String userId) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            if (!dominoFirebaseReady()) return;
+            try {
+                final String safeId = userId == null ? "" : userId;
+                com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().setUserId(safeId);
+                com.google.firebase.analytics.FirebaseAnalytics.getInstance(GameActivity.this).setUserId(safeId.isEmpty() ? null : safeId);
+            } catch (Throwable ignored) { }
+        }});
+    }
+
+    public void AndroidThunkJava_DominonlineTelemetryLog(final String message) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            if (!dominoFirebaseReady() || message == null || message.isEmpty()) return;
+            try {
+                com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log(message);
+            } catch (Throwable ignored) { }
+        }});
+    }
+
+    public void AndroidThunkJava_DominonlineTelemetryRecordNonFatal(final String code, final String message) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            if (!dominoFirebaseReady()) return;
+            try {
+                final String tag = (code == null || code.isEmpty()) ? "non_fatal" : code;
+                final String detail = (message == null) ? "" : message;
+                com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
+                    .recordException(new RuntimeException(tag + ": " + detail));
+            } catch (Throwable ignored) { }
+        }});
+    }
+
+    public void AndroidThunkJava_DominonlineTelemetryLogEvent(final String eventName, final String k1, final String v1, final String k2, final String v2) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            if (!dominoFirebaseReady() || eventName == null || eventName.isEmpty()) return;
+            try {
+                android.os.Bundle bundle = new android.os.Bundle();
+                if (k1 != null && !k1.isEmpty() && v1 != null) bundle.putString(k1, v1);
+                if (k2 != null && !k2.isEmpty() && v2 != null) bundle.putString(k2, v2);
+                com.google.firebase.analytics.FirebaseAnalytics.getInstance(GameActivity.this).logEvent(eventName, bundle);
+            } catch (Throwable ignored) { }
+        }});
+    }
+
+    public void AndroidThunkJava_DominonlineTelemetrySetConsent(final boolean allowed) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            if (!dominoFirebaseReady()) return;
+            try {
+                com.google.firebase.analytics.FirebaseAnalytics analytics =
+                    com.google.firebase.analytics.FirebaseAnalytics.getInstance(GameActivity.this);
+                java.util.Map<com.google.firebase.analytics.FirebaseAnalytics.ConsentType,
+                    com.google.firebase.analytics.FirebaseAnalytics.ConsentStatus> consent =
+                    new java.util.EnumMap<com.google.firebase.analytics.FirebaseAnalytics.ConsentType,
+                        com.google.firebase.analytics.FirebaseAnalytics.ConsentStatus>(
+                        com.google.firebase.analytics.FirebaseAnalytics.ConsentType.class);
+                // UMP "can request ads" is also true when an EEA user refused personalised ads,
+                // so it is not analytics consent by itself. Where GDPR applies, require TCF
+                // purpose 1 (store/access information). Firebase ad signals stay denied: AdMob
+                // handles its own consent through UMP and the app does not use Firebase for ads.
+                final android.content.SharedPreferences tcf =
+                    android.preference.PreferenceManager.getDefaultSharedPreferences(GameActivity.this);
+                final int gdprApplies = tcf.getInt("IABTCF_gdprApplies", 0);
+                final String purposes = tcf.getString("IABTCF_PurposeConsents", "");
+                final boolean analyticsAllowed = allowed
+                    && (gdprApplies != 1 || (purposes != null && purposes.length() > 0 && purposes.charAt(0) == '1'));
+                final com.google.firebase.analytics.FirebaseAnalytics.ConsentStatus denied =
+                    com.google.firebase.analytics.FirebaseAnalytics.ConsentStatus.DENIED;
+                consent.put(com.google.firebase.analytics.FirebaseAnalytics.ConsentType.ANALYTICS_STORAGE, analyticsAllowed
+                    ? com.google.firebase.analytics.FirebaseAnalytics.ConsentStatus.GRANTED : denied);
+                consent.put(com.google.firebase.analytics.FirebaseAnalytics.ConsentType.AD_STORAGE, denied);
+                consent.put(com.google.firebase.analytics.FirebaseAnalytics.ConsentType.AD_USER_DATA, denied);
+                consent.put(com.google.firebase.analytics.FirebaseAnalytics.ConsentType.AD_PERSONALIZATION, denied);
+                analytics.setConsent(consent);
+                analytics.setAnalyticsCollectionEnabled(analyticsAllowed);
+            } catch (Throwable ignored) { }
+        }});
+    }
+
+    public void AndroidThunkJava_DominonlineTelemetryTestCrash() {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            throw new RuntimeException("Dominonline Crashlytics test crash (dom.TelemetryTestCrash)");
+        }});
+    }
+    ]]></insert>
+  </gameActivityClassAdditions>
+</root>

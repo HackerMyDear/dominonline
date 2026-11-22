@@ -19,6 +19,10 @@ public:
  // Gameplay adapter emits only an opaque completed match ID. It does not
  // certify completion: the server must already have a trusted event for it.
  UFUNCTION(BlueprintCallable) void RequestCompletedMatchReward(const FString& CompletedMatchId);
+ /** Registers the start of a vs-computer match with the server for offline coin verification. */
+ UFUNCTION(BlueprintCallable) void BeginOfflineMatch();
+ /** Reports completion of a vs-computer match; on rewarded=true triggers the standard match reward claim flow. */
+ UFUNCTION(BlueprintCallable) void FinishOfflineMatch(bool bWon);
  UFUNCTION(BlueprintCallable) void ClaimNormalReward();
  UFUNCTION(BlueprintCallable) void ClaimRewardedAlternative();
  UFUNCTION(BlueprintCallable) void RetryRewardRequest();
@@ -57,12 +61,16 @@ private:
  FDominonlineRewardEvent Event;
  FDominonlineRewardResult Result;
  FString MatchId,OwnUser,Message;
+ FString OfflineMatchId,OfflineMatchOwner;
  bool bLastRewarded=false;
  bool bAdProviderIntegrated=false; // No fake production watched-ad path.
  uint64 Generation=0;
+ uint64 OfflineGeneration=0;
  TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> Request;
+ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> OfflineRequest;
  void SetState(EDominonlineRewardState NewState,const FString& Text=FString());
  void Cancel();
+ void CancelOffline();
  void Claim(bool bRewarded);
  UFUNCTION() void HandleAccountState(EDominonlineAuthState AuthState);
 };

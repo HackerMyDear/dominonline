@@ -57,20 +57,21 @@ struct DOMINONLINE_API FDominoAutoMoveResult
  * Pure-domain evaluator and executor for the timeout auto-move rule.
  *
  * This enforces the normal turn timeout when a player has legal moves.
- * It randomly selects from all valid options (distinguishing tile and side)
- * using a caller-provided deterministic random stream.
+ * After legality/tie-carry filtering, it selects the greatest pip sum, then a
+ * double, then the smallest canonical tile id and side (Left before Right).
+ * Mandatory opening restrictions remain the caller's responsibility.
  */
 struct DOMINONLINE_API FDominoAutoMoveRules
 {
 	/**
-	 * Evaluate eligibility and optionally execute a random auto-move.
+	 * Evaluate eligibility and optionally execute a deterministic auto-move.
 	 *
 	 * @param TurnState             The current turn state (mutated only on success).
 	 * @param Board                 The current board state (mutated only on success).
 	 * @param AllHands              All player hands (mutated only on success).
 	 * @param ActingPlayerIndex     The player attempting the auto-move.
 	 * @param bNormalTimeoutExpired True if the normal turn timer has expired.
-	 * @param RandomStream          Deterministic RNG for selecting the move.
+	 * @param RandomStream          Retained for caller compatibility; selection does not consume RNG.
 	 */
 	static FDominoAutoMoveResult Execute(
 		FDominoTurnState& TurnState,

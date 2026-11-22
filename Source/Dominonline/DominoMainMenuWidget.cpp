@@ -481,8 +481,13 @@ void UDominoMainMenuWidget::BuildFriendRoomControls(UVerticalBox* Parent)
     AddField(OnlineControls, OnlineRetryButton);
     OnlineRetryButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleOnlineRetry);
     OnlineRetryButton->SetVisibility(ESlateVisibility::Collapsed);
+    USizeBox* OnlineRoomScrollSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("OnlineRoomScrollSize"));
+    OnlineRoomScrollSize->SetMaxDesiredHeight(bCafeLayout ? 420.f : 320.f);
+    UScrollBox* OnlineRoomScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("OnlineRoomScroll"));
     OnlineRoomList=WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(),TEXT("OnlineRoomList"));
-    OnlineControls->AddChildToVerticalBox(OnlineRoomList);
+    OnlineRoomScroll->AddChild(OnlineRoomList);
+    OnlineRoomScrollSize->SetContent(OnlineRoomScroll);
+    OnlineControls->AddChildToVerticalBox(OnlineRoomScrollSize);
 	OnlineControls->SetVisibility(ESlateVisibility::Collapsed);
 
 	LanModeControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LanModeControls"));

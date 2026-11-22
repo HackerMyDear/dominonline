@@ -1,4 +1,5 @@
 #include "DominonlineRewardSubsystem.h"
+#include "DominoTelemetry.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominonlineRewardWidget.h"
 #if WITH_EDITOR && !UE_BUILD_SHIPPING
@@ -19,7 +20,7 @@ void UDominonlineRewardSubsystem::Deinitialize()
 #if WITH_EDITOR && !UE_BUILD_SHIPPING
 	ResetDeveloperPreview();
 #endif
- Cancel(); HideRewardPresentation();
+ Cancel(); CancelOffline(); HideRewardPresentation();
  if(Account) Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineRewardSubsystem::HandleAccountState);
  Account=nullptr; OnRewardChanged.Clear(); Super::Deinitialize();
 }
@@ -119,6 +120,80 @@ void UDominonlineRewardSubsystem::Cancel()
  ++Generation;
  if(Request.IsValid()) { Request->OnProcessRequestComplete().Unbind(); Request->CancelRequest(); Request->SetContent(TArray<uint8>()); Request.Reset(); }
 }
+void UDominonlineRewardSubsystem::CancelOffline()
+{
+ ++OfflineGeneration;
+ if(OfflineRequest.IsValid()) { OfflineRequest->OnProcessRequestComplete().Unbind(); OfflineRequest->CancelRequest(); OfflineRequest->SetContent(TArray<uint8>()); OfflineRequest.Reset(); }
+}
+void UDominonlineRewardSubsystem::BeginOfflineMatch()
+{
+ CancelOffline();
+ OfflineMatchId.Empty();
+ OfflineMatchOwner.Empty();
+ if(!Account || !Account->IsReady() || Account->IsBusy()) return;
+ const uint64 Stamp = OfflineGeneration;
+ const FString Owner = Account->GetProfile().UserId;
+ const TWeakObjectPtr<UDominonlineRewardSubsystem> Weak(this);
+ OfflineRequest = Account->SendRewardRequest(EDominonlineAccountRequest::OfflineMatchBegin, TEXT("{}"), [Weak, Stamp, Owner](const FDominonlineHttpResult& Response)
+ {
+  if(!Weak.IsValid() || Weak->OfflineGeneration != Stamp) return;
+  auto* Self = Weak.Get();
+  Self->OfflineRequest.Reset();
+  FString ParsedMatchId;
+  if(Response.bConnected && Response.Status >= 200 && Response.Status < 300
+   && DominonlineRewardProtocol::ParseOfflineBegin(Response.Json, ParsedMatchId))
+  {
+   Self->OfflineMatchId = ParsedMatchId;
+   Self->OfflineMatchOwner = Owner;
+  }
+ });
+}
+void UDominonlineRewardSubsystem::FinishOfflineMatch(bool bWon)
+{
+ CancelOffline();
+ if(!Account || !Account->IsReady() || OfflineMatchId.IsEmpty()
+  || !OfflineMatchOwner.Equals(Account->GetProfile().UserId, ESearchCase::IgnoreCase))
+ {
+  OfflineMatchId.Empty();
+  OfflineMatchOwner.Empty();
+  SetState(EDominonlineRewardState::Error, TEXT("Şəbəkəsiz başlanan matç üçün coin verilmir."));
+  return;
+ }
+ const FString ActiveMatch = OfflineMatchId;
+ const uint64 Stamp = OfflineGeneration;
+ const TWeakObjectPtr<UDominonlineRewardSubsystem> Weak(this);
+ OfflineRequest = Account->SendRewardRequest(
+  EDominonlineAccountRequest::OfflineMatchFinish,
+  DominonlineRewardProtocol::OfflineFinishBody(ActiveMatch, bWon),
+  [Weak, Stamp](const FDominonlineHttpResult& Response)
+ {
+  if(!Weak.IsValid() || Weak->OfflineGeneration != Stamp) return;
+  auto* Self = Weak.Get();
+  Self->OfflineRequest.Reset();
+  if(!Response.bConnected || Response.Status < 200 || Response.Status >= 300)
+  {
+   Self->SetState(EDominonlineRewardState::Error, DominonlineRewardProtocol::SafeError(Response.Status, Response.Json));
+   return;
+  }
+  FDominonlineOfflineMatchFinish Parsed;
+  if(!DominonlineRewardProtocol::ParseOfflineFinish(Response.Json, Parsed))
+  {
+   Self->SetState(EDominonlineRewardState::Error, DominonlineRewardProtocol::SafeError(Response.Status, Response.Json));
+   return;
+  }
+  Self->OfflineMatchId.Empty();
+  Self->OfflineMatchOwner.Empty();
+  if(Parsed.bRewarded)
+  {
+   Self->RequestCompletedMatchReward(Parsed.MatchId);
+  }
+  else
+  {
+   Self->SetState(EDominonlineRewardState::Idle,
+    FString::Printf(TEXT("Bugünkü offline coin limiti doldu (%d/%d)."), Parsed.PaidToday, Parsed.DailyPaidLimit));
+  }
+ });
+}
 void UDominonlineRewardSubsystem::SetState(EDominonlineRewardState NewState,const FString& Text)
 { State=NewState; Message=Text; OnRewardChanged.Broadcast(State); }
 void UDominonlineRewardSubsystem::RequestCompletedMatchReward(const FString& CompletedMatchId)
@@ -166,11 +241,12 @@ void UDominonlineRewardSubsystem::Claim(bool bRewarded)
   if(!Weak.IsValid() || Weak->Generation!=Stamp) return;
   auto* Self=Weak.Get(); Self->Request.Reset();
   if(!Response.bConnected || Response.Status<200 || Response.Status>=300)
-  { Self->SetState(EDominonlineRewardState::Error,DominonlineRewardProtocol::SafeError(Response.Status,Response.Json)); return; }
+  { DominoTelemetry::RecordNonFatal(TEXT("reward_claim_failed"), FString::Printf(TEXT("http_%d"), Response.Status)); Self->SetState(EDominonlineRewardState::Error,DominonlineRewardProtocol::SafeError(Response.Status,Response.Json)); return; }
   if(!DominonlineRewardProtocol::ParseResult(Response.Json,Self->OwnUser,Self->Event,Self->Result)
    || !Self->Result.Outcome.Equals(bRewarded?TEXT("rewarded_claimed"):TEXT("normal_claimed"),ESearchCase::CaseSensitive))
   { Self->SetState(EDominonlineRewardState::Error,TEXT("Mükafat nəticəsi təsdiqlənmədi.")); return; }
   Self->Event.Outcome=Self->Result.Outcome; Self->SetState(EDominonlineRewardState::Claimed); Self->ShowRewardPresentation();
+  if(!Self->Result.bDuplicate) DominoTelemetry::LogCoinClaim(TEXT("match_reward"), Self->Result.CoinsGained);
   // A replay receipt can contain historical balances. Refetch authoritative
   // profile/progression instead of assigning the receipt into current cache.
   Self->Account->RefreshOwnProfileSilently();
@@ -184,7 +260,7 @@ void UDominonlineRewardSubsystem::RetryRewardRequest()
 void UDominonlineRewardSubsystem::HandleAccountState(EDominonlineAuthState AuthState)
 {
  if(!Account || !Account->HasSession() || AuthState==EDominonlineAuthState::Unauthenticated)
- { Cancel(); Event={}; Result={}; OwnUser.Empty(); MatchId.Empty(); HideRewardPresentation(); SetState(EDominonlineRewardState::Idle); }
+ { Cancel(); CancelOffline(); Event={}; Result={}; OwnUser.Empty(); MatchId.Empty(); OfflineMatchId.Empty(); OfflineMatchOwner.Empty(); HideRewardPresentation(); SetState(EDominonlineRewardState::Idle); }
  else if(!Account->IsReady() && IsBusy())
  { Cancel(); SetState(EDominonlineRewardState::Error,TEXT("Sessiya yoxlanılır. Daha sonra yenidən cəhd edin.")); }
 }
@@ -211,9 +287,9 @@ void UDominonlineRewardSubsystem::HideRewardPresentation()
 #if WITH_DEV_AUTOMATION_TESTS
 void UDominonlineRewardSubsystem::InstallAccountForTest(UDominonlineAccountSubsystem* InAccount,bool bTestAdProvider)
 {
- Cancel(); HideRewardPresentation();
+ Cancel(); CancelOffline(); HideRewardPresentation();
  if(Account) Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineRewardSubsystem::HandleAccountState);
- Account=InAccount; bAdProviderIntegrated=bTestAdProvider; Event={}; Result={}; MatchId.Empty(); OwnUser.Empty();
+ Account=InAccount; bAdProviderIntegrated=bTestAdProvider; Event={}; Result={}; MatchId.Empty(); OwnUser.Empty(); OfflineMatchId.Empty(); OfflineMatchOwner.Empty();
  if(Account) Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineRewardSubsystem::HandleAccountState);
  SetState(EDominonlineRewardState::Idle);
 }

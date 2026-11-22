@@ -1,5 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
+#include "DominoCafeEnvironmentV2.h"
+#include "DominoPresentationAudio.h"
 #include "Sound/SoundClass.h"
 #include "Sound/SoundWave.h"
 
@@ -82,6 +84,28 @@ bool FDominoV2TurnAmbienceAudioTest::RunTest(const FString& Parameters)
         // GetDuration() reports looping waves as indefinite; the stored length is the authored loop.
         TestTrue(TEXT("Cafe ambience is a long seamless bed"), FMath::IsNearlyEqual(Ambience->Duration, 60.f, .05f));
         TestTrue(TEXT("Cafe ambience uses the ambience group"), Ambience->SoundClassObject && Ambience->SoundClassObject->GetName() == TEXT("SC_V2_Ambience"));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoV2AsyncPreloadTest, "Dominonline.CafeV2.AsyncPreloadManifest",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FDominoV2AsyncPreloadTest::RunTest(const FString&)
+{
+    const TArray<FSoftObjectPath> AudioPaths = UDominoPresentationAudioState::GetPreloadAssetPaths();
+    TestEqual(TEXT("All 14 V2 audio assets are registered for async preload"), AudioPaths.Num(), 14);
+    for (const FSoftObjectPath& Path : AudioPaths)
+    {
+        TestTrue(*FString::Printf(TEXT("Valid audio preload path: %s"), *Path.ToString()), Path.IsValid());
+    }
+    const TArray<FSoftObjectPath> CafePaths = ADominoCafeEnvironmentV2::GetPreloadAssetPaths();
+    TestTrue(TEXT("Cafe V2 registers at least 22 presentation assets for async preload"), CafePaths.Num() >= 22);
+    TSet<FString> Seen;
+    for (const FSoftObjectPath& Path : CafePaths)
+    {
+        TestTrue(*FString::Printf(TEXT("Valid cafe preload path: %s"), *Path.ToString()), Path.IsValid());
+        TestFalse(*FString::Printf(TEXT("No duplicate cafe preload path: %s"), *Path.ToString()), Seen.Contains(Path.ToString()));
+        Seen.Add(Path.ToString());
     }
     return true;
 }

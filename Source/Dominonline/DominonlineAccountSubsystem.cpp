@@ -1,4 +1,5 @@
 #include "DominonlineAccountSubsystem.h"
+#include "DominoTelemetry.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Engine/GameInstance.h"
 #include "HAL/PlatformTime.h"
@@ -93,7 +94,10 @@ bool UDominonlineAccountSubsystem::IsBusy() const
 }
 void UDominonlineAccountSubsystem::SetState(EDominonlineAuthState NewState, const FString& Message)
 {
-    State = NewState; UserMessage = Message; OnAuthStateChanged.Broadcast(State);
+    State = NewState; UserMessage = Message;
+    if (State == EDominonlineAuthState::Ready) DominoTelemetry::SetUserId(Profile.UserId);
+    else if (State == EDominonlineAuthState::Unauthenticated) DominoTelemetry::SetUserId(FString());
+    OnAuthStateChanged.Broadcast(State);
 }
 void UDominonlineAccountSubsystem::CancelRequest()
 {
@@ -738,7 +742,8 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendR
     EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
 {
     if (!IsReady() || IsBusy() || !Transport.IsValid() || Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp())
-        || (Kind!=EDominonlineAccountRequest::RewardLookup && Kind!=EDominonlineAccountRequest::RewardClaim))
+        || (Kind!=EDominonlineAccountRequest::RewardLookup && Kind!=EDominonlineAccountRequest::RewardClaim
+            && Kind!=EDominonlineAccountRequest::OfflineMatchBegin && Kind!=EDominonlineAccountRequest::OfflineMatchFinish))
     { Completion({false,0,FString()}); return nullptr; }
     const uint64 RequestGeneration=Generation;
     const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);

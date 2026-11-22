@@ -91,6 +91,12 @@ public:
 	/** Native integration seam for a future authenticated client. No production request is made by this subsystem automatically. */
 	bool BeginCloudflareConnection(const FString& HttpsBaseUrl, const FString& MatchId, const FString& AccessToken);
 	bool BeginOnlineRoom(const FString& HttpsBaseUrl, const FString& InMatchId, const FString& Token, bool bCreate);
+	/** Connects to a Worker-hosted 2x2 tournament session via /tournament-sessions/<sessionId>/{join,ticket,ws}. */
+	bool BeginTournamentSession(const FString& HttpsBaseUrl, const FString& InSessionId, const FString& JoinToken, const FString& EncryptionToken);
+	bool IsTournamentSession() const { return !TournamentSessionId.IsEmpty(); }
+	static bool ResolveTournamentWorkerUrl(const FString& Host, int32 Port, FString& OutBaseUrl);
+	static FString BuildTournamentJoinBody(const FString& JoinToken, const FString& EncryptionToken);
+	static FString TournamentSessionToMatchId(const FString& InSessionId);
 	FString GetConfiguredOnlineBaseUrl() const;
 	bool CanSubmitOnlineAction() const;
 	bool SendSocialReaction(uint8 ReactionId);
@@ -151,6 +157,7 @@ private:
 	TSharedPtr<FDominoMockMatch> MockMatch;
 	FString BaseUrl;
 	FString MatchId;
+	FString TournamentSessionId;
 	FString AccessToken;
 	int64 CurrentStateVersion = INDEX_NONE;
 	int64 LastConfirmedAckRevision = INDEX_NONE;
@@ -179,6 +186,7 @@ private:
 	FDominoMatchViewModel MatchViewModel;
 
 	void SetState(EDominoTransportState NewState);
+	FString GetWorkerRoutePrefix() const;
 	void ClearSensitiveToken();
 	void StopActiveTransport();
 	bool ShouldAutoRecoverOnline() const;

@@ -1,4 +1,5 @@
 #include "DominonlineDailySubsystem.h"
+#include "DominoTelemetry.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominoDailyTasks.h"
 #include "DominoPlayerStats.h"
@@ -100,6 +101,74 @@ bool DominonlineDailyProtocol::ParseClaim(const FString& Json, int64& OutCoins, 
 	return bClaimed || bOutAlreadyClaimed;
 }
 
+FString DominonlineDailyProtocol::FormatClaimError(const FString& Json)
+{
+	const TSharedPtr<FJsonObject> Object = ReadDailyObject(Json);
+	FString Code;
+	if (!Object || (!Object->TryGetStringField(TEXT("error"), Code) && !Object->TryGetStringField(TEXT("message"), Code)))
+		return TEXT("The reward could not be collected. Try again.");
+
+	if (Code == TEXT("achievement_not_earned"))
+	{
+		int32 Matches = 0, MatchesNeeded = 0, Wins = 0, WinsNeeded = 0;
+		bool bOnlineOnly = false;
+		Object->TryGetNumberField(TEXT("matches"), Matches);
+		Object->TryGetNumberField(TEXT("matches_needed"), MatchesNeeded);
+		Object->TryGetNumberField(TEXT("wins"), Wins);
+		Object->TryGetNumberField(TEXT("wins_needed"), WinsNeeded);
+		Object->TryGetBoolField(TEXT("online_only"), bOnlineOnly);
+		Matches = FMath::Max(0, Matches);
+		MatchesNeeded = FMath::Max(0, MatchesNeeded);
+		Wins = FMath::Max(0, Wins);
+		WinsNeeded = FMath::Max(0, WinsNeeded);
+		const TCHAR* MatchWord = bOnlineOnly ? TEXT("online matç") : TEXT("matç");
+		const TCHAR* WinWord = bOnlineOnly ? TEXT("online qələbə") : TEXT("qələbə");
+		const bool bNeedMatches = MatchesNeeded > 0 && Matches < MatchesNeeded;
+		const bool bNeedWins = WinsNeeded > 0 && Wins < WinsNeeded;
+		if (bNeedMatches && bNeedWins)
+			return FString::Printf(TEXT("Bu mükafat üçün %d %s (%d/%d) və %d %s (%d/%d) lazımdır."),
+				MatchesNeeded, MatchWord, Matches, MatchesNeeded, WinsNeeded, WinWord, Wins, WinsNeeded);
+		if (bNeedWins)
+			return FString::Printf(TEXT("Bu mükafat üçün %d %s lazımdır (%d/%d)."), WinsNeeded, WinWord, Wins, WinsNeeded);
+		if (bNeedMatches)
+			return FString::Printf(TEXT("Bu mükafat üçün %d %s lazımdır (%d/%d)."), MatchesNeeded, MatchWord, Matches, MatchesNeeded);
+		return bOnlineOnly
+			? TEXT("Bu mükafat üçün daha çox online matç lazımdır.")
+			: TEXT("Bu mükafatın şərti hələ tamamlanmayıb.");
+	}
+
+	if (Code == TEXT("daily_task_not_earned"))
+	{
+		int32 MatchesToday = 0, MatchesNeeded = 0, WinsToday = 0, WinsNeeded = 0;
+		bool bOnlineOnly = false;
+		Object->TryGetNumberField(TEXT("matches_today"), MatchesToday);
+		Object->TryGetNumberField(TEXT("matches_needed"), MatchesNeeded);
+		Object->TryGetNumberField(TEXT("wins_today"), WinsToday);
+		Object->TryGetNumberField(TEXT("wins_needed"), WinsNeeded);
+		Object->TryGetBoolField(TEXT("online_only"), bOnlineOnly);
+		MatchesToday = FMath::Max(0, MatchesToday);
+		MatchesNeeded = FMath::Max(0, MatchesNeeded);
+		WinsToday = FMath::Max(0, WinsToday);
+		WinsNeeded = FMath::Max(0, WinsNeeded);
+		const TCHAR* MatchWord = bOnlineOnly ? TEXT("online matç") : TEXT("matç");
+		const TCHAR* WinWord = bOnlineOnly ? TEXT("online qələbə") : TEXT("qələbə");
+		const bool bNeedMatches = MatchesNeeded > 0 && MatchesToday < MatchesNeeded;
+		const bool bNeedWins = WinsNeeded > 0 && WinsToday < WinsNeeded;
+		if (bNeedMatches && bNeedWins)
+			return FString::Printf(TEXT("Bu tapşırıq üçün bu gün %d %s (%d/%d) və %d %s (%d/%d) lazımdır."),
+				MatchesNeeded, MatchWord, MatchesToday, MatchesNeeded, WinsNeeded, WinWord, WinsToday, WinsNeeded);
+		if (bNeedWins)
+			return FString::Printf(TEXT("Bu tapşırıq üçün bu gün %d %s lazımdır (%d/%d)."), WinsNeeded, WinWord, WinsToday, WinsNeeded);
+		if (bNeedMatches)
+			return FString::Printf(TEXT("Bu tapşırıq üçün bu gün %d %s lazımdır (%d/%d)."), MatchesNeeded, MatchWord, MatchesToday, MatchesNeeded);
+		return bOnlineOnly
+			? TEXT("Bu tapşırıq üçün bu gün daha çox online matç lazımdır.")
+			: TEXT("Bu tapşırığın şərti bu gün hələ tamamlanmayıb.");
+	}
+
+	return TEXT("The reward could not be collected. Try again.");
+}
+
 void UDominonlineDailySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Collection.InitializeDependency<UDominonlineAccountSubsystem>();
@@ -192,9 +261,11 @@ void UDominonlineDailySubsystem::SendClaim(EDominonlineAccountRequest Kind, cons
 		if (!Response.bConnected || Response.Status < 200 || Response.Status >= 300
 			|| !DominonlineDailyProtocol::ParseClaim(Response.Json, Coins, bReplay, Error))
 		{
-			Self->Changed(TEXT("The reward could not be collected. Try again."));
+			DominoTelemetry::RecordNonFatal(TEXT("daily_claim_failed"), Error.IsEmpty() ? FString::Printf(TEXT("http_%d"), Response.Status) : Error);
+			Self->Changed(Response.bConnected ? DominonlineDailyProtocol::FormatClaimError(Response.Json) : TEXT("The reward could not be collected. Try again."));
 			return;
 		}
+		if (!bReplay && Coins > 0) DominoTelemetry::LogCoinClaim(TEXT("daily"), Coins);
 		Self->Changed(bReplay ? TEXT("Already collected.") : SuccessMessage);
 		// Receipts can be replays; the profile refetch is the authoritative balance.
 		if (Self->Account) Self->Account->RefreshOwnProfileSilently();

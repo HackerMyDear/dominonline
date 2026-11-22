@@ -25,6 +25,10 @@ static TAutoConsoleVariable<int32> CVarDominoPremiumLightingQuality(
 	TEXT("domino.PremiumLightingQuality"), PLATFORM_ANDROID ? 0 : 1,
 	TEXT("0: shadowless mobile point-fill fallback. 1: desktop rect keys and chair shadows. Applied on presentation change."));
 
+static TAutoConsoleVariable<int32> CVarDominoMobileLocalLightTier(
+	TEXT("domino.MobileLocalLightTier"), 2,
+	TEXT("Mobile local light tier (when domino.PremiumLightingQuality=0): 0=Low (2 lights), 1=Mid (4 lights), 2=High (full set)."));
+
 namespace
 {
 void ApplyCafeExposure(FPostProcessSettings& Settings, int32 LightingQuality = PLATFORM_ANDROID ? 0 : 1)
@@ -833,6 +837,23 @@ int32 ADominoCafeEnvironmentV2::GetPremiumLightingQuality() const
 	return bMobileRenderer ? 0 : FMath::Clamp(CVarDominoPremiumLightingQuality.GetValueOnGameThread(), 0, 1);
 }
 
+int32 ADominoCafeEnvironmentV2::GetMobileLocalLightTier() const
+{
+	return FMath::Clamp(CVarDominoMobileLocalLightTier.GetValueOnGameThread(), 0, 2);
+}
+
+int32 ADominoCafeEnvironmentV2::GetActiveLocalPointLightCount() const
+{
+	TArray<UPointLightComponent*> Points;
+	GetComponents(Points);
+	int32 ActiveCount = 0;
+	for (const UPointLightComponent* Light : Points)
+	{
+		if (Light && Light->IsVisible()) ++ActiveCount;
+	}
+	return ActiveCount;
+}
+
 void ADominoCafeEnvironmentV2::GetPremiumChairVisuals(TArray<UStaticMeshComponent*>& OutChairs) const
 {
 	OutChairs.Reset();
@@ -868,6 +889,7 @@ void ADominoCafeEnvironmentV2::ApplySharedPremiumChairs()
 void ADominoCafeEnvironmentV2::ApplyPremiumLighting()
 {
 	const bool bDesktop = GetPremiumLightingQuality() > 0;
+	const int32 MobileTier = GetMobileLocalLightTier();
 	// Room bounce must not wash the three seated faces or the ivory tiles.
 	// Mobile keeps the existing single-channel point-light fallback.
 	TArray<UStaticMeshComponent*> RoomMeshes;
@@ -955,7 +977,12 @@ void ADominoCafeEnvironmentV2::ApplyPremiumLighting()
 				Light->SetSourceRadius(30.f);
 				Light->SetSoftSourceRadius(50.f);
 			}
-			Light->SetVisibility(!bDesktop);
+			if (Name == TEXT("MobileTableFill") || Name == TEXT("MobileSeatedFill"))
+				Light->SetVisibility(!bDesktop);
+			else if (Name == TEXT("MobileLeftWrapFill") || Name == TEXT("MobileRightWrapFill"))
+				Light->SetVisibility(!bDesktop && MobileTier >= 1);
+			else
+				Light->SetVisibility(!bDesktop && MobileTier >= 2);
 		}
 		else if (Name.StartsWith(TEXT("PremiumSconceGlow")))
 		{
@@ -967,7 +994,7 @@ void ADominoCafeEnvironmentV2::ApplyPremiumLighting()
 			Light->SetTemperature(bDesktop ? 3100.f : 2950.f);
 			Light->SetAttenuationRadius(bDesktop ? 230.f : 265.f);
 			Light->SetLightingChannels(!bDesktop, bDesktop, false);
-			Light->SetVisibility(true);
+			Light->SetVisibility(bDesktop || MobileTier >= 2);
 		}
 		else if (Name == TEXT("FrontEndPendantGlow"))
 		{
@@ -989,7 +1016,7 @@ void ADominoCafeEnvironmentV2::ApplyPremiumLighting()
 			Light->SetIntensity(bDesktop ? LegacyIntensity : MobileLumens);
 			Light->SetAttenuationRadius(bDesktop ? (bNiche ? 300.f : 410.f) : (bNiche ? 340.f : 440.f));
 			Light->SetLightingChannels(!bDesktop,bDesktop,false);
-			Light->SetVisibility(true);
+			Light->SetVisibility(bDesktop || MobileTier >= 2);
 		}
 		Light->SetCastShadows(false);
 	}
@@ -1260,4 +1287,47 @@ void ADominoCafeEnvironmentV2::ApplyTableCloth(const FLinearColor* Color)
 	if (!TableClothMaterial) TableClothMaterial = UMaterialInstanceDynamic::Create(V2TableFeltMaterial, this);
 	TableClothMaterial->SetVectorParameterValue(TEXT("Color"), *Color);
 	BlenderHeroTable->SetMaterial(1, TableClothMaterial);
+}
+
+TArray<FSoftObjectPath> ADominoCafeEnvironmentV2::GetPreloadAssetPaths()
+{
+	static const TCHAR* StaticPaths[] = {
+		TEXT("/Game/Art/V2/VisualGap/Meshes/SM_V2_PendantShade.SM_V2_PendantShade"),
+		TEXT("/Game/Art/V2/VisualGap/Meshes/SM_V2_TeaCabinet.SM_V2_TeaCabinet"),
+		TEXT("/Game/Art/V2/VisualGap/Meshes/SM_V2_TeaTray.SM_V2_TeaTray"),
+		TEXT("/Game/Art/V2/VisualGap/Meshes/SM_V2_SugarDish.SM_V2_SugarDish"),
+		TEXT("/Game/Art/V2/VisualGap/Meshes/SM_V2_CafePlant.SM_V2_CafePlant"),
+		TEXT("/Game/Art/V2/Premium31/Meshes/SM_PM31_LoungeChair.SM_PM31_LoungeChair"),
+		TEXT("/Game/Art/V2/Premium31/Meshes/SM_PM31_WallSconce.SM_PM31_WallSconce"),
+		TEXT("/Game/Art/V2/VisualGap/Materials/M_V2_GapInk.M_V2_GapInk"),
+		TEXT("/Game/Art/V2/Domino/SM_V2_MenuChain.SM_V2_MenuChain"),
+		TEXT("/Game/Art/V2/Props/SM_V2_ArmuduTea.SM_V2_ArmuduTea"),
+		TEXT("/Game/Art/V2/ReferencePolish/Meshes/SM_Ref_ArmuduTea.SM_Ref_ArmuduTea"),
+		TEXT("/Game/Art/V2/Materials/M_V2_Surface_Master.M_V2_Surface_Master"),
+		TEXT("/Game/Art/V2/VisualGap/Materials/M_V2_GapPlaster.M_V2_GapPlaster"),
+		TEXT("/Game/Art/V2/VisualGap/Materials/M_V2_GapFloor.M_V2_GapFloor"),
+		TEXT("/Game/Art/V2/VisualGap/Materials/M_V2_GapWalnut.M_V2_GapWalnut"),
+		TEXT("/Game/Art/V2/Materials/M_V2_WovenCarpet.M_V2_WovenCarpet"),
+		TEXT("/Game/Art/V2/Master10/Meshes/SM_M100_SugarDish.SM_M100_SugarDish"),
+		TEXT("/Game/Art/V2/Premium31/Materials/M_PM31_Walnut.M_PM31_Walnut"),
+		TEXT("/Game/Art/V2/Premium31/Materials/M_PM31_WallPanel.M_PM31_WallPanel"),
+		TEXT("/Game/Art/V2/Premium31/Materials/M_PM31_Parquet.M_PM31_Parquet"),
+		TEXT("/Game/Art/V2/Premium31/Materials/M_PM31_Brass.M_PM31_Brass"),
+		TEXT("/Game/Art/V2/ReferencePolish/Materials/M_Ref_HeroWalnut.M_Ref_HeroWalnut"),
+		TEXT("/Game/Art/V2/ReferencePolish/Meshes/SM_Ref_ArmrestChair.SM_Ref_ArmrestChair"),
+	};
+	TArray<FSoftObjectPath> Out;
+	Out.Reserve(UE_ARRAY_COUNT(StaticPaths) + 2);
+	auto AddUniquePath = [&Out](const TCHAR* RawPath)
+	{
+		if (RawPath && *RawPath)
+		{
+			const FSoftObjectPath Path(RawPath);
+			if (Path.IsValid()) Out.AddUnique(Path);
+		}
+	};
+	for (const TCHAR* Raw : StaticPaths) AddUniquePath(Raw);
+	AddUniquePath(DominoPremiumTablePresentation::WalnutAsset);
+	AddUniquePath(DominoPremiumTablePresentation::ChairAsset);
+	return Out;
 }

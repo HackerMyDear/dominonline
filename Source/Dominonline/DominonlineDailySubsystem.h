@@ -51,6 +51,8 @@ namespace DominonlineDailyProtocol
 	DOMINONLINE_API bool ParseStatus(const FString& Json, FDominonlineDailyStatus& Out);
 	/** Reads a claim receipt; true for a new claim or a replay of one already made. */
 	DOMINONLINE_API bool ParseClaim(const FString& Json, int64& OutCoins, bool& bOutAlreadyClaimed, FString& OutError);
+	/** Formats a safe user-facing message for a failed claim response (achievement_not_earned, daily_task_not_earned, etc.). */
+	DOMINONLINE_API FString FormatClaimError(const FString& Json);
 }
 
 /** Daily bonus (seven-day ladder), three daily tasks and achievement coins. Signed-in accounts only. */

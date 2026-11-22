@@ -38,8 +38,10 @@
 #include "DominonlineMatchRoutingSubsystem.h"
 #include "DominoTransportSubsystem.h"
 #include "DominoReconnectStatusWidget.h"
-#if WITH_EDITOR && !UE_BUILD_SHIPPING
+// Used in every build (offline coin flow, telemetry), not only in the editor.
 #include "DominonlineRewardSubsystem.h"
+#include "DominoTelemetry.h"
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
 #include "DominonlineQAControlCenter.h"
 #endif
 #include "DominoShufflePresentation.h"
@@ -1236,6 +1238,13 @@ void ADominoPlayerController::RequestStartVsComputerFromHUD(int32 InitialMatchTa
 	UnlockedByComputerResult = INDEX_NONE;
 	bActiveBlitz = DominoMatchOptions::LoadBlitz(GGameUserSettingsIni);
 	ServerRequestStartVsComputer(InitialMatchTarget, ActiveComputerLevel, bActiveBlitz);
+	if (IsLocalController() && GetNetMode() == NM_Standalone && GetGameInstance())
+	{
+		DominoTelemetry::Log(TEXT("match_start:computer"));
+		DominoTelemetry::LogMatchStart(TEXT("computer"));
+		if (auto* Rewards = GetGameInstance()->GetSubsystem<UDominonlineRewardSubsystem>())
+			Rewards->BeginOfflineMatch();
+	}
 	if (PrototypeHUDWidget)
 		PrototypeHUDWidget->SetFeedbackText(DominoText::Format(TEXT("%s: today you play %s."), DominoText::String(DominoComputerLevels::Venue(ActiveComputerLevel)),
 			DominoText::String(DominoComputerLevels::Opponents(ActiveComputerLevel))), true);
@@ -1547,6 +1556,11 @@ int32 ADominoPlayerController::RecordComputerMatchResult(bool bLocalTeamWon)
 		return UnlockedByComputerResult;
 	bComputerResultRecorded = true;
 	if (bLocalTeamWon) UnlockedByComputerResult = DominoComputerLevels::RecordWin(ActiveComputerLevel, GGameUserSettingsIni);
+	DominoTelemetry::Log(FString::Printf(TEXT("match_end:computer:won=%d"), bLocalTeamWon ? 1 : 0));
+	DominoTelemetry::LogMatchEnd(TEXT("computer"), bLocalTeamWon);
+	if (GetGameInstance())
+		if (auto* Rewards = GetGameInstance()->GetSubsystem<UDominonlineRewardSubsystem>())
+			Rewards->FinishOfflineMatch(bLocalTeamWon);
 	return UnlockedByComputerResult;
 }
 

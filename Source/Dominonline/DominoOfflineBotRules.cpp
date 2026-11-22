@@ -36,18 +36,17 @@ namespace
 			OpponentTiles += FMath::Clamp(Context.PublicHandCounts[Seat], 0, 7);
 		if (OpponentTiles == 0) return 0.0;
 
-		int32 UnseenPipTiles = 8; // Double-six set has eight tile ends for each pip.
+		int32 UnseenPipTiles = 7; // Double-six set has 7 tiles containing each pip.
 		for (int32 Index = 0; Index < PublicBoard.GetPlayedTileCount(); ++Index)
 		{
 			const FDominoTile& Tile = PublicBoard.GetPlayedTiles()[Index].PhysicalTile;
-			if (Tile.Left == Pip) --UnseenPipTiles;
-			if (Tile.Right == Pip) --UnseenPipTiles;
+			if (Tile.Left == Pip || Tile.Right == Pip) --UnseenPipTiles;
 		}
 		for (const FDominoTile& Tile : OwnHand)
 		{
-			if (Tile.Left == Pip) --UnseenPipTiles;
-			if (Tile.Right == Pip) --UnseenPipTiles;
+			if (Tile.Left == Pip || Tile.Right == Pip) --UnseenPipTiles;
 		}
+		UnseenPipTiles = FMath::Max(0, UnseenPipTiles);
 		const int32 UnseenTiles = FMath::Max(1, 28 - PublicBoard.GetPlayedTileCount() - OwnHand.Num());
 		const double OneTileChance = FMath::Clamp(static_cast<double>(UnseenPipTiles) / UnseenTiles, 0.0, 1.0);
 		return 1.0 - FMath::Pow(1.0 - OneTileChance, OpponentTiles);
@@ -96,8 +95,11 @@ namespace
 		{
 			// A seat that passed on a pip cannot follow it later in the same hand.
 			// Leave such ends to the opponents and keep them away from the partner.
-			for (int32 Pip : Ends)
+			// Avoid double-counting when both open ends share the same pip.
+			const int32 EndCount = (Ends[0] == Ends[1]) ? 1 : 2;
+			for (int32 EndIdx = 0; EndIdx < EndCount; ++EndIdx)
 			{
+				const int32 Pip = Ends[EndIdx];
 				for (int32 Seat : { (Context.ActingSeat + 1) % 4, (Context.ActingSeat + 3) % 4 })
 					if (Context.PublicPassedPipMasks[Seat] & (1 << Pip)) Score += Profile.PassMemoryWeight;
 				if (Context.PublicPassedPipMasks[PartnerSeat] & (1 << Pip)) Score -= Profile.PassMemoryWeight / 2;

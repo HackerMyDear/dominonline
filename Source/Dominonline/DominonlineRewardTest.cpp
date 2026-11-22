@@ -93,5 +93,67 @@ bool FRewardAlternative::RunTest(const FString&)
  TestTrue(TEXT("Profile refresh failure keeps successful immutable receipt"),F.Rewards->GetRewardState()==EDominonlineRewardState::Claimed && F.Rewards->GetRewardResult().bDuplicate);
  return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRewardOfflineMatchFlow,"Dominonline.Reward.Unit.OfflineMatchCoinFlow",EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FRewardOfflineMatchFlow::RunTest(const FString&)
+{
+ using namespace DominonlineRewardProtocol;
+ // 1. Endpoints and error mapping for all offline_match_* codes.
+ TestEqual(TEXT("Begin offline endpoint"), DominonlineAccountServices::Endpoint(EDominonlineAccountRequest::OfflineMatchBegin, User), FString(TEXT("/rest/v1/rpc/begin_offline_match")));
+ TestEqual(TEXT("Finish offline endpoint"), DominonlineAccountServices::Endpoint(EDominonlineAccountRequest::OfflineMatchFinish, User), FString(TEXT("/rest/v1/rpc/finish_offline_match")));
+ for (const TCHAR* Code : {TEXT("offline_auth_required"), TEXT("offline_match_invalid"), TEXT("offline_match_not_found"), TEXT("offline_match_cancelled"), TEXT("offline_match_expired"), TEXT("offline_match_too_short")})
+ {
+  const FString Msg = SafeError(400, FString::Printf(TEXT("{\"message\":\"%s\"}"), Code));
+  TestFalse(FString::Printf(TEXT("Raw %s code not exposed"), Code), Msg.Contains(Code));
+  TestFalse(FString::Printf(TEXT("%s produces non-empty message"), Code), Msg.IsEmpty());
+ }
+ const FString ShortMsg = SafeError(400, TEXT("{\"error\":\"offline_match_too_short\",\"seconds_left\":47}"));
+ TestTrue(TEXT("Too-short error includes seconds_left"), ShortMsg.Contains(TEXT("47")));
+
+ // 2. Happy path: begin_offline_match -> finish_offline_match(rewarded=true) -> get_my_match_reward -> claim_my_match_reward.
+ FRewardFixture F;
+ F.Ready();
+ F.Rewards->BeginOfflineMatch();
+ TestEqual(TEXT("Begin sends OfflineMatchBegin RPC"), F.Http->Queue.Num(), 1);
+ TestEqual(TEXT("Begin request kind"), F.Http->Queue[0].Kind, EDominonlineAccountRequest::OfflineMatchBegin);
+ F.Http->Reply(FString::Printf(TEXT("{\"match_id\":\"%s\",\"started_at\":\"2026-11-22T10:00:00Z\"}"), *Match));
+
+ F.Rewards->FinishOfflineMatch(true);
+ TestEqual(TEXT("Finish sends OfflineMatchFinish RPC"), F.Http->Queue.Num(), 1);
+ TestEqual(TEXT("Finish request kind"), F.Http->Queue[0].Kind, EDominonlineAccountRequest::OfflineMatchFinish);
+ TestTrue(TEXT("Finish body carries p_match and p_won"), F.Http->Queue[0].Body.Contains(Match) && F.Http->Queue[0].Body.Contains(TEXT("\"p_won\"")) && F.Http->Queue[0].Body.Contains(TEXT("true")));
+ F.Http->Reply(FString::Printf(TEXT("{\"finished\":true,\"duplicate\":false,\"match_id\":\"%s\",\"won\":true,\"rewarded\":true,\"reward_event_id\":\"%s\",\"paid_today\":1,\"daily_paid_limit\":15}"), *Match, *EventId));
+ TestEqual(TEXT("Rewarded finish triggers RewardLookup"), F.Http->Queue.Num(), 1);
+ TestEqual(TEXT("Lookup request kind"), F.Http->Queue[0].Kind, EDominonlineAccountRequest::RewardLookup);
+ F.Http->Reply(EventJson(false));
+ TestEqual(TEXT("Reward lookup reaches Pending"), F.Rewards->GetRewardState(), EDominonlineRewardState::Pending);
+ F.Rewards->ClaimNormalReward();
+ TestEqual(TEXT("Claim sends RewardClaim"), F.Http->Queue[0].Kind, EDominonlineAccountRequest::RewardClaim);
+ F.Http->Reply(Receipt(false));
+ F.Profile(10, 100);
+ TestEqual(TEXT("Claimed state reached"), F.Rewards->GetRewardState(), EDominonlineRewardState::Claimed);
+
+ // 3. Daily cap reached (rewarded=false) shows Azerbaijani limit message and does not call RewardLookup.
+ F.Rewards->BeginOfflineMatch();
+ F.Http->Reply(FString::Printf(TEXT("{\"match_id\":\"%s\",\"started_at\":\"2026-11-22T10:10:00Z\"}"), *Match));
+ F.Rewards->FinishOfflineMatch(false);
+ F.Http->Reply(FString::Printf(TEXT("{\"finished\":true,\"duplicate\":false,\"match_id\":\"%s\",\"won\":false,\"rewarded\":false,\"reward_event_id\":null,\"paid_today\":15,\"daily_paid_limit\":15}"), *Match));
+ TestTrue(TEXT("No RewardLookup after cap"), F.Http->Queue.IsEmpty());
+ TestTrue(TEXT("Cap message shows 15/15"), F.Rewards->GetRewardMessage().Contains(TEXT("15/15")));
+
+ // 4. Match started offline (no BeginOfflineMatch / network failed) awards no coin and shows safe message.
+ F.Rewards->FinishOfflineMatch(true);
+ TestTrue(TEXT("No RPC sent for unstarted offline match"), F.Http->Queue.IsEmpty());
+ TestEqual(TEXT("Error state for offline-started match"), F.Rewards->GetRewardState(), EDominonlineRewardState::Error);
+ TestTrue(TEXT("Offline-started match message explains no coin"), F.Rewards->GetRewardMessage().Contains(TEXT("coin")));
+
+ // 5. Too-short error from finish_offline_match surfaces localized message with remaining seconds.
+ F.Rewards->BeginOfflineMatch();
+ F.Http->Reply(FString::Printf(TEXT("{\"match_id\":\"%s\",\"started_at\":\"2026-11-22T10:15:00Z\"}"), *Match));
+ F.Rewards->FinishOfflineMatch(true);
+ F.Http->Reply(TEXT("{\"error\":\"offline_match_too_short\",\"seconds_left\":95}"), 400);
+ TestEqual(TEXT("Too-short sets Error state"), F.Rewards->GetRewardState(), EDominonlineRewardState::Error);
+ TestTrue(TEXT("Too-short message shows 95s"), F.Rewards->GetRewardMessage().Contains(TEXT("95")));
+ return true;
+}
 }
 #endif

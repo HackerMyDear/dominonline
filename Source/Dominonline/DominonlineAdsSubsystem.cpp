@@ -1,4 +1,5 @@
 #include "DominonlineAdsSubsystem.h"
+#include "DominoTelemetry.h"
 #include "DominonlineAccountSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
@@ -445,6 +446,8 @@ void UDominonlineAdsSubsystem::HandleProviderEvent(EDominonlineAdEvent Event)
 	switch (Event)
 	{
 	case EDominonlineAdEvent::Ready:
+		// AdMob SDK only initializes after UMP consent allows ads; mirror consent to Firebase Analytics.
+		DominoTelemetry::SetAnalyticsConsent(true);
 		Changed();
 		break;
 	case EDominonlineAdEvent::RewardedLoaded:

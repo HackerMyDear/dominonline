@@ -22,6 +22,7 @@ public class Dominonline : ModuleRules
 			AdditionalPropertiesForReceipt.Add("AndroidPlugin", System.IO.Path.Combine(ModuleDirectory, "DominonlineBrand_Android.xml"));
 			AdditionalPropertiesForReceipt.Add("AndroidPlugin", System.IO.Path.Combine(ModuleDirectory, "DominonlineNetwork_Android.xml"));
 			AdditionalPropertiesForReceipt.Add("AndroidPlugin", System.IO.Path.Combine(ModuleDirectory, "DominonlineAds_Android.xml"));
+			AdditionalPropertiesForReceipt.Add("AndroidPlugin", System.IO.Path.Combine(ModuleDirectory, "DominoFirebase_Android.xml"));
 		}
 
 		// Uncomment if you are using Slate UI

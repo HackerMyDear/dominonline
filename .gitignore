@@ -61,3 +61,6 @@ Desktop.ini
 *.jks
 *.keystore
 
+
+# Firebase Android config (audit 2.5)
+Config/Firebase/google-services.json

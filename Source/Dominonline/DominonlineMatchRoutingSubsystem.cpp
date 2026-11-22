@@ -2,7 +2,9 @@
 #include "DominonlineSecureGameInstance.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominonlineAccountServices.h"
+#include "DominonlineTournamentSubsystem.h"
 #include "DominonlineTournamentTypes.h"
+#include "DominoTransportSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -24,7 +26,7 @@
 #include "PacketHandler.h"
 #include "EncryptionComponent.h"
 void UDominonlineMatchRoutingSubsystem::Initialize(FSubsystemCollectionBase& C)
-{Super::Initialize(C);C.InitializeDependency<UDominonlineAccountSubsystem>();Account=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineMatchRoutingSubsystem::AccountChanged);if(GEngine){FailureHandle=GEngine->OnNetworkFailure().AddUObject(this,&UDominonlineMatchRoutingSubsystem::Failure);TravelHandle=GEngine->OnTravelFailure().AddUObject(this,&UDominonlineMatchRoutingSubsystem::TravelFailure);}
+{Super::Initialize(C);C.InitializeDependency<UDominonlineAccountSubsystem>();C.InitializeDependency<UDominonlineTournamentSubsystem>();Account=GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>();Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineMatchRoutingSubsystem::AccountChanged);Tournaments=GetGameInstance()->GetSubsystem<UDominonlineTournamentSubsystem>();if(Tournaments)Tournaments->OnTournamentMatchLaunchRequested.AddUniqueDynamic(this,&UDominonlineMatchRoutingSubsystem::HandleTournamentMatchLaunch);if(GEngine){FailureHandle=GEngine->OnNetworkFailure().AddUObject(this,&UDominonlineMatchRoutingSubsystem::Failure);TravelHandle=GEngine->OnTravelFailure().AddUObject(this,&UDominonlineMatchRoutingSubsystem::TravelFailure);}
 if(!IsRunningDedicatedServer())StateTicker=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this](float){TrackConnection();return true;}),1.f);
 #if WITH_DEV_AUTOMATION_TESTS
  FGuid Slot;if(!IsRunningDedicatedServer()&&FParse::Param(FCommandLine::Get(),TEXT("DominonlineRoutingHarness"))&&FGuid::Parse(FPlatformMisc::GetEnvironmentVariable(TEXT("DOMINONLINE_TEST_SLOT")),Slot)){
@@ -41,9 +43,17 @@ void UDominonlineMatchRoutingSubsystem::Deinitialize(){FTSTicker::GetCoreTicker(
 #if WITH_DEV_AUTOMATION_TESTS
  FTSTicker::GetCoreTicker().RemoveTicker(HarnessTicker);
 #endif
+ if(Tournaments)Tournaments->OnTournamentMatchLaunchRequested.RemoveDynamic(this,&UDominonlineMatchRoutingSubsystem::HandleTournamentMatchLaunch);Tournaments=nullptr;
  if(Account)Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineMatchRoutingSubsystem::AccountChanged);if(GEngine){GEngine->OnNetworkFailure().Remove(FailureHandle);GEngine->OnTravelFailure().Remove(TravelHandle);}Account=nullptr;Super::Deinitialize();}
 void UDominonlineMatchRoutingSubsystem::InvalidateRequest(){++Generation;if(Request){Request->OnProcessRequestComplete().Unbind();Request->CancelRequest();Request.Reset();}bBusy=false;}
-void UDominonlineMatchRoutingSubsystem::Reset(){InvalidateRequest();Session={};Player={};Owner.Empty();Match.Empty();State.Empty();bRevalidating=false;}
+void UDominonlineMatchRoutingSubsystem::Reset(){InvalidateRequest();Session={};Player={};Owner.Empty();Match.Empty();State.Empty();bRevalidating=false;bAutoJoinAfterFetch=false;}
+void UDominonlineMatchRoutingSubsystem::HandleTournamentMatchLaunch(const FDominonlineTournamentGameContext& Context)
+{
+ if(!Context.IsValid()||Context.TournamentMatchId.IsEmpty()||!Account||!Account->IsReady())return;
+ if(Session.MatchId==Context.TournamentMatchId&&CanJoin()){JoinMatch();return;}
+ Fetch(Context.TournamentMatchId);
+ if(bBusy)bAutoJoinAfterFetch=true;
+}
 void UDominonlineMatchRoutingSubsystem::ClearLocalRouting(){Reset();OnRoutingChanged.Broadcast();}
 void UDominonlineMatchRoutingSubsystem::AccountChanged(EDominonlineAuthState Value){if(Value==EDominonlineAuthState::RefreshingSession){bRevalidating=true;++Generation;if(Request){Request->OnProcessRequestComplete().Unbind();Request->CancelRequest();Request.Reset();}bBusy=false;return;}if(bRevalidating&&(Value==EDominonlineAuthState::Authenticated||Value==EDominonlineAuthState::LoadingProfile))return;if(Value==EDominonlineAuthState::Ready)bRevalidating=false;if(!Account->IsReady()||(!Owner.IsEmpty()&&Owner!=Account->GetProfile().UserId)){Reset();OnRoutingChanged.Broadcast();}}
 bool UDominonlineMatchRoutingSubsystem::CanJoin() const{return !bBusy&&Account&&Account->IsReady()&&Owner==Account->GetProfile().UserId&&Session.Joinable()&&Session.Build==DomSessionProtocol::Build&&Session.Protocol==DomSessionProtocol::Version&&(Player.Status==TEXT("assigned")||Player.Status==TEXT("disconnected"))&&State!=TEXT("connecting");}
@@ -58,7 +68,9 @@ void UDominonlineMatchRoutingSubsystem::Fetch(const FString& Id)
   if(!R.bConnected||R.Status!=200||!O){Weak->State=TEXT("failed");Weak->Session={};Weak->Player={};}
   else if(O->TryGetObjectField(TEXT("session"),S)&&DomSessionProtocol::Session(*S,Parsed)&&Parsed.MatchId==Weak->Match){Weak->Session=MoveTemp(Parsed);Weak->State=(Weak->Session.Build==DomSessionProtocol::Build&&Weak->Session.Protocol==DomSessionProtocol::Version)?Weak->Session.Status:FString(TEXT("version_mismatch"));Weak->Player={};if(O->TryGetObjectField(TEXT("player"),P)&&DomSessionProtocol::Player(*P,Player)&&Player.UserId==Weak->Owner)Weak->Player=MoveTemp(Player);}
   else{Weak->Session={};Weak->Player={};Weak->State=TEXT("awaiting_allocation");}
-  Weak->OnRoutingChanged.Broadcast();});
+  Weak->OnRoutingChanged.Broadcast();
+  const bool bShouldAutoJoin=Weak->bAutoJoinAfterFetch;Weak->bAutoJoinAfterFetch=false;
+  if(bShouldAutoJoin&&Weak->CanJoin())Weak->JoinMatch();});
 }
 void UDominonlineMatchRoutingSubsystem::JoinMatch()
 {
@@ -68,7 +80,20 @@ void UDominonlineMatchRoutingSubsystem::JoinMatch()
   Auth.Token.Empty();Auth.EncryptionKey.Empty();Weak->OnRoutingChanged.Broadcast();});
 }
 void UDominonlineMatchRoutingSubsystem::Travel(FDomJoinAuthorization& Auth)
-{auto* PC=GetGameInstance()->GetFirstLocalPlayerController();auto* Secure=Cast<UDominonlineSecureGameInstance>(GetGameInstance());if(!PC||!Secure||!Secure->PrepareEncryptedTravel(Auth)){State=TEXT("failed");Auth.Token.Empty();Auth.EncryptionKey.Empty();return;}DomSessionProtocol::ProtectTravelLogs();State=TEXT("connecting");FString Url=Auth.TravelUrl();
+{
+ FString WorkerUrl;
+ if(UDominoTransportSubsystem::ResolveTournamentWorkerUrl(Auth.Host,Auth.Port,WorkerUrl))
+ {
+  // Codex O5 Worker transport: never pass UE AES key or connect to :8443 / UDP.
+  Auth.EncryptionKey.Empty();
+  auto* Transport=GetGameInstance()?GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>():nullptr;
+  const bool bStarted=Transport&&Account&&Account->IsReady()&&Transport->BeginTournamentSession(
+   WorkerUrl,Auth.SessionId,Auth.Token,Auth.EncryptionReference);
+  Auth.Token.Empty();Auth.EncryptionReference.Empty();
+  State=bStarted?TEXT("connecting"):TEXT("failed");
+  return;
+ }
+ auto* PC=GetGameInstance()->GetFirstLocalPlayerController();auto* Secure=Cast<UDominonlineSecureGameInstance>(GetGameInstance());if(!PC||!Secure||!Secure->PrepareEncryptedTravel(Auth)){State=TEXT("failed");Auth.Token.Empty();Auth.EncryptionKey.Empty();return;}DomSessionProtocol::ProtectTravelLogs();State=TEXT("connecting");FString Url=Auth.TravelUrl();
 #if WITH_DEV_AUTOMATION_TESTS
  if(HarnessTravelled&&FParse::Param(FCommandLine::Get(),TEXT("DominonlineUnencryptedHarness")))Url=Url.Replace(*(TEXT("?EncryptionToken=")+Auth.EncryptionReference),TEXT(""));
  if(HarnessTravelled&&FParse::Param(FCommandLine::Get(),TEXT("DominonlineWrongKeyHarness"))){FDomJoinAuthorization Wrong=Auth;Wrong.EncryptionKey=FString::ChrN(64,'0');Secure->PrepareEncryptedTravel(Wrong);Wrong.EncryptionKey.Empty();}

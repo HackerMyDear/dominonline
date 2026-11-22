@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/StreamableManager.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
@@ -50,9 +51,16 @@ public:
     virtual bool IsTickable() const override { return bInitialized && !IsTemplate(); }
     virtual TStatId GetStatId() const override;
     virtual UWorld* GetTickableGameObjectWorld() const override { return GetWorld(); }
+    /** Asset paths preloaded asynchronously before match start to avoid mid-match LoadObject hitches. */
+    static TArray<FSoftObjectPath> GetPreloadAssetPaths();
+    bool HasPreloadRequest() const { return AudioPreloadHandle.IsValid(); }
 
 private:
     friend class UDominoPresentationAudio;
+    FStreamableManager PreloadManager;
+    TSharedPtr<FStreamableHandle> AudioPreloadHandle;
+    TSharedPtr<FStreamableHandle> CafePreloadHandle;
+    void StartAsyncPreload();
     UPROPERTY(Config) bool bSoundEnabled = true;
     UPROPERTY(Config) float MasterVolume = 0.8f;
     UPROPERTY(Config) float UIVolume = 0.32f;

@@ -60,6 +60,10 @@ public:
 	bool IsPremiumFurnitureCollisionSafe() const;
 	FString GetPremiumVisualDiagnostic() const;
 	int32 GetPremiumLightingQuality() const;
+	int32 GetMobileLocalLightTier() const;
+	int32 GetActiveLocalPointLightCount() const;
+	/** Soft object paths for all runtime-loaded cafe presentation assets (preloaded asynchronously via FStreamableManager). */
+	static TArray<FSoftObjectPath> GetPreloadAssetPaths();
 
 	UPROPERTY(VisibleAnywhere, Category = "Domino|CafeV2")
 	TArray<TObjectPtr<USkeletalMeshComponent>> AnimatedBackgroundPatrons;

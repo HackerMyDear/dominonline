@@ -34,13 +34,28 @@ struct DOMINONLINE_API FDominonlineRewardResult
     UPROPERTY(BlueprintReadOnly) bool bLevelUp=false;
     UPROPERTY(BlueprintReadOnly) bool bDuplicate=false;
 };
+struct DOMINONLINE_API FDominonlineOfflineMatchFinish
+{
+    bool bFinished = false;
+    bool bDuplicate = false;
+    FString MatchId;
+    bool bWon = false;
+    bool bRewarded = false;
+    FString RewardEventId;
+    int32 PaidToday = 0;
+    int32 DailyPaidLimit = 15;
+};
+
 namespace DominonlineRewardProtocol
 {
  DOMINONLINE_API bool ValidId(const FString& Id);
  DOMINONLINE_API FString LookupBody(const FString& MatchId);
  DOMINONLINE_API FString ClaimBody(const FString& EventId,bool bRewarded);
+ DOMINONLINE_API FString OfflineFinishBody(const FString& MatchId,bool bWon);
  DOMINONLINE_API bool ParseEvent(const FString& Json,const FString& OwnUser,const FString& MatchId,FDominonlineRewardEvent& Event);
  DOMINONLINE_API bool ParseResult(const FString& Json,const FString& OwnUser,const FDominonlineRewardEvent& Event,FDominonlineRewardResult& Result);
+ DOMINONLINE_API bool ParseOfflineBegin(const FString& Json,FString& OutMatchId);
+ DOMINONLINE_API bool ParseOfflineFinish(const FString& Json,FDominonlineOfflineMatchFinish& Out);
  DOMINONLINE_API FString SafeError(int32 Status,const FString& Json);
 }
 

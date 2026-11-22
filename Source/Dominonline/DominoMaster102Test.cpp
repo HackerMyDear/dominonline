@@ -56,6 +56,20 @@ bool FDominoMaster102RoomsTest::RunTest(const FString&)
     TestTrue(TEXT("Members may return to their own full room"),UDominoTransportSubsystem::ParseOnlineRoomList(List(Row.Replace(TEXT("\"players\":2"),TEXT("\"players\":4")).Replace(TEXT("\"resume\":false"),TEXT("\"resume\":true"))),Rooms));
     for(const FString& Bad:{List(Row.Replace(TEXT("\"players\":2"),TEXT("\"players\":2,\"hand\":[0]"))),List(Row.Replace(TEXT("\"players\":2"),TEXT("\"players\":4"))),List(Row+TEXT(",")+Row),FString(TEXT("{\"v\":{},\"type\":\"rooms\",\"rooms\":[]}"))})
     {TestFalse(TEXT("Private/malformed/stale-full room lists fail closed"),UDominoTransportSubsystem::ParseOnlineRoomList(Bad,Rooms));TestTrue(TEXT("No partial rows retained"),Rooms.IsEmpty());}
+    auto MakeRows = [](int32 Count)
+    {
+        FString Out;
+        for (int32 I = 0; I < Count; ++I)
+        {
+            if (I > 0) Out += TEXT(",");
+            Out += FString::Printf(TEXT("{\"matchId\":\"%032x\",\"players\":2,\"capacity\":4,\"resume\":false}"), I + 1);
+        }
+        return Out;
+    };
+    TestTrue(TEXT("Up to 20 rooms parsed"), UDominoTransportSubsystem::ParseOnlineRoomList(List(MakeRows(20)), Rooms));
+    TestEqual(TEXT("Twenty rooms retained"), Rooms.Num(), 20);
+    TestFalse(TEXT("21 rooms rejected"), UDominoTransportSubsystem::ParseOnlineRoomList(List(MakeRows(21)), Rooms));
+    TestTrue(TEXT("Overflow leaves no partial rows"), Rooms.IsEmpty());
     TestTrue(TEXT("Adaptive cafe exposure preserves desktop and balanced mobile compensation"),
         FMath::IsNearlyEqual(DominoPremiumTablePresentation::DesktopExposureBias,-.30f)
         && FMath::IsNearlyEqual(DominoPremiumTablePresentation::ExposureBias,DominoPremiumTablePresentation::MobileExposureBias)

@@ -86,11 +86,12 @@ bool DominonlineGiftProtocol::ParseHistory(const FString& Json,const FString& Ow
 }
 FString DominonlineGiftProtocol::SafeError(int32 Status,const FString& Json)
 {
- TSharedPtr<FJsonObject> O;FString Code;if(DominonlineGiftInternal::Object(Json,O))O->TryGetStringField(TEXT("message"),Code);
+ TSharedPtr<FJsonObject> O;FString Code;if(DominonlineGiftInternal::Object(Json,O)&&!O->TryGetStringField(TEXT("message"),Code))O->TryGetStringField(TEXT("error"),Code);
  if(Code==TEXT("gift_self_denied"))return TEXT("Özünüzə hədiyyə göndərə bilməzsiniz.");
  if(Code==TEXT("gift_insufficient_coins"))return TEXT("Coin balansınız kifayət etmir.");
  if(Code==TEXT("gift_already_owned"))return TEXT("Bu əşya artıq alıcıya məxsusdur.");
  if(Code==TEXT("gift_level_required"))return TEXT("Göndərmək üçün səviyyəniz kifayət etmir.");
+ if(Code==TEXT("gift_sender_too_new"))return TEXT("Hədiyyə göndərmək üçün ən azı 5 online matç tamamlamalısınız.");
  if(Code==TEXT("gift_not_giftable")||Code==TEXT("gift_item_unavailable"))return TEXT("Bu əşya hədiyyə edilə bilməz.");
  if(Code==TEXT("gift_rate_limited"))return TEXT("Bir dəqiqə gözləyib yenidən cəhd edin.");
  if(Code==TEXT("gift_invalid_message"))return TEXT("Mesaj 80 simvoladək sadə mətn olmalıdır.");

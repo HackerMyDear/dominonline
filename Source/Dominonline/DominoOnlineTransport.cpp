@@ -13,6 +13,7 @@
 #include "Engine/GameInstance.h"
 #include "IWebSocket.h"
 #include "DominoText.h"
+#include "DominoTelemetry.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogDominoOnlineAdmission, Log, All);
 
@@ -21,7 +22,7 @@ bool UDominoTransportSubsystem::ParseOnlineRoomList(const FString& Json,TArray<F
 {
     OutRooms.Reset();if(Json.Len()>16384)return false;
     TSharedPtr<FJsonObject> O;const TArray<TSharedPtr<FJsonValue>>* Rows=nullptr;double Version=0;FString Type;
-    if(!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),O)||!O||O->Values.Num()!=3||!O->TryGetNumberField(TEXT("v"),Version)||Version!=1||!O->TryGetStringField(TEXT("type"),Type)||Type!=TEXT("rooms")||!O->TryGetArrayField(TEXT("rooms"),Rows)||Rows->Num()>2)return false;
+    if(!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),O)||!O||O->Values.Num()!=3||!O->TryGetNumberField(TEXT("v"),Version)||Version!=1||!O->TryGetStringField(TEXT("type"),Type)||Type!=TEXT("rooms")||!O->TryGetArrayField(TEXT("rooms"),Rows)||Rows->Num()>20)return false;
     TArray<FDominoOnlineRoom> Parsed;TSet<FString> Seen;
     for(const auto& Value:*Rows)
     {
@@ -115,9 +116,146 @@ bool UDominoTransportSubsystem::BeginOnlineRoom(const FString& Url,const FString
     StopActiveTransport();bOnlineFlow=true;bOnlineSessionAutoRecover=true;bOnlineLobbyLeaveRequested=false;bOnlineLobbyLeaveConfirmed=false;
     bRetryRoomAdmission=true;bOnlineRoomCreate=bCreate;
     LastNetworkErrorCode.Reset();OnlineRecoveryAttempts=0;RecoveryStarted=NextRecoveryAttempt=PendingStarted=0;
-    Mode=EDominoTransportMode::CloudflareWebSocket;BaseUrl=Url;MatchId=Id;AccessToken=Token;
+    Mode=EDominoTransportMode::CloudflareWebSocket;BaseUrl=Url;MatchId=Id;TournamentSessionId.Reset();AccessToken=Token;
     ConnectionOwner=Account->GetProfile().UserId;
+    DominoTelemetry::Log(bCreate ? TEXT("online_room_create") : TEXT("online_room_join"));
+    DominoTelemetry::LogMatchStart(TEXT("online"));
     return StartOnlineRoomRequest();
+}
+
+FString UDominoTransportSubsystem::GetWorkerRoutePrefix() const
+{
+    return TournamentSessionId.IsEmpty()
+        ? (TEXT("/matches/") + MatchId)
+        : (TEXT("/tournament-sessions/") + TournamentSessionId);
+}
+
+bool UDominoTransportSubsystem::ResolveTournamentWorkerUrl(const FString& Host, int32 Port, FString& OutBaseUrl)
+{
+    OutBaseUrl.Reset();
+    // Codex O5 contract: port 8443 is the Worker transport marker; real HTTPS/WSS uses standard 443.
+    if (Port != 8443 || Host.IsEmpty() || Host.Contains(TEXT(":")) || Host.Contains(TEXT("/")) || Host.Contains(TEXT(" ")))
+        return false;
+    const FString Candidate = TEXT("https://") + Host;
+    if (!IsSafeBaseUrl(Candidate)) return false;
+    OutBaseUrl = Candidate;
+    return true;
+}
+
+FString UDominoTransportSubsystem::TournamentSessionToMatchId(const FString& InSessionId)
+{
+    FGuid Guid;
+    if (!FGuid::ParseExact(InSessionId, EGuidFormats::DigitsWithHyphens, Guid) || !Guid.IsValid())
+        return FString();
+    return InSessionId.Replace(TEXT("-"), TEXT("")).ToLower();
+}
+
+FString UDominoTransportSubsystem::BuildTournamentJoinBody(const FString& JoinToken, const FString& EncryptionToken)
+{
+    TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+    Obj->SetStringField(TEXT("join_token"), JoinToken);
+    Obj->SetStringField(TEXT("encryption_token"), EncryptionToken);
+    FString Out;
+    FJsonSerializer::Serialize(Obj, TJsonWriterFactory<>::Create(&Out));
+    return Out;
+}
+
+bool UDominoTransportSubsystem::BeginTournamentSession(
+    const FString& Url,
+    const FString& InSessionId,
+    const FString& JoinToken,
+    const FString& EncryptionToken)
+{
+    const FString StrippedMatchId = TournamentSessionToMatchId(InSessionId);
+    if (!IsInGameThread() || bShuttingDown || TicketRequest || Mode != EDominoTransportMode::Udp ||
+        !GetWorld() || GetWorld()->GetNetMode() != NM_Standalone || !Account || !Account->IsReady() ||
+        !IsSafeBaseUrl(Url) || !DominoOnlineEndpoint::IsAllowedByCurrentBuild(Url) ||
+        !DominoTransportProtocol::IsValidMatchId(StrippedMatchId) ||
+        JoinToken.IsEmpty() || EncryptionToken.IsEmpty())
+    {
+        return false;
+    }
+    const FString Token = Account->Session.AccessToken;
+    if (Token.IsEmpty()) return false;
+    StopActiveTransport();
+    bOnlineFlow = true;
+    bOnlineSessionAutoRecover = true;
+    bOnlineLobbyLeaveRequested = false;
+    bOnlineLobbyLeaveConfirmed = false;
+    bRetryRoomAdmission = false;
+    bOnlineRoomCreate = false;
+    LastNetworkErrorCode.Reset();
+    OnlineRecoveryAttempts = 0;
+    RecoveryStarted = NextRecoveryAttempt = PendingStarted = 0;
+    Mode = EDominoTransportMode::CloudflareWebSocket;
+    BaseUrl = Url;
+    MatchId = StrippedMatchId;
+    TournamentSessionId = InSessionId;
+    AccessToken = Token;
+    ConnectionOwner = Account->GetProfile().UserId;
+    SetState(EDominoTransportState::Connecting);
+    DominoTelemetry::Log(TEXT("tournament_session_join"));
+    DominoTelemetry::LogMatchStart(TEXT("tournament"));
+    OnlineConnectionDeadline = FPlatformTime::Seconds() + 20.0;
+    OnlineConnectionTimeoutCode = TEXT("room_request_timeout");
+
+    TicketRequest = FHttpModule::Get().CreateRequest();
+    auto R = TicketRequest;
+    R->SetURL(Url + TEXT("/tournament-sessions/") + InSessionId + TEXT("/join"));
+    R->SetVerb(TEXT("POST"));
+    R->SetTimeout(15.f);
+    R->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Token);
+    R->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+    if (Url.StartsWith(TEXT("http://127.0.0.1:"))) R->SetHeader(TEXT("CF-Connecting-IP"), TEXT("127.0.0.1"));
+    R->SetContentAsString(BuildTournamentJoinBody(JoinToken, EncryptionToken));
+    const uint64 Generation = ConnectionGeneration;
+    R->OnProcessRequestComplete().BindWeakLambda(this, [this, Generation](FHttpRequestPtr Req, FHttpResponsePtr Response, bool Ok)
+    {
+        AsyncTask(ENamedThreads::GameThread, [Weak = TWeakObjectPtr<UDominoTransportSubsystem>(this), Generation, Req, Response, Ok]()
+        {
+            auto* S = Weak.Get();
+            if (!S || S->bShuttingDown || Generation != S->ConnectionGeneration || S->TicketRequest != Req) return;
+            Req->SetHeader(TEXT("Authorization"), TEXT(""));
+            Req->SetContent(TArray<uint8>());
+            S->TicketRequest.Reset();
+            if (!S->HasCurrentCloudOwner()) { S->DisconnectTransport(); return; }
+            if (!Ok || !Response.IsValid() || Response->GetResponseCode() != 200)
+            {
+                S->RecordOnlineHttpFailure(Response ? Response->GetResponseCode() : 0,
+                    Response ? Response->GetContentAsString() : FString(), false,
+                    Response ? Response->GetHeader(TEXT("Retry-After")) : FString());
+                if (Req->GetFailureReason() == EHttpFailureReason::TimedOut) S->LastNetworkErrorCode = TEXT("room_request_timeout");
+                DominoTelemetry::LogOnlineJoinFailed(S->LastNetworkErrorCode);
+                DominoTelemetry::RecordNonFatal(TEXT("tournament_join_failed"), S->LastNetworkErrorCode);
+                S->ClearSensitiveToken();
+                if (S->LastNetworkErrorCode == TEXT("auth_expired")) { S->SetState(EDominoTransportState::AuthenticationExpired); return; }
+                S->SetState(EDominoTransportState::ConnectionFailed);
+                return;
+            }
+            const FString FreshToken = S->Account->Session.AccessToken;
+            const FString WorkerUrl = S->BaseUrl;
+            const FString ActiveMatchId = S->MatchId;
+            S->State = EDominoTransportState::Disconnected;
+            if (!S->BeginCloudflareConnection(WorkerUrl, ActiveMatchId, FreshToken)
+                && S->State != EDominoTransportState::MatchRecoveryPending
+                && S->State != EDominoTransportState::AuthenticationExpired)
+            {
+                S->SetState(EDominoTransportState::ConnectionFailed);
+            }
+        });
+    });
+    if (!R->ProcessRequest())
+    {
+        R->OnProcessRequestComplete().Unbind();
+        R->SetHeader(TEXT("Authorization"), TEXT(""));
+        R->SetContent(TArray<uint8>());
+        TicketRequest.Reset();
+        LastNetworkErrorCode = TEXT("room_transport_failed");
+        ClearSensitiveToken();
+        SetState(EDominoTransportState::ConnectionFailed);
+        return false;
+    }
+    return true;
 }
 bool UDominoTransportSubsystem::StartOnlineRoomRequest()
 {
@@ -162,6 +300,8 @@ bool UDominoTransportSubsystem::StartOnlineRoomRequest()
                     Response?Response->GetContentAsString():FString(),false,
                     Response?Response->GetHeader(TEXT("Retry-After")):FString());
                 if(Req->GetFailureReason()==EHttpFailureReason::TimedOut)S->LastNetworkErrorCode=TEXT("room_request_timeout");
+                DominoTelemetry::LogOnlineJoinFailed(S->LastNetworkErrorCode);
+                DominoTelemetry::RecordNonFatal(TEXT("online_join_failed"), S->LastNetworkErrorCode);
                 S->ClearSensitiveToken();
                 if(S->LastNetworkErrorCode==TEXT("auth_expired")){S->SetState(EDominoTransportState::AuthenticationExpired);return;}
                 if(S->ShouldAutoRecoverOnline()){S->ScheduleAutoRecovery(FPlatformTime::Seconds());S->SetState(EDominoTransportState::MatchRecoveryPending);return;}
@@ -199,7 +339,7 @@ bool UDominoTransportSubsystem::RequestOnlineLobbyLeave(FString& OutError)
 {
     OutError.Reset();
     const FDominoRemoteMatchView& View=MatchViewModel.GetView();
-    if(!IsInGameThread()||bShuttingDown||bOnlineLobbyLeaveRequested||!CanSubmitOnlineAction()||!View.bValid||
+    if(!IsInGameThread()||bShuttingDown||bOnlineLobbyLeaveRequested||!TournamentSessionId.IsEmpty()||!CanSubmitOnlineAction()||!View.bValid||
         (View.Status!=TEXT("waiting")&&View.Status!=TEXT("lobby_ready")))
     {
         OutError=TEXT("online_lobby_leave_unavailable");

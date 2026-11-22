@@ -316,6 +316,7 @@ void UDominoTransportSubsystem::FailClosedOnlineProtocolViolation()
 	BaseUrl.Reset();
 	ConnectionOwner.Reset();
 	MatchId.Reset();
+	TournamentSessionId.Reset();
 	CurrentStateVersion = INDEX_NONE;
 	LastConfirmedAckRevision = INDEX_NONE;
 	bHasConnected = false;
@@ -345,6 +346,7 @@ void UDominoTransportSubsystem::DisconnectTransport()
 	BaseUrl.Reset();
 	ConnectionOwner.Reset();
 	MatchId.Reset();
+	TournamentSessionId.Reset();
 	CurrentStateVersion = INDEX_NONE;
 	LastConfirmedAckRevision=INDEX_NONE;
 	bHasConnected = false;
@@ -441,11 +443,16 @@ bool UDominoTransportSubsystem::BeginCloudflareConnection(
 	OnlineConnectionDeadline=FPlatformTime::Seconds()+20.;OnlineConnectionTimeoutCode=TEXT("ticket_request_timeout");
 
 	TicketRequest = FHttpModule::Get().CreateRequest();
-	TicketRequest->SetURL(BaseUrl + TEXT("/matches/") + MatchId + TEXT("/ticket"));
+	TicketRequest->SetURL(BaseUrl + GetWorkerRoutePrefix() + TEXT("/ticket"));
 	TicketRequest->SetVerb(TEXT("POST"));
 	TicketRequest->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + AccessToken);
 	TicketRequest->SetHeader(TEXT("Accept"), TEXT("application/json"));
 	TicketRequest->SetHeader(TEXT("X-Domino-Table-Props"), TEXT("1"));
+	if (!TournamentSessionId.IsEmpty())
+	{
+		TicketRequest->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+		TicketRequest->SetContentAsString(TEXT("{}"));
+	}
 	TicketRequest->SetTimeout(15.f);
 	if(IsMaster6LocalWorker(BaseUrl))TicketRequest->SetHeader(TEXT("CF-Connecting-IP"),TEXT("127.0.0.1"));
 	const uint64 RequestGeneration = ConnectionGeneration;
@@ -558,7 +565,7 @@ void UDominoTransportSubsystem::HandleTicketResponse(uint64 Generation, FHttpReq
 	}
 
 	const bool LocalWorker=IsMaster6LocalWorker(BaseUrl);
-	const FString SocketUrl = (LocalWorker?FString(TEXT("ws://"))+BaseUrl.Mid(7):FString(TEXT("wss://"))+BaseUrl.Mid(8)) + TEXT("/matches/") + MatchId + TEXT("/ws");
+	const FString SocketUrl = (LocalWorker?FString(TEXT("ws://"))+BaseUrl.Mid(7):FString(TEXT("wss://"))+BaseUrl.Mid(8)) + GetWorkerRoutePrefix() + TEXT("/ws");
 	TArray<FString> Protocols;
 	TMap<FString, FString> Headers;
 	Headers.Add(TEXT("Authorization"), TEXT("Bearer ") + AccessToken);

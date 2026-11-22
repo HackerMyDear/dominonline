@@ -107,7 +107,7 @@ FDominoAutoMoveResult FDominoAutoMoveRules::Execute(
 	}
 
 	// A timeout is a one-shot server callback. Select only candidates permitted
-	// by the same carry rule used for player-submitted moves, avoiding a random
+	// by the same carry rule used for player-submitted moves, avoiding a
 	// forbidden lock that would otherwise leave the turn without a retry timer.
 	if (!Board.IsEmpty() && TieCarryState.IsCarryActive())
 	{
@@ -133,8 +133,26 @@ FDominoAutoMoveResult FDominoAutoMoveRules::Execute(
 		return Result;
 	}
 
-	// 3. Random selection
-	const int32 SelectedIdx = RandomStream.RandHelper(Options.Num());
+	// 3. Rank filtered options: highest pip sum, double, canonical tile id, side.
+	// Keep the RNG argument for existing callers, but never consume it for selection.
+	const auto TileId = [](const FDominoTile& Tile)
+	{
+		return FMath::Min(Tile.Left, Tile.Right) * 7 + FMath::Max(Tile.Left, Tile.Right);
+	};
+	int32 SelectedIdx = 0;
+	for (int32 i = 1; i < Options.Num(); ++i)
+	{
+		const FDominoTile& Candidate = Hand[Options[i].TileIndex];
+		const FDominoTile& Best = Hand[Options[SelectedIdx].TileIndex];
+		const bool bBetter = Candidate.GetTotalPips() != Best.GetTotalPips()
+			? Candidate.GetTotalPips() > Best.GetTotalPips()
+			: Candidate.IsDouble() != Best.IsDouble()
+				? Candidate.IsDouble()
+				: TileId(Candidate) != TileId(Best)
+					? TileId(Candidate) < TileId(Best)
+					: static_cast<uint8>(Options[i].Side) < static_cast<uint8>(Options[SelectedIdx].Side);
+		if (bBetter) SelectedIdx = i;
+	}
 	const FMoveOption& SelectedOption = Options[SelectedIdx];
 
 	Result.SelectedTileIndex = SelectedOption.TileIndex;

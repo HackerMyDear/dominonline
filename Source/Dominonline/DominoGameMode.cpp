@@ -1729,11 +1729,12 @@ void ADominoGameMode::HandleTurnTimeout()
 void ADominoGameMode::ScheduleBotAction()
 {
 	ClearAllTimers();
+	const float ThinkDelaySeconds = FMath::FRandRange(0.6f, 1.8f);
 	GetWorld()->GetTimerManager().SetTimer(
 		BotActionTimerHandle,
 		this,
 		&ADominoGameMode::ExecuteBotAction,
-		1.0f,
+		ThinkDelaySeconds,
 		false);
 }
 

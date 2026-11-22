@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "DominonlineMatchSessionTypes.h"
+#include "DominonlineTournamentMatchTypes.h"
 #include "DominonlineAccountTypes.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Containers/Ticker.h"
@@ -29,11 +30,13 @@ public:
 #endif
 private:
  UPROPERTY(Transient) TObjectPtr<class UDominonlineAccountSubsystem> Account;
- FDomMatchSession Session;FDomSessionPlayer Player;FString Match,Owner,State;bool bBusy=false,bRevalidating=false;
+ UPROPERTY(Transient) TObjectPtr<class UDominonlineTournamentSubsystem> Tournaments;
+ FDomMatchSession Session;FDomSessionPlayer Player;FString Match,Owner,State;bool bBusy=false,bRevalidating=false,bAutoJoinAfterFetch=false;
  uint64 Generation=0;TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> Request;
  FDelegateHandle FailureHandle,TravelHandle;FTSTicker::FDelegateHandle StateTicker;double NextStateFetch=0;
  void TrackConnection();
  UFUNCTION()void AccountChanged(EDominonlineAuthState Value);
+ UFUNCTION()void HandleTournamentMatchLaunch(const FDominonlineTournamentGameContext& Context);
  void Reset();void InvalidateRequest();void Travel(FDomJoinAuthorization& Auth);
  void Failure(UWorld* World,class UNetDriver* Driver,ENetworkFailure::Type Type,const FString& Error);
  void TravelFailure(UWorld* World,ETravelFailure::Type Type,const FString& Error);

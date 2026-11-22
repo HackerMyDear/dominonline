@@ -1,6 +1,7 @@
 #include "DominoPresentationAudio.h"
 
 #include "Components/AudioComponent.h"
+#include "DominoCafeEnvironmentV2.h"
 #include "DominoGameState.h"
 #include "DominoPlayerState.h"
 #include "Engine/Engine.h"
@@ -59,6 +60,72 @@ namespace
     }
 }
 
+TArray<FSoftObjectPath> UDominoPresentationAudioState::GetPreloadAssetPaths()
+{
+    static const TCHAR* SoundNames[] = {
+        TEXT("SW_V2_CafeAmbience"),
+        TEXT("SW_V2_UIClick"),
+        TEXT("SW_V2_TileSelect"),
+        TEXT("SW_V2_InvalidAction"),
+        TEXT("SW_V2_Pass"),
+        TEXT("SW_V2_DominoPlaced_A"),
+        TEXT("SW_V2_DominoPlaced_B"),
+        TEXT("SW_V2_DominoPlaced_C"),
+        TEXT("SW_V2_HandWin"),
+        TEXT("SW_V2_HandLoss"),
+        TEXT("SW_V2_ShuffleScrape"),
+        TEXT("SW_V2_ShuffleSettle"),
+        TEXT("SW_V2_YourTurn"),
+        TEXT("SW_V2_TimerTick"),
+    };
+    TArray<FSoftObjectPath> Paths;
+    Paths.Reserve(UE_ARRAY_COUNT(SoundNames));
+    for (const TCHAR* Name : SoundNames)
+    {
+        Paths.Emplace(FString::Printf(TEXT("/Game/Audio/V2/%s.%s"), Name, Name));
+    }
+    return Paths;
+}
+
+void UDominoPresentationAudioState::StartAsyncPreload()
+{
+    if (IsRunningDedicatedServer()) return;
+    const TArray<FSoftObjectPath> AudioPaths = GetPreloadAssetPaths();
+    if (!AudioPaths.IsEmpty())
+    {
+        const TWeakObjectPtr<UDominoPresentationAudioState> Weak(this);
+        AudioPreloadHandle = PreloadManager.RequestAsyncLoad(
+            AudioPaths,
+            FStreamableDelegate::CreateLambda([Weak]()
+            {
+                UDominoPresentationAudioState* Self = Weak.Get();
+                if (!Self || !Self->bInitialized) return;
+                for (const FSoftObjectPath& Path : GetPreloadAssetPaths())
+                {
+                    if (USoundBase* Sound = Cast<USoundBase>(Path.ResolveObject()))
+                    {
+                        const FName AssetName = Sound->GetFName();
+                        if (AssetName == TEXT("SW_V2_CafeAmbience"))
+                        {
+                            if (!Self->AmbienceAsset) Self->AmbienceAsset = Sound;
+                            Self->bDefaultAmbienceLoaded = true;
+                        }
+                        else if (!Self->LoadedSounds.Contains(AssetName))
+                        {
+                            Self->LoadedSounds.Add(AssetName, Sound);
+                        }
+                    }
+                }
+            }),
+            FStreamableManager::AsyncLoadHighPriority);
+    }
+    const TArray<FSoftObjectPath> CafePaths = ADominoCafeEnvironmentV2::GetPreloadAssetPaths();
+    if (!CafePaths.IsEmpty())
+    {
+        CafePreloadHandle = PreloadManager.RequestAsyncLoad(CafePaths, FStreamableDelegate());
+    }
+}
+
 void UDominoPresentationAudioState::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
@@ -66,11 +133,14 @@ void UDominoPresentationAudioState::Initialize(FSubsystemCollectionBase& Collect
     MasterVolume = AudioLevel(MasterVolume); UIVolume = AudioLevel(UIVolume);
     EffectsVolume = AudioLevel(EffectsVolume); AmbienceVolume = AudioLevel(AmbienceVolume);
     bInitialized = true;
+    StartAsyncPreload();
 }
 
 void UDominoPresentationAudioState::Deinitialize()
 {
     bInitialized = false;
+    if (AudioPreloadHandle.IsValid()) { AudioPreloadHandle->CancelHandle(); AudioPreloadHandle.Reset(); }
+    if (CafePreloadHandle.IsValid()) { CafePreloadHandle->CancelHandle(); CafePreloadHandle.Reset(); }
     StopAll(); LoadedSounds.Reset(); AmbienceAsset = nullptr;
     Super::Deinitialize();
 }

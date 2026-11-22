@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Tests/AutomationCommon.h"
 #include "Components/StaticMeshComponent.h"
+#include "HAL/IConsoleManager.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -75,6 +76,59 @@ bool FDominoV2ChairAuthorityTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("World chair composes environment transform once"), (*Found)->GetComponentLocation().Equals(
 			Env->GetActorTransform().TransformPosition(Properties[Index]->Location)));
 	}
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoV2MobileLightTiersTest, "Dominonline.CafeV2.MobileLocalLightTiers",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoV2MobileLightTiersTest::RunTest(const FString&)
+{
+	IConsoleVariable* QualityVar = IConsoleManager::Get().FindConsoleVariable(TEXT("domino.PremiumLightingQuality"));
+	IConsoleVariable* TierVar = IConsoleManager::Get().FindConsoleVariable(TEXT("domino.MobileLocalLightTier"));
+	if (!TestNotNull(TEXT("domino.PremiumLightingQuality CVar exists"), QualityVar)
+		|| !TestNotNull(TEXT("domino.MobileLocalLightTier CVar exists"), TierVar))
+	{
+		return false;
+	}
+	const int32 PrevQuality = QualityVar->GetInt();
+	const int32 PrevTier = TierVar->GetInt();
+	TestEqual(TEXT("Default MobileLocalLightTier is 2 (High)"), PrevTier, 2);
+
+	UWorld* World = NewObject<UWorld>(GetTransientPackage(), TEXT("CafeGameplay_V2_LightTierTest"));
+	World->InitializeNewWorld(UWorld::InitializationValues().AllowAudioPlayback(false).CreatePhysicsScene(false)
+		.CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false));
+	ADominoCafeEnvironmentV2* Env = World->SpawnActor<ADominoCafeEnvironmentV2>();
+	Env->OnConstruction(Env->GetActorTransform());
+	Env->DispatchBeginPlay();
+
+	// Desktop lighting must remain unaffected by MobileLocalLightTier.
+	QualityVar->Set(1);
+	TierVar->Set(2);
+	Env->SetFrontEndPresentation(false);
+	const int32 DesktopTier2 = Env->GetActiveLocalPointLightCount();
+	TierVar->Set(0);
+	Env->SetFrontEndPresentation(false);
+	const int32 DesktopTier0 = Env->GetActiveLocalPointLightCount();
+	TestEqual(TEXT("Desktop light count is unaffected by MobileLocalLightTier"), DesktopTier0, DesktopTier2);
+
+	// Mobile lighting scales strictly by tier: Low=2, Mid=4, High=full set (10).
+	QualityVar->Set(0);
+	TierVar->Set(0);
+	Env->SetFrontEndPresentation(false);
+	TestEqual(TEXT("Mobile Tier 0 (Low) enables exactly 2 local point lights"), Env->GetActiveLocalPointLightCount(), 2);
+
+	TierVar->Set(1);
+	Env->SetFrontEndPresentation(false);
+	TestEqual(TEXT("Mobile Tier 1 (Mid) enables exactly 4 local point lights"), Env->GetActiveLocalPointLightCount(), 4);
+
+	TierVar->Set(2);
+	Env->SetFrontEndPresentation(false);
+	const int32 MobileHigh = Env->GetActiveLocalPointLightCount();
+	TestTrue(TEXT("Mobile Tier 2 (High) enables full local light set (>4)"), MobileHigh > 4);
+
+	QualityVar->Set(PrevQuality);
+	TierVar->Set(PrevTier);
 	World->DestroyWorld(false);
 	return true;
 }

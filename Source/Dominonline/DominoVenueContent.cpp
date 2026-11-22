@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoVenueContent.h"
+#include "DominoTelemetry.h"
 
 #include "DominoVenues.h"
 #include "Dom/JsonObject.h"
@@ -21,6 +22,8 @@
 #include "Serialization/JsonWriter.h"
 #include "UObject/UObjectGlobals.h"
 
+#include <openssl/sha.h>
+
 namespace
 {
 TSharedPtr<FDominoVenueContent>& SharedInstance()
@@ -33,7 +36,9 @@ FDominoVenueContent::FConfig DefaultConfig()
 {
 	FDominoVenueContent::FConfig Config;
 	if (GConfig) GConfig->GetString(TEXT("Dominonline.Venues"), TEXT("ContentBaseUrl"), Config.BaseUrl, GGameIni);
+#if !UE_BUILD_SHIPPING
 	FParse::Value(FCommandLine::Get(), TEXT("VenueContentUrl="), Config.BaseUrl);
+#endif
 	Config.BaseUrl.TrimStartAndEndInline();
 	Config.BaseUrl.RemoveFromEnd(TEXT("/"));
 #if PLATFORM_ANDROID
@@ -41,7 +46,9 @@ FDominoVenueContent::FConfig DefaultConfig()
 #else
 	Config.Platform = FPlatformProperties::IniPlatformName();
 #endif
+#if !UE_BUILD_SHIPPING
 	FParse::Value(FCommandLine::Get(), TEXT("VenueContentPlatform="), Config.Platform);
+#endif
 	Config.InstallDir = FPaths::ProjectPersistentDownloadDir() / TEXT("Venues");
 	if (GConfig) GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Config.BuildVersion, GGameIni);
 	Config.bRequireDownload = FPlatformProperties::RequiresCookedData();
@@ -61,6 +68,24 @@ bool IsOptionalVenue(FName VenueId)
 {
 	const DominoVenues::FVenueInfo* Info = DominoVenues::Find(VenueId);
 	return Info && Info->MeshPath;
+}
+
+bool IsSafeVenueFileName(const FString& Name)
+{
+	return !Name.IsEmpty()
+		&& !Name.Contains(TEXT("/"))
+		&& !Name.Contains(TEXT("\\"))
+		&& !Name.Contains(TEXT(".."));
+}
+
+bool IsHexDigest(const FString& Value, int32 ExpectedLen)
+{
+	if (Value.Len() != ExpectedLen) return false;
+	for (const TCHAR Ch : Value)
+	{
+		if (!FChar::IsHexDigit(Ch)) return false;
+	}
+	return true;
 }
 }
 
@@ -93,6 +118,13 @@ FDominoVenueContent& FDominoVenueContent::Get()
 void FDominoVenueContent::OverrideForTest(TSharedPtr<FDominoVenueContent> Instance)
 {
 	SharedInstance() = Instance;
+}
+
+bool FDominoVenueContent::ApplyCatalogJsonForTest(const FString& Json)
+{
+	const bool bOk = ParseCatalog(Json);
+	FinishCatalog(bOk);
+	return bOk;
 }
 #endif
 
@@ -138,20 +170,74 @@ void FDominoVenueContent::Initialize()
 		}
 		FString Json;
 		TSharedPtr<FJsonObject> Marker;
-		const bool bHasMarker = FFileHelper::LoadFileToString(Json, *MarkerPath(Id))
+		const bool bMarkerFileRead = FFileHelper::LoadFileToString(Json, *MarkerPath(Id));
+		const bool bHasMarker = bMarkerFileRead
 			&& FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Marker) && Marker.IsValid();
 		TArray<FString> Names;
-		bool bComplete = bHasMarker && Marker->GetStringField(TEXT("build")) == Config.BuildVersion;
+		FString MarkerBuild;
+		const TArray<TSharedPtr<FJsonValue>>* MarkerFiles = nullptr;
+		bool bComplete = bHasMarker
+			&& Marker->TryGetStringField(TEXT("build"), MarkerBuild)
+			&& MarkerBuild == Config.BuildVersion
+			&& Marker->TryGetArrayField(TEXT("files"), MarkerFiles)
+			&& MarkerFiles != nullptr
+			&& !MarkerFiles->IsEmpty();
 		if (bComplete)
-			for (const TSharedPtr<FJsonValue>& Value : Marker->GetArrayField(TEXT("files")))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *MarkerFiles)
 			{
-				const TSharedPtr<FJsonObject> File = Value->AsObject();
-				const FString Name = File->GetStringField(TEXT("name"));
-				bComplete &= IFileManager::Get().FileSize(*(VenueDir(Id) / Name)) == static_cast<int64>(File->GetNumberField(TEXT("size")));
-				Names.Add(Name);
+				const TSharedPtr<FJsonObject>* FileObj = nullptr;
+				FString Name;
+				FString Sha256;
+				FString Sha1;
+				double SizeNum = 0.0;
+				double MTimeNum = 0.0;
+				if (!Value.IsValid() || !Value->TryGetObject(FileObj) || !FileObj || !FileObj->IsValid()
+					|| !(*FileObj)->TryGetStringField(TEXT("name"), Name)
+					|| !IsSafeVenueFileName(Name)
+					|| !(*FileObj)->TryGetNumberField(TEXT("size"), SizeNum)
+					|| !FMath::IsFinite(SizeNum) || SizeNum <= 0.0)
+				{
+					bComplete = false;
+					break;
+				}
+				(*FileObj)->TryGetStringField(TEXT("sha256"), Sha256);
+				(*FileObj)->TryGetStringField(TEXT("sha1"), Sha1);
+				const bool bHasValidSha256 = IsHexDigest(Sha256, 64);
+				const bool bHasValidSha1 = IsHexDigest(Sha1, 40);
+				if ((!Sha256.IsEmpty() && !bHasValidSha256) || (!Sha1.IsEmpty() && !bHasValidSha1) || (!bHasValidSha256 && !bHasValidSha1))
+				{
+					bComplete = false;
+					break;
+				}
+				const FString FilePath = VenueDir(Id) / Name;
+				if (IFileManager::Get().FileSize(*FilePath) != static_cast<int64>(SizeNum))
+				{
+					bComplete = false;
+					break;
+				}
+				const bool bHasMTime = (*FileObj)->TryGetNumberField(TEXT("mtime"), MTimeNum) && FMath::IsFinite(MTimeNum);
+				const int64 ActualMTime = IFileManager::Get().GetTimeStamp(*FilePath).ToUnixTimestamp();
+				if (!bHasMTime || ActualMTime != static_cast<int64>(MTimeNum))
+				{
+					const bool bHashOk = bHasValidSha256
+						? Sha256OfFile(FilePath).Equals(Sha256, ESearchCase::IgnoreCase)
+						: Sha1OfFile(FilePath).Equals(Sha1, ESearchCase::IgnoreCase);
+					if (!bHashOk)
+					{
+						bComplete = false;
+						break;
+					}
+				}
+				Names.Add(MoveTemp(Name));
 			}
+		}
+		if (bMarkerFileRead && !bComplete)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_MARKER_INVALID Venue=%s"), *Id.ToString());
+		}
 		if (bComplete && MountVenue(Id, Names)) { Pair.Value.State = EDominoVenueInstall::Installed; Pair.Value.Progress = 1.f; continue; }
-		// Removed, interrupted or from an older build: clean up so it can be downloaded again.
+		// Removed, interrupted, corrupted or from an older build: clean up so it can be downloaded again.
 		IFileManager::Get().DeleteDirectory(*VenueDir(Id), false, true);
 		Pair.Value.State = Config.BaseUrl.IsEmpty() ? EDominoVenueInstall::Unavailable : EDominoVenueInstall::NotInstalled;
 	}
@@ -221,33 +307,99 @@ void FDominoVenueContent::RefreshCatalog(TFunction<void(bool)> Done)
 
 bool FDominoVenueContent::ParseCatalog(const FString& Json)
 {
+	Offers.Reset();
 	TSharedPtr<FJsonObject> Root;
-	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Root) || !Root.IsValid()) return false;
-	if (Root->GetStringField(TEXT("build")) != Config.BuildVersion)
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Root) || !Root.IsValid())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_BUILD_MISMATCH Catalog=%s Game=%s"), *Root->GetStringField(TEXT("build")), *Config.BuildVersion);
+		UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_INVALID Reason=MalformedJson"));
 		return false;
 	}
-	Offers.Reset();
+	FString CatalogBuild;
+	if (!Root->TryGetStringField(TEXT("build"), CatalogBuild))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_INVALID Reason=MissingBuild"));
+		return false;
+	}
+	if (CatalogBuild != Config.BuildVersion)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_BUILD_MISMATCH Catalog=%s Game=%s"), *CatalogBuild, *Config.BuildVersion);
+		return false;
+	}
 	const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
-	if (!Root->TryGetArrayField(TEXT("venues"), List)) return false;
+	if (!Root->TryGetArrayField(TEXT("venues"), List) || !List)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_INVALID Reason=MissingVenues"));
+		return false;
+	}
 	for (const TSharedPtr<FJsonValue>& Value : *List)
 	{
-		const TSharedPtr<FJsonObject> Entry = Value->AsObject();
-		if (!Entry) continue;
-		const FName Id(*Entry->GetStringField(TEXT("id")));
+		const TSharedPtr<FJsonObject>* EntryPtr = nullptr;
+		if (!Value.IsValid() || !Value->TryGetObject(EntryPtr) || !EntryPtr || !EntryPtr->IsValid())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_ENTRY_INVALID Reason=NotAnObject"));
+			continue;
+		}
+		const TSharedPtr<FJsonObject>& Entry = *EntryPtr;
+		FString IdStr;
+		if (!Entry->TryGetStringField(TEXT("id"), IdStr) || IdStr.IsEmpty())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_ENTRY_INVALID Reason=MissingId"));
+			continue;
+		}
+		const FName Id(*IdStr);
 		if (!IsOptionalVenue(Id)) continue;
 		FOffer Offer;
-		Offer.Chunk = Entry->GetIntegerField(TEXT("chunk"));
-		for (const TSharedPtr<FJsonValue>& FileValue : Entry->GetArrayField(TEXT("files")))
+		if (!Entry->TryGetNumberField(TEXT("chunk"), Offer.Chunk))
 		{
-			const TSharedPtr<FJsonObject> File = FileValue->AsObject();
-			FFile Item{File->GetStringField(TEXT("name")), static_cast<int64>(File->GetNumberField(TEXT("size"))), File->GetStringField(TEXT("sha1"))};
-			// Plain file names only: never let a catalog write outside the venue folder.
-			if (Item.Name.IsEmpty() || Item.Name.Contains(TEXT("/")) || Item.Name.Contains(TEXT("\\")) || Item.Name.Contains(TEXT("..")) || Item.Size <= 0) return false;
-			Offer.Files.Add(MoveTemp(Item));
+			UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_ENTRY_INVALID Venue=%s Reason=MissingChunk"), *IdStr);
+			continue;
 		}
-		if (Offer.Files.ContainsByPredicate([](const FFile& F) { return F.Name.EndsWith(TEXT(".pak")); })) Offers.Add(Id, MoveTemp(Offer));
+		const TArray<TSharedPtr<FJsonValue>>* FilesList = nullptr;
+		if (!Entry->TryGetArrayField(TEXT("files"), FilesList) || !FilesList || FilesList->IsEmpty())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_ENTRY_INVALID Venue=%s Reason=MissingFiles"), *IdStr);
+			continue;
+		}
+		bool bEntryValid = true;
+		for (const TSharedPtr<FJsonValue>& FileValue : *FilesList)
+		{
+			const TSharedPtr<FJsonObject>* FileObjPtr = nullptr;
+			FString Name;
+			double SizeNum = 0.0;
+			FString Sha1;
+			FString Sha256;
+			if (!FileValue.IsValid() || !FileValue->TryGetObject(FileObjPtr) || !FileObjPtr || !FileObjPtr->IsValid()
+				|| !(*FileObjPtr)->TryGetStringField(TEXT("name"), Name)
+				|| !(*FileObjPtr)->TryGetNumberField(TEXT("size"), SizeNum))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_ENTRY_INVALID Venue=%s Reason=InvalidFileEntry"), *IdStr);
+				bEntryValid = false;
+				break;
+			}
+			(*FileObjPtr)->TryGetStringField(TEXT("sha256"), Sha256);
+			(*FileObjPtr)->TryGetStringField(TEXT("sha1"), Sha1);
+			const bool bValidSha256 = IsHexDigest(Sha256, 64);
+			const bool bValidSha1 = IsHexDigest(Sha1, 40);
+			// Plain file names only: never let a catalog write outside the venue folder.
+			if (!IsSafeVenueFileName(Name) || !FMath::IsFinite(SizeNum) || SizeNum <= 0.0
+				|| (!Sha256.IsEmpty() && !bValidSha256) || (!Sha1.IsEmpty() && !bValidSha1)
+				|| (!bValidSha256 && !bValidSha1))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_ENTRY_INVALID Venue=%s File=%s Reason=UnsafeOrInvalidFile"), *IdStr, *Name);
+				bEntryValid = false;
+				break;
+			}
+			Offer.Files.Add(FFile{MoveTemp(Name), static_cast<int64>(SizeNum), MoveTemp(Sha1), MoveTemp(Sha256)});
+		}
+		if (!bEntryValid) continue;
+		if (Offer.Files.ContainsByPredicate([](const FFile& F) { return F.Name.EndsWith(TEXT(".pak")); }))
+		{
+			Offers.Add(Id, MoveTemp(Offer));
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_CATALOG_ENTRY_INVALID Venue=%s Reason=MissingPak"), *IdStr);
+		}
 	}
 	return true;
 }
@@ -334,7 +486,10 @@ void FDominoVenueContent::OnFileDone(FName VenueId, bool bOk, int32 HttpCode)
 	const FFile& File = Offer.Files[Venue->FileIndex];
 	const FString Part = VenueDir(VenueId) / (File.Name + TEXT(".part"));
 	if (!bOk || HttpCode != 200) { Fail(VenueId, FString::Printf(TEXT("Download failed (HTTP %d)."), HttpCode)); return; }
-	if (IFileManager::Get().FileSize(*Part) != File.Size || !Sha1OfFile(Part).Equals(File.Sha1, ESearchCase::IgnoreCase))
+	const bool bHashOk = !File.Sha256.IsEmpty()
+		? Sha256OfFile(Part).Equals(File.Sha256, ESearchCase::IgnoreCase)
+		: Sha1OfFile(Part).Equals(File.Sha1, ESearchCase::IgnoreCase);
+	if (IFileManager::Get().FileSize(*Part) != File.Size || !bHashOk)
 	{
 		Fail(VenueId, TEXT("Downloaded file is damaged."));
 		return;
@@ -355,6 +510,10 @@ void FDominoVenueContent::OnFileDone(FName VenueId, bool bOk, int32 HttpCode)
 		const TSharedRef<FJsonObject> Entry = MakeShared<FJsonObject>();
 		Entry->SetStringField(TEXT("name"), Item.Name);
 		Entry->SetNumberField(TEXT("size"), static_cast<double>(Item.Size));
+		const int64 MTime = IFileManager::Get().GetTimeStamp(*(VenueDir(VenueId) / Item.Name)).ToUnixTimestamp();
+		Entry->SetNumberField(TEXT("mtime"), static_cast<double>(MTime));
+		if (!Item.Sha256.IsEmpty()) Entry->SetStringField(TEXT("sha256"), Item.Sha256.ToLower());
+		if (!Item.Sha1.IsEmpty()) Entry->SetStringField(TEXT("sha1"), Item.Sha1.ToLower());
 		Files.Add(MakeShared<FJsonValueObject>(Entry));
 	}
 	Marker->SetArrayField(TEXT("files"), Files);
@@ -362,6 +521,7 @@ void FDominoVenueContent::OnFileDone(FName VenueId, bool bOk, int32 HttpCode)
 	FJsonSerializer::Serialize(Marker, TJsonWriterFactory<>::Create(&Json));
 	FFileHelper::SaveStringToFile(Json, *MarkerPath(VenueId));
 	UE_LOG(LogTemp, Display, TEXT("DOMINO_VENUE_INSTALLED Venue=%s Bytes=%lld"), *VenueId.ToString(), Offer.TotalSize());
+	DominoTelemetry::Log(FString::Printf(TEXT("venue_installed:%s"), *VenueId.ToString()));
 	SetState(VenueId, EDominoVenueInstall::Installed, 1.f);
 }
 
@@ -375,6 +535,7 @@ void FDominoVenueContent::Fail(FName VenueId, const FString& Error)
 	UnmountVenue(VenueId);
 	IFileManager::Get().DeleteDirectory(*VenueDir(VenueId), false, true);
 	UE_LOG(LogTemp, Warning, TEXT("DOMINO_VENUE_DOWNLOAD_FAILED Venue=%s %s"), *VenueId.ToString(), *Error);
+	DominoTelemetry::RecordNonFatal(TEXT("venue_download_failed"), VenueId.ToString() + TEXT(":") + Error);
 	SetState(VenueId, EDominoVenueInstall::Failed, 0.f, Error);
 }
 
@@ -470,4 +631,24 @@ FString FDominoVenueContent::Sha1OfFile(const FString& Path)
 	uint8 Digest[FSHA1::DigestSize];
 	Sha.GetHash(Digest);
 	return BytesToHex(Digest, FSHA1::DigestSize).ToLower();
+}
+
+FString FDominoVenueContent::Sha256OfFile(const FString& Path)
+{
+	TUniquePtr<FArchive> Reader(IFileManager::Get().CreateFileReader(*Path));
+	if (!Reader) return FString();
+	SHA256_CTX Ctx;
+	bool bOk = SHA256_Init(&Ctx) == 1;
+	TArray<uint8> Buffer;
+	Buffer.SetNumUninitialized(1 << 20);
+	for (int64 Left = Reader->TotalSize(); bOk && Left > 0;)
+	{
+		const int64 Step = FMath::Min<int64>(Left, Buffer.Num());
+		Reader->Serialize(Buffer.GetData(), Step);
+		bOk = !Reader->IsError() && SHA256_Update(&Ctx, Buffer.GetData(), static_cast<size_t>(Step)) == 1;
+		Left -= Step;
+	}
+	uint8 Digest[SHA256_DIGEST_LENGTH]{};
+	if (bOk) bOk = SHA256_Final(Digest, &Ctx) == 1;
+	return bOk ? BytesToHex(Digest, SHA256_DIGEST_LENGTH).ToLower() : FString();
 }

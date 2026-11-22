@@ -176,69 +176,52 @@ bool FDominoAutoMoveTest::RunTest(const FString& Parameters)
 	}
 
 	// -------------------------------------------------------------------------
-	// Random Selection Tests
-	// two or more legal tiles are eligible
-	// same tile legal on both sides produces two distinct options
-	// deterministic seed -> deterministic option
-	// different seeds -> different options
+	// Deterministic ranking is independent of seed, tile orientation and hand order.
 	// -------------------------------------------------------------------------
 	{
-		// Board 5|5. Hand has (5,3) and (5,4).
-		// (5,3) Left, (5,3) Right, (5,4) Left, (5,4) Right => 4 distinct options.
-		
-		int32 Tile0LeftCount = 0;
-		int32 Tile0RightCount = 0;
-		int32 Tile1LeftCount = 0;
-		int32 Tile1RightCount = 0;
-
-		// We will test 10 different seeds and accumulate hits to prove it uses the RNG
-		// to select from all 4 options, without bias/heuristics masking options.
-		for (int32 Seed = 0; Seed < 20; ++Seed)
+		struct FCase
 		{
-			FDominoBoard Board = MakeBoard(5);
-			auto Hands = MakeHands(true, true);
-			FDominoTurnState TurnState;
-			TurnState.Initialize(0);
-
-			FRandomStream RandomStream(Seed);
-
-			const FDominoAutoMoveResult R = FDominoAutoMoveRules::Execute(TurnState, Board, Hands, 0, true, RandomStream);
-
-			if (R.IsSuccess())
+			FDominoTile BoardTile;
+			bool bEmptyBoard;
+			TArray<FDominoTile> Hand;
+			int32 ExpectedIndex;
+			EDominoBoardSide ExpectedSide;
+		};
+		const TArray<FCase> Cases = {
+			{FDominoTile(1, 1), false, {FDominoTile(1, 2), FDominoTile(1, 3)}, 1, EDominoBoardSide::Left},
+			{FDominoTile(0, 0), true, {FDominoTile(1, 5), FDominoTile(3, 3)}, 1, EDominoBoardSide::Left},
+			{FDominoTile(1, 2), false, {FDominoTile(2, 5), FDominoTile(6, 1)}, 1, EDominoBoardSide::Left},
+			{FDominoTile(0, 0), true, {FDominoTile(3, 3), FDominoTile(2, 6)}, 1, EDominoBoardSide::Left},
+			{FDominoTile(1, 2), false, {FDominoTile(6, 6), FDominoTile(0, 1), FDominoTile(2, 6)}, 2, EDominoBoardSide::Right},
+		};
+		for (const FCase& Case : Cases)
+		{
+			for (int32 Seed = 0; Seed < 20; ++Seed)
 			{
-				// The result returns the selected tile index *before* removal, so it matches Hands[0] original index.
-				if (R.SelectedTileIndex == 0 && R.SelectedSide == EDominoBoardSide::Left) Tile0LeftCount++;
-				if (R.SelectedTileIndex == 0 && R.SelectedSide == EDominoBoardSide::Right) Tile0RightCount++;
-				if (R.SelectedTileIndex == 1 && R.SelectedSide == EDominoBoardSide::Left) Tile1LeftCount++;
-				if (R.SelectedTileIndex == 1 && R.SelectedSide == EDominoBoardSide::Right) Tile1RightCount++;
+				for (int32 Reverse = 0; Reverse < 2; ++Reverse)
+				{
+					FDominoBoard Board;
+					if (!Case.bEmptyBoard) Board.PlaceFirstTile(Case.BoardTile);
+					TArray<TArray<FDominoTile>> Hands;
+					Hands.SetNum(FDominoTurnState::PlayerCount);
+					Hands[0] = Case.Hand;
+					if (Reverse) Hands[0].Swap(0, Hands[0].Num() - 1);
+					const FDominoTile ExpectedTile = Case.Hand[Case.ExpectedIndex];
+					const int32 ExpectedIndex = Hands[0].IndexOfByKey(ExpectedTile);
+					Hands[1].Add(FDominoTile(3, 4));
+					Hands[2].Add(FDominoTile(4, 5));
+					Hands[3].Add(FDominoTile(5, 6));
+					FDominoTurnState TurnState;
+					TurnState.Initialize(0);
+					FRandomStream RandomStream(Seed);
+					const int32 SeedBefore = RandomStream.GetCurrentSeed();
+					const FDominoAutoMoveResult R = FDominoAutoMoveRules::Execute(TurnState, Board, Hands, 0, true, RandomStream);
+					TestTrue(TEXT("Ranked timeout succeeds"), R.IsSuccess());
+					TestEqual(TEXT("Ranked timeout selects expected tile"), R.SelectedTileIndex, ExpectedIndex);
+					TestEqual(TEXT("Ranked timeout selects first legal side"), R.SelectedSide, Case.ExpectedSide);
+					TestEqual(TEXT("Ranked timeout does not consume RNG"), RandomStream.GetCurrentSeed(), SeedBefore);
+				}
 			}
-		}
-
-		// At least one of each should have been selected over 20 random seeds if it's truly uniform.
-		TestTrue(TEXT("RandomSelection: (5,3) Left was selected"), Tile0LeftCount > 0);
-		TestTrue(TEXT("RandomSelection: (5,3) Right was selected"), Tile0RightCount > 0);
-		TestTrue(TEXT("RandomSelection: (5,4) Left was selected"), Tile1LeftCount > 0);
-		TestTrue(TEXT("RandomSelection: (5,4) Right was selected"), Tile1RightCount > 0);
-
-		// Test deterministic behavior explicitly.
-		{
-			FDominoBoard BoardA = MakeBoard(5);
-			auto HandsA = MakeHands(true, true);
-			FDominoTurnState TurnStateA;
-			TurnStateA.Initialize(0);
-			FRandomStream RandomStreamA(999);
-			const FDominoAutoMoveResult RA = FDominoAutoMoveRules::Execute(TurnStateA, BoardA, HandsA, 0, true, RandomStreamA);
-
-			FDominoBoard BoardB = MakeBoard(5);
-			auto HandsB = MakeHands(true, true);
-			FDominoTurnState TurnStateB;
-			TurnStateB.Initialize(0);
-			FRandomStream RandomStreamB(999);
-			const FDominoAutoMoveResult RB = FDominoAutoMoveRules::Execute(TurnStateB, BoardB, HandsB, 0, true, RandomStreamB);
-
-			TestTrue(TEXT("Deterministic: Same seed produces same execution result"), RA.IsSuccess() && RB.IsSuccess());
-			TestEqual(TEXT("Deterministic: Same seed produces same tile"), RA.SelectedTileIndex, RB.SelectedTileIndex);
-			TestEqual(TEXT("Deterministic: Same seed produces same side"), RA.SelectedSide, RB.SelectedSide);
 		}
 	}
 

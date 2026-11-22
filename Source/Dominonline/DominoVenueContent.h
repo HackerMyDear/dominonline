@@ -50,6 +50,8 @@ public:
 #if WITH_DEV_AUTOMATION_TESTS
 	/** Replaces the shared instance (tests). Pass null to restore the default lazily. */
 	static void OverrideForTest(TSharedPtr<FDominoVenueContent> Instance);
+	/** Parses a catalog JSON and updates venue states synchronously (tests). */
+	bool ApplyCatalogJsonForTest(const FString& Json);
 #endif
 
 	explicit FDominoVenueContent(FConfig InConfig);
@@ -85,7 +87,7 @@ public:
 	const FConfig& GetConfig() const { return Config; }
 
 private:
-	struct FFile { FString Name; int64 Size = 0; FString Sha1; };
+	struct FFile { FString Name; int64 Size = 0; FString Sha1; FString Sha256; };
 	struct FOffer { int32 Chunk = 0; TArray<FFile> Files; int64 TotalSize() const; };
 	struct FVenue
 	{
@@ -122,4 +124,5 @@ private:
 	void UnmountVenue(FName VenueId);
 	void FinishRemoval(FName VenueId);
 	static FString Sha1OfFile(const FString& Path);
+	static FString Sha256OfFile(const FString& Path);
 };

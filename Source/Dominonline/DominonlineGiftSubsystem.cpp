@@ -58,7 +58,7 @@ void UDominonlineGiftSubsystem::SubmitPending()
   if(!Weak.IsValid()||Weak->Generation!=Stamp)return;auto* S=Weak.Get();S->Request.Reset();
   if(!R.bConnected||R.Status<200||R.Status>=300){
    TSharedPtr<FJsonObject> O;FString Code;if(FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(R.Json),O)&&O.IsValid())O->TryGetStringField(TEXT("message"),Code);
-   const TArray<FString> Rejections={TEXT("gift_self_denied"),TEXT("gift_insufficient_coins"),TEXT("gift_level_required"),TEXT("gift_already_owned"),TEXT("gift_not_giftable"),TEXT("gift_item_unavailable"),TEXT("gift_invalid_message"),TEXT("gift_quantity_limit"),TEXT("gift_recipient_not_found")};
+   const TArray<FString> Rejections={TEXT("gift_self_denied"),TEXT("gift_insufficient_coins"),TEXT("gift_level_required"),TEXT("gift_sender_too_new"),TEXT("gift_already_owned"),TEXT("gift_not_giftable"),TEXT("gift_item_unavailable"),TEXT("gift_invalid_message"),TEXT("gift_quantity_limit"),TEXT("gift_recipient_not_found")};
    if(R.bConnected&&R.Status>=400&&R.Status<500&&Rejections.Contains(Code)&&S->Store->Clear(Intent.OwnerId))S->Pending={};
    S->SetState(EDominonlineGiftState::Error,DominonlineGiftProtocol::SafeError(R.Status,R.Json));return;
   }

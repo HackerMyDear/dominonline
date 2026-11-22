@@ -14,6 +14,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/SecureHash.h"
+#include <openssl/sha.h>
 
 namespace DominoVenueContentTest
 {
@@ -261,6 +262,202 @@ bool FDominoVenueContentBundledTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Selection kept"), DominoVenues::GetSelected(), FName(TEXT("Atelye")));
 	TestEqual(TEXT("Nothing mounted"), Fixture.Mounted.Num(), 0);
 	FDominoVenueContent::OverrideForTest(nullptr);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoVenueContentCorruptMarkerTest, "Dominonline.Venues.Download.CorruptMarker",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoVenueContentCorruptMarkerTest::RunTest(const FString& Parameters)
+{
+	using namespace DominoVenueContentTest;
+	const FName Atelye(TEXT("Atelye"));
+	const TArray<TPair<FString, FString>> Cases = {
+		{TEXT("Malformed JSON"), TEXT("{not json")},
+		{TEXT("Missing build"), TEXT("{\"files\":[{\"name\":\"pakchunk101-Windows.pak\",\"size\":10}]}")},
+		{TEXT("Non-string build"), TEXT("{\"build\":123,\"files\":[{\"name\":\"pakchunk101-Windows.pak\",\"size\":10}]}")},
+		{TEXT("Missing files"), TEXT("{\"build\":\"venue-test\"}")},
+		{TEXT("Non-array files"), TEXT("{\"build\":\"venue-test\",\"files\":{}}")},
+		{TEXT("Null and non-object file entries"), TEXT("{\"build\":\"venue-test\",\"files\":[null,42,\"bad\"]}")},
+		{TEXT("Missing size field"), TEXT("{\"build\":\"venue-test\",\"files\":[{\"name\":\"pakchunk101-Windows.pak\"}]}")},
+		{TEXT("Path traversal dot-dot"), TEXT("{\"build\":\"venue-test\",\"files\":[{\"name\":\"../escape.pak\",\"size\":10}]}")},
+		{TEXT("Path traversal forward slash"), TEXT("{\"build\":\"venue-test\",\"files\":[{\"name\":\"sub/pakchunk101-Windows.pak\",\"size\":10}]}")},
+		{TEXT("Path traversal backslash"), TEXT("{\"build\":\"venue-test\",\"files\":[{\"name\":\"sub\\\\pakchunk101-Windows.pak\",\"size\":10}]}")},
+	};
+
+	for (const TPair<FString, FString>& Case : Cases)
+	{
+		FFixture Fixture;
+		const FString InstallDir = Fixture.Root / TEXT("Install");
+		const FString VenueDir = InstallDir / TEXT("Atelye");
+		const FString EscapePak = InstallDir / TEXT("escape.pak");
+		IFileManager::Get().MakeDirectory(*VenueDir, true);
+		FFileHelper::SaveStringToFile(TEXT("0123456789"), *EscapePak);
+		FFileHelper::SaveStringToFile(TEXT("0123456789"), *(VenueDir / TEXT("pakchunk101-Windows.pak")));
+		FFileHelper::SaveStringToFile(Case.Value, *(VenueDir / TEXT("installed.json")));
+
+		Fixture.Use(TEXT("http://127.0.0.1:1/unused"));
+		TestEqual(*(Case.Key + TEXT(": treated as NotInstalled")), (int32)Fixture.Content->GetState(Atelye), (int32)EDominoVenueInstall::NotInstalled);
+		TestFalse(*(Case.Key + TEXT(": venue directory cleaned up")), IFileManager::Get().DirectoryExists(*VenueDir));
+		TestEqual(*(Case.Key + TEXT(": nothing mounted")), Fixture.Mounted.Num(), 0);
+		TestTrue(*(Case.Key + TEXT(": parent escape file untouched")), IFileManager::Get().FileExists(*EscapePak));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoVenueContentCorruptCatalogTest, "Dominonline.Venues.Download.CorruptCatalog",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoVenueContentCorruptCatalogTest::RunTest(const FString& Parameters)
+{
+	using namespace DominoVenueContentTest;
+	const FName Atelye(TEXT("Atelye")), Gol(TEXT("GolSahili")), Nar(TEXT("NarHeyeti"));
+
+	// 1. Mixed catalog: corrupt entries & AsObject null & path traversal are skipped, valid venue still works.
+	{
+		FFixture Fixture;
+		Fixture.Use(TEXT("http://127.0.0.1:1/unused"));
+		const FString MixedCatalog = TEXT("{\"build\":\"venue-test\",\"venues\":["
+			"null, 123, \"bad\","
+			"{\"chunk\":101,\"files\":[]},"
+			"{\"id\":\"GolSahili\",\"chunk\":102,\"files\":[null,\"not-an-object\"]},"
+			"{\"id\":\"NarHeyeti\",\"chunk\":103,\"files\":[{\"name\":\"../evil.pak\",\"size\":1024,\"sha1\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]},"
+			"{\"id\":\"Atelye\",\"chunk\":101,\"files\":[{\"name\":\"pakchunk101-Windows.pak\",\"size\":1024,\"sha1\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}]}"
+			"]}");
+		TestTrue(TEXT("Mixed catalog parses valid entries"), Fixture.Content->ApplyCatalogJsonForTest(MixedCatalog));
+		TestTrue(TEXT("Catalog is ready"), Fixture.Content->IsCatalogReady());
+		TestEqual(TEXT("Valid venue stays NotInstalled"), (int32)Fixture.Content->GetState(Atelye), (int32)EDominoVenueInstall::NotInstalled);
+		TestEqual(TEXT("Valid venue size parsed"), Fixture.Content->GetDownloadSizeBytes(Atelye), int64(1024));
+		TestEqual(TEXT("Null-file-object venue skipped -> Unavailable"), (int32)Fixture.Content->GetState(Gol), (int32)EDominoVenueInstall::Unavailable);
+		TestEqual(TEXT("Path-traversal venue skipped -> Unavailable"), (int32)Fixture.Content->GetState(Nar), (int32)EDominoVenueInstall::Unavailable);
+	}
+
+	// 2. Path traversal variants in catalog file names are all rejected without affecting valid venues.
+	const TArray<FString> BadNames = {TEXT("../evil.pak"), TEXT("sub/evil.pak"), TEXT("sub\\\\evil.pak"), TEXT("")};
+	for (const FString& BadName : BadNames)
+	{
+		FFixture Fixture;
+		Fixture.Use(TEXT("http://127.0.0.1:1/unused"));
+		const FString Catalog = FString::Printf(TEXT("{\"build\":\"venue-test\",\"venues\":["
+			"{\"id\":\"GolSahili\",\"chunk\":102,\"files\":[{\"name\":\"%s\",\"size\":512,\"sha1\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]},"
+			"{\"id\":\"Atelye\",\"chunk\":101,\"files\":[{\"name\":\"pakchunk101-Windows.pak\",\"size\":512,\"sha1\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}]}"
+			"]}"), *BadName);
+		TestTrue(TEXT("Catalog with one traversal entry still accepts valid entries"), Fixture.Content->ApplyCatalogJsonForTest(Catalog));
+		TestEqual(TEXT("Traversal entry is Unavailable"), (int32)Fixture.Content->GetState(Gol), (int32)EDominoVenueInstall::Unavailable);
+		TestEqual(TEXT("Valid entry remains NotInstalled"), (int32)Fixture.Content->GetState(Atelye), (int32)EDominoVenueInstall::NotInstalled);
+	}
+
+	// 3. Wholly corrupted catalogs make all optional venues Unavailable.
+	const TArray<TPair<FString, FString>> WholeBadCatalogs = {
+		{TEXT("Malformed JSON"), TEXT("{broken")},
+		{TEXT("Missing build"), TEXT("{\"venues\":[]}")},
+		{TEXT("Non-string build"), TEXT("{\"build\":123,\"venues\":[]}")},
+		{TEXT("Wrong build"), TEXT("{\"build\":\"other-build\",\"venues\":[]}")},
+		{TEXT("Missing venues"), TEXT("{\"build\":\"venue-test\"}")},
+		{TEXT("Non-array venues"), TEXT("{\"build\":\"venue-test\",\"venues\":{}}")},
+	};
+	for (const TPair<FString, FString>& Case : WholeBadCatalogs)
+	{
+		FFixture Fixture;
+		Fixture.Use(TEXT("http://127.0.0.1:1/unused"));
+		TestFalse(*(Case.Key + TEXT(": ParseCatalog returns false")), Fixture.Content->ApplyCatalogJsonForTest(Case.Value));
+		TestFalse(*(Case.Key + TEXT(": Catalog not ready")), Fixture.Content->IsCatalogReady());
+		TestEqual(*(Case.Key + TEXT(": Atelye Unavailable")), (int32)Fixture.Content->GetState(Atelye), (int32)EDominoVenueInstall::Unavailable);
+		TestEqual(*(Case.Key + TEXT(": GolSahili Unavailable")), (int32)Fixture.Content->GetState(Gol), (int32)EDominoVenueInstall::Unavailable);
+		TestEqual(*(Case.Key + TEXT(": NarHeyeti Unavailable")), (int32)Fixture.Content->GetState(Nar), (int32)EDominoVenueInstall::Unavailable);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoVenueContentSha256Test, "Dominonline.Venues.Download.Sha256AndMarkerIntegrity",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoVenueContentSha256Test::RunTest(const FString& Parameters)
+{
+	using namespace DominoVenueContentTest;
+	auto Sha256 = [](const TArray<uint8>& Data)
+	{
+		uint8 Digest[SHA256_DIGEST_LENGTH]{};
+		SHA256(Data.GetData(), Data.Num(), Digest);
+		return BytesToHex(Digest, SHA256_DIGEST_LENGTH).ToLower();
+	};
+	const FName Atelye(TEXT("Atelye")), Gol(TEXT("GolSahili")), Nar(TEXT("NarHeyeti"));
+	const TArray<uint8> GoodData = Bytes(4096, 7);
+	const TArray<uint8> TamperedData = Bytes(4096, 9);
+	const FString GoodSha256 = Sha256(GoodData);
+	const FString GoodSha1 = Sha1(GoodData);
+
+	// 1. Catalog accepts sha256-only, sha1-only (transition), and dual-hash, while rejecting bad hex.
+	{
+		FFixture Fixture;
+		Fixture.Use(TEXT("http://127.0.0.1:1/unused"));
+		const FString Catalog = FString::Printf(TEXT("{\"build\":\"venue-test\",\"venues\":["
+			"{\"id\":\"Atelye\",\"chunk\":101,\"files\":[{\"name\":\"pakchunk101-Windows.pak\",\"size\":4096,\"sha256\":\"%s\"}]},"
+			"{\"id\":\"GolSahili\",\"chunk\":102,\"files\":[{\"name\":\"pakchunk102-Windows.pak\",\"size\":4096,\"sha1\":\"%s\"}]},"
+			"{\"id\":\"NarHeyeti\",\"chunk\":103,\"files\":[{\"name\":\"pakchunk103-Windows.pak\",\"size\":4096,\"sha256\":\"not-hex\"}]}"
+			"]}"), *GoodSha256, *GoodSha1);
+		TestTrue(TEXT("Transition catalog parses"), Fixture.Content->ApplyCatalogJsonForTest(Catalog));
+		TestEqual(TEXT("sha256-only venue accepted"), (int32)Fixture.Content->GetState(Atelye), (int32)EDominoVenueInstall::NotInstalled);
+		TestEqual(TEXT("sha1-only legacy venue accepted"), (int32)Fixture.Content->GetState(Gol), (int32)EDominoVenueInstall::NotInstalled);
+		TestEqual(TEXT("Malformed sha256 venue rejected"), (int32)Fixture.Content->GetState(Nar), (int32)EDominoVenueInstall::Unavailable);
+	}
+
+	// 2. Startup marker with matching size + mtime + sha256 mounts cleanly.
+	{
+		FFixture Fixture;
+		const FString VenueDir = Fixture.Root / TEXT("Install/Atelye");
+		const FString PakPath = VenueDir / TEXT("pakchunk101-Windows.pak");
+		IFileManager::Get().MakeDirectory(*VenueDir, true);
+		FFileHelper::SaveArrayToFile(GoodData, *PakPath);
+		const int64 MTime = IFileManager::Get().GetTimeStamp(*PakPath).ToUnixTimestamp();
+		const FString Marker = FString::Printf(TEXT("{\"build\":\"venue-test\",\"files\":[{\"name\":\"pakchunk101-Windows.pak\",\"size\":%d,\"mtime\":%lld,\"sha256\":\"%s\"}]}"),
+			GoodData.Num(), static_cast<long long>(MTime), *GoodSha256);
+		FFileHelper::SaveStringToFile(Marker, *(VenueDir / TEXT("installed.json")));
+		Fixture.Use(TEXT("http://127.0.0.1:1/unused"));
+		TestEqual(TEXT("Valid marker with sha256+mtime mounts"), (int32)Fixture.Content->GetState(Atelye), (int32)EDominoVenueInstall::Installed);
+		TestEqual(TEXT("Mounted once"), Fixture.Mounted.Num(), 1);
+	}
+
+	// 3. Mtime mismatch on valid bytes re-verifies SHA-256 and still mounts.
+	{
+		FFixture Fixture;
+		const FString VenueDir = Fixture.Root / TEXT("Install/Atelye");
+		const FString PakPath = VenueDir / TEXT("pakchunk101-Windows.pak");
+		IFileManager::Get().MakeDirectory(*VenueDir, true);
+		FFileHelper::SaveArrayToFile(GoodData, *PakPath);
+		const FString Marker = FString::Printf(TEXT("{\"build\":\"venue-test\",\"files\":[{\"name\":\"pakchunk101-Windows.pak\",\"size\":%d,\"mtime\":1,\"sha256\":\"%s\"}]}"),
+			GoodData.Num(), *GoodSha256);
+		FFileHelper::SaveStringToFile(Marker, *(VenueDir / TEXT("installed.json")));
+		Fixture.Use(TEXT("http://127.0.0.1:1/unused"));
+		TestEqual(TEXT("Valid bytes with stale mtime pass SHA-256 re-check"), (int32)Fixture.Content->GetState(Atelye), (int32)EDominoVenueInstall::Installed);
+	}
+
+	// 4. Same-size tampered bytes with stale/missing mtime fail SHA-256 re-check and get cleaned up.
+	{
+		FFixture Fixture;
+		const FString VenueDir = Fixture.Root / TEXT("Install/Atelye");
+		const FString PakPath = VenueDir / TEXT("pakchunk101-Windows.pak");
+		IFileManager::Get().MakeDirectory(*VenueDir, true);
+		FFileHelper::SaveArrayToFile(TamperedData, *PakPath);
+		const FString Marker = FString::Printf(TEXT("{\"build\":\"venue-test\",\"files\":[{\"name\":\"pakchunk101-Windows.pak\",\"size\":%d,\"mtime\":1,\"sha256\":\"%s\"}]}"),
+			GoodData.Num(), *GoodSha256);
+		FFileHelper::SaveStringToFile(Marker, *(VenueDir / TEXT("installed.json")));
+		Fixture.Use(TEXT("http://127.0.0.1:1/unused"));
+		TestEqual(TEXT("Tampered same-size file rejected"), (int32)Fixture.Content->GetState(Atelye), (int32)EDominoVenueInstall::NotInstalled);
+		TestFalse(TEXT("Tampered directory cleaned up"), IFileManager::Get().DirectoryExists(*VenueDir));
+		TestEqual(TEXT("Tampered pak not mounted"), Fixture.Mounted.Num(), 0);
+	}
+
+	// 5. Marker missing both sha256 and sha1 is rejected and cleaned up.
+	{
+		FFixture Fixture;
+		const FString VenueDir = Fixture.Root / TEXT("Install/Atelye");
+		const FString PakPath = VenueDir / TEXT("pakchunk101-Windows.pak");
+		IFileManager::Get().MakeDirectory(*VenueDir, true);
+		FFileHelper::SaveArrayToFile(GoodData, *PakPath);
+		const FString Marker = FString::Printf(TEXT("{\"build\":\"venue-test\",\"files\":[{\"name\":\"pakchunk101-Windows.pak\",\"size\":%d}]}"), GoodData.Num());
+		FFileHelper::SaveStringToFile(Marker, *(VenueDir / TEXT("installed.json")));
+		Fixture.Use(TEXT("http://127.0.0.1:1/unused"));
+		TestEqual(TEXT("Hashless marker rejected"), (int32)Fixture.Content->GetState(Atelye), (int32)EDominoVenueInstall::NotInstalled);
+		TestFalse(TEXT("Hashless marker directory cleaned up"), IFileManager::Get().DirectoryExists(*VenueDir));
+	}
 	return true;
 }
 #endif

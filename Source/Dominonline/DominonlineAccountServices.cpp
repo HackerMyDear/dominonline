@@ -185,6 +185,8 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::FriendRoomClose: return TEXT("/rest/v1/rpc/close_friend_room");
     case EDominonlineAccountRequest::RewardLookup: return TEXT("/rest/v1/rpc/get_my_match_reward");
     case EDominonlineAccountRequest::RewardClaim: return TEXT("/rest/v1/rpc/claim_my_match_reward");
+    case EDominonlineAccountRequest::OfflineMatchBegin: return TEXT("/rest/v1/rpc/begin_offline_match");
+    case EDominonlineAccountRequest::OfflineMatchFinish: return TEXT("/rest/v1/rpc/finish_offline_match");
     case EDominonlineAccountRequest::CosmeticsSnapshot: return TEXT("/rest/v1/rpc/get_my_cosmetics");
     case EDominonlineAccountRequest::CosmeticsPurchase: return TEXT("/rest/v1/rpc/purchase_cosmetic_with_coins");
     case EDominonlineAccountRequest::CosmeticsEquip: return TEXT("/rest/v1/rpc/equip_cosmetic");
