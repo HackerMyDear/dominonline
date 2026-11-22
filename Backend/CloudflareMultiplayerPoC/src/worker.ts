@@ -21,6 +21,9 @@ import {
   PilotError,
   type PilotEnv,
 } from "./pilot/policy";
+import { sendPushBatch, type PushEnv } from "./push/PushSender";
+import { quickPlayRequest, type QuickPlayEnv } from "./quickplay/QuickPlayQueue";
+export { QuickPlayQueue } from "./quickplay/QuickPlayQueue";
 export { MatchDurableObject } from "./match/MatchDurableObject";
 export { PilotGuard } from "./pilot/PilotGuard";
 export interface Env
@@ -29,7 +32,7 @@ export interface Env
     Omit<ForwardEnv, "SUPABASE_URL">,
     Omit<AdsEnv, "SUPABASE_URL">,
     Omit<TournamentEnv, "SUPABASE_URL">,
-    VenueEnv {
+    VenueEnv, QuickPlayEnv, Omit<PushEnv, "SUPABASE_URL"> {
   MATCHES: DurableObjectNamespace;
   ROOM_LIST_LIMIT?: string;
 }
@@ -45,6 +48,8 @@ const json = (x: unknown, status = 200, retry = 0) =>
 export default {
   scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(tournamentScheduler(env).catch(() => { console.error("TOURNAMENT_SCHEDULER_FAILED"); }));
+    if (env.PUSH_SENDING === "on")
+      ctx.waitUntil(sendPushBatch(env).catch(() => { console.error("PUSH_SENDER_FAILED"); }));
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url),
@@ -65,10 +70,13 @@ export default {
     // Optional venue paks: public, read-only, served from R2 (VENUE_R2_PLAN.md).
     if (parts[0] === "venues") return handleVenueContent(request, env);
     const tournament = parts[0] === "tournament-sessions";
-    if (parts[0] !== "matches" && !tournament) return json({ error: "not_found" }, 404);
+    const quickPlay = parts[0] === "quickplay" && env.QUICKPLAY === "on";
+    const quickPlayReceivedAt = quickPlay ? Date.now() : 0;
+    if (parts[0] !== "matches" && !tournament && !quickPlay) return json({ error: "not_found" }, 404);
     try {
       policy(env);
-      if (url.search)
+      if (url.search && !(quickPlay && url.pathname === "/quickplay/status" &&
+          request.method === "GET" && [...url.searchParams.keys()].length === 1 && url.searchParams.has("ticket")))
         return json({ error: "query_credentials_forbidden" }, 400);
       const bucket = await ipBucket(request, env);
       await guard(env, { op: "preauth", bucket });
@@ -89,6 +97,7 @@ export default {
       }
       authorize(env, auth.userId);
       await guard(env, { op: "http", user: auth.userId });
+      if (quickPlay) return await quickPlayRequest(request, env, auth, quickPlayReceivedAt);
       if (!tournament && request.method === "GET" && parts.length === 1) {
         const listing = await guard(env, { op: "list", user: auth.userId });
         const rooms = [];

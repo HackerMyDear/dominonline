@@ -25,6 +25,7 @@ import { parseEnvelope } from "../protocol/validation";
 import { parseSocialEnvelope, parseSocialHello, socialHeader, type SocialMessage } from "../protocol/validation";
 import { readLimited } from "../protocol/validation";
 import type { Env } from "../worker";
+import type { QuickPlayPlayer } from "../quickplay/QuickPlayQueue";
 import {
   forwardFinalizations,
   pendingFinalizations,
@@ -462,7 +463,8 @@ export class MatchDurableObject extends DurableObject<Env> {
   }
 
   private ensureMember(m: Match, user: string) {
-    if (!m.players.some((p) => p.userId === user)) throw Error("not_member");
+    if (!m.players.some(p => p.userId === user && !m.botSeats?.includes(p.seat!)))
+      throw Error("not_member");
   }
   private send(ws: WebSocket, value: unknown) {
     try {
@@ -757,8 +759,11 @@ export class MatchDurableObject extends DurableObject<Env> {
       }
       before = this.read()!;
       if (!before) throw Error("not_found");
-      if (envelope.action.type !== "join_match")
+      if (before.botSeats) {
         this.ensureMember(before, user);
+        if (["select_seat", "set_ready", "start_match", "leave_match"].includes(envelope.action.type))
+          throw Error("invalid_phase");
+      } else if (envelope.action.type !== "join_match") this.ensureMember(before, user);
       if (envelope.action.type === "set_table_props") {
         // This is an assignment on the authenticated member, outside the
         // gameplay revision and receipt budget. A racing departure or match
@@ -869,6 +874,62 @@ export class MatchDurableObject extends DurableObject<Env> {
     }
     return { ...result, duplicate };
   }
+  private async bootstrapQuickPlay(request: Request) {
+    if (this.env.QUICKPLAY !== "on") return error("not_found", 404);
+    const { matchId, roster } = await request.json() as { matchId: string; roster: QuickPlayPlayer[] };
+    if (!/^[0-9a-f]{32}$/.test(matchId) || !Array.isArray(roster) ||
+        roster.length < 1 || roster.length > 4 ||
+        new Set(roster.map(p => p.userId)).size !== roster.length)
+      return error("malformed_message");
+    for (const player of roster) {
+      if (!permitted(this.env, player.userId)) return error("pilot_forbidden", 403);
+    }
+    return this.ctx.storage.transaction(async () => {
+      const now = this.now();
+      this.initializeSchema();
+      let match = this.read();
+      if (match && !match.botSeats) return error("already_exists", 409);
+      if (!match) {
+        match = createMatch(matchId, roster[0].userId, now);
+        match.botSeats = [];
+        match.players = Array.from({ length: 4 }, (_, seat) => {
+          const player = roster[seat];
+          if (player) return { ...player, seat, ready: true };
+          match!.botSeats!.push(seat);
+          return { userId: crypto.randomUUID(), displayName: "Bot", seat, ready: true };
+        });
+        match.status = "lobby_ready";
+        match.expiresAt = now + MATCH_TTL;
+        this.ctx.storage.sql.exec(
+          "INSERT INTO state(id,payload,inactive_expires) VALUES(1,?,?)",
+          JSON.stringify(match), this.nextInactive(match, now),
+        );
+        await this.schedule(match);
+      }
+      return response({ v: 1, type: "ack", matchId, stateVersion: match.version, serverTime: now });
+    });
+  }
+
+  private async startQuickPlay(match: Match, now: number) {
+    if (!match.botSeats || match.status !== "lobby_ready") return;
+    const connected = new Set(this.ctx.getWebSockets().flatMap(socket => {
+      const auth = socket.deserializeAttachment() as Attachment | null;
+      if (!auth || socket.readyState !== WebSocket.OPEN || auth.expiresAt <= now || !permitted(this.env, auth.user))
+        return [];
+      const latest = this.ctx.storage.sql.exec("SELECT session FROM sessions WHERE user=?", auth.user).toArray()[0];
+      return latest?.session === auth.session ? [auth.user] : [];
+    }));
+    if (!match.players.every(p => match.botSeats!.includes(p.seat!) || connected.has(p.userId))) return;
+    const started = apply(match, match.owner, { type: "start_match" }, now);
+    await this.ctx.storage.transaction(async () => {
+      this.ctx.storage.sql.exec("UPDATE state SET payload=? WHERE id=1", JSON.stringify(started));
+      this.ctx.storage.sql.exec("INSERT INTO events(version,payload) VALUES(?,?)",
+        started.version, JSON.stringify({ patch: difference(match, started), moveId: null }));
+      await this.schedule(started);
+    });
+    this.broadcast(match, started, null);
+  }
+
   async fetch(request: Request): Promise<Response> {
     let pendingConnection: { user: string; lease: string } | null = null;
     let pendingSocket: WebSocket | null = null;
@@ -879,6 +940,8 @@ export class MatchDurableObject extends DurableObject<Env> {
     const tableProps = request.headers.get(tablePropsHeader) === "1";
     const social = request.headers.get(socialHeader) === "1";
     try {
+      if (url.pathname === "/quickplay-bootstrap" && request.method === "POST")
+        return await this.bootstrapQuickPlay(request);
       // Only the private DO binding can reach bootstrap. The public gateway
       // exposes a fixed endpoint allowlist and never forwards this path.
       if (url.pathname === "/tournament-bootstrap" && request.method === "POST") {
@@ -1047,6 +1110,7 @@ export class MatchDurableObject extends DurableObject<Env> {
             serverTime: wsNow,
             payload: privateState(m, auth.user, tableProps),
           });
+          if (m.botSeats) await this.startQuickPlay(m, wsNow);
           if (social) this.ctx.waitUntil(this.refreshSocialRoster().then(() => {
             const current = this.read();
             if (current) this.sendSocialState(server, current);
@@ -1068,7 +1132,7 @@ export class MatchDurableObject extends DurableObject<Env> {
         const inactive = this.inactiveDeadline();
         const activeWatchdog = inactive === 0 || inactive > previewNow;
         const resume = !!m && m.players.some(p => p.userId === user);
-        return response({ joinable: !!m && m.expiresAt > previewNow && activeWatchdog &&
+        return response({ joinable: !!m && !m.botSeats && m.expiresAt > previewNow && activeWatchdog &&
           !["completed", "abandoned"].includes(m.status) && (resume ||
           ["waiting", "lobby_ready"].includes(m.status) && m.players.length < 4),
           players: m?.players.length ?? 0, resume });

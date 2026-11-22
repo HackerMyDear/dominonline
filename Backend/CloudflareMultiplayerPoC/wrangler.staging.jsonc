@@ -6,6 +6,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "routes": [],
+  "triggers": { "crons": ["* * * * *"] },
   "durable_objects": {
     "bindings": [
       {
@@ -15,6 +16,10 @@
       {
         "name": "PILOT_GUARD",
         "class_name": "PilotGuard"
+      },
+      {
+        "name": "QUICKPLAY_QUEUE",
+        "class_name": "QuickPlayQueue"
       }
     ]
   },
@@ -30,9 +35,15 @@
       "new_sqlite_classes": [
         "PilotGuard"
       ]
+    },
+    {
+      "tag": "v3-quickplay",
+      "new_sqlite_classes": ["QuickPlayQueue"]
     }
   ],
   "vars": {
+    "QUICKPLAY": "off",
+    "PUSH_SENDING": "off",
     "SUPABASE_URL": "https://hlqwjmijgnodkrzsabpm.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_xciZZNlip84FKQ4kqjUmyQ_kqRfEdII",
     "PILOT_MAX_ACTIVE_MATCHES": "1"

@@ -215,10 +215,15 @@ export class PilotGuard extends DurableObject<PilotEnv> {
               now,
             );
           }
-          else if (data.op === "reserve") {
+          else if (data.op === "reserve" || data.op === "reserve_quickplay") {
             if (!/^[0-9a-f]{32}$/.test(data.matchId))
               throw new PilotError("invalid_control", 400);
-            this.budgets(
+            if (data.op === "reserve_quickplay") {
+              const existing = this.ctx.storage.sql.exec(
+                "SELECT owner FROM matches WHERE id=?", data.matchId,
+              ).toArray()[0];
+              if (existing?.owner === data.user) return;
+            } else this.budgets(
               [
                 [`create:${data.user}`, 2, 600000],
                 [`created:${data.user}`, 6, 86400000],

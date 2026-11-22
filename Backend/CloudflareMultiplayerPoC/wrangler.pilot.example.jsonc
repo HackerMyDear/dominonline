@@ -2,6 +2,7 @@
   "name": "dominonline-secure-pilot",
   "main": "src/worker.ts",
   "compatibility_date": "2026-10-14",
+  "triggers": { "crons": ["* * * * *"] },
   "durable_objects": {
     "bindings": [
       {
@@ -11,6 +12,10 @@
       {
         "name": "PILOT_GUARD",
         "class_name": "PilotGuard"
+      },
+      {
+        "name": "QUICKPLAY_QUEUE",
+        "class_name": "QuickPlayQueue"
       }
     ]
   },
@@ -26,9 +31,15 @@
       "new_sqlite_classes": [
         "PilotGuard"
       ]
+    },
+    {
+      "tag": "v3-quickplay",
+      "new_sqlite_classes": ["QuickPlayQueue"]
     }
   ],
   "vars": {
+    "QUICKPLAY": "off",
+    "PUSH_SENDING": "off",
     "SUPABASE_URL": "https://YOUR_PROJECT.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "REPLACE_WITH_PUBLIC_PUBLISHABLE_KEY",
     "PILOT_MAX_ACTIVE_MATCHES": "1"

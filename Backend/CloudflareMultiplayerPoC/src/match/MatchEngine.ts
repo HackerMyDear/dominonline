@@ -31,6 +31,7 @@ export type Status =
 export type Player = { userId: string; seat: number | null; ready: boolean; displayName?: string; tableProps?: TableProps };
 export type Match = {
   initial13?: Initial13;
+  botSeats?: number[]; // Only present in Quick Play matches, including all-human rooms.
   id: string;
   version: number;
   status: Status;
@@ -153,6 +154,10 @@ const timer = (m: Match, now: number) => {
   }
   const hand = m.hands[m.turn],
     legal = hasMove(m.board, hand);
+  if (m.botSeats?.includes(m.turn)) {
+    m.deadline = now + 600 + secureRandom(1201);
+    return;
+  }
   m.deadline = now + (legal ? (hand.length >= 4 ? 15 : 30) : 5) * 1000;
 };
 function beginRound(m: Match, now: number, random: (max: number) => number) {
@@ -181,7 +186,7 @@ function afterReview(m: Match, now: number, random: (max: number) => number) {
     m.pendingExtensionVote = false;
     m.status = "extension_vote";
     m.deadline = null;
-    m.vote = [null, null, null, null];
+    m.vote = Array.from({ length: 4 }, (_, seat) => m.botSeats?.includes(seat) ? true : null);
     m.voteDeadline = now + 15000;
     return;
   }
@@ -239,7 +244,7 @@ function settle(m: Match, actor: number, now: number) {
   m.deadline = null;
   m.status = "round_completed";
   m.nextSet = false;
-  m.continued = [false, false, false, false];
+  m.continued = Array.from({ length: 4 }, (_, seat) => m.botSeats?.includes(seat) ?? false);
   m.pendingExtensionVote = false;
   if (kind === "normal" || kind === "tie") m.previousWinner = actor;
   else m.previousWinner = team(actor) === winner ? actor : (actor + 2) % 4;
@@ -654,6 +659,7 @@ export const finalResult = (m: Match) =>
   m.status === "completed"
     ? {
         matchId: m.id,
+        ...(m.botSeats ? { bot_seats: m.botSeats } : {}),
         finalizationId: m.finalizationId,
         players: m.players.map((p) => ({
           userId: p.userId,

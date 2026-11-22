@@ -3,7 +3,7 @@ import { serviceHeaders } from "../supabase/ServiceHeaders";
 
 type SocialEnv = { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string };
 export function socialRosterActive(m: Match, now = Date.now()): boolean {
-  return m.expiresAt > now && ["playing", "round_completed", "extension_vote"].includes(m.status) &&
+  return !m.botSeats?.length && m.expiresAt > now && ["playing", "round_completed", "extension_vote"].includes(m.status) &&
     m.players.length === 4 && m.players.every(p => Number.isInteger(p.seat) && p.seat! >= 0 && p.seat! < 4) &&
     new Set(m.players.map(p => p.seat)).size === 4;
 }
@@ -13,7 +13,8 @@ export function socialMatchId(id: string): string {
 /** Narrow service-only membership bridge. No player-provided roster is accepted.
  * Failure disables paid gifts and never prevents a gameplay action or reaction. */
 export async function syncSocialRoster(env: SocialEnv, m: Match, fetchImpl: typeof fetch = fetch): Promise<boolean> {
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return false;
+  // The gift service requires four real account IDs for a paid roster.
+  if (m.botSeats?.length || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return false;
   const active = socialRosterActive(m);
   const matchId = socialMatchId(m.id);
   const abort = new AbortController();
