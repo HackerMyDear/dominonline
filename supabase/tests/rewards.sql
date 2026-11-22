@@ -25,7 +25,8 @@ insert into public.match_reward_events(id,user_id,match_id,mode,xp_rule_source,c
 create temporary table reward_outputs(label text primary key,result jsonb);
 grant insert,select on reward_outputs to authenticated;
 select pg_temp.reward_check((select bool_and(relrowsecurity) from pg_class where oid in('public.xp_reward_rules'::regclass,'public.coin_reward_rules'::regclass,'public.coin_transactions'::regclass,'public.match_reward_events'::regclass,'dominonline_private.rewarded_ad_verifications'::regclass)),'All economy tables have RLS');
-select pg_temp.reward_check((select normal_amount=1 and rewarded_total_amount=10 and not rewarded_enabled from public.coin_reward_rules where source='vs_computer_complete'),'Production normal 1 / rewarded total 10 / ads disabled');
+select pg_temp.reward_check((select normal_amount=10 and rewarded_total_amount=10 and not rewarded_enabled from public.coin_reward_rules where source='vs_computer_complete'),'Production vs computer 10 / rewarded total 10 / ads disabled');
+select pg_temp.reward_check((select enabled and normal_amount=5 and rewarded_total_amount=5 and not rewarded_enabled from public.coin_reward_rules where source='online_match_complete'),'Production online 5 / rewarded total 5 / ads disabled');
 set local role anon;
 select pg_temp.reward_deny('select public.claim_my_match_reward(gen_random_uuid(),''normal'')','42501','Anon claim denied');
 select pg_temp.reward_deny('select public.get_my_match_reward(gen_random_uuid())','42501','Anon lookup denied');
@@ -61,9 +62,9 @@ reset role;
 update public.profiles set xp=95 where id=(select id from reward_users where label='A');
 set local role authenticated;
 insert into reward_outputs values('normal',public.claim_my_match_reward((select event_id from reward_events where label='normal'),'normal'));
-select pg_temp.reward_check((select (result->>'coins_gained')::bigint=1 and (result->>'xp_gained')::bigint=5 and (result->>'coin_balance')::bigint=1 and (result->>'total_xp')::bigint=100 and (result->>'level')::integer=2 and (result->>'level_up')::boolean from reward_outputs where label='normal'),'Normal gives 1 Coin and rule-derived 5 XP / level-up');
+select pg_temp.reward_check((select (result->>'coins_gained')::bigint=10 and (result->>'xp_gained')::bigint=5 and (result->>'coin_balance')::bigint=10 and (result->>'total_xp')::bigint=100 and (result->>'level')::integer=2 and (result->>'level_up')::boolean from reward_outputs where label='normal'),'Normal gives 10 Coins and rule-derived 5 XP / level-up');
 insert into reward_outputs values('normal_retry',public.claim_my_match_reward((select event_id from reward_events where label='normal'),'normal'));
-select pg_temp.reward_check((select (result->>'duplicate')::boolean and (result->>'coin_balance')::bigint=1 from reward_outputs where label='normal_retry'),'Same normal retry is idempotent');
+select pg_temp.reward_check((select (result->>'duplicate')::boolean and (result->>'coin_balance')::bigint=10 from reward_outputs where label='normal_retry'),'Same normal retry is idempotent');
 select pg_temp.reward_deny('select public.claim_my_match_reward((select event_id from pg_temp.reward_events where label=''normal''),''rewarded'')','P0001','Normal then rewarded denied');
 reset role;
 select pg_temp.reward_check((select count(*)=1 from public.coin_transactions where user_id=(select id from reward_users where label='A')) and (select count(*)=1 from public.xp_transactions where user_id=(select id from reward_users where label='A')),'Duplicate writes neither ledger twice');
@@ -128,7 +129,7 @@ drop trigger zz_reward_atomic_failure on public.profiles;
 select pg_temp.reward_check((select reward_state='pending' from public.match_reward_events where id=(select event_id from reward_events where label='atomic'))
  and not exists(select 1 from public.coin_transactions where reference_id=(select event_id::text from reward_events where label='atomic'))
  and not exists(select 1 from public.xp_transactions where reference_id=(select event_id::text from reward_events where label='atomic'))
- and (select xp=107 and coins=2 from public.profiles where id=(select id from reward_users where label='A')),'Atomic failure leaves pending event, unchanged balances and no audit rows');
+ and (select xp=107 and coins=20 from public.profiles where id=(select id from reward_users where label='A')),'Atomic failure leaves pending event, unchanged balances and no audit rows');
 update public.profiles set coins=9223372036854775807 where id=(select id from reward_users where label='A');
 set local role authenticated;
 select pg_temp.reward_deny('select public.claim_my_match_reward((select event_id from pg_temp.reward_events where label=''overflow''),''normal'')','22003','Combined reward overflow rolls XP back');
