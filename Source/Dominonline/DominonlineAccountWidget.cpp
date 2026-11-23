@@ -1,4 +1,5 @@
 #include "DominonlineAccountWidget.h"
+#include "DominoUiKit.h"
 #include "DominoText.h"
 #include "Internationalization/Internationalization.h"
 #include "DominonlineInventorySubsystem.h"
@@ -410,7 +411,7 @@ void UDominonlineAccountWidget::Build()
     auto* UtilityContent = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityCard->SetContent(UtilityContent);
     auto* UtilityHeader = WidgetTree->ConstructWidget<UHorizontalBox>();
     UtilityContent->AddChildToVerticalBox(UtilityHeader)->SetPadding(FMargin(0,0,0,14));
-    UtilityTitle = Label(FString(),30,Gold);
+    UtilityTitle = Label(FString(),30,DominoPresentationStyle::TextMain);
     auto* UtilityTitleSlot = UtilityHeader->AddChildToHorizontalBox(UtilityTitle);
     UtilityTitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     UtilityTitleSlot->SetVerticalAlignment(VAlign_Center);
@@ -498,10 +499,12 @@ void UDominonlineAccountWidget::Build()
     DeleteForm->AddChildToVerticalBox(DeleteSubmit)->SetPadding(FMargin(0,16));
     DeleteSubmit->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleDeleteSubmit);
     UtilityMessage = Label(FString(),18,Ivory); UtilityContent->AddChildToVerticalBox(UtilityMessage)->SetPadding(FMargin(0,12));
-    auto* UtilityBack = Button(TEXT("GERİ")); UtilityBackAction=UtilityBack;
+    // Same round back arrow as the other screens, at the left of the title.
+    auto* UtilityBack = DominoUi::MakeIconButton(*WidgetTree, EDominoPresentationGlyph::Back, 72.f, DominoText::Text(TEXT("GERİ"))); UtilityBackAction=UtilityBack;
     auto* UtilityBackSize = WidgetTree->ConstructWidget<USizeBox>();
-    UtilityBackSize->SetMinDesiredWidth(120.f); UtilityBackSize->SetMinDesiredHeight(96.f); UtilityBackSize->SetContent(UtilityBack);
-    UtilityHeader->AddChildToHorizontalBox(UtilityBackSize)->SetVerticalAlignment(VAlign_Center);
+    UtilityBackSize->SetMinDesiredWidth(72.f); UtilityBackSize->SetMinDesiredHeight(72.f); UtilityBackSize->SetContent(UtilityBack);
+    UtilityHeader->InsertChildAt(0, UtilityBackSize);
+    if (auto* BackSlot = Cast<UHorizontalBoxSlot>(UtilityBackSize->Slot)) { BackSlot->SetVerticalAlignment(VAlign_Center); BackSlot->SetPadding(FMargin(0, 0, 14, 0)); }
     UtilityBack->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleUtilityBack);
     GuestExit = Button(TEXT("HESABA DAXİL OL"));
     StyleAccountPrimary(GuestExit);

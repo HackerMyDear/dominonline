@@ -7,6 +7,7 @@
 #include "Components/EditableTextBox.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "DominoTileFaceWidget.h"
 #include "Components/ProgressBar.h"
 #include "Components/ScaleBox.h"
 #include "Components/ScrollBox.h"
@@ -256,8 +257,9 @@ void UDominonlineTournamentWidget::Build()
     Content->AddChildToVerticalBox(Hero)->SetPadding(FMargin(0, 0, 0, 16));
     auto *HeroContent = WidgetTree->ConstructWidget<UVerticalBox>();
     Hero->SetContent(HeroContent);
-    Heading = Label(WidgetTree, TEXT("TURNİR ARENASI"), 30);
-    Heading->SetColorAndOpacity(Gold);
+    Heading = Label(WidgetTree, TEXT("Turnirlər"), 30);
+    DominoPresentationStyle::BrandText(Heading, 30);
+    Heading->SetColorAndOpacity(DominoPresentationStyle::TextMain);
     auto *PageHeader = WidgetTree->ConstructWidget<UHorizontalBox>();
     HeroContent->AddChildToVerticalBox(PageHeader);
     auto *HeadingSlot = PageHeader->AddChildToHorizontalBox(Heading);
@@ -277,16 +279,22 @@ void UDominonlineTournamentWidget::Build()
     Content->AddChildToVerticalBox(Status)->SetPadding(FMargin(0, 12));
     auto *Footer = WidgetTree->ConstructWidget<UDominonlineTournamentActionButton>();
     Footer->Configure(this, TEXT("back"), FString());
-    auto *FooterLabel = Label(WidgetTree, TEXT("GERİ"), 20);
-    FooterLabel->SetJustification(ETextJustify::Center);
-    FooterLabel->SetColorAndOpacity(FSlateColor::UseForeground());
-    Footer->SetContent(FooterLabel);
-    DominoPresentationStyle::Button(Footer);
-    auto Style = Footer->GetStyle();
-    const float Vertical = bPortraitLayout ? 30.f : 10.f;
-    Style.SetNormalPadding(FMargin(14, Vertical)).SetPressedPadding(FMargin(14, Vertical));
-    Footer->SetStyle(Style);
-    PageHeader->AddChildToHorizontalBox(Footer)->SetVerticalAlignment(VAlign_Center);
+    // Back is a round arrow at the left of the title, the same as every other screen.
+    {
+        auto *Arrow = WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>();
+        Arrow->Configure(EDominoPresentationGlyph::Back, 32.f, DominoPresentationStyle::TextMain);
+        Arrow->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Footer->SetContent(Arrow);
+        FButtonStyle Style;
+        Style.SetNormal(FSlateRoundedBoxBrush(DominoPresentationStyle::BgDeep.CopyWithNewOpacity(.78f), 32.f, DominoPresentationStyle::HairlineStrong, 1.f));
+        Style.SetHovered(FSlateRoundedBoxBrush(DominoPresentationStyle::SurfaceRaised, 32.f, DominoPresentationStyle::Gold.CopyWithNewOpacity(.6f), 1.5f));
+        Style.SetPressed(FSlateRoundedBoxBrush(DominoPresentationStyle::SurfacePressed, 32.f, DominoPresentationStyle::Gold.CopyWithNewOpacity(.8f), 1.5f));
+        Style.SetNormalPadding(FMargin(16)).SetPressedPadding(FMargin(16, 17, 16, 15));
+        Footer->SetStyle(Style);
+        Footer->SetToolTipText(DominoText::Text(TEXT("GERİ")));
+        PageHeader->InsertChildAt(0, Footer);
+        if (auto *BackSlot = Cast<UHorizontalBoxSlot>(Footer->Slot)) { BackSlot->SetVerticalAlignment(VAlign_Center); BackSlot->SetPadding(FMargin(0, 0, 14, 0)); }
+    }
     BaseFontSizes.Reset();
     WidgetTree->ForEachWidget([this](UWidget *W) {
         if (auto *T = Cast<UTextBlock>(W))
@@ -473,7 +481,7 @@ void UDominonlineTournamentWidget::Refresh()
     Choices.Empty();
     ChoiceValues.Empty();
     Rows->SetIsEnabled(!Busy);
-    Heading->SetText(DominoText::Text(bAdmin ? TEXT("ADMİN · TURNİRLƏR") : TEXT("TURNİR ARENASI")));
+    Heading->SetText(DominoText::Text(bAdmin ? TEXT("ADMİN · TURNİRLƏR") : TEXT("Turnirlər")));
     if (View == TEXT("details") && Selected.IsEmpty() && !Busy)
         Selected = Tournaments->GetDetails().Tournament.Id;
     if (OperationsView())

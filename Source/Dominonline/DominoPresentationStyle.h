@@ -16,6 +16,8 @@
 #include "Engine/Font.h"
 #include "Engine/FontFace.h"
 #include "UObject/StrongObjectPtr.h"
+#include "UObject/UObjectGlobals.h"
+#include "UObject/Package.h"
 
 // Stitch's walnut, gold and emerald system, shared by every native UI surface.
 // Layout and presentation helpers here never change gameplay state.
@@ -56,13 +58,51 @@ inline const FLinearColor Brass(0.79f, 0.48f, 0.12f, 1.f);
 // Retained only by the approved hand-tile hover surround.
 inline const FLinearColor Green(0.008f, 0.046f, 0.027f, 0.96f);
 
+// UI redesign 2026-11-23 ("Gecə çayxanası"): role tokens. Surfaces are dark and
+// nearly opaque so the lit 3D cafe frames the UI instead of being washed out by it.
+// Gold is reserved for the primary action, coins, victory and the active turn.
+inline const FLinearColor BgDeep = Color(TEXT("120C08"));
+inline const FLinearColor Surface = Color(TEXT("1D2A23"));
+inline const FLinearColor SurfaceRaised = Color(TEXT("26372E"));
+inline const FLinearColor SurfacePressed = Color(TEXT("15201B"));
+inline const FLinearColor Felt = Color(TEXT("0F3A27"));
+inline const FLinearColor Hairline = FLinearColor(1.f, 1.f, 1.f, 0.10f);
+inline const FLinearColor HairlineStrong = FLinearColor(1.f, 1.f, 1.f, 0.18f);
+inline const FLinearColor Gold = Color(TEXT("F2C14E"));
+inline const FLinearColor GoldDeep = Color(TEXT("C99524"));
+inline const FLinearColor GoldGlow = Color(TEXT("FFE79E"));
+inline const FLinearColor TeamAColor = Gold;
+inline const FLinearColor TeamBColor = Color(TEXT("4FB3A3"));
+inline const FLinearColor Danger = Color(TEXT("C8452D"));
+inline const FLinearColor TextMain = Color(TEXT("F7EBDD"));
+inline const FLinearColor TextDim = Color(TEXT("B9A994"));
+inline const FLinearColor TextOff = Color(TEXT("7D6F60"));
+
+// Type scale. Landscape is the 1280x720 table/menu canvas, portrait the 720-wide canvas.
+enum class ETypeRole : uint8 { Display, H1, H2, Button, Body, Caption };
+inline int32 TypeSize(ETypeRole Role, bool bPortrait = false)
+{
+    switch (Role)
+    {
+    case ETypeRole::Display: return 64;
+    case ETypeRole::H1: return bPortrait ? 40 : 32;
+    case ETypeRole::H2: return bPortrait ? 30 : 22;
+    case ETypeRole::Button: return bPortrait ? 28 : 20;
+    case ETypeRole::Body: return bPortrait ? 24 : 16;
+    default: return bPortrait ? 20 : 13;
+    }
+}
+inline constexpr float Space8 = 8.f, Space12 = 12.f, Space16 = 16.f, Space24 = 24.f, Space32 = 32.f, Space48 = 48.f;
+inline constexpr float RadiusButton = 12.f, RadiusCard = 16.f, RadiusModal = 20.f, RadiusChip = 999.f;
+inline constexpr float LandscapeTouch = 56.f;
+
 // Master 10.8: one compositing palette for every front-end surface.
 inline const FLinearColor MenuTint(0.02f, 0.01f, 0.01f, 0.35f);
-inline const FLinearColor GlassSheet(0.06f, 0.12f, 0.09f, 0.80f);
-inline const FLinearColor GlassRim(0.85f, 0.68f, 0.28f, 0.55f);
+inline const FLinearColor GlassSheet = Surface.CopyWithNewOpacity(0.94f);
+inline const FLinearColor GlassRim = Hairline;
 inline void GlassPanel(UBorder* Border, bool bInset = false)
 {
-    Border->SetBrush(FSlateRoundedBoxBrush(bInset ? FLinearColor::Transparent : GlassSheet, 14.f, GlassRim, 1.5f));
+    Border->SetBrush(FSlateRoundedBoxBrush(bInset ? FLinearColor::Transparent : GlassSheet, RadiusCard, Hairline, 1.f));
     Border->SetBrushColor(FLinearColor::White);
     Border->SetPadding(FMargin(20.f, 16.f));
 }
@@ -72,37 +112,36 @@ inline UBackgroundBlur* FrostedGlass(UWidgetTree* Tree, FName Name)
     auto* Blur = Tree->ConstructWidget<UBackgroundBlur>(UBackgroundBlur::StaticClass(), Name);
     Blur->SetBlurStrength(9.f);
     Blur->SetCornerRadius(FVector4(18.f, 18.f, 18.f, 18.f));
-    Blur->SetLowQualityFallbackBrush(FSlateRoundedBoxBrush(Color(TEXT("142621"), .55f), 18.f));
+    Blur->SetLowQualityFallbackBrush(FSlateRoundedBoxBrush(Surface.CopyWithNewOpacity(.90f), 18.f));
     Blur->SetVisibility(ESlateVisibility::Collapsed);
     return Blur;
 }
 
 inline void FrostedPanel(UBorder* Border)
 {
-    Border->SetBrush(FSlateRoundedBoxBrush(Color(TEXT("152C27"), .63f), 18.f,
-        Color(TEXT("C5D7C0"), .65f), 1.5f));
+    Border->SetBrush(FSlateRoundedBoxBrush(Surface.CopyWithNewOpacity(.90f), RadiusModal, Hairline, 1.f));
     Border->SetBrushColor(FLinearColor::White);
 }
 
 // Gameplay HUD glass: the menu's emerald sheet, denser so text stays readable over the lit table.
-inline const FLinearColor HudSheet(0.025f, 0.06f, 0.045f, 0.88f);
+inline const FLinearColor HudSheet = Surface.CopyWithNewOpacity(0.90f);
 inline void HudPanel(UBorder* Border)
 {
-    Border->SetBrush(FSlateRoundedBoxBrush(HudSheet, 14.f, GlassRim, 1.2f));
+    Border->SetBrush(FSlateRoundedBoxBrush(HudSheet, RadiusCard, Hairline, 1.f));
     Border->SetBrushColor(FLinearColor::White);
     Border->SetPadding(FMargin(16.f, 12.f));
 }
 
 inline void Panel(UBorder* Border, const FLinearColor& Color = Ink)
 {
-    Border->SetBrush(FSlateRoundedBoxBrush(Color, 12.f, GoldContainer.CopyWithNewOpacity(0.32f), 1.f));
+    Border->SetBrush(FSlateRoundedBoxBrush(Color, RadiusButton, Hairline, 1.f));
     Border->SetBrushColor(FLinearColor::White);
     Border->SetPadding(FMargin(16.f, 12.f));
 }
 
 inline void RewardCard(UBorder* Border)
 {
-    Border->SetBrush(FSlateRoundedBoxBrush(Emerald, 12.f, GoldContainer.CopyWithNewOpacity(0.52f), 1.f));
+    Border->SetBrush(FSlateRoundedBoxBrush(Felt, RadiusCard, Gold.CopyWithNewOpacity(0.35f), 1.f));
     Border->SetBrushColor(FLinearColor::White);
     Border->SetPadding(FMargin(20.f, 16.f));
 }
@@ -110,13 +149,14 @@ inline void RewardCard(UBorder* Border)
 inline void Button(UButton* Widget, bool bPrimary = false)
 {
     FButtonStyle Style;
-    Style.SetNormal(FSlateRoundedBoxBrush(bPrimary ? AntiqueGold : GlassSheet, 12.f,
-        bPrimary ? GoldContainer : GlassRim, 1.f));
-    Style.SetHovered(FSlateRoundedBoxBrush(bPrimary ? Color(TEXT("FFE088")) : FLinearColor(0.09f,0.18f,0.13f,0.85f),
-        12.f, AntiqueGold.CopyWithNewOpacity(0.85f), 1.5f));
-    Style.SetPressed(FSlateRoundedBoxBrush(bPrimary ? GoldContainer : GlassSheet,
-        12.f, AntiqueGold.CopyWithNewOpacity(0.78f), 1.f));
-    Style.SetDisabled(FSlateRoundedBoxBrush(GlassSheet, 12.f, Outline.CopyWithNewOpacity(0.55f), 1.f));
+    // Primary: a solid gold face with a bright upper rim reads as the one action to take.
+    Style.SetNormal(FSlateRoundedBoxBrush(bPrimary ? Gold : SurfaceRaised.CopyWithNewOpacity(.96f), RadiusButton,
+        bPrimary ? GoldGlow.CopyWithNewOpacity(.85f) : Hairline, bPrimary ? 1.5f : 1.f));
+    Style.SetHovered(FSlateRoundedBoxBrush(bPrimary ? GoldGlow : Color(TEXT("31463B")),
+        RadiusButton, bPrimary ? GoldGlow : HairlineStrong, 1.5f));
+    Style.SetPressed(FSlateRoundedBoxBrush(bPrimary ? GoldDeep : SurfacePressed,
+        RadiusButton, bPrimary ? GoldDeep : Hairline, 1.f));
+    Style.SetDisabled(FSlateRoundedBoxBrush(Surface.CopyWithNewOpacity(.80f), RadiusButton, Hairline, 1.f));
     Style.SetNormalForeground(FSlateColor(bPrimary ? OnGold : Ivory));
     Style.SetHoveredForeground(FSlateColor(bPrimary ? OnGold : Ivory));
     Style.SetPressedForeground(FSlateColor(bPrimary ? OnGold : Ivory));
@@ -134,9 +174,10 @@ inline void RaisedGlassButton(UButton* Widget, const FLinearColor& Accent = Seco
     auto Style = Widget->GetStyle();
     if (!bPrimary)
     {
-        Style.SetNormal(FSlateRoundedBoxBrush(Color(TEXT("304C42"), .75f), 12.f, Accent.CopyWithNewOpacity(.52f), 1.5f));
-        Style.SetHovered(FSlateRoundedBoxBrush(Color(TEXT("486E60"), .86f), 12.f, Accent, 2.f));
-        Style.SetPressed(FSlateRoundedBoxBrush(Color(TEXT("182F29"), .94f), 12.f, Accent.CopyWithNewOpacity(.85f), 1.f));
+        // Over the live cafe the card stays slightly translucent; the accent is a quiet rim, not a fill.
+        Style.SetNormal(FSlateRoundedBoxBrush(SurfaceRaised.CopyWithNewOpacity(.78f), RadiusCard, Accent.CopyWithNewOpacity(.28f), 1.f));
+        Style.SetHovered(FSlateRoundedBoxBrush(Color(TEXT("31463B"), .90f), RadiusCard, Accent.CopyWithNewOpacity(.70f), 1.5f));
+        Style.SetPressed(FSlateRoundedBoxBrush(SurfacePressed.CopyWithNewOpacity(.96f), RadiusCard, Accent.CopyWithNewOpacity(.60f), 1.f));
     }
     Style.SetNormalPadding(FMargin(14.f, 8.f, 14.f, 11.f));
     Style.SetPressedPadding(FMargin(14.f, 11.f, 14.f, 8.f));
@@ -146,8 +187,8 @@ inline void RaisedGlassButton(UButton* Widget, const FLinearColor& Accent = Seco
 inline void DestructiveButton(UButton* Widget)
 {
     FButtonStyle Style;
-    Style.SetNormal(FSlateRoundedBoxBrush(Burgundy, 12.f,
-        DangerText.CopyWithNewOpacity(0.42f), 1.f));
+    Style.SetNormal(FSlateRoundedBoxBrush(Color(TEXT("5A1A10")), RadiusButton,
+        Danger.CopyWithNewOpacity(0.70f), 1.f));
     Style.SetHovered(FSlateRoundedBoxBrush(Color(TEXT("861C06")), 12.f, DangerText, 1.5f));
     Style.SetPressed(FSlateRoundedBoxBrush(Color(TEXT("3E0500")), 12.f, DangerText.CopyWithNewOpacity(0.8f), 1.f));
     Style.SetDisabled(FSlateRoundedBoxBrush(GlassSheet, 12.f, Outline, 1.f));

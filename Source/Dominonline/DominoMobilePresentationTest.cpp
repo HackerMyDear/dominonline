@@ -27,11 +27,11 @@ struct FDominoMobilePresentationTestAccessor
     static void Layout(UDominoMainMenuWidget& Menu, FIntPoint Viewport) { Menu.UpdateResponsiveLayout(Viewport); }
     static void BuildMenu(UDominoMainMenuWidget& Menu) { Menu.BuildCafeWidgetTree(); }
     static bool MenuPrimaryInMobileGrid(const UDominoMainMenuWidget& Menu)
-    { return Menu.CafePrimaryActionSize && Menu.CafePrimaryActionSize->GetParent() == Menu.CafeActionWrap.Get(); }
+    { return Menu.CafePrimaryModesSize && Menu.CafePrimaryModesSize->GetParent() == Menu.CafeActionWrap.Get(); }
     static bool MenuPrimaryIsFirstInMobileGrid(const UDominoMainMenuWidget& Menu)
-    { return Menu.CafeActionWrap && Menu.CafeActionWrap->GetChildAt(0) == Menu.CafePrimaryActionSize.Get(); }
+    { return Menu.CafeActionWrap && Menu.CafeActionWrap->GetChildAt(0) == Menu.CafePrimaryModesSize.Get(); }
     static bool MenuPrimaryIsSeparate(const UDominoMainMenuWidget& Menu)
-    { return Menu.CafePrimaryActionSize && Menu.CafePrimaryBorder && Menu.CafePrimaryBorder->GetContent() == Menu.CafePrimaryActionSize.Get(); }
+    { return Menu.CafePrimaryModesSize && Menu.CafePrimaryBorder && Menu.CafePrimaryBorder->GetContent() == Menu.CafePrimaryModesSize.Get(); }
     static void ResetMenu(UDominoMainMenuWidget& Menu) { Menu.ReturnToMainPanel(); }
     static bool MenuRegionsDoNotOverlap(const UDominoMainMenuWidget& Menu, FIntPoint Viewport)
     {

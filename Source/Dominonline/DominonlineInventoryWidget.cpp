@@ -1,4 +1,5 @@
 #include "DominonlineInventoryWidget.h"
+#include "DominoUiKit.h"
 #include "DominoText.h"
 #include "DominoGuestFeature.h"
 #include "Internationalization/Internationalization.h"
@@ -62,14 +63,14 @@ void UDominonlineInventoryWidget::Build()
  auto* StitchBg=WidgetTree->ConstructWidget<UDominoStitchBackdrop>();StitchBg->SetVisibility(ESlateVisibility::HitTestInvisible);auto* StitchSlot=Canvas->AddChildToCanvas(StitchBg);StitchSlot->SetAnchors(FAnchors(0,0,1,1));StitchSlot->SetOffsets(FMargin(0));
  auto* Panel=WidgetTree->ConstructWidget<UBorder>();LayoutPanel=Panel;DominoPresentationStyle::GlassPanel(Panel);Panel->SetPadding(FMargin(24));auto* PanelSlot=Canvas->AddChildToCanvas(Panel);PanelSlot->SetAnchors(FAnchors(0,0,1,1));PanelSlot->SetOffsets(FMargin(24));
  auto* Content=WidgetTree->ConstructWidget<UVerticalBox>();Panel->SetContent(Content);
- auto* Title=InventoryLabel(WidgetTree,TEXT("MAĞAZA VƏ HƏDİYYƏLƏR"),28);Title->SetColorAndOpacity(InventoryGold);auto* PageHeader=WidgetTree->ConstructWidget<UHorizontalBox>();Content->AddChildToVerticalBox(PageHeader)->SetPadding(FMargin(0,0,0,4));
+ auto* Title=InventoryLabel(WidgetTree,TEXT("Mağaza"),28);DominoPresentationStyle::BrandText(Title,28);Title->SetColorAndOpacity(DominoPresentationStyle::TextMain);auto* PageHeader=WidgetTree->ConstructWidget<UHorizontalBox>();Content->AddChildToVerticalBox(PageHeader)->SetPadding(FMargin(0,0,0,4));
  auto* TitleSlot=PageHeader->AddChildToHorizontalBox(Title);TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));TitleSlot->SetVerticalAlignment(VAlign_Center);
  ShopNavigation=WidgetTree->ConstructWidget<UVerticalBox>();Content->AddChildToVerticalBox(ShopNavigation)->SetPadding(FMargin(0,2));
  ShopTabButtons.Reset();
  for(const auto* Caption:{TEXT("MAĞAZA"),TEXT("ƏŞYALARIM"),TEXT("GÖNDƏRİLƏN"),TEXT("GƏLƏN")})ShopTabButtons.Add(InventoryButton(WidgetTree,Caption));
  ShopTabButtons[0]->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::ShopView);ShopTabButtons[1]->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::MineView);ShopTabButtons[2]->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::SentView);ShopTabButtons[3]->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::ReceivedView);LayoutShopNavigation();
  auto* Showcase=WidgetTree->ConstructWidget<UBorder>();DominoPresentationStyle::GlassPanel(Showcase,true);Showcase->SetPadding(FMargin(12,6));Content->AddChildToVerticalBox(Showcase)->SetPadding(FMargin(0,2,0,4));auto* ShowcaseContent=WidgetTree->ConstructWidget<UHorizontalBox>();Showcase->SetContent(ShowcaseContent);
- Balance=InventoryLabel(WidgetTree,FString(),18);Balance->SetColorAndOpacity(InventoryGold);auto* BalanceSlot=ShowcaseContent->AddChildToHorizontalBox(Balance);BalanceSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));BalanceSlot->SetVerticalAlignment(VAlign_Center);
+ Balance=InventoryLabel(WidgetTree,FString(),18);Balance->SetColorAndOpacity(DominoPresentationStyle::TextDim);auto* BalanceSlot=ShowcaseContent->AddChildToHorizontalBox(Balance);BalanceSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));BalanceSlot->SetVerticalAlignment(VAlign_Center);
  Preview=InventoryLabel(WidgetTree,FString(),22);ShowcaseContent->AddChildToHorizontalBox(Preview)->SetVerticalAlignment(VAlign_Center);
  auto* Filters=WidgetTree->ConstructWidget<UVerticalBox>();CategoryFilters=Filters;Content->AddChildToVerticalBox(Filters)->SetPadding(FMargin(0,0,0,4));
  const TArray<FString> Captions={TEXT("AD"),TEXT("MASA"),TEXT("İÇKİ"),TEXT("ÇƏRƏZ"),TEXT("XÜSUSİ")};
@@ -83,8 +84,9 @@ void UDominonlineInventoryWidget::Build()
  Content->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));Cards=WidgetTree->ConstructWidget<UVerticalBox>();Scroll->AddChild(Cards);
  Status=InventoryLabel(WidgetTree,FString(),17);Content->AddChildToVerticalBox(Status)->SetPadding(FMargin(0,10));
  // Reload sits beside GERİ in the header so the item list keeps the vertical space.
- auto* Reload=InventoryButton(WidgetTree,TEXT("YENİLƏ"));auto* ReloadSlot=PageHeader->AddChildToHorizontalBox(Reload);ReloadSlot->SetVerticalAlignment(VAlign_Center);ReloadSlot->SetPadding(FMargin(0,0,12,0));Reload->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::Retry);
- auto* BackButton=InventoryButton(WidgetTree,TEXT("GERİ"));PageHeader->AddChildToHorizontalBox(BackButton)->SetVerticalAlignment(VAlign_Center);BackButton->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::Close);
+ // Header: round back arrow on the left, the title, and a quiet reload action on the right.
+ auto* Reload=InventoryButton(WidgetTree,TEXT("YENİLƏ"));DominoUi::StyleButton(Reload,DominoUi::EButtonKind::Ghost);auto* ReloadSlot=PageHeader->AddChildToHorizontalBox(Reload);ReloadSlot->SetVerticalAlignment(VAlign_Center);Reload->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::Retry);
+ auto* BackButton=DominoUi::MakeIconButton(*WidgetTree,EDominoPresentationGlyph::Back,64.f,DominoText::Text(TEXT("GERİ")));PageHeader->InsertChildAt(0,BackButton);if(auto* BackSlot=Cast<UHorizontalBoxSlot>(BackButton->Slot)){BackSlot->SetVerticalAlignment(VAlign_Center);BackSlot->SetPadding(FMargin(0,0,14,0));}BackButton->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::Close);
  BaseFontSizes.Reset();WidgetTree->ForEachWidget([this](UWidget* W){if(auto* T=Cast<UTextBlock>(W))BaseFontSizes.Add(T,bPortraitLayout?FMath::Max(10,FMath::RoundToInt(T->GetFont().Size/1.5f)):T->GetFont().Size);});
  const FVector2D Viewport=UWidgetLayoutLibrary::GetViewportSize(this);UpdateResponsiveLayout(FIntPoint(FMath::RoundToInt(Viewport.X),FMath::RoundToInt(Viewport.Y)));
 }

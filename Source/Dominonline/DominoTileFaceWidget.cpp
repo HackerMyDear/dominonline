@@ -203,6 +203,20 @@ public:
         case EDominoPresentationGlyph::Globe:
             Shape({4,4},{40,40},20,false); Shape({15,4},{18,40},9,false);
             Line({{5,24},{43,24}}); Line({{9,13},{39,13}}); Line({{9,35},{39,35}}); break;
+        case EDominoPresentationGlyph::Menu:
+            Line({{8,13},{40,13}}, 3.f); Line({{8,24},{40,24}}, 3.f); Line({{8,35},{40,35}}, 3.f); break;
+        case EDominoPresentationGlyph::Back:
+            Line({{29,9},{14,24},{29,39}}, 3.2f); break;
+        case EDominoPresentationGlyph::Chevron:
+            Line({{19,9},{34,24},{19,39}}, 3.2f); break;
+        case EDominoPresentationGlyph::Plus:
+            Line({{24,8},{24,40}}, 3.2f); Line({{8,24},{40,24}}, 3.2f); break;
+        case EDominoPresentationGlyph::Check:
+            Line({{8,25},{19,36},{41,12}}, 3.4f); break;
+        case EDominoPresentationGlyph::Close:
+            Line({{11,11},{37,37}}, 3.2f); Line({{37,11},{11,37}}, 3.2f); break;
+        case EDominoPresentationGlyph::Copy:
+            Shape({16,14},{24,28},4,false); Line({{10,32},{10,8},{30,8}}); break;
         }
         return Layer + 1;
     }

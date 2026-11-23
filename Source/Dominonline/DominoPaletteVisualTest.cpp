@@ -268,6 +268,24 @@ bool FDominoPaletteVisualTest::RunTest(const FString&)
     Lobby->InitializeWithState(Fixture.Controller,LobbyState,LobbyPlayer);
     Capture(Lobby,TEXT("OnlineLobby"));
 
+    // UI redesign fixtures: the table HUD mid-hand, then the moment a pass is the only move.
+    auto* TableState=Fixture.World->SpawnActor<ADominoGameState>();
+    auto* TablePlayer=Fixture.World->SpawnActor<ADominoPlayerState>();
+    TableState->GameplayPhase=EDominoGameplayPhase::TurnInProgress; TableState->bHandActive=true;
+    TableState->PublicSeatHandCounts={7,6,7,5}; TableState->PublicSeatBotControlled={false,true,true,true};
+    TableState->TeamASetScore=42; TableState->TeamBSetScore=18; TableState->MatchTarget=3;
+    TableState->CurrentPlayerIndex=0; TableState->CurrentTimerMode=EDominoPublicTimerMode::NormalMove;
+    TableState->CurrentTimerDurationSeconds=20; TableState->ServerTimerEndTime=Fixture.World->GetTimeSeconds()+12.f;
+    TableState->PlayedTileCount=1; TableState->LeftOpenPip=6; TableState->RightOpenPip=3;
+    TablePlayer->SeatIndex=0;
+    TablePlayer->PrivateHand={FDominoTile(6,2),FDominoTile(3,3),FDominoTile(5,1),FDominoTile(4,0),FDominoTile(6,6),FDominoTile(2,1),FDominoTile(5,3)};
+    auto* Table=CreateWidget<UDominoPrototypeHUDWidget>(Fixture.Controller);
+    LiveWidgets.AddUnique(Table->TakeWidget());
+    Table->InitializeWithState(Fixture.Controller,TableState,TablePlayer);
+    Capture(Table,TEXT("TableHud"));
+    TableState->CurrentTimerMode=EDominoPublicTimerMode::Pass; Table->RefreshFromReplicatedState();
+    Capture(Table,TEXT("TableHudPass"));
+
     auto* Account = CreateWidget<UDominonlineAccountWidget>(Fixture.Controller);
     Capture(Account, TEXT("Profile")); Account->ShowProfileForTest(); Capture(Account,TEXT("ProfileDetails")); Account->CloseUtilityForTest(); Account->OpenPasswordForTest();
     Capture(Account, TEXT("ProfilePassword")); Account->CloseUtilityForTest();
@@ -298,7 +316,7 @@ bool FDominoPaletteVisualTest::RunTest(const FString&)
     TestEqual(TEXT("Unread notification fixture accepted"), Fixture.Operations->UnreadCount(), 1);
     TestEqual(TEXT("Notifications navigation unchanged"), Tournament->ViewForTest(), FString(TEXT("op_notifications")));
     FlushRenderingCommands();
-    const TArray<UUserWidget*> Widgets{Menu, Account, Shop, Tournament, Lobby};
+    const TArray<UUserWidget*> Widgets{Menu, Account, Shop, Tournament, Lobby, Table};
     for (UUserWidget* UI : Widgets) UI->ReleaseSlateResources(true);
     LiveWidgets.Empty();
     AddInfo(TEXT("Mock-only native UMG screenshots exported. Inspect them separately for palette, contrast and clipping; export success is not visual approval."));

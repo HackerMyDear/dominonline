@@ -24,7 +24,8 @@ enum class EDominoPresentationGlyph : uint8
 {
     Computer, People, Lock, Book, Settings, Exit, Sound,
     LeftArrow, RightArrow, Center, Elder, Mature, Young, Ornament, Trophy,
-    Home, Domino, Bag, Tea, Globe
+    Home, Domino, Bag, Tea, Globe,
+    Menu, Back, Plus, Check, Copy, Close, Chevron
 };
 
 /** Small vector symbols use the same stroke weight and stay sharp on mobile. */

@@ -1,4 +1,5 @@
 #include "DominonlineRewardWidget.h"
+#include "DominoUiKit.h"
 #include "DominoText.h"
 #include "Internationalization/Internationalization.h"
 #include "DominonlineRewardSubsystem.h"
@@ -113,8 +114,10 @@ void UDominonlineRewardWidget::UpdateResponsiveLayout(FIntPoint Viewport)
 	}
 	if (UCanvasPanelSlot* FrameSlot = Cast<UCanvasPanelSlot>(ResultFrame->Slot))
 	{
-		FrameSlot->SetPosition(bPortraitLayout ? FVector2D(24.f, 24.f) : (Design - FVector2D(640.f, 624.f)) * .5f);
-		FrameSlot->SetSize(bPortraitLayout ? FVector2D(672.f, Design.Y - 48.f) : FVector2D(640.f, 624.f));
+		// Sized to its content: two reward cards and the actions, without an empty middle.
+		const FVector2D Card = bPortraitLayout ? FVector2D(672.f, 760.f) : FVector2D(600.f, 460.f);
+		FrameSlot->SetPosition((Design - Card) * .5f);
+		FrameSlot->SetSize(Card);
 	}
 }
 
@@ -125,17 +128,19 @@ void UDominonlineRewardWidget::Build()
 	auto* Canvas = DominoPresentationStyle::LandscapeCanvas(WidgetTree);
 	DesignSize = Cast<USizeBox>(Canvas->GetParent());
 	auto* Shade = WidgetTree->ConstructWidget<UBorder>();
-	Shade->SetBrushColor(DominoPresentationStyle::Charcoal.CopyWithNewOpacity(0.78f));
+	Shade->SetBrushColor(DominoPresentationStyle::BgDeep.CopyWithNewOpacity(0.88f));
 	Shade->SetVisibility(ESlateVisibility::HitTestInvisible);
 	auto* ShadeSlot = Canvas->AddChildToCanvas(Shade);
 	ShadeSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
 	ShadeSlot->SetOffsets(FMargin(0.f));
 	ResultFrame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("MatchRewardFrame"));
-	DominoPresentationStyle::Panel(ResultFrame, DominoPresentationStyle::Charcoal);
+	ResultFrame->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::Surface, DominoPresentationStyle::RadiusModal,
+		DominoPresentationStyle::Gold.CopyWithNewOpacity(.55f), 1.5f));
+	ResultFrame->SetBrushColor(FLinearColor::White);
 	ResultFrame->SetPadding(FMargin(24.f, 18.f));
 	auto* CardSlot = Canvas->AddChildToCanvas(ResultFrame);
-	CardSlot->SetPosition(FVector2D(320.f, 48.f));
-	CardSlot->SetSize(FVector2D(640.f, 624.f));
+	CardSlot->SetPosition(FVector2D(340.f, 130.f));
+	CardSlot->SetSize(FVector2D(600.f, 460.f));
 	auto* Root = WidgetTree->ConstructWidget<UVerticalBox>(); ResultFrame->SetContent(Root);
 	auto* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("ResultScroll"));
 	Scroll->SetAllowOverscroll(false);
@@ -185,7 +190,7 @@ void UDominonlineRewardWidget::Build()
 		Caption->SetText(DominoText::Text(Heading));
 		CardContent->AddChildToVerticalBox(Caption)->SetPadding(FMargin(0.f, 2.f));
 		OutValue = WidgetTree->ConstructWidget<UTextBlock>();
-		DominoPresentationStyle::BrandText(OutValue, 24);
+		DominoPresentationStyle::BrandText(OutValue, 32);
 		OutValue->SetColorAndOpacity(Gold);
 		OutValue->SetJustification(ETextJustify::Center);
 		OutValue->SetAutoWrapText(true);
@@ -238,6 +243,8 @@ void UDominonlineRewardWidget::Build()
 	Retry = Button(TEXT("YENİDƏN CƏHD ET"));
 	Retry->OnClicked.AddDynamic(this, &UDominonlineRewardWidget::RetryRequest);
 	Back = Button(TEXT("BAĞLA"), true);
+	// Close is the quiet way out; the gold claim stays the one obvious action.
+	DominoUi::StyleButton(Back, DominoUi::EButtonKind::Ghost);
 	Back->OnClicked.AddDynamic(this, &UDominonlineRewardWidget::Close);
 	PreviewReplay = Button(TEXT("ANİMASİYANI TƏKRARLA"), true);
 #if WITH_EDITOR && !UE_BUILD_SHIPPING
@@ -281,6 +288,8 @@ void UDominonlineRewardWidget::Refresh(EDominonlineRewardState State)
 	Normal->SetVisibility(Claimed ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	Normal->SetIsEnabled(!Rewards->IsBusy() && Event.bEnabled && !Event.EventId.IsEmpty());
 	Ad->SetIsEnabled(!Rewards->IsBusy() && !Claimed && Rewards->IsAdOptionAvailable());
+	// An option the player cannot take is not shown at all.
+	Ad->SetVisibility(!Claimed && Rewards->IsAdOptionAvailable() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (auto* AdText = Cast<UTextBlock>(Ad->GetContent()))
 		AdText->SetText(DominoText::Text(DominoText::Format(TEXT("REKLAM — %lld COIN CƏMİ · %s"), static_cast<long long>(Event.RewardedTotalCoins), Rewards->IsAdOptionAvailable() ? *DominoText::String(TEXT("SEÇ")) : *DominoText::String(TEXT("ƏLÇATAN DEYİL")))));
 	Retry->SetVisibility(State == EDominonlineRewardState::Error ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);

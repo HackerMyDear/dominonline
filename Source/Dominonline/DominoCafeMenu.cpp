@@ -12,6 +12,7 @@
 #include "Engine/Texture2D.h"
 #include "DominoPresentationStyle.h"
 #include "DominoTileFaceWidget.h"
+#include "DominoUiKit.h"
 #include "DominoPlayerController.h"
 #include "DominoViewRig.h"
 #include "DominoMobilePresentation.h"
@@ -185,37 +186,43 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         PlaySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
         PlaySlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
 
+        // Mode cards share one shape: an icon, a title and one quiet line underneath.
+        auto ModeCard = [&](UButton* Button, EDominoPresentationGlyph Glyph, const TCHAR* Caption, const TCHAR* Hint, UTextBlock*& OutTitle)
+        {
+            RaisedGlassButton(Button, LoungeGold, false);
+            auto* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+            auto* GlyphSize = WidgetTree->ConstructWidget<USizeBox>(); GlyphSize->SetWidthOverride(40); GlyphSize->SetHeightOverride(40);
+            GlyphSize->SetContent(Icon(Glyph, 36.f));
+            Row->AddChildToHorizontalBox(GlyphSize)->SetVerticalAlignment(VAlign_Center);
+            auto* Copy = WidgetTree->ConstructWidget<UVerticalBox>();
+            auto* CopySlot = Row->AddChildToHorizontalBox(Copy);
+            CopySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); CopySlot->SetVerticalAlignment(VAlign_Center); CopySlot->SetPadding(FMargin(12, 0, 0, 0));
+            OutTitle = Label(Caption, 20, TextMain); BrandText(OutTitle, 20); OutTitle->SetColorAndOpacity(FSlateColor(TextMain));
+            // An explicit wrap width keeps "· Tezliklə" inside the narrowest (portrait) card too.
+            OutTitle->SetWrapTextAt(220.f);
+            Copy->AddChildToVerticalBox(OutTitle);
+            if (Hint)
+            {
+                auto* HintText = Label(Hint, 13, TextDim); HintText->SetWrapTextAt(220.f);
+                Copy->AddChildToVerticalBox(HintText)->SetPadding(FMargin(0, 2, 0, 0));
+            }
+            Button->SetContent(Row);
+            if (auto* RowSlot = Cast<UButtonSlot>(Row->Slot)) { RowSlot->SetHorizontalAlignment(HAlign_Fill); RowSlot->SetVerticalAlignment(VAlign_Center); RowSlot->SetPadding(FMargin(10, 0)); }
+        };
         QuickPlayActionButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("QuickPlay"));
-        RaisedGlassButton(QuickPlayActionButton, LoungeEmerald, false);
-        auto* QpCol = WidgetTree->ConstructWidget<UVerticalBox>();
-        auto* QpTitle = Label(TEXT("Sürətli oyun"), 23, LoungeGold);
+        UTextBlock* QpTitle = nullptr;
+        ModeCard(QuickPlayActionButton, EDominoPresentationGlyph::Globe, TEXT("Sürətli oyun"), TEXT("2×2 onlayn"), QpTitle);
         QuickPlayActionCaption = QpTitle;
-        BrandText(QpTitle, 20);
-        QpTitle->SetWrapTextAt(250.f);
-        QpTitle->SetColorAndOpacity(LoungeGold);
-        QpTitle->SetJustification(ETextJustify::Center);
-        auto* QpHint = Label(TEXT("2×2 onlayn"), 15, LoungeIvory);
-        QpHint->SetWrapTextAt(250.f);
-        QpHint->SetJustification(ETextJustify::Center);
-        QpCol->AddChildToVerticalBox(QpTitle);
-        QpCol->AddChildToVerticalBox(QpHint)->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
-        QuickPlayActionButton->SetContent(QpCol);
-        CastChecked<UButtonSlot>(QpCol->Slot)->SetPadding(FMargin(0.f));
         QuickPlayActionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleQuickPlayClicked);
         QuickPlayActionSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("QuickPlaySize"));
         QuickPlayActionSize->SetWidthOverride(172.f);
         QuickPlayActionSize->SetHeightOverride(112.f);
         QuickPlayActionSize->SetContent(QuickPlayActionButton);
         PrimaryRow->AddChildToHorizontalBox(QuickPlayActionSize)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-        auto ModeAction = [&](FName Name, const TCHAR* Caption, float Width, UTextBlock*& OutLabel, TObjectPtr<USizeBox>& ActionSize)
+        auto ModeAction = [&](FName Name, const TCHAR* Caption, const TCHAR* Hint, EDominoPresentationGlyph Glyph, float Width, UTextBlock*& OutLabel, TObjectPtr<USizeBox>& ActionSize)
         {
             auto* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-            RaisedGlassButton(Button, LoungeEmerald, false);
-            OutLabel = Label(Caption, 20, LoungeGold);
-            OutLabel->SetWrapTextAt(250.f);
-            OutLabel->SetJustification(ETextJustify::Center);
-            Button->SetContent(OutLabel);
-            CastChecked<UButtonSlot>(OutLabel->Slot)->SetPadding(FMargin(0.f));
+            ModeCard(Button, Glyph, Caption, Hint, OutLabel);
             auto* Size = WidgetTree->ConstructWidget<USizeBox>();
             ActionSize = Size;
             Size->SetWidthOverride(Width);
@@ -227,11 +234,11 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
             return Button;
         };
         UTextBlock* FriendsCaption = nullptr;
-        FriendsVsBotsActionButton = ModeAction(TEXT("FriendsVsBots"), TEXT("Dostla botlara qarşı"), 210.f, FriendsCaption, FriendsVsBotsActionSize);
+        FriendsVsBotsActionButton = ModeAction(TEXT("FriendsVsBots"), TEXT("Dostla botlara qarşı"), TEXT("Dostunla bir komanda"), EDominoPresentationGlyph::People, 210.f, FriendsCaption, FriendsVsBotsActionSize);
         FriendsVsBotsActionCaption = FriendsCaption;
         FriendsVsBotsActionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleFriendsVsBotsClicked);
         UTextBlock* TutorialCaption = nullptr;
-        ModeAction(TEXT("PrimaryTutorial"), TEXT("Təlim"), 145.f, TutorialCaption, PrimaryTutorialSize)->OnClicked.AddDynamic(
+        ModeAction(TEXT("PrimaryTutorial"), TEXT("Təlim"), TEXT("Qaydaları oynayaraq öyrən"), EDominoPresentationGlyph::Book, 145.f, TutorialCaption, PrimaryTutorialSize)->OnClicked.AddDynamic(
             this, &UDominoMainMenuWidget::HandleStartTutorialClicked);
     }
     CosmeticsActionButton=Action(TEXT("Cosmetics"),TEXT("Mağaza"),nullptr,EDominoPresentationGlyph::Bag);
@@ -257,7 +264,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     Cast<UCanvasPanelSlot>(PanelBorder->Slot)->SetZOrder(20);
     UVerticalBox* Info = WidgetTree->ConstructWidget<UVerticalBox>(); PanelBorder->SetContent(Info);
     PanelTitleText = WidgetTree->ConstructWidget<UTextBlock>(); BrandText(PanelTitleText, 30);
-    PanelTitleText->SetColorAndOpacity(LoungeGold);
+    PanelTitleText->SetColorAndOpacity(TextMain);
     auto* PageHeader=WidgetTree->ConstructWidget<UHorizontalBox>();Info->AddChildToVerticalBox(PageHeader)->SetPadding(FMargin(0,0,0,12));
     auto* HeadingSlot=PageHeader->AddChildToHorizontalBox(PanelTitleText);HeadingSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));HeadingSlot->SetVerticalAlignment(VAlign_Center);
     UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("MainMenuPanelScroll"));
@@ -285,8 +292,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         UVerticalBox* Card = WidgetTree->ConstructWidget<UVerticalBox>(); Control->SetContent(Card);
         if(auto* ContentSlot=Cast<UButtonSlot>(Card->Slot))ContentSlot->SetHorizontalAlignment(HAlign_Fill);
         UBorder* Visual = WidgetTree->ConstructWidget<UBorder>();
-        Visual->SetBrush(FSlateRoundedBoxBrush(Accent.CopyWithNewOpacity(.38f), 12.f,
-            Secondary.CopyWithNewOpacity(.30f), 1.f));
+        Visual->SetBrush(FSlateNoResource());
         Visual->SetPadding(FMargin(8.f));
         USizeBox* VisualSize = WidgetTree->ConstructWidget<USizeBox>(); VisualSize->SetHeightOverride(72.f); VisualSize->SetContent(Visual);
         Card->AddChildToVerticalBox(VisualSize)->SetPadding(FMargin(0.f,0.f,0.f,9.f));
@@ -304,13 +310,13 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         FaceSize->SetRenderTransformAngle(-14.f);
         Motif->AddChildToHorizontalBox(FaceSize)->SetPadding(FMargin(5.f, 0.f));
         UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(); BrandText(Label, 20);
-        Label->SetColorAndOpacity(LoungeGold); Label->SetText(DominoText::Text(Caption));
+        Label->SetColorAndOpacity(TextMain); Label->SetText(DominoText::Text(Caption));
         Label->SetAutoWrapText(true); Label->SetJustification(ETextJustify::Center);
         // Fixed two-line text blocks keep the three cards aligned whatever their caption length.
         auto* LabelSize=WidgetTree->ConstructWidget<USizeBox>();LabelSize->SetHeightOverride(56.f);LabelSize->SetContent(Label);
         if(auto* LabelSlot=Cast<USizeBoxSlot>(Label->Slot))LabelSlot->SetVerticalAlignment(VAlign_Center);
         Card->AddChildToVerticalBox(LabelSize)->SetPadding(FMargin(0.f,0.f,0.f,5.f));
-        UTextBlock* Hint = WidgetTree->ConstructWidget<UTextBlock>(); Text(Hint, 18, LoungeIvory);
+        UTextBlock* Hint = WidgetTree->ConstructWidget<UTextBlock>(); Text(Hint, 16, TextDim);
         Hint->SetText(DominoText::Text(Description)); Hint->SetAutoWrapText(true);
         Hint->SetJustification(ETextJustify::Center);
         auto* HintSize=WidgetTree->ConstructWidget<USizeBox>();HintSize->SetHeightOverride(50.f);HintSize->SetContent(Hint);
@@ -399,9 +405,9 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     ScrollContent->AddChildToVerticalBox(StitchFriendsControls);
     auto* SocialArt=Icon(EDominoPresentationGlyph::People,56);
     StitchFriendsControls->AddChildToVerticalBox(SocialArt)->SetHorizontalAlignment(HAlign_Center);
-    auto* FriendsHeading=Label(TEXT("Bir masa, dörd dost"),30,LoungeGold);BrandText(FriendsHeading,30);FriendsHeading->SetColorAndOpacity(LoungeGold);
+    auto* FriendsHeading=Label(TEXT("Bir masa, dörd dost"),24,TextMain);BrandText(FriendsHeading,24);FriendsHeading->SetColorAndOpacity(TextMain);
     StitchFriendsControls->AddChildToVerticalBox(FriendsHeading)->SetPadding(FMargin(0,8));
-    StitchFriendsControls->AddChildToVerticalBox(Label(TEXT("Onlayn otaq aç və ya eyni Wi-Fi şəbəkəsində dostlarının masasına qoşul."),22,Muted))->SetPadding(FMargin(0,0,0,12));
+    StitchFriendsControls->AddChildToVerticalBox(Label(TEXT("Onlayn otaq aç və ya eyni Wi-Fi şəbəkəsində dostlarının masasına qoşul."),18,TextDim))->SetPadding(FMargin(0,0,0,12));
     auto SocialAction=[&](FName Name,const TCHAR* Caption)
     {
         const bool bPrimary=Name==TEXT("SocialOnline");
@@ -432,7 +438,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         if (Name == TEXT("VolumeDown") || Name == TEXT("VolumeUp")) Slot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
         return Control;
     };
-    auto* SoundHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(SoundHeading, 18, LoungeGold);
+    auto* SoundHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(SoundHeading, 16, TextDim);
     SoundHeading->SetText(DominoText::Text(TEXT("SƏS")));
     auto* SoundHeadingSlot=SoundControls->AddChildToHorizontalBox(SoundHeading);
     SoundHeadingSlot->SetVerticalAlignment(VAlign_Center); SoundHeadingSlot->SetPadding(FMargin(0,0,10,0));
@@ -452,9 +458,11 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     {
         UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name); LoungeButton(Control);
         Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 22, LoungeIvory);
-        Label->SetJustification(ETextJustify::Center); Control->SetContent(Label);
+        // Settings read as rows: the label starts at the left like a list, not centred like a button.
+        Label->SetJustification(ETextJustify::Left); Control->SetContent(Label);
+        if (auto* RowSlot = Cast<UButtonSlot>(Label->Slot)) { RowSlot->SetHorizontalAlignment(HAlign_Fill); RowSlot->SetPadding(FMargin(14.f, 0.f)); }
         USizeBox* TouchSize = WidgetTree->ConstructWidget<USizeBox>(); TouchSize->SetMinDesiredHeight(96.f); TouchSize->SetContent(Control);
-        SoundExtraControls->AddChildToVerticalBox(TouchSize)->SetPadding(FMargin(3.f, 4.f));
+        SoundExtraControls->AddChildToVerticalBox(TouchSize)->SetPadding(FMargin(3.f, 3.f));
         return Control;
     };
     ExtraButton(TEXT("AmbienceToggle"), AmbienceLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleAmbienceClicked);
@@ -470,7 +478,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
 
     // Wave 4 (G15): Push notification preferences (3 toggles + Android OS permission shortcut).
     auto* PushHeading = WidgetTree->ConstructWidget<UTextBlock>();
-    Text(PushHeading, 18, LoungeGold);
+    Text(PushHeading, 16, TextDim);
     PushHeading->SetText(DominoText::Text(TEXT("NOTIFICATIONS")));
     SoundExtraControls->AddChildToVerticalBox(PushHeading)->SetPadding(FMargin(0.f, 12.f, 0.f, 4.f));
     ExtraButton(TEXT("PushFriendsToggle"), PushFriendsLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushFriendsToggle);
@@ -560,7 +568,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         LanguageControls->AddChildToVerticalBox(TouchSize)->SetPadding(FMargin(0.f, 4.f));
         return Control;
     };
-    auto* LanguageHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(LanguageHeading, 18, LoungeGold);
+    auto* LanguageHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(LanguageHeading, 16, TextDim);
     LanguageHeading->SetText(DominoText::Text(TEXT("DİL"))); LanguageControls->AddChildToVerticalBox(LanguageHeading)->SetPadding(FMargin(0,10,0,6));
     LanguageButton(TEXT("LanguageAz"),TEXT("Azərbaycanca"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleLanguageAz);
     LanguageButton(TEXT("LanguageEn"),TEXT("English"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleLanguageEn);
@@ -580,12 +588,11 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     Exit->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleExitClicked);
     AboutControls->SetVisibility(ESlateVisibility::Collapsed);
 
-    UButton* Back = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("MenuModalBack")); LoungeButton(Back, false, true);
+    UButton* Back = DominoUi::MakeIconButton(*WidgetTree, EDominoPresentationGlyph::Back, 72.f, DominoText::Text(TEXT("GERİ")), TEXT("MenuModalBack"));
     PanelBackButton = Back;
-    UTextBlock* BackLabel = WidgetTree->ConstructWidget<UTextBlock>(); BrandText(BackLabel, 19); BackLabel->SetColorAndOpacity(LoungeIvory);
-    BackLabel->SetText(DominoText::Text(TEXT("GERİ"))); Back->SetContent(BackLabel);
-    USizeBox* BackSize=WidgetTree->ConstructWidget<USizeBox>(); BackSize->SetMinDesiredHeight(96.f); BackSize->SetMinDesiredWidth(120.f); BackSize->SetContent(Back);
-    PageHeader->AddChildToHorizontalBox(BackSize)->SetVerticalAlignment(VAlign_Center);
+    USizeBox* BackSize=WidgetTree->ConstructWidget<USizeBox>(); BackSize->SetMinDesiredHeight(72.f); BackSize->SetMinDesiredWidth(72.f); BackSize->SetContent(Back);
+    PageHeader->InsertChildAt(0, BackSize);
+    if (auto* BackSlot = Cast<UHorizontalBoxSlot>(BackSize->Slot)) { BackSlot->SetVerticalAlignment(VAlign_Center); BackSlot->SetPadding(FMargin(0, 0, 16, 0)); }
     Back->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleBackClicked);
     PanelBorder->SetVisibility(ESlateVisibility::Collapsed);
     RefreshAudioControls();
@@ -668,8 +675,9 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     if (CafePrimaryBorder) CafePrimaryBorder->SetVisibility(!bPortrait && !bRoomKeyboard && !bMenuModalOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (PanelTitleText) PanelTitleText->SetVisibility(bRoomKeyboard ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     if (PanelBackButton) PanelBackButton->SetVisibility(bRoomKeyboard ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    // The backdrop overhangs the design canvas so wide phones show no darker rectangle around the menu.
     if (CafeCanvas && CafeCanvas->GetChildrenCount() > 0)
-        Place(CafeCanvas->GetChildAt(0), FVector2D::ZeroVector, Design);
+        Place(CafeCanvas->GetChildAt(0), FVector2D(-1200.f, -1200.f), Design + FVector2D(2400.f, 2400.f));
     // CafeActionsBorder is child 2 of the canvas and contains portrait navigation.
     // Keep its visibility tied to panel state rather than canvas child order.
     if (CafeActionsBorder)

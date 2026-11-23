@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/Widget.h"
 #include "DominoMatchEndWidget.generated.h"
 
 class UTextBlock;
@@ -9,6 +10,22 @@ class UBorder;
 class USizeBox;
 class ADominoPlayerController;
 class UDominonlineAdsSubsystem;
+class SDominoConfetti;
+
+/** A one-shot burst of gold and teal paper for a won match. Presentation only. */
+UCLASS()
+class DOMINONLINE_API UDominoConfettiWidget : public UWidget
+{
+    GENERATED_BODY()
+public:
+    void Burst();
+    virtual void ReleaseSlateResources(bool bReleaseChildren) override;
+protected:
+    virtual TSharedRef<SWidget> RebuildWidget() override;
+private:
+    TSharedPtr<SDominoConfetti> Slate;
+    double BurstAt = -100.0;
+};
 
 /** Final match screen: the outcome, the set tally and the way back to play. Presentation only. */
 UCLASS()
@@ -37,6 +54,8 @@ private:
     UPROPERTY(Transient) TObjectPtr<UButton> MenuButton;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> RematchCaption;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> MenuCaption;
+    UPROPERTY(Transient) TObjectPtr<UDominoConfettiWidget> Confetti;
+    UPROPERTY(Transient) TObjectPtr<UBorder> ProgressChip;
     FIntPoint LastLayoutViewport = FIntPoint::ZeroValue;
     bool bPortraitLayout = false;
     bool bShown = false, bWon = false, bLeaving = false;

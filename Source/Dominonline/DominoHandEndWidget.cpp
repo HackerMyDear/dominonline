@@ -3,6 +3,7 @@
 #include "DominoPlayerController.h"
 #include "DominoPresentationStyle.h"
 #include "DominoTileFaceWidget.h"
+#include "DominoUiKit.h"
 #include "DominoMobilePresentation.h"
 #include "DominoPresentationAudio.h"
 #include "Components/ScrollBox.h"
@@ -34,11 +35,13 @@ void UDominoHandEndWidget::BuildTree()
     UCanvasPanel* Canvas = LandscapeCanvas(WidgetTree);
     DesignSize = Cast<USizeBox>(Canvas->GetParent());
     UBorder* Shade = WidgetTree->ConstructWidget<UBorder>();
-    Shade->SetBrushColor(Charcoal.CopyWithNewOpacity(.62f));
+    // Dark enough that the table HUD behind the summary stops competing with it.
+    Shade->SetBrushColor(BgDeep.CopyWithNewOpacity(.80f));
     auto* ShadeSlot = Canvas->AddChildToCanvas(Shade);
     ShadeSlot->SetAnchors(FAnchors(0, 0, 1, 1)); ShadeSlot->SetOffsets(FMargin(0));
     Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HandEndFrame"));
-    HudPanel(Frame); Frame->SetPadding(FMargin(28.f, 20.f));
+    Frame->SetBrush(FSlateRoundedBoxBrush(Surface, RadiusModal, HairlineStrong, 1.f));
+    Frame->SetBrushColor(FLinearColor::White); Frame->SetPadding(FMargin(28.f, 20.f));
     Frame->SetRenderTransformPivot(FVector2D(.5f, .5f));
     auto* FrameSlot = Canvas->AddChildToCanvas(Frame);
     FrameSlot->SetPosition(FVector2D(240, 56)); FrameSlot->SetSize(FVector2D(800, 608));
@@ -51,13 +54,14 @@ void UDominoHandEndWidget::BuildTree()
         Parent->AddChildToVerticalBox(T)->SetPadding(FMargin(0, 2)); return T;
     };
     // The headline view: who won, the award, and both teams' march to 101.
-    Kicker = Label(Root, TEXT("HandEndKicker"), 13, Secondary, true);
+    Kicker = Label(Root, TEXT("HandEndKicker"), 13, TextDim, true);
     Kicker->SetText(DominoText::Text(TEXT("HAND COMPLETE")));
-    Heading = Label(Root, TEXT("HandEndHeading"), 30, Ivory, true);
-    Reason = Label(Root, TEXT("HandEndReason"), 16, Muted, true);
-    Award = Label(Root, TEXT("HandEndAward"), 64, AntiqueGold, true);
+    Heading = Label(Root, TEXT("HandEndHeading"), 30, TextMain, true);
+    BrandText(Heading, 30);
+    Reason = Label(Root, TEXT("HandEndReason"), 16, TextDim, true);
+    Award = Label(Root, TEXT("HandEndAward"), 64, Gold, true);
     BrandText(Award, 64);
-    Totals = Label(Root, TEXT("HandEndTotals"), 15, Muted, true);
+    Totals = Label(Root, TEXT("HandEndTotals"), 15, TextDim, true);
     UHorizontalBox* Teams = WidgetTree->ConstructWidget<UHorizontalBox>();
     Root->AddChildToVerticalBox(Teams)->SetPadding(FMargin(0, 14, 0, 6));
     TeamNames.Reset(); TeamScores.Reset(); TeamBars.Reset();
@@ -96,33 +100,35 @@ void UDominoHandEndWidget::BuildTree()
     // Match score gets its own line: squeezed beside three buttons it wrapped word by word and pushed the footer out of the frame.
     Score = Label(Root, TEXT("HandEndScore"), 15, Ivory, true);
     Deadline = Label(Root, TEXT("HandEndDeadline"), 13, Muted, true);
-    UHorizontalBox* Footer = WidgetTree->ConstructWidget<UHorizontalBox>();
-    Root->AddChildToVerticalBox(Footer)->SetPadding(FMargin(0, 10, 0, 0));
-    auto AddFooterButton = [&](USizeBox* Size)
-    {
-        auto* FooterSlot = Footer->AddChildToHorizontalBox(Size);
-        FooterSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); FooterSlot->SetPadding(FMargin(0, 0, 10, 0)); FooterSlot->SetVerticalAlignment(VAlign_Center);
-    };
-    USizeBox* DetailsSize = WidgetTree->ConstructWidget<USizeBox>(); DetailsSize->SetHeightOverride(68);
-    AddFooterButton(DetailsSize);
-    DetailsButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HandEndDetails")); Button(DetailsButton); DetailsSize->SetContent(DetailsButton);
-    DetailsCaption = WidgetTree->ConstructWidget<UTextBlock>(); Text(DetailsCaption, 16, Ivory); DetailsCaption->SetColorAndOpacity(FSlateColor::UseForeground());
-    DetailsCaption->SetAutoWrapText(false); DetailsButton->SetContent(DetailsCaption);
-    DetailsButton->OnClicked.AddDynamic(this, &UDominoHandEndWidget::HandleDetails);
-    USizeBox* ReplaySize = WidgetTree->ConstructWidget<USizeBox>(); ReplaySize->SetHeightOverride(68);
-    AddFooterButton(ReplaySize);
-    ReplayButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HandEndReplay")); Button(ReplayButton); ReplaySize->SetContent(ReplayButton);
-    ReplayCaption = WidgetTree->ConstructWidget<UTextBlock>(); Text(ReplayCaption, 16, Ivory); ReplayCaption->SetColorAndOpacity(FSlateColor::UseForeground());
-    ReplayCaption->SetAutoWrapText(false); ReplayButton->SetContent(ReplayCaption);
-    ReplayButton->OnClicked.AddDynamic(this, &UDominoHandEndWidget::HandleReplay);
-    USizeBox* ActionSize = WidgetTree->ConstructWidget<USizeBox>(); ActionSize->SetWidthOverride(260); ActionSize->SetHeightOverride(68);
-    Footer->AddChildToHorizontalBox(ActionSize)->SetVerticalAlignment(VAlign_Center);
+    // Footer: the one thing to do next is a full-width gold action; details and replay sit quietly below it.
+    USizeBox* ActionSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HandEndContinueSize"));
+    ActionSize->SetHeightOverride(64);
+    Root->AddChildToVerticalBox(ActionSize)->SetPadding(FMargin(0, 10, 0, 0));
     ContinueButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HandEndContinue")); Button(ContinueButton, true); ActionSize->SetContent(ContinueButton);
     ContinueCaption = WidgetTree->ConstructWidget<UTextBlock>(); Text(ContinueCaption, 20, Ivory); ContinueCaption->SetJustification(ETextJustify::Center);
     ContinueCaption->SetColorAndOpacity(FSlateColor::UseForeground());
     ContinueCaption->SetAutoWrapText(false);
     ContinueButton->SetContent(ContinueCaption);
     ContinueButton->OnClicked.AddDynamic(this, &UDominoHandEndWidget::HandleContinue);
+    UHorizontalBox* Footer = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HandEndSecondaryRow"));
+    Root->AddChildToVerticalBox(Footer)->SetPadding(FMargin(0, 8, 0, 0));
+    auto AddFooterButton = [&](USizeBox* Size, bool bFirst)
+    {
+        auto* FooterSlot = Footer->AddChildToHorizontalBox(Size);
+        FooterSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); FooterSlot->SetPadding(FMargin(bFirst ? 0 : 5, 0, bFirst ? 5 : 0, 0)); FooterSlot->SetVerticalAlignment(VAlign_Center);
+    };
+    USizeBox* DetailsSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HandEndDetailsSize")); DetailsSize->SetHeightOverride(52);
+    AddFooterButton(DetailsSize, true);
+    DetailsButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HandEndDetails")); DominoUi::StyleButton(DetailsButton, DominoUi::EButtonKind::Secondary); DetailsSize->SetContent(DetailsButton);
+    DetailsCaption = WidgetTree->ConstructWidget<UTextBlock>(); Text(DetailsCaption, 16, Ivory); DetailsCaption->SetColorAndOpacity(FSlateColor::UseForeground());
+    DetailsCaption->SetAutoWrapText(true); DetailsCaption->SetJustification(ETextJustify::Center); DetailsButton->SetContent(DetailsCaption);
+    DetailsButton->OnClicked.AddDynamic(this, &UDominoHandEndWidget::HandleDetails);
+    USizeBox* ReplaySize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HandEndReplaySize")); ReplaySize->SetHeightOverride(52);
+    AddFooterButton(ReplaySize, false);
+    ReplayButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HandEndReplay")); DominoUi::StyleButton(ReplayButton, DominoUi::EButtonKind::Secondary); ReplaySize->SetContent(ReplayButton);
+    ReplayCaption = WidgetTree->ConstructWidget<UTextBlock>(); Text(ReplayCaption, 16, Ivory); ReplayCaption->SetColorAndOpacity(FSlateColor::UseForeground());
+    ReplayCaption->SetAutoWrapText(true); ReplayCaption->SetJustification(ETextJustify::Center); ReplayButton->SetContent(ReplayCaption);
+    ReplayButton->OnClicked.AddDynamic(this, &UDominoHandEndWidget::HandleReplay);
     if (OwnerController) UpdateResponsiveLayout(OwnerController->GetPresentationViewport());
 }
 
@@ -188,10 +194,13 @@ void UDominoHandEndWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     if (auto* LayoutSlot = Cast<UCanvasPanelSlot>(Frame->Slot))
     {
         // Landscape keeps the summary compact and only grows to full height while details are open.
-        const float Height = bDetailsOpen ? 640.f : 520.f;
+        const float Height = bDetailsOpen ? 660.f : 560.f;
         LayoutSlot->SetPosition(bPortraitLayout ? FVector2D(24, 24) : FVector2D((Size.X - 800.f) * .5f, (Size.Y - Height) * .5f));
         LayoutSlot->SetSize(bPortraitLayout ? FVector2D(672, Size.Y - 48) : FVector2D(800, Height));
     }
+    for (const TCHAR* Name : { TEXT("HandEndContinueSize"), TEXT("HandEndDetailsSize"), TEXT("HandEndReplaySize") })
+        if (auto* Height = Cast<USizeBox>(GetWidgetFromName(Name)))
+            Height->SetHeightOverride(bPortraitLayout ? 96.f : (FCString::Strcmp(Name, TEXT("HandEndContinueSize")) == 0 ? 64.f : 52.f));
     if (bWasPortrait != bPortraitLayout) { BuiltSerial = INDEX_NONE; Refresh(); }
 }
 
@@ -282,9 +291,9 @@ void UDominoHandEndWidget::Refresh()
         const int32 Team = Column == 0 ? LocalTeam : 1 - LocalTeam;
         const bool bWinner = Team == S.WinningTeam;
         TeamNames[Column]->SetText(DominoText::Text(Column == 0 ? TEXT("YOUR TEAM") : TEXT("OPPONENTS")));
-        Text(TeamNames[Column], 16, bWinner ? AntiqueGold : Ivory);
+        Text(TeamNames[Column], 16, bWinner ? Gold : TextMain);
         TeamScores[Column]->SetColorAndOpacity(bWinner ? AntiqueGold : Ivory);
-        TeamBars[Column]->SetFillColorAndOpacity(Column == 0 ? AntiqueGold : Secondary);
+        TeamBars[Column]->SetFillColorAndOpacity(Column == 0 ? TeamAColor : TeamBColor);
         if (RevealSerial != Displayed.Serial)
         {
             const int32 After = Team == 0 ? S.Team0SetScore : S.Team1SetScore;

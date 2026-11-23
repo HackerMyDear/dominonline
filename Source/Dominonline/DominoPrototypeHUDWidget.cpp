@@ -344,6 +344,9 @@ void UDominoPrototypeHUDWidget::RefreshFromReplicatedState()
 				OwningDominoController->GetViewMode() == EDominoViewMode::ClassicTable
 					? (bCafeLayout ? TEXT("Seated") : TEXT("Seated View")) : (bCafeLayout ? TEXT("Table") : TEXT("Table View"))));
 		}
+		// The cafe layout uses an icon; its tooltip names the view it switches to.
+		else ViewModeButton->SetToolTipText(DominoText::Text(OwningDominoController->GetViewMode() == EDominoViewMode::ClassicTable
+			? TEXT("Seated") : TEXT("Table")));
 	}
 	// Resolve the selected transport into read-only presentation values.
     if(OwningDominoController && OwningDominoController->IsCloudOnline())

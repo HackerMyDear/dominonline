@@ -52,7 +52,7 @@ bool FDominoCafeHUDStateTest::RunTest(const FString& Parameters)
     if (TestNotNull(TEXT("Cafe result banner constructs"), Result) && TestNotNull(TEXT("Cafe score constructs"), Score)
         && TestNotNull(TEXT("Left action constructs"), Left) && TestNotNull(TEXT("Right action constructs"), Right))
     {
-        TestTrue(TEXT("Odd local seat sees Team B as its own score"), Score->GetText().ToString().Contains(TEXT("YOUR TEAM   40")));
+        TestTrue(TEXT("Odd local seat sees Team B as its own score"), Score->GetText().ToString().Contains(TEXT("Us   40")));
         TestTrue(TEXT("Local seat card stays hidden"), Widget->GetWidgetFromName(TEXT("SeatPanel1"))->GetVisibility() == ESlateVisibility::Collapsed);
         Widget->TrySelectHandIndex(0);
         TestTrue(TEXT("Legal left direction remains enabled in the redesigned UI"), Left->GetIsEnabled());
@@ -91,7 +91,7 @@ bool FDominoCafeHUDStateTest::RunTest(const FString& Parameters)
             const TCHAR* Expected[] = {TEXT("SİZİN NÖVBƏNİZ"), TEXT("SOL OYNAYIR"), TEXT("ORTAQ OYNAYIR"), TEXT("SAĞ OYNAYIR")};
             TestEqual(TEXT("All four relative turns dynamically localize"), Turn->GetText().ToString(), FString(Expected[Relative]));
         }
-        TestTrue(TEXT("Azerbaijani team labels refresh on an existing HUD"), Score->GetText().ToString().Contains(TEXT("KOMANDAN")) && Score->GetText().ToString().Contains(TEXT("RƏQİBLƏR")));
+        TestTrue(TEXT("Azerbaijani team labels refresh on an existing HUD"), Score->GetText().ToString().Contains(TEXT("Biz")) && Score->GetText().ToString().Contains(TEXT("Onlar")));
         TestTrue(TEXT("Timer uses localized punctuation and units"), Timer->GetText().ToString().StartsWith(TEXT("Qalan vaxt: ")) && Timer->GetText().ToString().EndsWith(TEXT(" san")));
         auto TextAt = [&](const TCHAR* Name) { return CastChecked<UTextBlock>(Widget->GetWidgetFromName(Name))->GetText().ToString(); };
         TestEqual(TEXT("Own-hand plural uses DAŞ"), TextAt(TEXT("HandStatus")), FString(TEXT("ƏLİNİZDƏ / 2 DAŞ")));
@@ -101,7 +101,7 @@ bool FDominoCafeHUDStateTest::RunTest(const FString& Parameters)
         Player->PrivateHand.SetNum(1); Widget->RefreshFromReplicatedState();
         TestEqual(TEXT("Own-hand singular also uses DAŞ"), TextAt(TEXT("HandStatus")), FString(TEXT("ƏLİNİZDƏ / 1 DAŞ")));
         DominoText::SetLanguage(TEXT("en"), FString()); Widget->RefreshFromReplicatedState();
-        TestTrue(TEXT("Same HUD returns to English without rebuilding"), Score->GetText().ToString().Contains(TEXT("YOUR TEAM")));
+        TestTrue(TEXT("Same HUD returns to English without rebuilding"), Score->GetText().ToString().StartsWith(TEXT("Us")));
     }
     World->DestroyWorld(false); GEngine->DestroyWorldContext(World);
     return true;

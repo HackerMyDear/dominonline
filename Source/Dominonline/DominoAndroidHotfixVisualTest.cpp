@@ -377,7 +377,7 @@ namespace DominoAndroidHotfixVisual
             {
                 auto* HUD=Controller->GetPrototypeHUDWidget(); HUD->RefreshFromReplicatedState(); HUD->ForceLayoutPrepass();
                 auto* Score=CastChecked<UTextBlock>(HUD->GetWidgetFromName(TEXT("ScorePanel")));
-                Test->TestTrue(TEXT("Every gameplay resolution renders Azerbaijani HUD"), Score->GetText().ToString().Contains(TEXT("KOMANDAN")) && Score->GetText().ToString().Contains(TEXT("RƏQİBLƏR")));
+                Test->TestTrue(TEXT("Every gameplay resolution renders Azerbaijani HUD"), Score->GetText().ToString().Contains(TEXT("Biz")) && Score->GetText().ToString().Contains(TEXT("Onlar")));
                 if(Master100Index<8 && Master100Index%4>=2)
                 {
                     const FGeometry Viewport=UWidgetLayoutLibrary::GetViewportWidgetGeometry(Controller.Get());

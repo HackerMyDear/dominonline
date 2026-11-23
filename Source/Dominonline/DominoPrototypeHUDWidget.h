@@ -23,6 +23,7 @@ class UDominoTileFaceWidget;
 class USizeBox;
 class UDominoTransportSubsystem;
 class UDominoQuickReactionWidget;
+class UDominoPlayerBadge;
 
 UENUM()
 enum class EDominoPrototypeHUDAction : uint8
@@ -206,6 +207,16 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBorder>> SeatPanelBorders;
+
+	// UI redesign: player identity badges inside the seat panels and the room lobby.
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UDominoPlayerBadge>> SeatBadges;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UDominoPlayerBadge>> LobbySeatBadges;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> LobbyCountsText;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> LobbyReadyReason;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UDominoQuickReactionWidget> QuickReactions;

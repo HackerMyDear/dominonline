@@ -136,9 +136,21 @@ bool FWave6MenuModeAvailability::RunTest(const FString&)
     TestNotNull(TEXT("Interactive tutorial is present"), Tutorial);
     Menu->ApplyOnlineModeStatusForTest(false, 404);
     Menu->ApplyOnlineModeStatusForTest(true, 404);
-    auto* QuickCopy = Quick ? Cast<UVerticalBox>(Quick->GetContent()) : nullptr;
-    auto* QuickLabel = QuickCopy ? Cast<UTextBlock>(QuickCopy->GetChildAt(0)) : nullptr;
-    auto* FriendsLabel = Friends ? Cast<UTextBlock>(Friends->GetContent()) : nullptr;
+    // Mode cards are icon + title + hint; the title is the first text block inside the card.
+    auto FirstText = [](UButton* Button) -> UTextBlock*
+    {
+        UTextBlock* Found = nullptr;
+        TFunction<void(UWidget*)> Visit = [&](UWidget* W)
+        {
+            if (Found || !W) return;
+            if (auto* T = Cast<UTextBlock>(W)) { Found = T; return; }
+            if (auto* P = Cast<UPanelWidget>(W)) for (UWidget* Child : P->GetAllChildren()) Visit(Child);
+        };
+        Visit(Button ? Button->GetContent() : nullptr);
+        return Found;
+    };
+    auto* QuickLabel = FirstText(Quick);
+    auto* FriendsLabel = FirstText(Friends);
     if (TestNotNull(TEXT("Quick Play has a status caption"), QuickLabel))
         TestTrue(TEXT("Disabled Quick Play announces availability"), QuickLabel->GetText().ToString().Contains(TEXT("Tezliklə")));
     if (TestNotNull(TEXT("Friends versus bots has a status caption"), FriendsLabel))
@@ -176,7 +188,7 @@ bool FWave6MenuModeAvailability::RunTest(const FString&)
                     PremiumMenuTest::CheckTextFit(*this, Button, Arrangement, ButtonGeometry, Size, Count);
                 }
             }
-            TestEqual(TEXT("Both titles, both subtitles, friends and tutorial are measured"), Count, 6);
+            TestEqual(TEXT("Every mode card title and hint is measured"), Count, 8);
         }
     }
     Menu->RemoveFromRoot();
