@@ -32,6 +32,7 @@
 #include "DominoCafeEnvironmentV2.h"
 #include "DominoVenues.h"
 #include "DominoMainMenuWidget.h"
+#include "DominoVariantWidget.h"
 #include "DominonlineSecureGameInstance.h"
 #include "DominonlineFriendRoomSubsystem.h"
 #include "DominonlineAccountSubsystem.h"
@@ -247,6 +248,12 @@ void ADominoPlayerController::BeginPlay()
 
 void ADominoPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (VariantWidget)
+	{
+		VariantWidget->StopMatch();
+		VariantWidget->RemoveFromParent();
+		VariantWidget = nullptr;
+	}
 	if(UdpStatusWidget){UdpStatusWidget->RemoveFromParent();UdpStatusWidget=nullptr;}
 #if WITH_EDITOR && !UE_BUILD_SHIPPING
 	if (QAControlCenter)
@@ -356,6 +363,13 @@ void ADominoPlayerController::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	if (IsLocalController())
 	{
+		if (VariantWidget)
+		{
+			int32 Width = 0, Height = 0;
+			GetViewportSize(Width, Height);
+			ApplyPresentationViewport(FIntPoint(Width, Height));
+			return;
+		}
 		TickUdpReconnect();
 		auto* Transport=GetGameInstance()?GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>():nullptr;
 		if(Transport)
@@ -618,6 +632,11 @@ void ADominoPlayerController::CaptureGyroscopeNeutral()
 
 void ADominoPlayerController::HandleBackKey()
 {
+	if (VariantWidget)
+	{
+		CloseVariant();
+		return;
+	}
 	if (UDominoPrototypeHUDWidget* HUD = GetPrototypeHUDWidget()) HUD->HandleBackRequest();
 }
 
@@ -1250,9 +1269,52 @@ void ADominoPlayerController::RequestStartVsComputerFromHUD(int32 InitialMatchTa
 			DominoText::String(DominoComputerLevels::Opponents(ActiveComputerLevel))), true);
 }
 
+bool ADominoPlayerController::StartVariantFromMainMenu(EDominoVariant Mode)
+{
+	if (!IsLocalController() || GetNetMode() != NM_Standalone || !IsShowingMainMenu() || IsCloudOnline()
+		|| !BoardVisualizer) return false;
+	VariantWidget = CreateWidget<UDominoVariantWidget>(this, UDominoVariantWidget::StaticClass());
+	if (!VariantWidget) return false;
+	VariantWidget->AddToViewport(100);
+	if (!VariantWidget->IsInViewport())
+	{
+		VariantWidget = nullptr;
+		return false;
+	}
+
+	MainMenuWidget->SuspendForExternalSheet();
+	if (ViewRig) ViewRig->SetFrontEndComposition(false);
+	if (CafeEnvironmentV2) CafeEnvironmentV2->SetFrontEndPresentation(false);
+	RequestPresentationOrientation(false);
+	VariantWidget->BeginMatch(Mode, FMath::Rand());
+	FInputModeUIOnly ModeInput;
+	ModeInput.SetWidgetToFocus(VariantWidget->TakeWidget());
+	SetInputMode(ModeInput);
+	return true;
+}
+
+void ADominoPlayerController::CloseVariant()
+{
+	if (!VariantWidget) return;
+	VariantWidget->StopMatch();
+	VariantWidget->RemoveFromParent();
+	VariantWidget = nullptr;
+	if (BoardVisualizer) BoardVisualizer->SetPresentationHistory(nullptr, false);
+	if (ViewRig) ViewRig->SetFrontEndComposition(true);
+	if (CafeEnvironmentV2) CafeEnvironmentV2->SetFrontEndPresentation(true);
+	RequestPresentationOrientation(true);
+	if (MainMenuWidget)
+	{
+		MainMenuWidget->ResumeFromExternalSheet();
+		FInputModeUIOnly ModeInput;
+		ModeInput.SetWidgetToFocus(MainMenuWidget->TakeWidget());
+		SetInputMode(ModeInput);
+	}
+}
+
 void ADominoPlayerController::StartVsComputerFromMainMenu()
 {
-	if (!bInMainMenu)
+	if (!bInMainMenu || VariantWidget)
 	{
 		return;
 	}

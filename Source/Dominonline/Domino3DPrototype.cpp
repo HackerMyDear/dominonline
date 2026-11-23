@@ -595,11 +595,12 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 		}
 	}
 
-	if (const auto* PC=Cast<ADominoPlayerController>(GetWorld()->GetFirstPlayerController()))
-	if (const auto* GS = PC->GetPresentationState())
+	const auto* PC = Cast<ADominoPlayerController>(GetWorld()->GetFirstPlayerController());
+	const auto* GS = !bIndependentHistory && PC ? PC->GetPresentationState() : nullptr;
+	if (bIndependentHistory || GS)
 	{
 		const auto& History = bOverrideHistory ? OverrideHistory : GS->PublicPlayedTiles;
-		bool bMatchComplete = (GS->GameplayPhase == EDominoGameplayPhase::MatchComplete);
+		const bool bMatchComplete = GS && GS->GameplayPhase == EDominoGameplayPhase::MatchComplete;
 		const bool bKeepFinalBoard = GetWorld()->GetMapName().Contains(TEXT("V2"));
 		if (bMatchComplete && !bWasMatchComplete)
 		{
@@ -631,7 +632,7 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 				for (const auto& Tile : History) Newest = FMath::Max(Newest,Tile.PlacementSequence);
 				PendingPlacementSounds.Add(Newest);
 				// The server resolves the hand in the same update as its last tile.
-				if (!GS->bHandActive && GS->LastHandResult.Summary.bValid && History.Num() == GS->LastHandResult.FinalBoard.Num()
+				if (GS && !GS->bHandActive && GS->LastHandResult.Summary.bValid && History.Num() == GS->LastHandResult.FinalBoard.Num()
 					&& GS->LastHandResult.Summary.Reason == EDominoHandEndReason::NormalFinish) SlamSequence = Newest;
 			}
 			LastPlayedHistory = History;
@@ -768,9 +769,27 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 	}
 }
 
-void ADominoBoardVisualizer::SetPresentationHistory(const TArray<FDominoPublicBoardTile>* History, bool bInHideBoard)
+void ADominoBoardVisualizer::SetPresentationHistory(const TArray<FDominoPublicBoardTile>* History, bool bInHideBoard, bool bInIndependentHistory)
 {
+	const bool bUseIndependentHistory = History && bInIndependentHistory;
+	if (bIndependentHistory != bUseIndependentHistory)
+	{
+		for (ADominoTileActor* Tile : PlayedVisualTiles) if (Tile) Tile->Destroy();
+		PlayedVisualTiles.Reset();
+		LastPlayedHistory.Reset();
+		TilesBySequence.Reset();
+		RevealTimes.Reset();
+		PendingPlacementSounds.Reset();
+		CenteredTileTransforms.Reset();
+		RecenterStart = -1.f;
+		LandingSequence = INDEX_NONE;
+		SlamSequence = INDEX_NONE;
+		SlamImpactTime = -1.f;
+		SlamHopStart = -1.f;
+		bWasMatchComplete = false;
+	}
 	bOverrideHistory = History != nullptr;
+	bIndependentHistory = bUseIndependentHistory;
 	if (History && OverrideHistory != *History) OverrideHistory = *History;
 	bHideBoard = bInHideBoard;
 	for (const auto& Pair : TilesBySequence) if (ADominoTileActor* Tile = Pair.Value.Get())

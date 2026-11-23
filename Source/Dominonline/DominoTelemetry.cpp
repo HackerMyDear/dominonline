@@ -199,6 +199,16 @@ void LogMatchEnd(const FString& Mode, bool bWon)
 	SendAnalyticsEvent(TEXT("match_end"), TEXT("mode"), Mode, TEXT("won"), bWon ? TEXT("true") : TEXT("false"));
 }
 
+void LogVariantStart(const FString& Mode)
+{
+	SendAnalyticsEvent(TEXT("variant_start"), TEXT("mode"), Mode);
+}
+
+void LogVariantEnd(const FString& Mode)
+{
+	SendAnalyticsEvent(TEXT("variant_end"), TEXT("mode"), Mode);
+}
+
 void LogCoinClaim(const FString& Source, int64 Coins)
 {
 	SendAnalyticsEvent(TEXT("coin_claim"), TEXT("source"), Source, TEXT("coins"), FString::Printf(TEXT("%lld"), static_cast<long long>(FMath::Max<int64>(0, Coins))));

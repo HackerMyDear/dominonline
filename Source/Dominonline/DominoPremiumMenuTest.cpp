@@ -8,6 +8,7 @@
 #include "DominoMobilePresentation.h"
 #include "DominoPresentationStyle.h"
 #include "Components/Border.h"
+#include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/VerticalBox.h"
 #include "Components/Button.h"
@@ -17,6 +18,8 @@
 #include "Engine/World.h"
 #include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
+#include "Layout/ArrangedChildren.h"
+#include "Widgets/SWidget.h"
 
 struct FDominoPremiumMenuTestAccessor
 {
@@ -43,6 +46,7 @@ struct FDominoPremiumMenuTestAccessor
     static UVerticalBox* Modes(UDominoMainMenuWidget* Menu) { return Menu->PlayModeControls; }
     static UVerticalBox* Online(UDominoMainMenuWidget* Menu) { return Menu->OnlineControls; }
     static UVerticalBox* Lan(UDominoMainMenuWidget* Menu) { return Menu->LanModeControls; }
+    static UCanvasPanel* Canvas(UDominoMainMenuWidget* Menu) { return Menu->CafeCanvas; }
 };
 
 namespace PremiumMenuTest
@@ -66,6 +70,52 @@ namespace PremiumMenuTest
         GEngine->DestroyWorldContext(World);
         World->ReleasePhysicsScene();
     }
+
+    bool FindGeometry(const FArrangedWidget& Parent, const SWidget& Target, FGeometry& Out)
+    {
+        if (&Parent.Widget.Get() == &Target)
+        {
+            Out = Parent.Geometry;
+            return true;
+        }
+        FArrangedChildren Children(EVisibility::All);
+        Parent.Widget->ArrangeChildren(Parent.Geometry, Children);
+        for (int32 Index = 0; Index < Children.Num(); ++Index)
+            if (Children[Index].Widget->GetVisibility().IsVisible()
+                && FindGeometry(Children[Index], Target, Out)) return true;
+        return false;
+    }
+
+    void CheckTextFit(FAutomationTestBase& Test, UWidget* Widget, const FArrangedWidget& Row,
+        const FGeometry& ButtonGeometry, FIntPoint Viewport, int32& Count)
+    {
+        if (auto* Text = Cast<UTextBlock>(Widget))
+        {
+            ++Count;
+            FGeometry TextGeometry, ParentGeometry;
+            const bool bArranged = FindGeometry(Row, Text->TakeWidget().Get(), TextGeometry)
+                && FindGeometry(Row, Text->GetParent()->TakeWidget().Get(), ParentGeometry);
+            const FString Label = FString::Printf(TEXT("%dx%d %s"), Viewport.X, Viewport.Y, *Text->GetText().ToString());
+            if (!Test.TestTrue(Label + TEXT(" is arranged"), bArranged)) return;
+            const FVector2D Desired = Text->GetDesiredSize();
+            const FVector2D Available = TextGeometry.GetLocalSize();
+            const FVector2D ParentSize = ParentGeometry.GetLocalSize();
+            const FVector2D TextStart = ButtonGeometry.AbsoluteToLocal(TextGeometry.LocalToAbsolute(FVector2D::ZeroVector));
+            const FVector2D TextEnd = ButtonGeometry.AbsoluteToLocal(TextGeometry.LocalToAbsolute(Available));
+            const FVector2D ButtonSize = ButtonGeometry.GetLocalSize();
+            Test.AddInfo(FString::Printf(TEXT("%s desired=%s avail=%s parent=%s start=%s end=%s button=%s"), *Label,
+                *Desired.ToString(), *Available.ToString(), *ParentSize.ToString(), *TextStart.ToString(), *TextEnd.ToString(), *ButtonSize.ToString()));
+            Test.TestTrue(Label + TEXT(" fits its slot, parent and button"),
+                Desired.X <= FMath::Min(Available.X, ParentSize.X) + .5
+                && Desired.Y <= FMath::Min(Available.Y, ParentSize.Y) + .5
+                && TextStart.X >= -.5 && TextStart.Y >= -.5
+                && TextEnd.X <= ButtonSize.X + .5 && TextEnd.Y <= ButtonSize.Y + .5);
+        }
+        else if (auto* Panel = Cast<UPanelWidget>(Widget))
+        {
+            for (UWidget* Child : Panel->GetAllChildren()) CheckTextFit(Test, Child, Row, ButtonGeometry, Viewport, Count);
+        }
+    }
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWave6MenuModeAvailability, "Dominonline.Menu.Wave6.ModeAvailability",
@@ -80,6 +130,7 @@ bool FWave6MenuModeAvailability::RunTest(const FString&)
     auto* Quick = Cast<UButton>(Menu->GetWidgetFromName(TEXT("QuickPlay")));
     auto* Friends = Cast<UButton>(Menu->GetWidgetFromName(TEXT("FriendsVsBots")));
     auto* Tutorial = Cast<UButton>(Menu->GetWidgetFromName(TEXT("PrimaryTutorial")));
+    auto* Play = Cast<UButton>(Menu->GetWidgetFromName(TEXT("Play")));
     TestNotNull(TEXT("Quick Play is present"), Quick);
     TestNotNull(TEXT("Friends versus bots is present"), Friends);
     TestNotNull(TEXT("Interactive tutorial is present"), Tutorial);
@@ -96,11 +147,71 @@ bool FWave6MenuModeAvailability::RunTest(const FString&)
         && W->GetParent()->GetVisibility() != ESlateVisibility::Collapsed && W->GetParent()->GetVisibility() != ESlateVisibility::Hidden; };
     for (const FIntPoint Size : {FIntPoint(720, 1280), FIntPoint(1280, 720)})
     {
+        Menu->ApplyOnlineModeStatusForTest(false, 404);
+        Menu->ApplyOnlineModeStatusForTest(true, 404);
         FDominoPremiumMenuTestAccessor::Resize(Menu, Size);
         if (Quick) TestTrue(TEXT("Quick Play remains visible and disabled"), Shown(Quick) && !Quick->GetIsEnabled());
         if (Friends) TestTrue(TEXT("Friends versus bots remains visible and disabled"), Shown(Friends) && !Friends->GetIsEnabled());
         if (Tutorial) TestTrue(TEXT("Tutorial remains visible and bound"), Shown(Tutorial) && Tutorial->OnClicked.IsBound());
+        for (bool bAvailable : {false, true})
+        {
+            Menu->ApplyOnlineModeStatusForTest(false, bAvailable ? 200 : 404);
+            Menu->ApplyOnlineModeStatusForTest(true, bAvailable ? 200 : 404);
+            UCanvasPanel* Canvas = FDominoPremiumMenuTestAccessor::Canvas(Menu);
+            const TSharedRef<SWidget> SlateCanvas = Canvas->TakeWidget();
+            SlateCanvas->SlatePrepass(1.f);
+            const FVector2D DesignSize = DominoMobilePresentation::DesignSize(Size);
+            const FArrangedWidget Arrangement(SlateCanvas, FGeometry::MakeRoot(DesignSize, FSlateLayoutTransform()));
+            int32 Count = 0;
+            for (UButton* Button : {Play, Quick, Friends, Tutorial})
+            {
+                FGeometry ButtonGeometry;
+                if (TestTrue(TEXT("Primary button is arranged"),
+                    Button && PremiumMenuTest::FindGeometry(Arrangement, Button->TakeWidget().Get(), ButtonGeometry)))
+                {
+                    const FVector2D Start = ButtonGeometry.LocalToAbsolute(FVector2D::ZeroVector);
+                    const FVector2D End = ButtonGeometry.LocalToAbsolute(ButtonGeometry.GetLocalSize());
+                    TestTrue(TEXT("Primary button fits on the menu canvas"), Start.X >= -.5 && Start.Y >= -.5
+                        && End.X <= DesignSize.X + .5 && End.Y <= DesignSize.Y + .5);
+                    PremiumMenuTest::CheckTextFit(*this, Button, Arrangement, ButtonGeometry, Size, Count);
+                }
+            }
+            TestEqual(TEXT("Both titles, both subtitles, friends and tutorial are measured"), Count, 6);
+        }
     }
+    Menu->RemoveFromRoot();
+    PremiumMenuTest::DropWorld(World);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWave7VariantMenu, "Dominonline.Variants.Menu.CardsAndRules",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FWave7VariantMenu::RunTest(const FString&)
+{
+    UWorld* World = PremiumMenuTest::MakeWorld();
+    auto* Menu = NewObject<UDominoMainMenuWidget>(World);
+    Menu->AddToRoot();
+    Menu->Initialize();
+    FDominoPremiumMenuTestAccessor::BuildSurface(Menu);
+    FDominoPremiumMenuTestAccessor::OpenPlay(Menu);
+    if (auto* Entry = Cast<UButton>(Menu->GetWidgetFromName(TEXT("VariantModes"))))
+        Entry->OnClicked.Broadcast();
+    TestEqual(TEXT("Variant picker opens under Play"), Menu->GetLastPanelName(), FString(TEXT("Yeni oyun növləri")));
+    for (const TCHAR* Prefix : {TEXT("Draw"), TEXT("Block"), TEXT("AllFives")})
+    {
+        auto* Start = Cast<UButton>(Menu->GetWidgetFromName(FName(*(FString(Prefix) + TEXT("Start")))));
+        auto* Rules = Cast<UButton>(Menu->GetWidgetFromName(FName(*(FString(Prefix) + TEXT("Rules")))));
+        TestTrue(TEXT("Card has a bound Start action"), Start && Start->OnClicked.IsBound());
+        if (TestNotNull(TEXT("Card has a Rules action"), Rules))
+        {
+            Rules->OnClicked.Broadcast();
+            TestEqual(TEXT("Rules open a readable panel"), Menu->GetLastPanelName(), FString(TEXT("Oyun növünün qaydaları")));
+            FDominoPremiumMenuTestAccessor::Back(Menu);
+            TestEqual(TEXT("Back returns to variant cards"), Menu->GetLastPanelName(), FString(TEXT("Yeni oyun növləri")));
+        }
+    }
+    FDominoPremiumMenuTestAccessor::Back(Menu);
+    TestEqual(TEXT("Back returns to Play"), Menu->GetLastPanelName(), FString(TEXT("PLAY MODES")));
     Menu->RemoveFromRoot();
     PremiumMenuTest::DropWorld(World);
     return true;

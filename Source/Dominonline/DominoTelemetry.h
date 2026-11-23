@@ -28,6 +28,9 @@ namespace DominoTelemetry
 	/** Analytics: match_end (mode, won). */
 	DOMINONLINE_API void LogMatchEnd(const FString& Mode, bool bWon);
 
+	DOMINONLINE_API void LogVariantStart(const FString& Mode);
+	DOMINONLINE_API void LogVariantEnd(const FString& Mode);
+
 	/** Analytics: coin_claim (source, coins). */
 	DOMINONLINE_API void LogCoinClaim(const FString& Source, int64 Coins);
 

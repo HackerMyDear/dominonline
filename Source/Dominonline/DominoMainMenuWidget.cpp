@@ -430,6 +430,7 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	FriendsVsBotsActionCaption = Cast<UTextBlock>(FriendsVsBotsActionButton->GetContent());
 	FriendsVsBotsActionButton->OnClicked.AddDynamic(this, &ThisClass::HandleFriendsVsBotsClicked);
 	AddButton(TEXT("PrimaryTutorial"), TEXT("Təlim"))->OnClicked.AddDynamic(this, &ThisClass::HandleStartTutorialClicked);
+	AddVariantModeEntry(ActionList);
 	PlayButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePlayVsComputerClicked);
 	OnlineButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleOnlineClicked);
 	LanButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleLanClicked);
@@ -465,6 +466,7 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	UVerticalBox* ScrollContent = WidgetTree->ConstructWidget<UVerticalBox>();
 	InfoScroll->AddChild(ScrollContent);
 	ScrollContent->AddChildToVerticalBox(PanelBodyText)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+	BuildVariantModeCards(ScrollContent);
 	BuildFriendRoomControls(ScrollContent);
 	BuildFriendsVsBotsControls(ScrollContent);
 	BuildAdPrivacyControl(ScrollContent);
@@ -791,6 +793,7 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 	if (SoundExtraControls) SoundExtraControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (AboutControls) AboutControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (PlayModeControls) PlayModeControls->SetVisibility(Title == TEXT("PLAY MODES") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (VariantModeControls) VariantModeControls->SetVisibility(Title == TEXT("Yeni oyun növləri") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (ComputerLevelControls) ComputerLevelControls->SetVisibility(Title == TEXT("COMPUTER LEVELS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (LanguageControls) LanguageControls->SetVisibility(Title == TEXT("SETTINGS")
 		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -1404,24 +1407,21 @@ void UDominoMainMenuWidget::HandleBackClicked()
 		if (auto* GI = GetGameInstance())
 			if (auto* T = GI->GetSubsystem<UDominoTransportSubsystem>()) T->DisconnectTransport();
 	}
-    if (bFriendsVsBotsConnecting && LastPanelName == TEXT("Dostla botlara qarşı"))
-    {
-        auto* GI = GetGameInstance();
-        auto* T = GI ? GI->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
-        if (T && (T->GetTransportState() == EDominoTransportState::ConnectionFailed ||
-            T->GetTransportState() == EDominoTransportState::AuthenticationExpired))
-        {
-            const FText Status = T->GetTransportStatusText();
-            if (T->WasFriendsVsBotsCreateUnavailable()) ApplyOnlineModeStatus(true, 404);
-            T->DisconnectTransport();
-            bFriendsVsBotsConnecting = false;
-            if (PanelBodyText) PanelBodyText->SetText(Status);
-        }
-    }
     if(LastPanelName==TEXT("ONLAYN OYUN") && OwningDominoController)
         if(auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>())T->DisconnectTransport();
 	if (FriendRoomSubsystem && FriendRoomSubsystem->IsBusy() && !FriendRoomSubsystem->CancelRoomListRequest()) return;
 	PlayClick();
+	if (LastPanelName == TEXT("Oyun növünün qaydaları"))
+	{
+		ShowPanel(TEXT("Yeni oyun növləri"), FString());
+		return;
+	}
+	if (LastPanelName == TEXT("Yeni oyun növləri") && bOpenedFromPlayModes)
+	{
+		bOpenedFromPlayModes = false;
+		ShowPanel(TEXT("PLAY MODES"), FString());
+		return;
+	}
 	if (bOpenedFromPlayModes && (LastPanelName == TEXT("CREATE ROOM") || LastPanelName == TEXT("FRIEND ROOMS")))
 	{
 		ClearRoomPasswords();
@@ -1508,6 +1508,21 @@ void UDominoMainMenuWidget::HandleVolumeUpClicked()
 void UDominoMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+    // Friends-vs-bots connection failures surface while the panel waits (not only on Back).
+    if (bFriendsVsBotsConnecting && LastPanelName == TEXT("Dostla botlara qarşı"))
+    {
+        auto* GI = GetGameInstance();
+        auto* T = GI ? GI->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
+        if (T && (T->GetTransportState() == EDominoTransportState::ConnectionFailed ||
+            T->GetTransportState() == EDominoTransportState::AuthenticationExpired))
+        {
+            const FText Status = T->GetTransportStatusText();
+            if (T->WasFriendsVsBotsCreateUnavailable()) ApplyOnlineModeStatus(true, 404);
+            T->DisconnectTransport();
+            bFriendsVsBotsConnecting = false;
+            if (PanelBodyText) PanelBodyText->SetText(Status);
+        }
+    }
 	if (const UDominonlineDailySubsystem* Daily = GetDaily(); Daily && Daily->GetRevision() != DailyRevisionSeen)
 	{
 		DailyRevisionSeen = Daily->GetRevision();

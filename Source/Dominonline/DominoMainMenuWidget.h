@@ -10,6 +10,7 @@
 #include "DominoMainMenuWidget.generated.h"
 
 class ADominoPlayerController;
+enum class EDominoVariant : uint8;
 class UBorder;
 enum class EDominoVenueInstall : uint8;
 enum class EDominoQuickPlayState : uint8;
@@ -172,6 +173,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UVerticalBox> ActionList;
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> PlayModeControls;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> VariantModeControls;
     UPROPERTY(Transient) TObjectPtr<UVerticalBox> StitchFriendsControls;
     UPROPERTY(Transient) TObjectPtr<UWrapBox> StitchModeWrap;
     UPROPERTY(Transient) TArray<TObjectPtr<USizeBox>> StitchModeSizes;
@@ -323,6 +325,17 @@ private:
 	void RefreshLocalizedPanelText();
 	void BuildWidgetTree();
 	void BuildCafeWidgetTree();
+	void AddVariantModeEntry(UVerticalBox* Parent);
+	void BuildVariantModeCards(UVerticalBox* Parent);
+	void ShowVariantRules(EDominoVariant Mode);
+	void StartVariant(EDominoVariant Mode);
+	UFUNCTION() void HandleVariantModesClicked();
+	UFUNCTION() void HandleDrawRulesClicked();
+	UFUNCTION() void HandleBlockRulesClicked();
+	UFUNCTION() void HandleFivesRulesClicked();
+	UFUNCTION() void HandleDrawStartClicked();
+	UFUNCTION() void HandleBlockStartClicked();
+	UFUNCTION() void HandleFivesStartClicked();
 	void BuildFriendRoomControls(UVerticalBox* Parent);
 	void RefreshFriendRoomControls();
 	void ClearRoomPasswords();

@@ -16,6 +16,7 @@ void ADominoPlayerController::DispatchCharacterPresentationEvents(const ADominoG
 }
 const FDominoPresentationState* ADominoPlayerController::GetPresentationState() const
 {
+    if (VariantWidget) return nullptr;
     if(IsCloudOnline())
     {
         const auto* T=GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
@@ -27,6 +28,7 @@ const FDominoPresentationState* ADominoPlayerController::GetPresentationState() 
 }
 const FDominoPresentationPlayer* ADominoPlayerController::GetPresentationPlayer() const
 {
+    if (VariantWidget) return nullptr;
     if(IsCloudOnline())
     {
         const auto* T=GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();

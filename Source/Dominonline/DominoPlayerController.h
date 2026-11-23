@@ -12,6 +12,8 @@
 
 class UDominoPrototypeHUDWidget;
 class UDominoMainMenuWidget;
+class UDominoVariantWidget;
+enum class EDominoVariant : uint8;
 class UDominonlineQAControlCenter;
 class ADominoCafeEnvironment;
 
@@ -82,6 +84,8 @@ public:
 	void RequestLeaveCloudLobbyFromHUD();
 	void RequestStartVsComputerFromHUD(int32 InitialMatchTarget);
 	void StartVsComputerFromMainMenu();
+	bool StartVariantFromMainMenu(EDominoVariant Mode);
+	void CloseVariant();
 	bool PreparePlayerHostedRoomFromMainMenu(FString& OutHostAddress, FString& OutError);
 	bool StartPreparedPlayerHostedRoom(FString& OutError);
 	/** Presentation only; switching does not request an authoritative action or reload a world. */
@@ -127,7 +131,7 @@ public:
 
 	UDominoPrototypeHUDWidget* GetPrototypeHUDWidget() const;
 	UDominoMainMenuWidget* GetMainMenuWidget() const { return MainMenuWidget; }
-	bool IsShowingMainMenu() const { return bInMainMenu && MainMenuWidget!=nullptr; }
+	bool IsShowingMainMenu() const { return bInMainMenu && MainMenuWidget != nullptr && VariantWidget == nullptr; }
 	bool IsInitialShuffleReady() const;
 	virtual void PreClientTravel(const FString& PendingURL,ETravelType TravelType,bool bIsSeamlessTravel) override;
 	int32 LastBrandPhase=INDEX_NONE;
@@ -181,6 +185,7 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UDominoMainMenuWidget> MainMenuWidget;
+	UPROPERTY(Transient) TObjectPtr<UDominoVariantWidget> VariantWidget;
 	#if WITH_EDITORONLY_DATA
 	UPROPERTY(Transient) TObjectPtr<UDominonlineQAControlCenter> QAControlCenter;
 	#endif

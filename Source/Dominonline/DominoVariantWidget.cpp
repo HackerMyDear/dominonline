@@ -1,0 +1,429 @@
+#include "DominoVariantWidget.h"
+
+#include "Domino3DPrototype.h"
+#include "DominoPlayerController.h"
+#include "DominoPresentationStyle.h"
+#include "DominoTelemetry.h"
+#include "DominoTileFaceWidget.h"
+#include "Engine/World.h"
+#include "Input/Events.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SSafeZone.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+	constexpr int32 Human = 0;
+	constexpr int32 Bot = 1;
+	constexpr EDominoBoardSide VariantLeft = EDominoBoardSide::Left;
+	constexpr EDominoBoardSide VariantRight = EDominoBoardSide::Right;
+
+	const TCHAR* SeatName(int32 Seat)
+	{
+		return Seat == Human ? TEXT("Sən") : TEXT("Kompüter");
+	}
+
+	FSlateFontInfo VariantFont(int32 Size, bool bHeading = false)
+	{
+		FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(bHeading ? TEXT("Bold") : TEXT("Regular"), Size);
+		if (UFont* Face = DominoPresentationStyle::SansFont(Font, bHeading)) Font.FontObject = Face;
+		return Font;
+	}
+
+	TSharedRef<STextBlock> MakeVariantHudLabel(const TCHAR* Text, int32 Size, const FLinearColor& Color)
+	{
+		return SNew(STextBlock)
+			.Font(VariantFont(Size))
+			.ColorAndOpacity(Color)
+			.Text(FText::FromString(Text));
+	}
+}
+
+const FDominoVariantText& GetDominoVariantText(EDominoVariant Mode)
+{
+	static const FDominoVariantText Draw{
+		TEXT("1v1 Bazar"), TEXT("draw"),
+		TEXT("Kompüterə qarşı 7 daşla başla.\nUyğun daş yoxdursa, bazardan çək. Hədəf 101 xaldır."),
+		TEXT("28 daşdan hər oyunçuya 7 daş paylanır. Qalan 14 daş bazara qoyulur.\n\n")
+		TEXT("Hər əli ən böyük cütü olan oyunçu həmin daşla açır. Cüt yoxdursa, xallarının cəmi ən böyük olan daş açır. Cəmlər bərabərdirsə, böyük yarısı olan daş seçilir.\n\n")
+		TEXT("Daşı masadakı iki açıq ucdan birinə uyğunlaşdır. Uyğun daşın yoxdursa, uyğun daş tapana qədər bazardan çək. Bazar boşdursa və uyğun daşın yoxdursa, pas ver.\n\n")
+		TEXT("Əlini bitirən oyunçu rəqibin əlində qalan bütün xalları alır. Ardıcıl iki pas əli bağlayır (balıq). Əlində az xal qalan oyunçu rəqibin bütün xallarını alır. Bərabərlikdə xal verilmir. 101 xala çatan və ya onu keçən qalibdir.")};
+	static const FDominoVariantText Block{
+		TEXT("Klassik Blok"), TEXT("block"),
+		TEXT("Kompüterə qarşı 7 daşla başla.\nBazar yoxdur. Uyğun daş yoxdursa, pas ver. Hədəf 101 xaldır."),
+		TEXT("28 daşdan hər oyunçuya 7 daş paylanır. Qalan 14 daş oyuna qatılmır.\n\n")
+		TEXT("Hər əli ən böyük cütü olan oyunçu həmin daşla açır. Cüt yoxdursa, xallarının cəmi ən böyük olan daş açır. Cəmlər bərabərdirsə, böyük yarısı olan daş seçilir.\n\n")
+		TEXT("Daşı masadakı iki açıq ucdan birinə uyğunlaşdır. Uyğun daşın yoxdursa, pas ver.\n\n")
+		TEXT("Əlini bitirən oyunçu rəqibin əlində qalan bütün xalları alır. Ardıcıl iki pas əli bağlayır (balıq). Əlində az xal qalan oyunçu rəqibin bütün xallarını alır. Bərabərlikdə xal verilmir. 101 xala çatan və ya onu keçən qalibdir.")};
+	static const FDominoVariantText Fives{
+		TEXT("Beşlər"), TEXT("all_fives"),
+		TEXT("Uyğun daş yoxdursa, bazardan çək.\nAçıq ucların cəmi 5-in mislidirsə, xal qazan. Hədəf 150 xaldır."),
+		TEXT("28 daşdan hər oyunçuya 7 daş paylanır. Qalan 14 daş bazara qoyulur. Hər əli ən böyük cütü olan oyunçu həmin daşla açır. Cüt yoxdursa, xallarının cəmi ən böyük olan daş açır. Cəmlər bərabərdirsə, böyük yarısı olan daş seçilir.\n\n")
+		TEXT("Daşı masadakı iki açıq ucdan birinə uyğunlaşdır. Uyğun daşın yoxdursa, uyğun daş tapana qədər bazardan çək. Bazar boşdursa və uyğun daşın yoxdursa, pas ver.\n\n")
+		TEXT("Hər gedişdə açıq ucların cəmi 5-in mislidirsə, həmin cəm oyunçuya xal kimi yazılır. Açıq ucdakı cütün hər iki yarısı sayılır. Açılış cütü yalnız iki ucla oynanır.\n\n")
+		TEXT("Əlini bitirən oyunçu son gedişin xalına əlavə olaraq rəqibin qalan xallarını ən yaxın 5-in mislinə yuvarlaqlaşdıraraq alır. Ardıcıl iki pas əli bağlayır (balıq). Əlində az xal qalan oyunçu rəqibin qalan xallarını eyni qayda ilə alır. Bərabərlikdə əl üçün xal verilmir. 150 xala çatan və ya onu keçən oyunçu matçı dərhal qazanır.")};
+
+	switch (Mode)
+	{
+	case EDominoVariant::Block: return Block;
+	case EDominoVariant::AllFives: return Fives;
+	default: return Draw;
+	}
+}
+
+void UDominoVariantWidget::BeginMatch(EDominoVariant Mode, int32 Seed)
+{
+	StopMatch();
+	SetIsFocusable(true);
+	Match.Emplace(Mode, Seed);
+	Match->StartNextHand();
+	bAnalyticsActive = true;
+	DominoTelemetry::LogVariantStart(GetDominoVariantText(Mode).AnalyticsMode);
+	PublishPosition();
+}
+
+void UDominoVariantWidget::StopMatch()
+{
+	if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(OpponentTimer);
+	FinishAnalytics();
+	Match.Reset();
+	SelectedTile = INDEX_NONE;
+	ActionMessage = FText::GetEmpty();
+	MovePoints = FText::GetEmpty();
+}
+
+void UDominoVariantWidget::FinishAnalytics()
+{
+	if (!bAnalyticsActive) return;
+	bAnalyticsActive = false;
+	DominoTelemetry::LogVariantEnd(GetDominoVariantText(Match->GetMode()).AnalyticsMode);
+}
+
+TSharedRef<SWidget> UDominoVariantWidget::RebuildWidget()
+{
+	using namespace DominoPresentationStyle;
+	const auto Header = SNew(SBorder)
+		.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+		.BorderBackgroundColor(Charcoal.CopyWithNewOpacity(.94f))
+		.Padding(FMargin(14.f, 8.f))
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				[
+					SAssignNew(NameLabel, STextBlock).Font(VariantFont(19, true))
+						.ColorAndOpacity(AntiqueGold)
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f)
+				[
+					MakeVariantHudLabel(TEXT("Sınaq rejimi"), 12, AntiqueGold)
+				]
+				+ SHorizontalBox::Slot().AutoWidth()
+				[
+					SNew(SButton).OnClicked_UObject(this, &ThisClass::Leave)
+					[
+						MakeVariantHudLabel(TEXT("Menyu"), 15, Ivory)
+					]
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SAssignNew(ScoreLabel, STextBlock).Font(VariantFont(15))
+					.ColorAndOpacity(Ivory).AutoWrapText(true)
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SAssignNew(MarketLabel, STextBlock).Font(VariantFont(14))
+					.ColorAndOpacity(Ivory).AutoWrapText(true)
+			]
+		];
+
+	const auto Footer = SNew(SBorder)
+		.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+		.BorderBackgroundColor(Charcoal.CopyWithNewOpacity(.94f))
+		.Padding(FMargin(12.f, 8.f))
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 2.f)
+			[
+				SAssignNew(StatusLabel, STextBlock).Font(VariantFont(15))
+					.ColorAndOpacity(Ivory).AutoWrapText(true)
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f)
+			[
+				SAssignNew(PointsLabel, STextBlock).Font(VariantFont(19, true))
+					.ColorAndOpacity(AntiqueGold).AutoWrapText(true)
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SAssignNew(HandRow, SScrollBox).Orientation(Orient_Horizontal)
+					.ScrollBarAlwaysVisible(false)
+					.NavigationDestination(EDescendantScrollDestination::IntoView)
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
+				[
+					SAssignNew(LeftButton, SButton).OnClicked_UObject(this, &ThisClass::PlaySelected, VariantLeft)
+					[ MakeVariantHudLabel(TEXT("Sol uc"), 15, Ivory) ]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
+				[
+					SAssignNew(RightButton, SButton).OnClicked_UObject(this, &ThisClass::PlaySelected, VariantRight)
+					[ MakeVariantHudLabel(TEXT("Sağ uc"), 15, Ivory) ]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
+				[
+					SAssignNew(DrawButton, SButton).OnClicked_UObject(this, &ThisClass::Draw)
+					[ MakeVariantHudLabel(TEXT("Bazardan çək"), 15, Ivory) ]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
+				[
+					SAssignNew(PassButton, SButton).OnClicked_UObject(this, &ThisClass::Pass)
+					[ MakeVariantHudLabel(TEXT("Pas"), 15, Ivory) ]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
+				[
+					SAssignNew(NextButton, SButton).OnClicked_UObject(this, &ThisClass::NextHand)
+					[ MakeVariantHudLabel(TEXT("Növbəti əl"), 15, Ivory) ]
+				]
+			]
+		];
+
+	RefreshHud();
+	return SNew(SSafeZone).IsTitleSafe(true)
+		[
+			SNew(SOverlay)
+			+ SOverlay::Slot().VAlign(VAlign_Top).Padding(8.f)
+			[ Header ]
+			+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(8.f)
+			[ Footer ]
+		];
+}
+
+void UDominoVariantWidget::ReleaseSlateResources(bool bReleaseChildren)
+{
+	Super::ReleaseSlateResources(bReleaseChildren);
+	NameLabel.Reset();
+	ScoreLabel.Reset();
+	MarketLabel.Reset();
+	StatusLabel.Reset();
+	PointsLabel.Reset();
+	HandRow.Reset();
+	LeftButton.Reset();
+	RightButton.Reset();
+	DrawButton.Reset();
+	PassButton.Reset();
+	NextButton.Reset();
+	HandFaces.Reset();
+}
+
+void UDominoVariantWidget::PublishPosition()
+{
+	if (auto* Controller = GetOwningPlayer<ADominoPlayerController>())
+	{
+		if (auto* Visualizer = Controller->GetBoardVisualizer())
+		{
+			TArray<FDominoPublicBoardTile> History;
+			for (const auto& Tile : Match->GetBoard().GetPlayedTiles())
+			{
+				auto& Entry = History.AddDefaulted_GetRef();
+				Entry.LeftPip = Tile.PhysicalTile.Left;
+				Entry.RightPip = Tile.PhysicalTile.Right;
+				Entry.OrientedLeft = Tile.OrientedLeft;
+				Entry.OrientedRight = Tile.OrientedRight;
+				Entry.PlacementSide = Tile.PlacementSide;
+				Entry.PlacementSequence = Tile.PlacementSequence;
+			}
+			Visualizer->SetPresentationHistory(&History, false, true);
+		}
+	}
+
+	if (Match->GetMatchWinner() != INDEX_NONE) FinishAnalytics();
+	RefreshHud();
+	ScheduleOpponent();
+}
+
+void UDominoVariantWidget::RefreshHud()
+{
+	if (!Match || !HandRow) return;
+	NameLabel->SetText(FText::FromString(GetDominoVariantText(Match->GetMode()).Name));
+	ScoreLabel->SetText(FText::FromString(FString::Printf(TEXT("Sən %d · Kompüter %d · Hədəf %d"),
+		Match->GetScore(Human), Match->GetScore(Bot), Match->GetTarget())));
+	const FString Market = Match->GetMode() == EDominoVariant::Block
+		? FString(TEXT("Bazar yoxdur")) : FString::Printf(TEXT("Bazarda %d daş"), Match->GetMarketCount());
+	MarketLabel->SetText(FText::FromString(FString::Printf(TEXT("%s · Kompüterin əlində %d daş"),
+		*Market, Match->GetHand(Bot).Num())));
+	PointsLabel->SetText(MovePoints);
+	PointsLabel->SetVisibility(MovePoints.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible);
+
+	HandRow->ClearChildren();
+	HandFaces.Reset();
+	const auto& Hand = Match->GetHand(Human);
+	for (int32 Index = 0; Index < Hand.Num(); ++Index)
+	{
+		const auto& Tile = Hand[Index];
+		auto* Face = NewObject<UDominoTileFaceWidget>(this);
+		Face->Configure(Tile.Left, Tile.Right, Index == SelectedTile);
+		HandFaces.Add(Face);
+		const bool bPlayable = Match->CanPlay(Human, Index, VariantLeft) || Match->CanPlay(Human, Index, VariantRight);
+		HandRow->AddSlot().Padding(3.f, 2.f)
+		[
+			SNew(SButton).ContentPadding(FMargin(2.f)).IsEnabled(bPlayable)
+				.TouchMethod(EButtonTouchMethod::PreciseTap)
+				.OnClicked_UObject(this, &ThisClass::PickTile, Index)
+				.AccessibleText(FText::FromString(Tile.ToString()))
+			[
+				SNew(SBox).WidthOverride(35.f).HeightOverride(62.f)
+				[ Face->TakeWidget() ]
+			]
+		];
+	}
+	HandRow->SetVisibility(Hand.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible);
+	RefreshActions();
+}
+
+void UDominoVariantWidget::RefreshActions()
+{
+	FString Status;
+	const int32 MatchWinner = Match->GetMatchWinner();
+	if (MatchWinner != INDEX_NONE)
+		Status = MatchWinner == Human ? TEXT("Matçı qazandın!") : TEXT("Kompüter matçı qazandı.");
+	else if (Match->IsHandOver())
+	{
+		const int32 Winner = Match->GetHandWinner();
+		const TCHAR* End = Match->WasBlocked() ? TEXT("Balıq") : TEXT("Əl bitdi");
+		Status = Winner == INDEX_NONE
+			? FString::Printf(TEXT("%s · Bərabərlik"), End)
+			: FString::Printf(TEXT("%s · %s +%d"), End, SeatName(Winner), Match->GetLastHandPoints());
+	}
+	else if (Match->GetTurn() == Bot) Status = TEXT("Kompüterin növbəsidir.");
+	else if (SelectedTile != INDEX_NONE) Status = TEXT("Daşı qoymaq üçün ucu seç.");
+	else if (Match->CanDraw(Human)) Status = TEXT("Uyğun daş yoxdur. Bazardan çək.");
+	else if (Match->CanPass(Human)) Status = TEXT("Uyğun daş yoxdur. Pas ver.");
+	else Status = TEXT("Sənin növbəndir. Daşı seç.");
+
+	if (!ActionMessage.IsEmpty() && !Match->IsHandOver())
+		Status = ActionMessage.ToString() + TEXT(" ") + Status;
+	StatusLabel->SetText(FText::FromString(Status));
+	LeftButton->SetVisibility(Match->CanPlay(Human, SelectedTile, VariantLeft) ? EVisibility::Visible : EVisibility::Collapsed);
+	RightButton->SetVisibility(Match->CanPlay(Human, SelectedTile, VariantRight) ? EVisibility::Visible : EVisibility::Collapsed);
+	DrawButton->SetVisibility(Match->CanDraw(Human) ? EVisibility::Visible : EVisibility::Collapsed);
+	PassButton->SetVisibility(Match->CanPass(Human) ? EVisibility::Visible : EVisibility::Collapsed);
+	NextButton->SetVisibility(Match->IsHandOver() && MatchWinner == INDEX_NONE ? EVisibility::Visible : EVisibility::Collapsed);
+}
+
+void UDominoVariantWidget::ScheduleOpponent()
+{
+	if (UWorld* World = GetWorld(); World && Match->GetTurn() == Bot)
+		World->GetTimerManager().SetTimer(OpponentTimer, this, &ThisClass::PlayOpponentTurn, OpponentDelaySeconds, false);
+}
+
+void UDominoVariantWidget::PlayOpponentTurn()
+{
+	if (!Match || Match->GetTurn() != Bot) return;
+	ActionMessage = FText::GetEmpty();
+	const int32 Before = Match->GetMarketCount();
+	if (Match->DrawUntilPlayable(Bot))
+		ActionMessage = FText::FromString(FString::Printf(TEXT("Kompüter %d daş çəkdi."), Before - Match->GetMarketCount()));
+	if (const auto Move = Match->ChooseMove(Bot); Move.IsSet())
+	{
+		ApplyMove(Bot, Move->HandIndex, Move->Side);
+	}
+	else if (Match->Pass(Bot))
+	{
+		ActionMessage = FText::FromString(ActionMessage.ToString() +
+			(ActionMessage.IsEmpty() ? TEXT("Kompüter pas verdi.") : TEXT(" Kompüter pas verdi.")));
+		PublishPosition();
+	}
+}
+
+void UDominoVariantWidget::ApplyMove(int32 Seat, int32 Index, EDominoBoardSide Side)
+{
+	if (!Match || !Match->Play(Seat, Index, Side)) return;
+	SelectedTile = INDEX_NONE;
+	const int32 Points = Match->GetLastMovePoints();
+	if (Points > 0)
+		MovePoints = FText::FromString(FString::Printf(TEXT("Son xal · %s +%d"), SeatName(Seat), Points));
+	PublishPosition();
+}
+
+FReply UDominoVariantWidget::PickTile(int32 Index)
+{
+	if (!Match) return FReply::Handled();
+	const bool bLeft = Match->CanPlay(Human, Index, VariantLeft);
+	const bool bRight = Match->CanPlay(Human, Index, VariantRight);
+	if (!bLeft && !bRight) return FReply::Handled();
+
+	ActionMessage = FText::GetEmpty();
+	if (bLeft && bRight && !Match->GetBoard().IsEmpty())
+	{
+		SelectedTile = Index;
+		RefreshHud();
+	}
+	else ApplyMove(Human, Index, bLeft ? VariantLeft : VariantRight);
+	return FReply::Handled();
+}
+
+FReply UDominoVariantWidget::PlaySelected(EDominoBoardSide Side)
+{
+	ApplyMove(Human, SelectedTile, Side);
+	return FReply::Handled();
+}
+
+FReply UDominoVariantWidget::Draw()
+{
+	if (!Match) return FReply::Handled();
+	const int32 Before = Match->GetMarketCount();
+	if (Match->DrawUntilPlayable(Human))
+	{
+		ActionMessage = FText::FromString(FString::Printf(TEXT("%d daş çəkdin."), Before - Match->GetMarketCount()));
+		PublishPosition();
+		if (HandRow) HandRow->ScrollToEnd();
+	}
+	return FReply::Handled();
+}
+
+FReply UDominoVariantWidget::Pass()
+{
+	if (Match && Match->Pass(Human))
+	{
+		ActionMessage = FText::FromString(TEXT("Pas verdin."));
+		PublishPosition();
+	}
+	return FReply::Handled();
+}
+
+FReply UDominoVariantWidget::NextHand()
+{
+	if (Match && Match->StartNextHand())
+	{
+		ActionMessage = FText::GetEmpty();
+		MovePoints = FText::GetEmpty();
+		SelectedTile = INDEX_NONE;
+		PublishPosition();
+		if (HandRow) HandRow->ScrollToStart();
+	}
+	return FReply::Handled();
+}
+
+FReply UDominoVariantWidget::Leave()
+{
+	if (auto* Controller = GetOwningPlayer<ADominoPlayerController>()) Controller->CloseVariant();
+	return FReply::Handled();
+}
+
+FReply UDominoVariantWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
+{
+	if (Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::Android_Back) return Leave();
+	return Super::NativeOnPreviewKeyDown(Geometry, Event);
+}

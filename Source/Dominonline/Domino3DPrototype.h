@@ -104,7 +104,7 @@ public:
 	bool GetLatestTilePresentation(const TArray<FDominoPublicBoardTile>& History,
 		FTransform& OutTransform, int32& OutLeft, int32& OutRight, int32& OutSequence) const;
 	void DeferTileReveal(int32 Sequence, float Seconds);
-	void SetPresentationHistory(const TArray<FDominoPublicBoardTile>* History, bool bInHideBoard);
+	void SetPresentationHistory(const TArray<FDominoPublicBoardTile>* History, bool bInHideBoard, bool bInIndependentHistory = false);
 	static struct FDominoBoardLayoutSettings GetV2ReadabilitySettings();
 	/** Public visual footprint, including the landing/recenter transition. No hand data. */
 	FBox GetPresentationBounds() const;
@@ -162,5 +162,6 @@ private:
 	bool bHistoryObserved = false;
 	bool bWasMatchComplete = false;
 	bool bOverrideHistory = false, bHideBoard = false;
+	bool bIndependentHistory = false;
 	TArray<FDominoPublicBoardTile> OverrideHistory;
 };
