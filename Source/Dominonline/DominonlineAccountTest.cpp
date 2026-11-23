@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "DominonlineAccountSubsystem.h"
+#include "DominonlineRewardSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Misc/FileHelper.h"
@@ -289,6 +290,62 @@ bool FAccountOfflineGuestTest::RunTest(const FString&)
     TestFalse(TEXT("Failed cleanup grants no session or authenticated readiness"), FailedCleanup.Account->HasSession() || FailedCleanup.Account->IsReady());
     TestTrue(TEXT("Failed cleanup reports a visible guest-specific error"), FailedCleanup.Account->GetUserMessage().Contains(TEXT("Qonaq rejimi")));
     TestEqual(TEXT("Failed cleanup sends no Auth request"), FailedCleanup.Http->Sent, 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGuestFriendSessionWave6Test, "Dominonline.Account.Wave6.GuestFriendSession",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FGuestFriendSessionWave6Test::RunTest(const FString&)
+{
+    FFixture F;
+    F.Account->SignInAsGuest();
+    TestEqual(TEXT("Offline guest entry makes no request"), F.Http->Sent, 0);
+    bool bGuestReady = false;
+    F.Account->EnsureGuestFriendSession([&](bool bOk) { bGuestReady = bOk; });
+    if (!TestEqual(TEXT("Friend room requests an anonymous session"), F.Http->Pending.Num(), 1)) return false;
+    TestEqual(TEXT("Anonymous signup endpoint"), F.Http->Pending[0].Kind, EDominonlineAccountRequest::GuestSignup);
+    TestEqual(TEXT("Anonymous signup has an empty JSON object"), F.Http->Pending[0].Body, FString(TEXT("{}")));
+    F.Http->Reply(200, SessionJson());
+    TestTrue(TEXT("Guest friend credentials are available"), bGuestReady && F.Account->HasGuestFriendSession());
+    TestTrue(TEXT("Guest stays in the guest UI"), F.Account->IsOfflineGuest());
+    TestFalse(TEXT("Guest never receives a regular session"), F.Account->HasSession() || F.Account->IsReady());
+    TestEqual(TEXT("Guest refresh token is not persisted"), F.Store->Saves, 0);
+    F.Account->SendFriendRoomRequest(EDominonlineAccountRequest::FriendRoomList, TEXT("{}"), [](const auto&) {});
+    if (!TestEqual(TEXT("Guest can use the friend room RPC"), F.Http->Pending.Num(), 1)) return false;
+    TestEqual(TEXT("Friend RPC uses anonymous user ID"), F.Http->Pending[0].Id, FixtureId);
+    F.Account->SendRewardRequest(EDominonlineAccountRequest::RewardLookup, TEXT("{}"), [](const auto&) {});
+    TestEqual(TEXT("Reward RPC is blocked in guest mode"), F.Http->Pending.Num(), 1);
+    F.Account->ExitOfflineGuest();
+    TestFalse(TEXT("Guest exit clears the scoped credentials"), F.Account->HasGuestFriendSession());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOnlineRewardWave6Test, "Dominonline.Reward.Wave6.AuthorityAndRetry",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FOnlineRewardWave6Test::RunTest(const FString&)
+{
+    FFixture F;
+    F.Ready();
+    auto* Reward = NewObject<UDominonlineRewardSubsystem>(F.Owner.Get());
+    Reward->InstallAccountForTest(F.Account.Get());
+    const FString MatchId = TEXT("0123456789abcdef0123456789abcdef");
+    Reward->RequestOnlineMatchReward(MatchId, false);
+    if (!TestEqual(TEXT("Completion begins an authoritative lookup"), F.Http->Pending.Num(), 1)) return false;
+    TestTrue(TEXT("Worker ID is normalized for the UUID RPC"), F.Http->Pending[0].Body.Contains(
+        TEXT("01234567-89ab-cdef-0123-456789abcdef")));
+    for (const float Delay : {2.f, 5.f, 10.f, 20.f})
+    {
+        F.Http->Reply(400, TEXT("{\"message\":\"reward_completion_unverified\"}"));
+        TestTrue(TEXT("Event race schedules another lookup"), Reward->RunOnlineRetryForTest());
+        if (!TestEqual(TEXT("Only one lookup is outstanding"), F.Http->Pending.Num(), 1)) return false;
+        const int32 Retry = Delay == 2.f ? 0 : Delay == 5.f ? 1 : Delay == 10.f ? 2 : 3;
+        TestEqual(TEXT("Backoff uses Wave 6 schedule"), UDominonlineRewardSubsystem::OnlineRetryDelay(Retry), Delay);
+    }
+    F.Http->Reply(400, TEXT("{\"message\":\"reward_completion_unverified\"}"));
+    TestFalse(TEXT("Missing events stop after the fourth retry"), Reward->RunOnlineRetryForTest());
+    TestEqual(TEXT("Repeated result rendering cannot restart lookup"), F.Http->Pending.Num(), 0);
+    Reward->RequestOnlineMatchReward(MatchId, false);
+    TestEqual(TEXT("Result rendering is idempotent"), F.Http->Pending.Num(), 0);
     return true;
 }
 

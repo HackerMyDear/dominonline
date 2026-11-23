@@ -21,10 +21,10 @@ namespace
 	TAutoConsoleVariable<int32> CVarDomQuickPlay(
 		TEXT("dom.QuickPlay"),
 		1,
-		TEXT("Enable Quick Play client feature (1=on, 0=off). Still hidden if Worker returns 404."),
+		TEXT("Enable Quick Play client feature (1=on, 0=off). Disabled if Worker returns 404."),
 		ECVF_Default);
 
-	class FDominoHttpQuickPlayTransport final : public IDominoQuickPlayTransport
+	class FDominoHttpQuickPlayTransport final : public IDominoQuickPlayTransport, public TSharedFromThis<FDominoHttpQuickPlayTransport>
 	{
 	public:
 		virtual void Send(
@@ -51,13 +51,12 @@ namespace
 
 			ActiveRequests.Add(Request);
 			TWeakPtr<IHttpRequest, ESPMode::ThreadSafe> WeakReq = Request;
+			TWeakPtr<FDominoHttpQuickPlayTransport> WeakTransport = AsShared();
 			Request->OnProcessRequestComplete().BindLambda(
-				[this, WeakReq, Callback = MoveTemp(Callback)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+				[WeakTransport, WeakReq, Callback = MoveTemp(Callback)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
 				{
-					if (TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Pinned = WeakReq.Pin())
-					{
-						ActiveRequests.Remove(Pinned);
-					}
+					if (auto Self = WeakTransport.Pin())
+						if (auto Pinned = WeakReq.Pin()) Self->ActiveRequests.Remove(Pinned);
 					FDominoQuickPlayHttpResponse Result;
 					Result.bConnected = bConnected && Response.IsValid();
 					Result.StatusCode = Response.IsValid() ? Response->GetResponseCode() : 0;
@@ -67,7 +66,12 @@ namespace
 						Callback(Result);
 					}
 				});
-			Request->ProcessRequest();
+			if (!Request->ProcessRequest())
+			{
+				auto Complete = Request->OnProcessRequestComplete();
+				Request->OnProcessRequestComplete().Unbind();
+				Complete.ExecuteIfBound(Request, nullptr, false);
+			}
 		}
 
 		virtual void CancelAll() override
@@ -197,7 +201,7 @@ bool UDominoQuickPlaySubsystem::StartQuickPlay()
 		SetState(EDominoQuickPlayState::Failed, DominoText::String(TEXT("Quick Play is currently unavailable.")));
 		return false;
 	}
-	if (IsSearchingOrJoining())
+	if (IsSearchingOrJoining() || State == EDominoQuickPlayState::Cancelling)
 	{
 		return true;
 	}
@@ -210,7 +214,6 @@ bool UDominoQuickPlaySubsystem::StartQuickPlay()
 	}
 
 	++RequestGeneration;
-	const uint64 Gen = RequestGeneration;
 	StopTicker();
 	if (Transport.IsValid())
 	{
@@ -230,6 +233,22 @@ bool UDominoQuickPlaySubsystem::StartQuickPlay()
 	DominoTelemetry::LogQuickPlayStart();
 	SetState(EDominoQuickPlayState::Joining, DominoText::String(TEXT("Searching for players...")));
 
+	bRefreshedRequest = false;
+	RetryAfterRefresh.Unbind();
+	StartTicker();
+	SendJoinRequest();
+	return true;
+}
+
+void UDominoQuickPlaySubsystem::SendJoinRequest()
+{
+	FString Error;
+	if (!ResolveCredentials(ActiveBaseUrl, ActiveAccessToken, Error))
+	{
+		FailSearch(Error);
+		return;
+	}
+	const uint64 Gen = RequestGeneration;
 	const FString Url = ActiveBaseUrl + TEXT("/quickplay/join");
 	TWeakObjectPtr<UDominoQuickPlaySubsystem> WeakSelf(this);
 	Transport->Send(TEXT("POST"), Url, ActiveAccessToken, TEXT("{}"),
@@ -240,7 +259,6 @@ bool UDominoQuickPlaySubsystem::StartQuickPlay()
 				Self->HandleJoinResponse(Gen, Response);
 			}
 		});
-	return true;
 }
 
 void UDominoQuickPlaySubsystem::CancelQuickPlay()
@@ -252,12 +270,7 @@ void UDominoQuickPlaySubsystem::CancelQuickPlay()
 	}
 
 	const int32 Elapsed = WaitedSeconds;
-	const FString PrevTicket = TicketId;
-	const FString PrevUrl = ActiveBaseUrl;
-	const FString PrevToken = ActiveAccessToken;
-
 	++RequestGeneration;
-	const uint64 Gen = RequestGeneration;
 	StopTicker();
 	if (Transport.IsValid())
 	{
@@ -267,14 +280,23 @@ void UDominoQuickPlaySubsystem::CancelQuickPlay()
 	DominoTelemetry::LogQuickPlayCancel(Elapsed);
 	SetState(EDominoQuickPlayState::Cancelling, DominoText::String(TEXT("Cancelling search...")));
 
-	if (Transport.IsValid() && !PrevUrl.IsEmpty())
+	bRefreshedRequest = false;
+	RetryAfterRefresh.Unbind();
+	SendCancelRequest();
+}
+
+void UDominoQuickPlaySubsystem::SendCancelRequest()
+{
+	FString Error;
+	const uint64 Gen = RequestGeneration;
+	if (Transport.IsValid() && ResolveCredentials(ActiveBaseUrl, ActiveAccessToken, Error))
 	{
-		const FString Url = PrevUrl + TEXT("/quickplay/cancel");
-		const FString Body = PrevTicket.IsEmpty()
+		const FString Url = ActiveBaseUrl + TEXT("/quickplay/cancel");
+		const FString Body = TicketId.IsEmpty()
 			? TEXT("{}")
-			: FString::Printf(TEXT("{\"ticket_id\":\"%s\"}"), *PrevTicket.ReplaceCharWithEscapedChar());
+			: FString::Printf(TEXT("{\"ticket_id\":\"%s\"}"), *TicketId.ReplaceCharWithEscapedChar());
 		TWeakObjectPtr<UDominoQuickPlaySubsystem> WeakSelf(this);
-		Transport->Send(TEXT("POST"), Url, PrevToken, Body,
+		Transport->Send(TEXT("POST"), Url, ActiveAccessToken, Body,
 			[WeakSelf, Gen](const FDominoQuickPlayHttpResponse& Response)
 			{
 				if (UDominoQuickPlaySubsystem* Self = WeakSelf.Get())
@@ -293,6 +315,7 @@ void UDominoQuickPlaySubsystem::ResetToIdle()
 {
 	++RequestGeneration;
 	StopTicker();
+	RetryAfterRefresh.Unbind();
 	TicketId.Empty();
 	ActiveAccessToken.Empty();
 	WaitedSeconds = 0;
@@ -308,6 +331,7 @@ void UDominoQuickPlaySubsystem::HandleJoinResponse(uint64 Gen, const FDominoQuic
 		return;
 	}
 
+	if (HandleUnauthorized(Response, FSimpleDelegate::CreateUObject(this, &ThisClass::SendJoinRequest))) return;
 	if (!Response.bConnected)
 	{
 		SetState(EDominoQuickPlayState::Failed, DominoText::String(TEXT("Could not connect to Quick Play. Check your connection.")));
@@ -373,6 +397,12 @@ void UDominoQuickPlaySubsystem::SendStatusPoll()
 		return;
 	}
 
+	FString Error;
+	if (!ResolveCredentials(ActiveBaseUrl, ActiveAccessToken, Error))
+	{
+		FailSearch(Error);
+		return;
+	}
 	bPollInFlight = true;
 	const uint64 Gen = RequestGeneration;
 	const FString Url = FString::Printf(TEXT("%s/quickplay/status?ticket=%s"), *ActiveBaseUrl, *TicketId);
@@ -394,6 +424,12 @@ void UDominoQuickPlaySubsystem::HandleStatusResponse(uint64 Gen, const FDominoQu
 		return;
 	}
 	bPollInFlight = false;
+	if (HandleUnauthorized(Response, FSimpleDelegate::CreateUObject(this, &ThisClass::SendStatusPoll))) return;
+	if (Response.StatusCode == 403)
+	{
+		FailSearch(DominoText::String(TEXT("Quick Play is currently unavailable.")));
+		return;
+	}
 
 	if (!Response.bConnected)
 	{
@@ -469,7 +505,48 @@ void UDominoQuickPlaySubsystem::HandleCancelResponse(uint64 Gen, const FDominoQu
 	{
 		return;
 	}
+	if (HandleUnauthorized(Response, FSimpleDelegate::CreateUObject(this, &ThisClass::SendCancelRequest))) return;
+	TSharedPtr<FJsonObject> Body;
+	FString Status;
+	if (ParseJsonObject(Response.Body, Body) && Body->TryGetStringField(TEXT("status"), Status)
+		&& Status == TEXT("already_matched"))
+	{
+		FailSearch(TEXT("Mat? art?q t?yin edilib."));
+		return;
+	}
 	ResetToIdle();
+}
+
+bool UDominoQuickPlaySubsystem::HandleUnauthorized(const FDominoQuickPlayHttpResponse& Response, FSimpleDelegate Retry)
+{
+	if (Response.StatusCode != 401)
+	{
+		bRefreshedRequest = false;
+		return false;
+	}
+	auto* GI = GetGameInstance();
+	auto* Account = GI ? GI->GetSubsystem<UDominonlineAccountSubsystem>() : nullptr;
+	if (bRefreshedRequest || !Account || !Account->HasSession())
+	{
+		FailSearch(TEXT("Sessiya ba?a ?at?b. Yenid?n daxil olun."));
+		return true;
+	}
+	bRefreshedRequest = true;
+	RejectedToken = ActiveAccessToken;
+	RetryAfterRefresh = MoveTemp(Retry);
+	RefreshDeadline = FPlatformTime::Seconds() + 10.0;
+	if (Account->Session.AccessToken == RejectedToken) Account->RefreshSession();
+	StartTicker();
+	return true;
+}
+
+void UDominoQuickPlaySubsystem::FailSearch(const FString& Message)
+{
+	++RequestGeneration;
+	StopTicker();
+	RetryAfterRefresh.Unbind();
+	if (Transport) Transport->CancelAll();
+	SetState(EDominoQuickPlayState::Failed, Message);
 }
 
 void UDominoQuickPlaySubsystem::CompleteMatchJoin(const FString& RoomId, const TArray<int32>& BotSeats)
@@ -493,9 +570,13 @@ void UDominoQuickPlaySubsystem::CompleteMatchJoin(const FString& RoomId, const T
 	{
 		if (UDominoTransportSubsystem* OnlineTransport = GI->GetSubsystem<UDominoTransportSubsystem>())
 		{
-			OnlineTransport->BeginOnlineRoom(ActiveBaseUrl, MatchedRoomId, ActiveAccessToken, /*bCreate=*/false);
+			FString Error;
+			if (ResolveCredentials(ActiveBaseUrl, ActiveAccessToken, Error)
+				&& OnlineTransport->BeginOnlineRoom(ActiveBaseUrl, MatchedRoomId, ActiveAccessToken, false))
+				return;
 		}
 	}
+	FailSearch(TEXT("Mat?a qo?ulmaq m?mk?n olmad?."));
 }
 
 void UDominoQuickPlaySubsystem::SetState(EDominoQuickPlayState NewState, const FString& NewMessage)
@@ -523,10 +604,29 @@ void UDominoQuickPlaySubsystem::StopTicker()
 
 bool UDominoQuickPlaySubsystem::HandleTick(float DeltaTime)
 {
-	if (State != EDominoQuickPlayState::Searching)
+	const double Now = FPlatformTime::Seconds();
+	if (IsSearchingOrJoining() && Now - SearchStartedSeconds >= 90.0)
 	{
+		FailSearch(DominoText::String(TEXT("Search timed out. Please try again.")));
 		return false;
 	}
+	if (RetryAfterRefresh.IsBound())
+	{
+		FString Base, Token, Error;
+		if (ResolveCredentials(Base, Token, Error) && Token != RejectedToken)
+		{
+			auto Retry = MoveTemp(RetryAfterRefresh);
+			RetryAfterRefresh.Unbind();
+			Retry.ExecuteIfBound();
+		}
+		else if (Now >= RefreshDeadline)
+		{
+			FailSearch(TEXT("Sessiya yenil?nm?di. Yenid?n daxil olun."));
+			return false;
+		}
+		return IsSearchingOrJoining() || RetryAfterRefresh.IsBound();
+	}
+	if (State != EDominoQuickPlayState::Searching) return State == EDominoQuickPlayState::Joining;
 
 	const int32 Elapsed = FMath::Max(0, FMath::FloorToInt(FPlatformTime::Seconds() - SearchStartedSeconds));
 	if (Elapsed > WaitedSeconds)
@@ -561,6 +661,12 @@ void UDominoQuickPlaySubsystem::InstallTestTransport(
 
 void UDominoQuickPlaySubsystem::TickForTest(double DeltaSeconds)
 {
+	if (DeltaSeconds >= 90.0)
+	{
+		SearchStartedSeconds -= DeltaSeconds;
+		HandleTick(0.f);
+		return;
+	}
 	if (State != EDominoQuickPlayState::Searching)
 	{
 		return;

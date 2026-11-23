@@ -213,3 +213,15 @@ test("a stalled upstream is aborted after five seconds and remains pending", asy
   t.mock.timers.tick(5000);
   assert.deepEqual(await result, { sent: 0, pending: 1 });
 });
+test("a legacy unknown-player rejection is retired without blocking the next result", async () => {
+  const { db, sql } = storage();
+  db.prepare("INSERT INTO finalizations VALUES(?,?)").run("a", payload("a"));
+  db.prepare("INSERT INTO finalizations VALUES(?,?)").run("b", payload("b"));
+  let calls = 0;
+  const send = async () => ++calls === 1
+    ? Response.json({ error: "result_unknown_player" })
+    : Response.json({ recorded: true });
+  assert.deepEqual(await forwardFinalizations(sql, env, send), { sent: 1, pending: 0 });
+  assert.deepEqual(await forwardFinalizations(sql, env, send), { sent: 0, pending: 0 });
+  assert.equal(calls, 2);
+});

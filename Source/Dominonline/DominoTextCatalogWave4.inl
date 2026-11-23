@@ -25,6 +25,18 @@
 {TEXT("The first team to reach 101 points wins the set and match! You now know the real rules — good luck at the table!"), TEXT("İlk olaraq 101 xala çatan komanda seti və matçı qazanır! Artıq əsas qaydaları bilirsən — uğurlu oyunlar!")},
 
 // --- G14: Quick Play ---
+{TEXT("Sürətli oyun"), TEXT("Sürətli oyun")},
+{TEXT("Sürətli oyun · Tezliklə"), TEXT("Sürətli oyun · Tezliklə")},
+{TEXT("Dostla botlara qarşı"), TEXT("Dostla botlara qarşı")},
+{TEXT("Dostla botlara qarşı · Tezliklə"), TEXT("Dostla botlara qarşı · Tezliklə")},
+{TEXT("Təlim"), TEXT("Təlim")},
+{TEXT("Dostu dəvət et"), TEXT("Dostu dəvət et")},
+{TEXT("Başla (botlarla)"), TEXT("Başla (botlarla)")},
+{TEXT("Dost gəlmədi"), TEXT("Dost gəlmədi")},
+{TEXT("Reytinq dəyişmir"), TEXT("Reytinq dəyişmir")},
+{TEXT("Bugünkü mükafat limiti doldu"), TEXT("Bugünkü mükafat limiti doldu")},
+{TEXT("Qonaq rejimində coin verilmir. Hesab yarat və qazan"), TEXT("Qonaq rejimində coin verilmir. Hesab yarat və qazan")},
+{TEXT("Online play is restricted for this account"), TEXT("Bu hesab üçün onlayn oyun məhdudlaşdırılıb.")},
 {TEXT("QUICK PLAY"), TEXT("SÜRƏTLİ OYUN")},
 {TEXT("Quick Play"), TEXT("Sürətli oyun")},
 {TEXT("Instant 2x2 online match"), TEXT("Tez 2x2 onlayn matç")},

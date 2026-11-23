@@ -1,4 +1,7 @@
 #include "DominonlineRewardSubsystem.h"
+#include "DominoTransportSubsystem.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonSerializer.h"
 #include "DominoTelemetry.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominonlineRewardWidget.h"
@@ -118,6 +121,8 @@ bool UDominonlineRewardSubsystem::StartDeveloperPreviewForTest(EDominonlineRewar
 void UDominonlineRewardSubsystem::Cancel()
 {
  ++Generation;
+ if (OnlineRetryHandle.IsValid()) FTSTicker::GetCoreTicker().RemoveTicker(OnlineRetryHandle);
+ OnlineRetryHandle.Reset();
  if(Request.IsValid()) { Request->OnProcessRequestComplete().Unbind(); Request->CancelRequest(); Request->SetContent(TArray<uint8>()); Request.Reset(); }
 }
 void UDominonlineRewardSubsystem::CancelOffline()
@@ -213,6 +218,60 @@ void UDominonlineRewardSubsystem::FinishOfflineMatch(bool bWon)
 }
 void UDominonlineRewardSubsystem::SetState(EDominonlineRewardState NewState,const FString& Text)
 { State=NewState; Message=Text; OnRewardChanged.Broadcast(State); }
+FString UDominonlineRewardSubsystem::FormatOnlineRewardId(const FString& AuthoritativeMatchId)
+{
+ FGuid Guid;
+ return FGuid::ParseExact(AuthoritativeMatchId, EGuidFormats::Digits, Guid) && Guid.IsValid()
+  ? Guid.ToString(EGuidFormats::DigitsWithHyphensLower) : FString();
+}
+
+float UDominonlineRewardSubsystem::OnlineRetryDelay(int32 Retry)
+{
+ static constexpr float Delays[] = { 2.f, 5.f, 10.f, 20.f };
+ return Retry >= 0 && Retry < UE_ARRAY_COUNT(Delays) ? Delays[Retry] : 0.f;
+}
+
+FString UDominonlineRewardSubsystem::GetOnlineRewardNotice(const FString& AuthoritativeMatchId) const
+{
+ return AuthoritativeMatchId == LastOnlineMatchId ? OnlineRewardNotice : FString();
+}
+
+void UDominonlineRewardSubsystem::RequestOnlineMatchReward(const FString& AuthoritativeMatchId, bool bFriendsVsBots)
+{
+ if (!Account || Account->IsOfflineGuest() || !Account->HasSession() || IsBusy() || AuthoritativeMatchId == LastOnlineMatchId) return;
+ const FString Id = FormatOnlineRewardId(AuthoritativeMatchId);
+ if (Id.IsEmpty()) return;
+ Cancel();
+ LastOnlineMatchId = AuthoritativeMatchId;
+ MatchId = Id;
+ OwnUser = Account->GetProfile().UserId;
+ OnlineRewardNotice.Reset();
+ OnlineLookupRetry = 0;
+ bOnlineLookup = true;
+ bFriendsVsBotsLookup = bFriendsVsBots;
+ Event = {}; Result = {}; bLastRewarded = false;
+ LookupMatchReward();
+}
+
+bool UDominonlineRewardSubsystem::ScheduleOnlineLookup()
+{
+ const float Delay = bOnlineLookup ? OnlineRetryDelay(OnlineLookupRetry) : 0.f;
+ if (Delay <= 0.f) return false;
+ ++OnlineLookupRetry;
+ const uint64 Stamp = Generation;
+ TWeakObjectPtr<UDominonlineRewardSubsystem> Weak(this);
+ OnlineRetryHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak, Stamp](float)
+ {
+  if (Weak.IsValid() && Weak->Generation == Stamp)
+  {
+   Weak->OnlineRetryHandle.Reset();
+   Weak->LookupMatchReward();
+  }
+  return false;
+ }), Delay);
+ return true;
+}
+
 void UDominonlineRewardSubsystem::RequestCompletedMatchReward(const FString& CompletedMatchId)
 {
 #if WITH_EDITOR && !UE_BUILD_SHIPPING
@@ -224,14 +283,51 @@ void UDominonlineRewardSubsystem::RequestCompletedMatchReward(const FString& Com
  if(!Account || !Account->IsReady() || Account->IsBusy()) { SetState(EDominonlineRewardState::Error,TEXT("Mükafat üçün hesabınıza daxil olun.")); return; }
  if(!DominonlineRewardProtocol::ValidId(CompletedMatchId)) { SetState(EDominonlineRewardState::Error,TEXT("Matç istinadı etibarlı deyil.")); return; }
  Cancel(); MatchId=CompletedMatchId; OwnUser=Account->GetProfile().UserId; Event={}; Result={}; bLastRewarded=false;
- const uint64 Stamp=Generation; const TWeakObjectPtr<UDominonlineRewardSubsystem> Weak(this);
+ bOnlineLookup = false;
+ LookupMatchReward();
+}
+
+void UDominonlineRewardSubsystem::LookupMatchReward()
+{
  SetState(EDominonlineRewardState::LoadingEvent);
+ if (!Account || !Account->IsReady() || Account->IsBusy())
+ {
+  if (!ScheduleOnlineLookup()) SetState(EDominonlineRewardState::Error, TEXT("Mükafat hazırda əlçatan deyil."));
+  return;
+ }
+ if (OwnUser.IsEmpty()) OwnUser = Account->GetProfile().UserId;
+ if (OwnUser != Account->GetProfile().UserId) { Cancel(); SetState(EDominonlineRewardState::Idle); return; }
+ const uint64 Stamp=Generation; const TWeakObjectPtr<UDominonlineRewardSubsystem> Weak(this);
  Request=Account->SendRewardRequest(EDominonlineAccountRequest::RewardLookup,DominonlineRewardProtocol::LookupBody(MatchId),[Weak,Stamp](const FDominonlineHttpResult& Response)
  {
   if(!Weak.IsValid() || Weak->Generation!=Stamp) return;
   auto* Self=Weak.Get(); Self->Request.Reset();
   if(!Response.bConnected || Response.Status<200 || Response.Status>=300)
-  { Self->SetState(EDominonlineRewardState::Error,DominonlineRewardProtocol::SafeError(Response.Status,Response.Json)); return; }
+  {
+   FString Code;
+   TSharedPtr<FJsonObject> Error;
+   if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Response.Json), Error) && Error)
+      if (!Error->TryGetStringField(TEXT("message"), Code)) Error->TryGetStringField(TEXT("error"), Code);
+   const bool bNotReady = Code == TEXT("reward_completion_unverified");
+   const bool bRetryScheduled = (bNotReady || !Response.bConnected || Response.Status >= 500) && Self->ScheduleOnlineLookup();
+   if (bNotReady && Self->bOnlineLookup && Self->bFriendsVsBotsLookup)
+    if (auto* GI = Self->GetGameInstance())
+     if (auto* Transport = GI->GetSubsystem<UDominoTransportSubsystem>())
+      Transport->RequestFriendsVsBotsRewardStatus([Weak, Stamp](bool bUnpaid)
+      {
+       if (bUnpaid && Weak.IsValid() && Weak->Generation == Stamp && Weak->Event.EventId.IsEmpty())
+       {
+        Weak->Cancel();
+        Weak->OnlineRewardNotice = TEXT("Bugünkü mükafat limiti doldu");
+        Weak->SetState(EDominonlineRewardState::Idle, Weak->OnlineRewardNotice);
+       }
+      });
+   if (bRetryScheduled) return;
+   if (bNotReady && Self->bOnlineLookup)
+    Self->OnlineRewardNotice = TEXT("Mükafat hələ əlçatan deyil.");
+   Self->SetState(EDominonlineRewardState::Error,DominonlineRewardProtocol::SafeError(Response.Status,Response.Json));
+   return;
+  }
   if(!DominonlineRewardProtocol::ParseEvent(Response.Json,Self->OwnUser,Self->MatchId,Self->Event))
   { Self->SetState(EDominonlineRewardState::Error,TEXT("Mükafat cavabı təsdiqlənmədi.")); return; }
   Self->SetState(EDominonlineRewardState::Pending); Self->ShowRewardPresentation();
@@ -239,6 +335,8 @@ void UDominonlineRewardSubsystem::RequestCompletedMatchReward(const FString& Com
   // replay does not initiate an ad or award anything again.
   if(!Self->Event.Outcome.Equals(TEXT("pending"),ESearchCase::CaseSensitive))
    Self->Claim(Self->Event.Outcome.Equals(TEXT("rewarded_claimed"),ESearchCase::CaseSensitive));
+  else if (Self->bOnlineLookup && Self->Event.bEnabled && !Self->IsAdOptionAvailable())
+   Self->ClaimNormalReward();
  });
 }
 void UDominonlineRewardSubsystem::ClaimNormalReward() { Claim(false); }
@@ -277,7 +375,15 @@ void UDominonlineRewardSubsystem::RetryRewardRequest()
 void UDominonlineRewardSubsystem::HandleAccountState(EDominonlineAuthState AuthState)
 {
  if(!Account || !Account->HasSession() || AuthState==EDominonlineAuthState::Unauthenticated)
- { Cancel(); CancelOffline(); Event={}; Result={}; OwnUser.Empty(); MatchId.Empty(); OfflineMatchId.Empty(); OfflineMatchOwner.Empty(); HideRewardPresentation(); SetState(EDominonlineRewardState::Idle); }
+ { Cancel(); CancelOffline(); LastOnlineMatchId.Reset(); OnlineRewardNotice.Reset(); Event={}; Result={}; OwnUser.Empty(); MatchId.Empty(); OfflineMatchId.Empty(); OfflineMatchOwner.Empty(); HideRewardPresentation(); SetState(EDominonlineRewardState::Idle); }
+ else if (!Account->IsReady() && State == EDominonlineRewardState::LoadingEvent && bOnlineLookup)
+ {
+  if (!OnlineRetryHandle.IsValid())
+  {
+   Cancel();
+   if (!ScheduleOnlineLookup()) SetState(EDominonlineRewardState::Error, TEXT("Sessiya yoxlanılır. Daha sonra yenidən cəhd edin."));
+  }
+ }
  else if(!Account->IsReady() && IsBusy())
  { Cancel(); SetState(EDominonlineRewardState::Error,TEXT("Sessiya yoxlanılır. Daha sonra yenidən cəhd edin.")); }
  else if(AuthState==EDominonlineAuthState::Ready && Account->IsReady() && !Account->IsBusy() && bPendingOfflineMatchBegin)
@@ -304,10 +410,20 @@ void UDominonlineRewardSubsystem::HideRewardPresentation()
 	if(Presentation) Presentation->RemoveFromParent(); Presentation=nullptr;
 }
 #if WITH_DEV_AUTOMATION_TESTS
+bool UDominonlineRewardSubsystem::RunOnlineRetryForTest()
+{
+ if (!OnlineRetryHandle.IsValid()) return false;
+ FTSTicker::GetCoreTicker().RemoveTicker(OnlineRetryHandle);
+ OnlineRetryHandle.Reset();
+ LookupMatchReward();
+ return true;
+}
+
 void UDominonlineRewardSubsystem::InstallAccountForTest(UDominonlineAccountSubsystem* InAccount,bool bTestAdProvider)
 {
  Cancel(); CancelOffline(); HideRewardPresentation();
  if(Account) Account->OnAuthStateChanged.RemoveDynamic(this,&UDominonlineRewardSubsystem::HandleAccountState);
+ LastOnlineMatchId.Reset(); OnlineRewardNotice.Reset(); bOnlineLookup = false;
  Account=InAccount; bAdProviderIntegrated=bTestAdProvider; Event={}; Result={}; MatchId.Empty(); OwnUser.Empty(); OfflineMatchId.Empty(); OfflineMatchOwner.Empty();
  if(Account) Account->OnAuthStateChanged.AddUniqueDynamic(this,&UDominonlineRewardSubsystem::HandleAccountState);
  SetState(EDominonlineRewardState::Idle);

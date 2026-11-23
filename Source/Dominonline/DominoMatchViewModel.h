@@ -53,6 +53,7 @@ struct DOMINONLINE_API FDominoRemoteMatchView
 	bool bValid = false;
 	bool bPrivateHandSynchronized = false;
 	FString MatchId;
+	bool bFriendsVsBots = false;
 	FString Status;
 	int64 StateVersion = INDEX_NONE;
 	int64 ServerTime = 0;

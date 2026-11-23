@@ -39,6 +39,7 @@
   ],
   "vars": {
     "QUICKPLAY": "off",
+    "FRIENDS_VS_BOTS": "off",
     "PUSH_SENDING": "off",
     "SUPABASE_URL": "https://YOUR_PROJECT.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "REPLACE_WITH_PUBLIC_PUBLISHABLE_KEY",

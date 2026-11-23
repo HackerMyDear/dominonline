@@ -114,4 +114,31 @@ bool FMaster8ExtendedTarget::RunTest(const FString&)
     }
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFriendsVsBotsProjectionTest, "Dominonline.Worker.Wave6.FriendsVsBotsProjection",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FFriendsVsBotsProjectionTest::RunTest(const FString&)
+{
+    FDominoRemoteMatchView View;
+    View.bFriendsVsBots = true;
+    View.bLocalOwner = true;
+    View.Status = TEXT("waiting");
+    View.Seats.SetNum(4);
+    View.Seats[0].bAssigned = View.Seats[0].bReady = true;
+    FDominoPresentationState State;
+    State.FromWorker(View, true);
+    TestFalse(TEXT("Host waits for a partner"), State.bCanStartMatch);
+    View.Seats[2].bAssigned = View.Seats[2].bReady = true;
+    View.Status = TEXT("lobby_ready");
+    State.FromWorker(View, true);
+    TestTrue(TEXT("Host can start with two partners seated"), State.bCanStartMatch);
+    View.bLocalOwner = false;
+    State.FromWorker(View, true);
+    TestFalse(TEXT("Only the host can start"), State.bCanStartMatch);
+    View.BotSeats = {1, 3};
+    View.Status = TEXT("playing");
+    State.FromWorker(View, true);
+    TestTrue(TEXT("Both opponent seats are marked as bots"), State.PublicSeatBotControlled[1] && State.PublicSeatBotControlled[3]);
+    return true;
+}
+
 #endif

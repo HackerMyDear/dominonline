@@ -184,3 +184,21 @@ test("new sb_secret keys go only in apikey; legacy JWT keys also go as Bearer", 
   assert.deepEqual(serviceHeaders("sb_secret_abc"), { apikey: "sb_secret_abc", "content-type": "application/json" });
   assert.equal(serviceHeaders("eyJabc").authorization, "Bearer eyJabc");
 });
+test("rejects fields outside the signed parameter block", async () => {
+  resetAdMobKeyCacheForTest();
+  const sign = await signer();
+  const { impl, calls } = fakeFetch(sign.keysJson, () => Response.json({ result: "confirmed" }));
+  const probe = await sign.url({ timestamp: "1762300000000" });
+  const response = await handleAdMobSsv(new Request(probe + "&custom_data=" + grant), env, impl);
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "malformed" });
+  assert.equal(calls.length, 0);
+});
+
+test("rejects duplicate decoded parameter names in the signed block", async () => {
+  const sign = await signer();
+  const { impl } = fakeFetch(sign.keysJson, () => Response.json({ result: "confirmed" }));
+  const url = await sign.url(fields({ "%63ustom_data": grant }));
+  const response = await handleAdMobSsv(new Request(url), env, impl);
+  assert.deepEqual(await response.json(), { error: "malformed" });
+});

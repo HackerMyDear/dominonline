@@ -22,10 +22,35 @@
 #include "Misc/CoreDelegates.h"
 #include "Misc/Parse.h"
 
+#if PLATFORM_ANDROID
+#include "Android/AndroidApplication.h"
+#include "Android/AndroidJNI.h"
+#endif
+
 DEFINE_LOG_CATEGORY_STATIC(LogDominoOnlineTransport, Log, All);
 
 namespace
 {
+	void LogFriendsVsBotsEvent(const char* EventName)
+	{
+#if PLATFORM_ANDROID
+		JNIEnv* Env = FAndroidApplication::GetJavaEnv();
+		if (!Env) return;
+		const jmethodID Method = FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID,
+			"AndroidThunkJava_DominonlineTelemetryLogEvent",
+			"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", true);
+		if (!Method) return;
+		jstring Name = Env->NewStringUTF(EventName);
+		jstring Empty = Env->NewStringUTF("");
+		// Use the existing Firebase bridge and its SDK consent settings.
+		FJavaWrapper::CallVoidMethod(Env, FJavaWrapper::GameActivityThis, Method, Name, Empty, Empty, Empty, Empty);
+		Env->DeleteLocalRef(Empty);
+		Env->DeleteLocalRef(Name);
+#else
+		(void)EventName;
+#endif
+	}
+
     bool IsMaster6LocalWorker(const FString& Url)
     {
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR && PLATFORM_WINDOWS
@@ -65,6 +90,7 @@ const TCHAR* UDominoTransportSubsystem::SafeOnlineStatusKeyForError(const FStrin
 		Code == TEXT("pilot_disabled") || Code == TEXT("pilot_forbidden") ||
 		Code == TEXT("pilot_unavailable") || Code == TEXT("pilot_config_invalid"))
 		return TEXT("Online service is temporarily unavailable");
+	if (Code == TEXT("player_banned")) return TEXT("Online play is restricted for this account");
 	if (Code == TEXT("match_full")) return TEXT("Online room is full");
 	if (Code == TEXT("match_expired") || Code == TEXT("not_found") ||
 		Code == TEXT("online_room_unavailable"))
@@ -163,16 +189,25 @@ void UDominoTransportSubsystem::BindAccount(UDominonlineAccountSubsystem* InAcco
 	if (Account) Account->OnAuthStateChanged.AddUniqueDynamic(this, &ThisClass::HandleAccountState);
 }
 
+const FDominonlineSession* UDominoTransportSubsystem::GetOnlineCredentials() const
+{
+    if (!Account) return nullptr;
+    if (bFriendsVsBotsRoom && Account->IsOfflineGuest())
+        return Account->HasGuestFriendSession() ? &Account->GuestFriendSession : nullptr;
+    return Account->IsReady() ? &Account->Session : nullptr;
+}
+
 bool UDominoTransportSubsystem::HasCurrentCloudOwner() const
 {
-	return Account && Account->IsReady() && !ConnectionOwner.IsEmpty()
-		&& Account->GetProfile().UserId==ConnectionOwner;
+    const auto* Credentials = GetOnlineCredentials();
+    return Credentials && !ConnectionOwner.IsEmpty() && Credentials->UserId == ConnectionOwner;
 }
 
 void UDominoTransportSubsystem::HandleAccountState(EDominonlineAuthState NewState)
 {
     if(!Account||!Account->IsReady())CancelOnlineRoomList();
 	if (Mode==EDominoTransportMode::Udp || bShuttingDown) return;
+	if (bFriendsVsBotsRoom && Account && Account->IsOfflineGuest()) return;
 	if (!Account || !Account->HasSession() ||
 		(Mode==EDominoTransportMode::LocalMock && Account->HasSession()) ||
 		(NewState==EDominonlineAuthState::Ready && Account->GetProfile().UserId!=ConnectionOwner))
@@ -261,7 +296,24 @@ void UDominoTransportSubsystem::HandleActionLifecycleChanged(EDominoRemoteAction
 
 void UDominoTransportSubsystem::HandleRemoteViewChanged(const FDominoRemoteMatchView& View)
 {
-	(void)View;
+	if (View.bValid && View.bFriendsVsBots)
+	{
+		if (View.bLocalOwner && !bFvbFriendLogged && View.Seats.IsValidIndex(2) && View.Seats[2].bAssigned)
+		{
+			bFvbFriendLogged = true;
+			LogFriendsVsBotsEvent("fvb_friend_joined");
+		}
+		if (!bFvbStartLogged && View.Status == TEXT("playing"))
+		{
+			bFvbStartLogged = true;
+			LogFriendsVsBotsEvent("fvb_start");
+		}
+		if (!bFvbEndLogged && View.Status == TEXT("completed"))
+		{
+			bFvbEndLogged = true;
+			LogFriendsVsBotsEvent("fvb_end");
+		}
+	}
 	OnRemoteMatchViewChanged.Broadcast(MatchViewModel.GetView());
 }
 
@@ -354,6 +406,8 @@ void UDominoTransportSubsystem::DisconnectTransport()
 	bSnapshotRequested = false;
 	MockMatch.Reset();
 	StatusText = FText::GetEmpty();
+	bFriendsVsBotsRoom=false;
+	bFvbFriendLogged=bFvbStartLogged=bFvbEndLogged=false;
 	bOnlineFlow=false;bOnlineSessionAutoRecover=false;bRetryRoomAdmission=false;bOnlineRoomCreate=false;bOnlineLobbyLeaveRequested=false;bOnlineLobbyLeaveConfirmed=false;
 	OnlineRecoveryAttempts=0;RecoveryStarted=NextRecoveryAttempt=PendingStarted=0;
 	SetState(EDominoTransportState::Disconnected);
@@ -400,7 +454,8 @@ bool UDominoTransportSubsystem::BeginCloudflareConnection(
 	if (!IsInGameThread() || bShuttingDown) return false;
 	if (State == EDominoTransportState::Connecting || State == EDominoTransportState::Connected ||
 		State == EDominoTransportState::Reconnecting || State == EDominoTransportState::MatchRecovered) return false;
-	if (!Account || !Account->IsCurrentAccessToken(InAccessToken))
+	const auto* Credentials = GetOnlineCredentials();
+	if (!Credentials || InAccessToken.IsEmpty() || Credentials->AccessToken != InAccessToken)
 	{ SetState(EDominoTransportState::AuthenticationExpired); return false; }
 	UWorld* World = GetWorld();
 	if (!World || World->GetNetMode() != NM_Standalone)
@@ -418,7 +473,7 @@ bool UDominoTransportSubsystem::BeginCloudflareConnection(
 	}
 
 	const bool bSameMatchRecovery = bHasConnected && MatchId == InMatchId && BaseUrl==HttpsBaseUrl &&
-		ConnectionOwner==Account->GetProfile().UserId &&
+		ConnectionOwner==Credentials->UserId &&
 		(State == EDominoTransportState::MatchRecoveryPending || State == EDominoTransportState::AuthenticationExpired ||
 			State == EDominoTransportState::ConnectionFailed || State == EDominoTransportState::MatchRecovered);
 	StopActiveTransport();
@@ -432,7 +487,7 @@ bool UDominoTransportSubsystem::BeginCloudflareConnection(
 		bOnlineLobbyLeaveConfirmed = false;
 	}
 	Mode = EDominoTransportMode::CloudflareWebSocket;
-	ConnectionOwner=Account->GetProfile().UserId;
+	ConnectionOwner=Credentials->UserId;
 	BaseUrl = HttpsBaseUrl;
 	MatchId = InMatchId;
 	CurrentStateVersion = bSameMatchRecovery ? MatchViewModel.GetView().StateVersion : INDEX_NONE;
@@ -570,6 +625,7 @@ void UDominoTransportSubsystem::HandleTicketResponse(uint64 Generation, FHttpReq
 	TMap<FString, FString> Headers;
 	Headers.Add(TEXT("Authorization"), TEXT("Bearer ") + AccessToken);
 	Headers.Add(TEXT("X-WebSocket-Ticket"), Ticket);
+	Headers.Add(TEXT("X-Domino-Room-Modes"), TEXT("1"));
 	TicketJson->TryGetBoolField(TEXT("tableProps"), bWorkerSupportsTableProps);
 	TicketJson->TryGetBoolField(TEXT("social"), bWorkerSupportsSocial);
 	if (bWorkerSupportsTableProps) Headers.Add(TEXT("X-Domino-Table-Props"), TEXT("1"));
@@ -697,8 +753,9 @@ void UDominoTransportSubsystem::HandleWebSocketClosed(int32 StatusCode, const FS
 	}
 	if (StatusCode == 4003 || StatusCode == 4004)
 	{
-		LastNetworkErrorCode=StatusCode==4004?TEXT("online_room_unavailable"):
-			(Reason==TEXT("not_member")?TEXT("not_member"):TEXT("online_access_unavailable"));
+		LastNetworkErrorCode = StatusCode == 4004 ? TEXT("online_room_unavailable")
+			: Reason == TEXT("player_banned") ? TEXT("player_banned")
+			: Reason == TEXT("not_member") ? TEXT("not_member") : TEXT("online_access_unavailable");
 		MatchViewModel.Clear();
 		bOnlineFlow=false;
 		bOnlineSessionAutoRecover=false;

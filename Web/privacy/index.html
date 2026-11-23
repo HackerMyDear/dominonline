@@ -14,7 +14,7 @@
   <div class="page-head">
     <div class="kicker">Məxfilik</div>
     <h1>Məxfilik siyasəti</h1>
-    <p class="lead">Dominonline · Son yenilənmə: 22 noyabr 2026</p>
+    <p class="lead">Dominonline · Son yenilənmə: 23 noyabr 2026</p>
     <div class="ornament" aria-hidden="true"><span></span></div>
   </div>
 
@@ -34,8 +34,9 @@
       <tr><td>Hesab identifikatoru və mükafat nömrəsi</td><td>"Pulsuz coin" və ya "ikiqat bonus" üçün reklama baxanda</td><td>Google reklamın sonadək izləndiyini serverimizə imzalı şəkildə təsdiqləyir, Coin hesabınıza yazılır.</td></tr>
       <tr><td>IP ünvanı və texniki sorğu jurnalları</td><td>Serverə hər qoşulmada</td><td>Xidməti təhlükəsiz və işlək saxlamaq. Bu jurnalları xidmət təminatçılarımız qısa müddət saxlayır.</td></tr>
       <tr><td>Qəza hesabatları (Firebase Crashlytics), diaqnostika və razılığa əsaslanan tətbiq hadisələri (Firebase Analytics: matç başlanğıcı/sonu, mükafat alışı, qoşulma xətaları, yalnız anonim hesab UUID-si)</td><td>Oyunda xəta/qəza baş verəndə və ya istifadəçi razılıq verdikdə</td><td>Xətaları tapıb düzəltmək, performansı və sabitliyi yaxşılaşdırmaq. E-poçt, ad və digər şəxsi məlumatlar göndərilmir; bu məlumatlar satılmır və reklam məqsədilə üçüncü tərəflərlə paylaşılmır.</td></tr>
+      <tr><td>Push bildiriş tokeni (FCM tokeni), platforma (Android) və dil (locale)</td><td>Bildirişlərə icazə verdikdə və hesaba daxil olduqda</td><td>Dost masasına dəvət, turnir başlanğıcı və gündəlik bonus xatırlatmalarını göndərmək. Hesabdan çıxanda (logout) və ya hesabı siləndə token dərhal silinir; istənilən kateqoriyanı oyunda <b>Parametrlər → Bildirişlər</b> bölməsində söndürə bilərsiniz.</td></tr>
     </table></div>
-    <p class="mt-16"><b>Qonaq rejimi:</b> İnternetsiz qonaq kimi oynayanda serverə heç bir şəxsi məlumat göndərilmir. Onlayn qonaq hesabı e-poçt tələb etmir, sadəcə anonim hesab yaradır.</p>
+    <p class="mt-16"><b>Qonaq rejimi və anonim sessiya:</b> İnternetsiz qonaq kimi oynayanda serverə heç bir şəxsi məlumat göndərilmir. Qonaq dost otağı açmaq və ya ona qoşulmaq istədikdə e-poçt və ad tələb etməyən müvəqqəti <b>anonim sessiya</b> (Supabase Anonymous Sign-In) yaradılır; bu sessiya yalnız dost otağı və həmin otağın matçı üçün istifadə olunur. Qonaq rejimində coin, XP, reytinq, gündəlik mükafat, push bildirişləri və sosial funksiyalar bağlı qalır.</p>
     <p><b>Cihazda saxlananlar:</b> giriş sessiyası (Android Keystore ilə şifrələnmiş), səs və dil ayarları, kompüter səviyyələrindəki irəliləyiş. Bunlar cihazınızda qalır.</p>
     <p><b>Toplamadıqlarımız:</b> dəqiq yer, kontaktlar, fotolar, mikrofon. Analitika toplanması susmaya görə bağlıdır və yalnız istifadəçi razılığından sonra işə düşür; Firebase telemetriyasına e-poçt və ad kimi şəxsi məlumatlar ötürülmür.</p>
 
@@ -52,7 +53,7 @@
       <li><b>Cloudflare</b>: onlayn matç serveri.</li>
       <li><b>Google</b>: "Google ilə daxil ol" seçəndə.</li>
       <li><b>Google AdMob</b>: reklam göstərmək üçün. Google məlumatı necə istifadə edir: <a href="https://policies.google.com/technologies/partner-sites">policies.google.com/technologies/partner-sites</a>.</li>
-      <li><b>Google Firebase (Crashlytics və Analytics)</b>: yalnız tətbiq qəzalarını (crash logs), texniki diaqnostikanı və razılığınız olduqda anonim tətbiq hadisələrini emal edir. Məqsəd oyunun sabitliyini qorumaq və xətaları düzəltməkdir; bu məlumatlar satılmır və üçüncü tərəflərlə reklam məqsədilə paylaşılmır.</li>
+      <li><b>Google Firebase (Crashlytics, Analytics və Cloud Messaging / FCM)</b>: tətbiq qəzalarını (crash logs), texniki diaqnostikanı, razılığınız olduqda anonim tətbiq hadisələrini və icazə verdiyiniz push bildirişlərini (FCM tokeni, platforma, dil) emal edir. Məqsəd oyunun sabitliyini qorumaq, xətaları düzəltmək və oyun bildirişlərini çatdırmaqdır; bu məlumatlar satılmır və üçüncü tərəflərlə reklam məqsədilə paylaşılmır.</li>
     </ul>
     <p>Qanun tələb edərsə, məlumatı səlahiyyətli dövlət orqanlarına təqdim edə bilərik.</p>
 
@@ -66,7 +67,7 @@
       <li>Vebdə: <a href="/account-deletion/">https://dominonline-az.web.app/account-deletion/</a></li>
       <li>E-poçtla: <a href="mailto:poslandika@gmail.com">poslandika@gmail.com</a> (30 gün ərzində)</li>
     </ul>
-    <p>Silinmə dərhal baş verir: hesab, profil, irəliləyiş, Coin, kosmetika, hədiyyələr və otaqlar silinir. Turnir jurnallarında əməliyyatın özü qalır, amma sizinlə əlaqəsi silinir. Texniki jurnallar təminatçıların öz saxlama müddəti bitəndə silinir.</p>
+    <p>Silinmə dərhal baş verir: hesab, profil, irəliləyiş, Coin, reytinq, kosmetika, hədiyyələr, dostluqlar, otaqlar və push bildiriş tokenləri (FCM) silinir. Turnir cədvəllərində (bracket) və jurnallarda matç tarixçəsi qalır, amma sizinlə əlaqəsi silinir ("Silinmiş oyunçu" kimi anonimləşdirilir); onlayn matç nəticələrində hesab UUID-niz silinir. Texniki jurnallar təminatçıların öz saxlama müddəti bitəndə silinir.</p>
 
     <h2>5. Uşaqlar</h2>
     <p>Oyun 13 yaşdan kiçik uşaqlar üçün nəzərdə tutulmayıb. Bilmədən belə bir uşağın məlumatını toplamışıqsa, bizə yazın, həmin məlumatı silək.</p>
@@ -78,7 +79,7 @@
     <p>Siyasət dəyişəndə yeni versiyanı bu səhifədə tarixi ilə dərc edirik. Əhəmiyyətli dəyişikliklər oyunda da bildirilir.</p>
 
     <div class="legal-note">
-      <p class="muted"><small>English summary: Dominonline stores your email (or Google email and name), username, and game progress (level, XP, coins, cosmetics, gifts, tournaments, rooms) with Supabase, and runs online matches on Cloudflare. The game shows Google AdMob ads (a full-screen ad after some computer matches, and optional rewarded videos); AdMob uses your device's advertising ID, and in the EEA/UK personalised ads need your consent, which you can change in Settings → Ad privacy. No ads appear in online or tournament matches. We also use Firebase Crashlytics (crash logs and diagnostics) and consent-gated Firebase Analytics (basic gameplay/reward events with only an anonymous user UUID, no email or name) solely to fix crashes and improve stability; this telemetry data is never sold or shared for advertising. Offline guest play sends no account data. Delete your account in the game (Account → Delete account), at https://dominonline-az.web.app/account-deletion/, or by emailing poslandika@gmail.com.</small></p>
+      <p class="muted"><small>English summary: Dominonline stores your email (or Google email and name), username, and game progress (level, XP, coins, cosmetics, gifts, tournaments, rooms) with Supabase, and runs online matches on Cloudflare. The game shows Google AdMob ads (a full-screen ad after some computer matches, and optional rewarded videos); AdMob uses your device's advertising ID, and in the EEA/UK personalised ads need your consent, which you can change in Settings → Ad privacy. No ads appear in online or tournament matches. We also use Firebase Crashlytics (crash logs and diagnostics), consent-gated Firebase Analytics (basic gameplay/reward events with only an anonymous user UUID, no email or name), and Firebase Cloud Messaging / FCM (push token, platform, locale for friend invites, tournament starts, and daily reminders; deleted on logout or account deletion and toggleable in Settings → Notifications); this data is never sold or shared for advertising. Offline guest play sends no account data; guests opening or joining a friend room use a temporary Supabase anonymous session without coins, XP, ratings, or social features. Delete your account in the game (Account → Delete account), at https://dominonline-az.web.app/account-deletion/, or by emailing poslandika@gmail.com (tournament brackets and match history are anonymized).</small></p>
     </div>
   </article>
 </main>

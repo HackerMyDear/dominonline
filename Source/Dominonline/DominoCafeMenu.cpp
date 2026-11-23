@@ -165,8 +165,10 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         // Wave 4 (G14): Large "Quick Play" button alongside primary Play card without altering CafeActionSizes count.
         auto* PrimaryRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PrimaryActionRow"));
         CafePrimaryBorder->ClearChildren();
-        CafePrimaryBorder->SetContent(PrimaryRow);
-        CafePrimaryActionSize->SetWidthOverride(486.f);
+        CafePrimaryModesSize = WidgetTree->ConstructWidget<USizeBox>();
+        CafePrimaryModesSize->SetContent(PrimaryRow);
+        CafePrimaryBorder->SetContent(CafePrimaryModesSize);
+        CafePrimaryActionSize->SetWidthOverride(270.f);
         auto* PlaySlot = PrimaryRow->AddChildToHorizontalBox(CafePrimaryActionSize);
         PlaySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
         PlaySlot->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
@@ -174,7 +176,8 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         QuickPlayActionButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("QuickPlay"));
         RaisedGlassButton(QuickPlayActionButton, LoungeEmerald, false);
         auto* QpCol = WidgetTree->ConstructWidget<UVerticalBox>();
-        auto* QpTitle = Label(TEXT("QUICK PLAY"), 24, LoungeGold);
+        auto* QpTitle = Label(TEXT("Sürətli oyun"), 23, LoungeGold);
+        QuickPlayActionCaption = QpTitle;
         BrandText(QpTitle, 24);
         QpTitle->SetColorAndOpacity(LoungeGold);
         QpTitle->SetJustification(ETextJustify::Center);
@@ -185,10 +188,33 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         QuickPlayActionButton->SetContent(QpCol);
         QuickPlayActionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleQuickPlayClicked);
         QuickPlayActionSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("QuickPlaySize"));
-        QuickPlayActionSize->SetWidthOverride(332.f);
+        QuickPlayActionSize->SetWidthOverride(172.f);
         QuickPlayActionSize->SetHeightOverride(128.f);
         QuickPlayActionSize->SetContent(QuickPlayActionButton);
-        PrimaryRow->AddChildToHorizontalBox(QuickPlayActionSize);
+        PrimaryRow->AddChildToHorizontalBox(QuickPlayActionSize)->SetPadding(FMargin(0, 0, 8.f, 0));
+        auto ModeAction = [&](FName Name, const TCHAR* Caption, float Width, UTextBlock*& OutLabel, TObjectPtr<USizeBox>& ActionSize)
+        {
+            auto* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+            RaisedGlassButton(Button, LoungeEmerald, false);
+            OutLabel = Label(Caption, 22, LoungeGold);
+            OutLabel->SetAutoWrapText(true);
+            OutLabel->SetJustification(ETextJustify::Center);
+            Button->SetContent(OutLabel);
+            auto* Size = WidgetTree->ConstructWidget<USizeBox>();
+            ActionSize = Size;
+            Size->SetWidthOverride(Width);
+            Size->SetHeightOverride(128.f);
+            Size->SetContent(Button);
+            PrimaryRow->AddChildToHorizontalBox(Size)->SetPadding(FMargin(0, 0, 8.f, 0));
+            return Button;
+        };
+        UTextBlock* FriendsCaption = nullptr;
+        FriendsVsBotsActionButton = ModeAction(TEXT("FriendsVsBots"), TEXT("Dostla botlara qarşı"), 210.f, FriendsCaption, FriendsVsBotsActionSize);
+        FriendsVsBotsActionCaption = FriendsCaption;
+        FriendsVsBotsActionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleFriendsVsBotsClicked);
+        UTextBlock* TutorialCaption = nullptr;
+        ModeAction(TEXT("PrimaryTutorial"), TEXT("Təlim"), 145.f, TutorialCaption, PrimaryTutorialSize)->OnClicked.AddDynamic(
+            this, &UDominoMainMenuWidget::HandleStartTutorialClicked);
     }
     CosmeticsActionButton=Action(TEXT("Cosmetics"),TEXT("Mağaza"),nullptr,EDominoPresentationGlyph::Bag);
     CosmeticsActionButton->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleCosmeticsClicked);
@@ -347,6 +373,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     Scroll->SetScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll);
     Scroll->SetNavigationDestination(EDescendantScrollDestination::Center);
     BuildFriendRoomControls(ScrollContent);
+    BuildFriendsVsBotsControls(ScrollContent);
 
     StitchFriendsControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("StitchFriendsControls"));
     ScrollContent->AddChildToVerticalBox(StitchFriendsControls);
@@ -585,7 +612,7 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
             :FVector2D(834,FMath::Max(330.f,static_cast<float>(Design.Y)-266.f-16.f)));
     if(CafeWordmark){auto Font=CafeWordmark->GetFont();Font.Size=bPortrait?26:28;CafeWordmark->SetFont(Font);}
     const bool bRoomPanel = LastPanelName == TEXT("CREATE ROOM") || LastPanelName == TEXT("FRIEND ROOMS");
-    const bool bInputPanel = bRoomPanel || LastPanelName == TEXT("ONLAYN OYUN");
+    const bool bInputPanel = bRoomPanel || LastPanelName == TEXT("ONLAYN OYUN") || LastPanelName == TEXT("Dostla botlara qarşı");
     const bool bRoomKeyboard = bInputPanel && bMenuKeyboardVisible;
     const FVector2D PanelPosition=bPortrait?FVector2D(24,bRoomKeyboard?112:24):FVector2D(250,48);
     FVector2D PanelSize=bPortrait?FVector2D(672,Design.Y-PanelPosition.Y-24):FVector2D(780,624);
@@ -628,15 +655,15 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
         CafeActionsBorder->SetVisibility(bMenuModalOpen ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     if (CafeActionWrap) CafeActionWrap->SetWrapSize(bPortrait ? 672.f : 834.f);
     if (CafeActionLeadSpacer) CafeActionLeadSpacer->SetVisibility(ESlateVisibility::Collapsed);
-    if (CafePrimaryActionSize && CafeActionWrap && CafePrimaryBorder)
+    if (CafePrimaryModesSize && CafeActionWrap && CafePrimaryBorder)
     {
         if (!bActionLayoutInitialized || bPortrait != bActionLayoutPortrait)
         {
             CafeActionWrap->ClearChildren();
-            CafePrimaryActionSize->RemoveFromParent();
+            CafePrimaryModesSize->RemoveFromParent();
             if (bPortrait)
             {
-                UWrapBoxSlot* PrimarySlot = CafeActionWrap->AddChildToWrapBox(CafePrimaryActionSize);
+                UWrapBoxSlot* PrimarySlot = CafeActionWrap->AddChildToWrapBox(CafePrimaryModesSize);
                 PrimarySlot->SetPadding(FMargin(4.f, 4.f));
                 for (USizeBox* ActionSize : CafeActionSizes)
                 {
@@ -647,7 +674,7 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
             }
             else
             {
-                CafePrimaryBorder->SetContent(CafePrimaryActionSize);
+                CafePrimaryBorder->SetContent(CafePrimaryModesSize);
                 CafeActionWrap->AddChildToWrapBox(CafeActionLeadSpacer);
                 for (USizeBox* ActionSize : CafeActionSizes)
                 {
@@ -659,7 +686,12 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
             bActionLayoutInitialized = true;
             ForceLayoutPrepass();
         }
-        CafePrimaryActionSize->SetWidthOverride(bPortrait ? 664.f : 826.f);
+        CafePrimaryModesSize->SetWidthOverride(bPortrait ? 664.f : 826.f);
+        CafePrimaryModesSize->SetHeightOverride(128.f);
+        CafePrimaryActionSize->SetWidthOverride(bPortrait ? 190.f : 270.f);
+        QuickPlayActionSize->SetWidthOverride(bPortrait ? 146.f : 172.f);
+        FriendsVsBotsActionSize->SetWidthOverride(bPortrait ? 180.f : 210.f);
+        PrimaryTutorialSize->SetWidthOverride(bPortrait ? 112.f : 145.f);
         CafePrimaryActionSize->SetHeightOverride(128.f);
     }
     for (USizeBox* ActionSize : CafeActionSizes)

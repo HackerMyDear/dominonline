@@ -176,6 +176,8 @@ EDominoMatchViewApplyResult FDominoMatchViewModel::ApplySnapshotInternal(
 	{ OutError = TEXT("unseated_private_hand"); return EDominoMatchViewApplyResult::Rejected; }
 
 	FDominoRemoteMatchView Next;
+	FString Mode;
+	Next.bFriendsVsBots = Public->TryGetStringField(TEXT("mode"), Mode) && Mode == TEXT("friends_vs_bots");
 	Next.MatchId = MatchId;
 	Next.ReceivedSeconds=FPlatformTime::Seconds();
 	Next.StateVersion = IncomingVersion;

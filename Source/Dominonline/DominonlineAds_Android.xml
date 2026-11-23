@@ -35,7 +35,10 @@ dependencies {
     private boolean dominonlineRewardedLoading = false;
     private boolean dominonlineInterstitialLoading = false;
     private boolean dominonlineAdsReady = false;
+    private boolean dominonlineAdsInitialized = false;
+    private boolean dominonlineAdsInitializing = false;
     private boolean dominonlineAdsStarted = false;
+    private int dominonlineConsentGeneration = 0;
     private volatile com.google.android.ump.ConsentInformation dominonlineConsent = null;
 
     private void DominonlineAdEvent(int kind) {
@@ -56,27 +59,80 @@ dependencies {
                     @Override public void onConsentInfoUpdateSuccess() {
                         com.google.android.ump.UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity,
                             new com.google.android.ump.ConsentForm.OnConsentFormDismissedListener() {
-                                @Override public void onConsentFormDismissed(com.google.android.ump.FormError formError) { DominonlineAdsInitIfAllowed(); }
+                                @Override public void onConsentFormDismissed(com.google.android.ump.FormError formError) { DominonlineReevaluateConsentOnUi(false); }
                             });
                     }
                 },
                 new com.google.android.ump.ConsentInformation.OnConsentInfoUpdateFailureListener() {
-                    @Override public void onConsentInfoUpdateFailure(com.google.android.ump.FormError requestError) { DominonlineAdsInitIfAllowed(); }
+                    @Override public void onConsentInfoUpdateFailure(com.google.android.ump.FormError requestError) { DominonlineReevaluateConsentOnUi(false); }
                 });
             // Consent gathered in an earlier session lets ads start at once.
-            DominonlineAdsInitIfAllowed();
+            DominonlineReevaluateConsentOnUi(false);
         }});
     }
 
-    private void DominonlineAdsInitIfAllowed() {
-        if (dominonlineAdsReady || dominonlineConsent == null || !dominonlineConsent.canRequestAds()) return;
-        dominonlineAdsReady = true;
+    private void DominonlineSyncTelemetryConsent(final boolean canRequestAds) {
+        try {
+            AndroidThunkJava_DominonlineTelemetrySetConsent(canRequestAds);
+        } catch (Throwable ignored) { }
+    }
+
+    private void DominonlineDropCachedAdsOnUi() {
+        dominonlineConsentGeneration++;
+        dominonlineRewarded = null;
+        dominonlineInterstitial = null;
+        dominonlineRewardedLoading = false;
+        dominonlineInterstitialLoading = false;
+        // Reset C++ cached loaded flags so stale ads loaded under previous consent can never be shown.
+        DominonlineAdEvent(2);
+        DominonlineAdEvent(7);
+    }
+
+    // Re-evaluates UMP consent on every launch update and every Privacy Options dismissal (S-K5).
+    private void DominonlineReevaluateConsentOnUi(final boolean fromPrivacyOptions) {
+        final boolean canRequest = dominonlineConsent != null && dominonlineConsent.canRequestAds();
+        // Always re-sync Firebase Analytics consent (checks TCF Purpose 1 inside DominoFirebase_Android.xml).
+        DominonlineSyncTelemetryConsent(canRequest);
+
+        if (fromPrivacyOptions) {
+            // Privacy Options may have revoked or changed consent: discard any ads loaded under prior consent.
+            DominonlineDropCachedAdsOnUi();
+        }
+
+        if (!canRequest) {
+            dominonlineAdsReady = false;
+            if (!fromPrivacyOptions && (dominonlineRewarded != null || dominonlineInterstitial != null || dominonlineRewardedLoading || dominonlineInterstitialLoading)) {
+                DominonlineDropCachedAdsOnUi();
+            }
+            return;
+        }
+
+        if (dominonlineAdsInitialized) {
+            dominonlineAdsReady = true;
+            DominonlineAdEvent(0);
+            DominonlineLoadRewardedOnUi();
+            DominonlineLoadInterstitialOnUi();
+            return;
+        }
+
+        if (dominonlineAdsInitializing) return;
+        dominonlineAdsInitializing = true;
+        final int initGeneration = dominonlineConsentGeneration;
         com.google.android.gms.ads.MobileAds.setRequestConfiguration(new com.google.android.gms.ads.RequestConfiguration.Builder()
             .setMaxAdContentRating(com.google.android.gms.ads.RequestConfiguration.MAX_AD_CONTENT_RATING_T).build());
         new Thread(new Runnable() { @Override public void run() {
             com.google.android.gms.ads.MobileAds.initialize(GameActivity.this, new com.google.android.gms.ads.initialization.OnInitializationCompleteListener() {
                 @Override public void onInitializationComplete(com.google.android.gms.ads.initialization.InitializationStatus status) {
                     runOnUiThread(new Runnable() { @Override public void run() {
+                        dominonlineAdsInitializing = false;
+                        dominonlineAdsInitialized = true;
+                        final boolean stillAllowed = dominonlineConsent != null && dominonlineConsent.canRequestAds();
+                        DominonlineSyncTelemetryConsent(stillAllowed);
+                        if (!stillAllowed || initGeneration != dominonlineConsentGeneration) {
+                            dominonlineAdsReady = false;
+                            return;
+                        }
+                        dominonlineAdsReady = true;
                         DominonlineAdEvent(0);
                         DominonlineLoadRewardedOnUi();
                         DominonlineLoadInterstitialOnUi();
@@ -87,28 +143,36 @@ dependencies {
     }
 
     private void DominonlineLoadRewardedOnUi() {
-        if (!dominonlineAdsReady || dominonlineRewarded != null || dominonlineRewardedLoading || dominonlineRewardedUnit.isEmpty()) return;
+        if (!dominonlineAdsReady || dominonlineConsent == null || !dominonlineConsent.canRequestAds()
+            || dominonlineRewarded != null || dominonlineRewardedLoading || dominonlineRewardedUnit.isEmpty()) return;
         dominonlineRewardedLoading = true;
+        final int loadGeneration = dominonlineConsentGeneration;
         com.google.android.gms.ads.rewarded.RewardedAd.load(this, dominonlineRewardedUnit, new com.google.android.gms.ads.AdRequest.Builder().build(),
             new com.google.android.gms.ads.rewarded.RewardedAdLoadCallback() {
                 @Override public void onAdLoaded(com.google.android.gms.ads.rewarded.RewardedAd ad) {
+                    if (loadGeneration != dominonlineConsentGeneration || !dominonlineAdsReady) return;
                     dominonlineRewardedLoading = false; dominonlineRewarded = ad; DominonlineAdEvent(1);
                 }
                 @Override public void onAdFailedToLoad(com.google.android.gms.ads.LoadAdError error) {
+                    if (loadGeneration != dominonlineConsentGeneration) return;
                     dominonlineRewardedLoading = false; dominonlineRewarded = null; DominonlineAdEvent(2);
                 }
             });
     }
 
     private void DominonlineLoadInterstitialOnUi() {
-        if (!dominonlineAdsReady || dominonlineInterstitial != null || dominonlineInterstitialLoading || dominonlineInterstitialUnit.isEmpty()) return;
+        if (!dominonlineAdsReady || dominonlineConsent == null || !dominonlineConsent.canRequestAds()
+            || dominonlineInterstitial != null || dominonlineInterstitialLoading || dominonlineInterstitialUnit.isEmpty()) return;
         dominonlineInterstitialLoading = true;
+        final int loadGeneration = dominonlineConsentGeneration;
         com.google.android.gms.ads.interstitial.InterstitialAd.load(this, dominonlineInterstitialUnit, new com.google.android.gms.ads.AdRequest.Builder().build(),
             new com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback() {
                 @Override public void onAdLoaded(com.google.android.gms.ads.interstitial.InterstitialAd ad) {
+                    if (loadGeneration != dominonlineConsentGeneration || !dominonlineAdsReady) return;
                     dominonlineInterstitialLoading = false; dominonlineInterstitial = ad; DominonlineAdEvent(6);
                 }
                 @Override public void onAdFailedToLoad(com.google.android.gms.ads.LoadAdError error) {
+                    if (loadGeneration != dominonlineConsentGeneration) return;
                     dominonlineInterstitialLoading = false; dominonlineInterstitial = null; DominonlineAdEvent(7);
                 }
             });
@@ -116,18 +180,25 @@ dependencies {
 
     public void AndroidThunkJava_DominonlineAdsLoadRewarded() {
         runOnUiThread(new Runnable() { @Override public void run() {
+            if (!dominonlineAdsReady || dominonlineConsent == null || !dominonlineConsent.canRequestAds()) { DominonlineAdEvent(2); return; }
             if (dominonlineRewarded != null) DominonlineAdEvent(1); else DominonlineLoadRewardedOnUi();
         }});
     }
 
     public void AndroidThunkJava_DominonlineAdsLoadInterstitial() {
         runOnUiThread(new Runnable() { @Override public void run() {
+            if (!dominonlineAdsReady || dominonlineConsent == null || !dominonlineConsent.canRequestAds()) { DominonlineAdEvent(7); return; }
             if (dominonlineInterstitial != null) DominonlineAdEvent(6); else DominonlineLoadInterstitialOnUi();
         }});
     }
 
     public void AndroidThunkJava_DominonlineAdsShowRewarded(final String userId, final String customData) {
         runOnUiThread(new Runnable() { @Override public void run() {
+            if (!dominonlineAdsReady || dominonlineConsent == null || !dominonlineConsent.canRequestAds()) {
+                DominonlineDropCachedAdsOnUi();
+                DominonlineAdEvent(5);
+                return;
+            }
             final com.google.android.gms.ads.rewarded.RewardedAd ad = dominonlineRewarded;
             if (ad == null) { DominonlineAdEvent(5); DominonlineLoadRewardedOnUi(); return; }
             dominonlineRewarded = null;
@@ -146,6 +217,11 @@ dependencies {
 
     public void AndroidThunkJava_DominonlineAdsShowInterstitial() {
         runOnUiThread(new Runnable() { @Override public void run() {
+            if (!dominonlineAdsReady || dominonlineConsent == null || !dominonlineConsent.canRequestAds()) {
+                DominonlineDropCachedAdsOnUi();
+                DominonlineAdEvent(9);
+                return;
+            }
             final com.google.android.gms.ads.interstitial.InterstitialAd ad = dominonlineInterstitial;
             if (ad == null) { DominonlineAdEvent(9); DominonlineLoadInterstitialOnUi(); return; }
             dominonlineInterstitial = null;
@@ -167,7 +243,7 @@ dependencies {
         runOnUiThread(new Runnable() { @Override public void run() {
             com.google.android.ump.UserMessagingPlatform.showPrivacyOptionsForm(GameActivity.this,
                 new com.google.android.ump.ConsentForm.OnConsentFormDismissedListener() {
-                    @Override public void onConsentFormDismissed(com.google.android.ump.FormError formError) { DominonlineAdsInitIfAllowed(); }
+                    @Override public void onConsentFormDismissed(com.google.android.ump.FormError formError) { DominonlineReevaluateConsentOnUi(true); }
                 });
         }});
     }

@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "DominonlineAccountTypes.h"
 #include "DominonlineRewardTypes.h"
@@ -19,6 +20,10 @@ public:
  // Gameplay adapter emits only an opaque completed match ID. It does not
  // certify completion: the server must already have a trusted event for it.
  UFUNCTION(BlueprintCallable) void RequestCompletedMatchReward(const FString& CompletedMatchId);
+ void RequestOnlineMatchReward(const FString& AuthoritativeMatchId, bool bFriendsVsBots);
+ FString GetOnlineRewardNotice(const FString& AuthoritativeMatchId) const;
+ static FString FormatOnlineRewardId(const FString& AuthoritativeMatchId);
+ static float OnlineRetryDelay(int32 Retry);
  /** Registers the start of a vs-computer match with the server for offline coin verification. */
  UFUNCTION(BlueprintCallable) void BeginOfflineMatch();
  /** Reports completion of a vs-computer match; on rewarded=true triggers the standard match reward claim flow. */
@@ -42,6 +47,7 @@ public:
  bool IsDeveloperPreviewActive() const { return bDeveloperPreviewActive; }
 #endif
 #if WITH_DEV_AUTOMATION_TESTS
+ bool RunOnlineRetryForTest();
  void InstallAccountForTest(UDominonlineAccountSubsystem* InAccount,bool bTestAdProvider=false);
 #if WITH_EDITOR && !UE_BUILD_SHIPPING
  bool StartDeveloperPreviewForTest(EDominonlineRewardPreviewKind Kind);
@@ -70,6 +76,12 @@ private:
  TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> Request;
  TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> OfflineRequest;
  void SetState(EDominonlineRewardState NewState,const FString& Text=FString());
+ FTSTicker::FDelegateHandle OnlineRetryHandle;
+ FString LastOnlineMatchId, OnlineRewardNotice;
+ int32 OnlineLookupRetry = 0;
+ bool bOnlineLookup = false, bFriendsVsBotsLookup = false;
+ void LookupMatchReward();
+ bool ScheduleOnlineLookup();
  void Cancel();
  void CancelOffline();
  void Claim(bool bRewarded);

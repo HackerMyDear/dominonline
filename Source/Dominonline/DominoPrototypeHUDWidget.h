@@ -381,6 +381,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SeatLobbyInvite;
 	UPROPERTY(Transient) TObjectPtr<UButton> LobbyReadyButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> LobbyStartButton;
+	UPROPERTY(Transient) TObjectPtr<UButton> LobbyInviteButton;
+	FString FriendsVsBotsLobbyId;
+	double FriendsVsBotsWaitStarted = 0.;
 	UPROPERTY(Transient) TObjectPtr<UButton> LobbyStandButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> LobbyLeaveButton;
 	/** Fills empty seats with computer players in a player-hosted room (Codex, CODEX_SOCIAL_PROMPT.md S3). */

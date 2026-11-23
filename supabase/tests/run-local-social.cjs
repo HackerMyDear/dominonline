@@ -16,7 +16,7 @@ const foundation = `
   create extension pgcrypto with schema extensions;
   create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}',
     raw_app_meta_data jsonb not null default '{}', is_anonymous boolean not null default false,
-    email_confirmed_at timestamptz, created_at timestamptz not null default now());
+    email_confirmed_at timestamptz, banned_until timestamptz, created_at timestamptz not null default now());
   create table auth.sessions(id uuid primary key default gen_random_uuid(),
     user_id uuid references auth.users(id) on delete cascade, created_at timestamptz not null default now());
   create function auth.jwt() returns jsonb language sql stable as $$

@@ -87,6 +87,7 @@ private:
     UFUNCTION() void AccountChanged(EDominonlineAuthState State);
     bool Pulse(float DeltaTime);
     bool CanRequest();
+    bool WaitForGuestSession(TFunction<void()> Resume);
     void Heartbeat();
     void SetMessage(const FString& Message);
     void CancelPending();

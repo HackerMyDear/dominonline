@@ -4,6 +4,10 @@
 #include "DominoTutorial.h"
 #include "DominoTutorialWidget.h"
 #include "DominoQuickPlaySubsystem.h"
+#include "DominoTransportProtocol.h"
+#include "HttpModule.h"
+#include "Interfaces/IHttpRequest.h"
+#include "Interfaces/IHttpResponse.h"
 #include "DominoPushSubsystem.h"
 #include "DominoBranding.h"
 #include "DominonlineAdsSubsystem.h"
@@ -181,6 +185,7 @@ void UDominoMainMenuWidget::NativeConstruct()
 		}
 	}
 	RefreshQuickPlayControls();
+	if (!GIsAutomationTesting) ProbeOnlineModes();
 	RefreshPushSettingsControls();
 	if (FSlateApplication::IsInitialized())
 		if (auto Application = FSlateApplication::Get().GetPlatformApplication())
@@ -258,10 +263,11 @@ void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
 	if (MainMenuSurface) MainMenuSurface->SetVisibility(bReady || bOfflineGuest
 		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (ComputerActionButton) ComputerActionButton->SetIsEnabled(bReady || bOfflineGuest);
-	for (UButton* Button : { OnlineActionButton.Get(), LanActionButton.Get(), HostActionButton.Get(),
-		JoinActionButton.Get(), HostModeButton.Get(), JoinModeButton.Get(), OnlineModeButton.Get(),
+	for (UButton* Button : { OnlineActionButton.Get(), OnlineModeButton.Get(),
 		OnlineCreateButton.Get(), OnlineJoinButton.Get() })
 		if (Button) Button->SetIsEnabled(bReady);
+	for (UButton* Button : { LanActionButton.Get(), HostActionButton.Get(), JoinActionButton.Get(), HostModeButton.Get(), JoinModeButton.Get() })
+		if (Button) Button->SetIsEnabled(bReady || bOfflineGuest);
     // Account-only features stay reachable in Guest mode so a tap explains the restriction.
     for (UButton* Button : { TournamentActionButton.Get(), CosmeticsActionButton.Get() })
         if (Button) Button->SetIsEnabled(bReady || bOfflineGuest);
@@ -417,6 +423,13 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	UButton* ExitButton = AddButton(TEXT("Exit"), TEXT("EXIT"));
 	// Make the only immediately playable route the visual primary action.
 	DominoPresentationStyle::Button(PlayButton, true);
+	QuickPlayActionButton = AddButton(TEXT("QuickPlay"), TEXT("Sürətli oyun"));
+	QuickPlayActionCaption = Cast<UTextBlock>(QuickPlayActionButton->GetContent());
+	QuickPlayActionButton->OnClicked.AddDynamic(this, &ThisClass::HandleQuickPlayClicked);
+	FriendsVsBotsActionButton = AddButton(TEXT("FriendsVsBots"), TEXT("Dostla botlara qarşı"));
+	FriendsVsBotsActionCaption = Cast<UTextBlock>(FriendsVsBotsActionButton->GetContent());
+	FriendsVsBotsActionButton->OnClicked.AddDynamic(this, &ThisClass::HandleFriendsVsBotsClicked);
+	AddButton(TEXT("PrimaryTutorial"), TEXT("Təlim"))->OnClicked.AddDynamic(this, &ThisClass::HandleStartTutorialClicked);
 	PlayButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePlayVsComputerClicked);
 	OnlineButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleOnlineClicked);
 	LanButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleLanClicked);
@@ -453,6 +466,7 @@ void UDominoMainMenuWidget::BuildWidgetTree()
 	InfoScroll->AddChild(ScrollContent);
 	ScrollContent->AddChildToVerticalBox(PanelBodyText)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
 	BuildFriendRoomControls(ScrollContent);
+	BuildFriendsVsBotsControls(ScrollContent);
 	BuildAdPrivacyControl(ScrollContent);
 	UButton* BackButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("Back"));
 	PanelBackButton = BackButton;
@@ -673,8 +687,8 @@ void UDominoMainMenuWidget::HandleMenuKeyboardHidden()
 void UDominoMainMenuWidget::ScrollFocusedRoomInputIntoView()
 {
 	if (!PanelScroll || (LastPanelName != TEXT("CREATE ROOM") && LastPanelName != TEXT("FRIEND ROOMS")
-		&& LastPanelName != TEXT("ONLAYN OYUN"))) return;
-	for (UEditableTextBox* Input : { OnlineMatchInput.Get(), RoomNameInput.Get(), HostRoomPasswordInput.Get(),
+		&& LastPanelName != TEXT("ONLAYN OYUN") && LastPanelName != TEXT("Dostla botlara qarşı"))) return;
+	for (UEditableTextBox* Input : { FriendsVsBotsCode.Get(), OnlineMatchInput.Get(), RoomNameInput.Get(), HostRoomPasswordInput.Get(),
 		JoinRoomPasswordInput.Get(), RoomSearchInput.Get(), RoomCodeInput.Get(), RoomHostAddressInput.Get() })
 		if (Input && (Input->HasKeyboardFocus() || Input->HasFocusedDescendants()))
 		{
@@ -686,7 +700,7 @@ void UDominoMainMenuWidget::ScrollFocusedRoomInputIntoView()
 void UDominoMainMenuWidget::RefreshFriendRoomControls()
 {
 	const bool bBusy = FriendRoomSubsystem && FriendRoomSubsystem->IsBusy();
-	const bool bAvailable = FriendRoomSubsystem && AccountSubsystem && AccountSubsystem->IsReady();
+	const bool bAvailable = FriendRoomSubsystem && AccountSubsystem && (AccountSubsystem->IsReady() || AccountSubsystem->IsOfflineGuest());
 	if (HostRoomControls) HostRoomControls->SetIsEnabled(bAvailable && !bBusy);
 	if (JoinRoomControls) JoinRoomControls->SetIsEnabled(bAvailable && !bBusy);
 	if (PanelBackButton) PanelBackButton->SetIsEnabled(!bBusy || FriendRoomSubsystem->CanCancelRoomListRequest());
@@ -783,6 +797,8 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 	if (HowToPlayTutorialControls) HowToPlayTutorialControls->SetVisibility(
 		Title == TEXT("HOW TO PLAY") && DominoTutorial::IsFeatureEnabled()
 		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (FriendsVsBotsControls) FriendsVsBotsControls->SetVisibility(
+		Title == TEXT("Dostla botlara qarşı") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (QuickPlayControls) QuickPlayControls->SetVisibility(
 		Title == TEXT("QUICK PLAY") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (PushPrimerControls) PushPrimerControls->SetVisibility(
@@ -1094,7 +1110,7 @@ void UDominoMainMenuWidget::HandleMyFriendsClicked()
 
 void UDominoMainMenuWidget::HandleLanClicked()
 {
-	if (!AccountSubsystem || !AccountSubsystem->IsReady()) return;
+	if (!AccountSubsystem || (!AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest())) return;
 	bOpenedFromPlayModes = LastPanelName == TEXT("PLAY MODES");
 	PlayClick();
 	ShowPanel(TEXT("YERLİ ŞƏBƏKƏ (LAN)"), TEXT("Eyni Wi-Fi və ya yerli şəbəkə üçün otaq yarat və ya otağa qoşul."));
@@ -1154,7 +1170,7 @@ void UDominoMainMenuWidget::RefreshLanguageControls()
 
 void UDominoMainMenuWidget::HandleHostClicked()
 {
-	if (!AccountSubsystem || !AccountSubsystem->IsReady() || (FriendRoomSubsystem && FriendRoomSubsystem->IsBusy())) return;
+	if (!AccountSubsystem || (!AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest()) || (FriendRoomSubsystem && FriendRoomSubsystem->IsBusy())) return;
 	PlayClick();
 	ClearRoomPasswords();
 	ShowPanel(TEXT("CREATE ROOM"), TEXT("Yerli şəbəkə otağı üçün ad və parol yaz."));
@@ -1165,7 +1181,7 @@ void UDominoMainMenuWidget::HandleHostClicked()
 
 void UDominoMainMenuWidget::HandleJoinClicked()
 {
-	if (!AccountSubsystem || !AccountSubsystem->IsReady() || (FriendRoomSubsystem && FriendRoomSubsystem->IsBusy())) return;
+	if (!AccountSubsystem || (!AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest()) || (FriendRoomSubsystem && FriendRoomSubsystem->IsBusy())) return;
 	PlayClick();
 	ClearRoomPasswords();
 	ClearJoinRoomSelection();
@@ -1177,7 +1193,7 @@ void UDominoMainMenuWidget::HandleJoinClicked()
 
 void UDominoMainMenuWidget::HandleRoomConnectClicked()
 {
-	if (!AccountSubsystem || !AccountSubsystem->IsReady() || !FriendRoomSubsystem
+	if (!AccountSubsystem || (!AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest()) || !FriendRoomSubsystem
 		|| FriendRoomSubsystem->IsBusy() || !RoomCodeInput || !JoinRoomPasswordInput) return;
 	PlayClick();
 	ClearJoinRoomFeedback();
@@ -1200,7 +1216,7 @@ void UDominoMainMenuWidget::HandleRoomConnectClicked()
 
 void UDominoMainMenuWidget::HandleCreateRoomClicked()
 {
-	if (!AccountSubsystem || !AccountSubsystem->IsReady() || !FriendRoomSubsystem
+	if (!AccountSubsystem || (!AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest()) || !FriendRoomSubsystem
 		|| FriendRoomSubsystem->IsBusy() || !RoomNameInput || !HostRoomPasswordInput) return;
 	PlayClick();
 	const FString Name = RoomNameInput->GetText().ToString().TrimStartAndEnd();
@@ -1223,7 +1239,7 @@ void UDominoMainMenuWidget::HandleCreateRoomClicked()
 
 void UDominoMainMenuWidget::HandleRefreshRoomsClicked()
 {
-	if (!AccountSubsystem || !AccountSubsystem->IsReady() || !FriendRoomSubsystem || FriendRoomSubsystem->IsBusy()) return;
+	if (!AccountSubsystem || (!AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest()) || !FriendRoomSubsystem || FriendRoomSubsystem->IsBusy()) return;
 	ClearJoinRoomFeedback();
 	FriendRoomSubsystem->FetchRooms(RoomSearchInput ? RoomSearchInput->GetText().ToString().TrimStartAndEnd() : FString());
 	RefreshFriendRoomControls();
@@ -1231,7 +1247,7 @@ void UDominoMainMenuWidget::HandleRefreshRoomsClicked()
 
 void UDominoMainMenuWidget::HandleRoomSelected(const FString& Code)
 {
-	if (!AccountSubsystem || !AccountSubsystem->IsReady() || !FriendRoomSubsystem || FriendRoomSubsystem->IsBusy()) return;
+	if (!AccountSubsystem || (!AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest()) || !FriendRoomSubsystem || FriendRoomSubsystem->IsBusy()) return;
 	PlayClick();
 	ClearRoomPasswords();
 	ClearJoinRoomFeedback();
@@ -1371,6 +1387,37 @@ void UDominoMainMenuWidget::HandleExitClicked()
 
 void UDominoMainMenuWidget::HandleBackClicked()
 {
+	if (LastPanelName == TEXT("QUICK PLAY"))
+	{
+		auto* GI = GetGameInstance();
+		if (auto* QP = GI ? GI->GetSubsystem<UDominoQuickPlaySubsystem>() : nullptr;
+			QP && QP->GetState() != EDominoQuickPlayState::Cancelling)
+		{
+			if (QP->GetState() == EDominoQuickPlayState::Matched)
+				if (auto* T = GI->GetSubsystem<UDominoTransportSubsystem>()) T->DisconnectTransport();
+			QP->CancelQuickPlay();
+		}
+	}
+	if (LastPanelName == TEXT("Dostla botlara qarşı") && bFriendsVsBotsConnecting)
+	{
+		bFriendsVsBotsConnecting = false;
+		if (auto* GI = GetGameInstance())
+			if (auto* T = GI->GetSubsystem<UDominoTransportSubsystem>()) T->DisconnectTransport();
+	}
+    if (bFriendsVsBotsConnecting && LastPanelName == TEXT("Dostla botlara qarşı"))
+    {
+        auto* GI = GetGameInstance();
+        auto* T = GI ? GI->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
+        if (T && (T->GetTransportState() == EDominoTransportState::ConnectionFailed ||
+            T->GetTransportState() == EDominoTransportState::AuthenticationExpired))
+        {
+            const FText Status = T->GetTransportStatusText();
+            if (T->WasFriendsVsBotsCreateUnavailable()) ApplyOnlineModeStatus(true, 404);
+            T->DisconnectTransport();
+            bFriendsVsBotsConnecting = false;
+            if (PanelBodyText) PanelBodyText->SetText(Status);
+        }
+    }
     if(LastPanelName==TEXT("ONLAYN OYUN") && OwningDominoController)
         if(auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>())T->DisconnectTransport();
 	if (FriendRoomSubsystem && FriendRoomSubsystem->IsBusy() && !FriendRoomSubsystem->CancelRoomListRequest()) return;
@@ -1705,13 +1752,20 @@ void UDominoMainMenuWidget::RefreshQuickPlayControls()
 {
     const UGameInstance* GI = GetGameInstance();
     const UDominoQuickPlaySubsystem* QP = GI ? GI->GetSubsystem<UDominoQuickPlaySubsystem>() : nullptr;
-    const bool bAvailable = QP ? QP->IsQuickPlayAvailable() : false;
+    const bool bAvailable = !bQuickPlayDisabled && (!QP || QP->IsQuickPlayAvailable());
     const bool bReady = AccountSubsystem && AccountSubsystem->IsReady();
 
     if (QuickPlayActionSize)
     {
-        QuickPlayActionSize->SetVisibility(bAvailable ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+        QuickPlayActionSize->SetVisibility(ESlateVisibility::Visible);
     }
+    if (QuickPlayActionCaption)
+        QuickPlayActionCaption->SetText(DominoText::Text(bAvailable ? TEXT("Sürətli oyun") : TEXT("Sürətli oyun · Tezliklə")));
+    if (FriendsVsBotsActionCaption)
+        FriendsVsBotsActionCaption->SetText(DominoText::Text(bFriendsVsBotsDisabled ? TEXT("Dostla botlara qarşı · Tezliklə") : TEXT("Dostla botlara qarşı")));
+    if (FriendsVsBotsActionButton)
+        FriendsVsBotsActionButton->SetIsEnabled(!bFriendsVsBotsDisabled && AccountSubsystem
+            && (AccountSubsystem->IsReady() || AccountSubsystem->IsOfflineGuest()));
     if (QuickPlayActionButton)
     {
         QuickPlayActionButton->SetIsEnabled(bAvailable && bReady);
@@ -1724,6 +1778,95 @@ void UDominoMainMenuWidget::RefreshQuickPlayControls()
     {
         QuickPlayCancelButton->SetVisibility(QP->IsSearchingOrJoining() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     }
+}
+
+void UDominoMainMenuWidget::ProbeOnlineModes()
+{
+    auto* GI = GetGameInstance();
+    auto* T = GI ? GI->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
+    const FString Base = T ? T->GetConfiguredOnlineBaseUrl() : FString();
+    if (Base.IsEmpty()) return;
+    for (const bool bFriends : {false, true})
+    {
+        auto Request = FHttpModule::Get().CreateRequest();
+        Request->SetURL(Base + (bFriends ? TEXT("/friends-vs-bots") : TEXT("/quickplay")));
+        Request->SetVerb(TEXT("GET"));
+        Request->SetTimeout(5.f);
+        Request->OnProcessRequestComplete().BindWeakLambda(this,
+            [Weak = TWeakObjectPtr<UDominoMainMenuWidget>(this), bFriends](FHttpRequestPtr, FHttpResponsePtr Response, bool bOk)
+            {
+                if (Weak.IsValid() && bOk && Response) Weak->ApplyOnlineModeStatus(bFriends, Response->GetResponseCode());
+            });
+        Request->ProcessRequest();
+    }
+}
+
+void UDominoMainMenuWidget::ApplyOnlineModeStatus(bool bFriends, int32 HttpStatus)
+{
+    if (bFriends)
+    {
+        if (HttpStatus == 404 || HttpStatus == 200) bFriendsVsBotsDisabled = HttpStatus == 404;
+    }
+    else if (HttpStatus == 404 || HttpStatus == 200)
+    {
+        bQuickPlayDisabled = HttpStatus == 404;
+        if (auto* GI = GetGameInstance())
+            if (auto* QP = GI->GetSubsystem<UDominoQuickPlaySubsystem>()) QP->ApplyAvailabilityStatus(HttpStatus);
+    }
+    RefreshQuickPlayControls();
+}
+
+void UDominoMainMenuWidget::BuildFriendsVsBotsControls(UVerticalBox* Parent)
+{
+    FriendsVsBotsControls = WidgetTree->ConstructWidget<UVerticalBox>();
+    Parent->AddChildToVerticalBox(FriendsVsBotsControls);
+    FriendsVsBotsCode = WidgetTree->ConstructWidget<UEditableTextBox>();
+    FriendsVsBotsCode->SetHintText(DominoText::Text(TEXT("Dəvət kodu")));
+    FriendsVsBotsControls->AddChildToVerticalBox(FriendsVsBotsCode)->SetPadding(FMargin(0, 8));
+    auto AddButton = [&](const TCHAR* Caption)
+    {
+        auto* Button = WidgetTree->ConstructWidget<UButton>();
+        DominoPresentationStyle::Button(Button);
+        auto* Label = WidgetTree->ConstructWidget<UTextBlock>();
+        Label->SetText(DominoText::Text(Caption));
+        Button->SetContent(Label);
+        FriendsVsBotsControls->AddChildToVerticalBox(Button)->SetPadding(FMargin(0, 6));
+        return Button;
+    };
+    AddButton(TEXT("Dəvətlə qoşul"))->OnClicked.AddDynamic(this, &ThisClass::HandleJoinFriendsVsBots);
+    AddButton(TEXT("Otaq aç"))->OnClicked.AddDynamic(this, &ThisClass::HandleCreateFriendsVsBots);
+    FriendsVsBotsControls->SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void UDominoMainMenuWidget::HandleFriendsVsBotsClicked()
+{
+    if (!bFriendsVsBotsDisabled)
+        ShowPanel(TEXT("Dostla botlara qarşı"), TEXT("Bir dostunla eyni komandada iki bota qarşı oyna."));
+}
+void UDominoMainMenuWidget::HandleCreateFriendsVsBots() { StartFriendsVsBots(true); }
+void UDominoMainMenuWidget::HandleJoinFriendsVsBots() { StartFriendsVsBots(false); }
+
+void UDominoMainMenuWidget::StartFriendsVsBots(bool bCreate)
+{
+    if (!AccountSubsystem || bFriendsVsBotsConnecting || bFriendsVsBotsDisabled) return;
+    const FString Code = FriendsVsBotsCode ? FriendsVsBotsCode->GetText().ToString().TrimStartAndEnd().ToLower() : FString();
+    if (!bCreate && !DominoTransportProtocol::IsValidMatchId(Code))
+    {
+        SetNetworkPanelMessage(TEXT("Dostunun göndərdiyi dəvət kodunu yaz."));
+        return;
+    }
+    bFriendsVsBotsConnecting = true;
+    SetNetworkPanelMessage(TEXT("Otağa bağlanılır…"));
+    TWeakObjectPtr<UDominoMainMenuWidget> Weak(this);
+    auto Start = [Weak, Code, bCreate](bool bOk)
+    {
+        if (!Weak.IsValid() || !Weak->bFriendsVsBotsConnecting || Weak->LastPanelName != TEXT("Dostla botlara qarşı")) return;
+        if (bOk && Weak->AccountSubsystem && Weak->AccountSubsystem->BeginFriendsVsBots(Code, bCreate)) return;
+        Weak->bFriendsVsBotsConnecting = false;
+        Weak->SetNetworkPanelMessage(TEXT("Otağa bağlanmaq mümkün olmadı. Yenidən cəhd et."));
+    };
+    if (AccountSubsystem->IsOfflineGuest()) AccountSubsystem->EnsureGuestFriendSession(MoveTemp(Start));
+    else Start(AccountSubsystem->IsReady());
 }
 
 void UDominoMainMenuWidget::HandleQuickPlayClicked()

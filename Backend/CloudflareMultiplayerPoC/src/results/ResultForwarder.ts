@@ -21,9 +21,12 @@ export function pendingFinalizations(
   sql.exec(
     "CREATE TABLE IF NOT EXISTS forwarded_finalizations(id TEXT PRIMARY KEY, forwarded_at INTEGER NOT NULL)",
   );
+  sql.exec(
+    "CREATE TABLE IF NOT EXISTS rejected_finalizations(id TEXT PRIMARY KEY, reason TEXT NOT NULL)",
+  );
   return sql
     .exec(
-      "SELECT f.id, f.payload FROM finalizations f LEFT JOIN forwarded_finalizations s ON s.id=f.id WHERE s.id IS NULL",
+      "SELECT f.id, f.payload FROM finalizations f LEFT JOIN forwarded_finalizations s ON s.id=f.id LEFT JOIN rejected_finalizations r ON r.id=f.id WHERE s.id IS NULL AND r.id IS NULL",
     )
     .toArray() as { id: string; payload: string }[];
 }
@@ -60,12 +63,24 @@ export async function forwardFinalizations(
         headers: serviceHeaders(key),
         body: JSON.stringify({ p_result: JSON.parse(row.payload) }),
       });
-      if (!response.ok) break;
       const body = (await response.json().catch(() => null)) as {
         recorded?: boolean;
         duplicate?: boolean;
+        error?: string;
+        message?: string;
+        unpaid_users?: unknown;
       } | null;
-      if (!body || !(body.recorded || body.duplicate)) break;
+      if (body?.error === "result_unknown_player" || (response.status === 400 && body?.message === "result_unknown_player")) {
+        sql.exec("INSERT OR IGNORE INTO rejected_finalizations(id,reason) VALUES(?,?)", row.id, "result_unknown_player");
+        console.warn("DOMINO_FINALIZATION_UNKNOWN_PLAYER", row.id);
+        continue;
+      }
+      if (!response.ok || !body || !(body.recorded || body.duplicate)) break;
+      if (Array.isArray(body.unpaid_users)) {
+        sql.exec("CREATE TABLE IF NOT EXISTS finalization_unpaid(id TEXT PRIMARY KEY, users TEXT NOT NULL)");
+        sql.exec("INSERT OR IGNORE INTO finalization_unpaid(id,users) VALUES(?,?)",
+          row.id, JSON.stringify(body.unpaid_users.filter((user) => typeof user === "string")));
+      }
       sql.exec(
         "INSERT OR IGNORE INTO forwarded_finalizations(id, forwarded_at) VALUES(?,?)",
         row.id,

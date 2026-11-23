@@ -14,6 +14,7 @@ class IWebSocket;
 class IHttpRequest;
 class FDominoMockMatch;
 class UDominonlineAccountSubsystem;
+struct FDominonlineSession;
 struct FDominoOnlineRoom { FString MatchId; int32 Players = 0; bool bResume = false; };
 
 UENUM(BlueprintType)
@@ -90,7 +91,7 @@ public:
 
 	/** Native integration seam for a future authenticated client. No production request is made by this subsystem automatically. */
 	bool BeginCloudflareConnection(const FString& HttpsBaseUrl, const FString& MatchId, const FString& AccessToken);
-	bool BeginOnlineRoom(const FString& HttpsBaseUrl, const FString& InMatchId, const FString& Token, bool bCreate);
+	bool BeginOnlineRoom(const FString& HttpsBaseUrl, const FString& InMatchId, const FString& Token, bool bCreate, bool bFriendsVsBots = false);
 	/** Connects to a Worker-hosted 2x2 tournament session via /tournament-sessions/<sessionId>/{join,ticket,ws}. */
 	bool BeginTournamentSession(const FString& HttpsBaseUrl, const FString& InSessionId, const FString& JoinToken, const FString& EncryptionToken);
 	bool IsTournamentSession() const { return !TournamentSessionId.IsEmpty(); }
@@ -102,6 +103,8 @@ public:
 	bool SendSocialReaction(uint8 ReactionId);
 	bool SendSocialGift(int32 ToSeat, const FString& Item, const FString& ReceiptId);
 	/** Sends a real backend-v1 leave_match only before a Cloudflare match starts. */
+	bool WasFriendsVsBotsCreateUnavailable() const;
+	void RequestFriendsVsBotsRewardStatus(TFunction<void(bool)> Completion);
 	bool RequestOnlineLobbyLeave(FString& OutError);
 	/** Returns true once for an accepted leave_match acknowledgement/event. */
 	bool ConsumeOnlineLobbyLeaveConfirmed();
@@ -134,6 +137,7 @@ private:
     void BindAccount(UDominonlineAccountSubsystem* InAccount);
     UFUNCTION() void HandleAccountState(EDominonlineAuthState NewState);
     bool HasCurrentCloudOwner() const;
+    const FDominonlineSession* GetOnlineCredentials() const;
     UFUNCTION() void CacheTablePropsFromInventory();
     void TickTableProps();
     FString TablePropsInventoryOwner;
@@ -172,6 +176,8 @@ private:
 	bool bOnlineFlow = false;
 	bool bOnlineSessionAutoRecover = false;
 	bool bRetryRoomAdmission = false;
+	bool bFriendsVsBotsRoom = false;
+	bool bFvbFriendLogged = false, bFvbStartLogged = false, bFvbEndLogged = false;
 	bool bOnlineRoomCreate = false;
 	double OnlineConnectionDeadline = 0;
 	double OnlineRetryNotBefore = 0;

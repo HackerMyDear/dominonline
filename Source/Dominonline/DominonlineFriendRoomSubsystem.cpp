@@ -178,10 +178,26 @@ FString UDominonlineFriendRoomSubsystem::ConsumeMenuError()
 bool UDominonlineFriendRoomSubsystem::CanRequest()
 {
     if (bBusy) return false;
-    if (Account && Account->IsOfflineGuest()) { SetMessage(DominoGuestFeature::Message()); return false; }
-    if (!Account || !Account->IsReady()) { SetMessage(TEXT("Əvvəlcə oyunçu hesabına daxil olun.")); return false; }
+    if (!Account || (!Account->IsReady() && !Account->IsOfflineGuest())) { SetMessage(TEXT("Əvvəlcə oyunçu hesabına daxil olun.")); return false; }
     if (!GetWorld() || GetWorld()->GetNetMode() != NM_Standalone)
     { SetMessage(TEXT("Otaq açmaq və ya seçmək üçün əsas menyuya qayıt.")); return false; }
+    return true;
+}
+
+bool UDominonlineFriendRoomSubsystem::WaitForGuestSession(TFunction<void()> Resume)
+{
+    if (!Account->IsOfflineGuest() || Account->HasGuestFriendSession()) return false;
+    bBusy = true;
+    const uint64 Stamp = Generation;
+    const TWeakObjectPtr<UDominonlineFriendRoomSubsystem> Weak(this);
+    SetMessage(TEXT("Qonaq sessiyası açılır…"));
+    Account->EnsureGuestFriendSession([Weak, Stamp, Resume = MoveTemp(Resume)](bool bOk)
+    {
+        if (!Weak.IsValid() || Weak->Generation != Stamp) return;
+        Weak->bBusy = false;
+        if (bOk) Resume();
+        else Weak->SetMessage(TEXT("Qonaq sessiyası açılmadı. Yenidən cəhd et."));
+    });
     return true;
 }
 
@@ -190,6 +206,7 @@ void UDominonlineFriendRoomSubsystem::CreateRoom(const FString& Name, const FStr
     if (!CanRequest()) return;
     FString Error, Host;
     if (!DominonlineFriendRoomProtocol::ValidateInput(Name, Password, Error)) { SetMessage(Error); return; }
+    if (WaitForGuestSession([this, Name, Password, HostAddressOverride]() { CreateRoom(Name, Password, HostAddressOverride); })) return;
     auto* PC = Cast<ADominoPlayerController>(GetGameInstance()->GetFirstLocalPlayerController());
     auto* Secure = Cast<UDominonlineSecureGameInstance>(GetGameInstance());
     if (!PC || !Secure || !PC->PreparePlayerHostedRoomFromMainMenu(Host, Error)) { SetMessage(Error); return; }
@@ -230,6 +247,7 @@ void UDominonlineFriendRoomSubsystem::CreateRoom(const FString& Name, const FStr
 void UDominonlineFriendRoomSubsystem::FetchRooms(const FString& Search)
 {
     if (!CanRequest()) return;
+    if (WaitForGuestSession([this, Search]() { FetchRooms(Search); })) return;
     auto Payload = MakeShared<FJsonObject>(); Payload->SetStringField(TEXT("p_search"), Search.TrimStartAndEnd().Left(40));
     bListingRooms = true; bBusy = true; SetMessage(TEXT("Otaqlar yüklənir…"));
     const uint64 Stamp = Generation; TWeakObjectPtr<UDominonlineFriendRoomSubsystem> Weak(this);
@@ -251,6 +269,7 @@ void UDominonlineFriendRoomSubsystem::JoinRoom(const FString& Code, const FStrin
     FString Error;
     if (!IsCode(NormalCode)) { SetMessage(TEXT("Altı simvolluq otaq kodunu yaz və ya siyahıdan otaq seç.")); return; }
     if (!DominonlineFriendRoomProtocol::ValidateInput(TEXT("room"), Password, Error)) { SetMessage(Error); return; }
+    if (WaitForGuestSession([this, Code, Password]() { JoinRoom(Code, Password); })) return;
     auto Payload = MakeShared<FJsonObject>(); Payload->SetStringField(TEXT("p_code"), NormalCode); Payload->SetStringField(TEXT("p_password"), Password);
     Owner = Account->GetProfile().UserId;
     bListingRooms = false; bBusy = true; SetMessage(TEXT("Parol yoxlanılır…"));
@@ -362,7 +381,7 @@ void UDominonlineFriendRoomSubsystem::LeaveRoom()
     CurrentRoom = {}; bHosting = false; bConnecting = false; bDirectoryClosed = false;
     LastAdvertisedPlayers = 0; bLastAdvertisedPlaying = false; Owner.Empty(); StatusMessage.Empty();
     if (auto* Secure = Cast<UDominonlineSecureGameInstance>(GetGameInstance())) Secure->ClearPlayerHostedRoom();
-    if (!ClosingId.IsEmpty() && Account && Account->IsReady())
+    if (!ClosingId.IsEmpty() && Account && (Account->IsReady() || Account->HasGuestFriendSession()))
     {
         auto Payload = MakeShared<FJsonObject>(); Payload->SetStringField(TEXT("p_room_id"), ClosingId);
         Account->SendFriendRoomRequest(EDominonlineAccountRequest::FriendRoomClose, DominonlineTournamentProtocol::Write(Payload), [](const auto&) {});
@@ -411,7 +430,15 @@ bool UDominonlineFriendRoomSubsystem::Pulse(float)
 
 void UDominonlineFriendRoomSubsystem::Heartbeat()
 {
-    if (bDirectoryClosed || bHeartbeatBusy || !Account || !Account->IsReady() || !GetWorld() || GetWorld()->GetNetMode() != NM_ListenServer) return;
+    if (bDirectoryClosed || bHeartbeatBusy || !Account || !GetWorld() || GetWorld()->GetNetMode() != NM_ListenServer) return;
+    if (Account->IsOfflineGuest() && !Account->HasGuestFriendSession())
+    {
+        NextHeartbeat = FPlatformTime::Seconds() + 20;
+        auto Weak = TWeakObjectPtr<UDominonlineFriendRoomSubsystem>(this);
+        Account->EnsureGuestFriendSession([Weak](bool bOk) { if (bOk && Weak.IsValid() && Weak->IsHosting()) Weak->Heartbeat(); });
+        return;
+    }
+    if (!Account->IsReady() && !Account->HasGuestFriendSession()) return;
     auto* Mode = GetWorld()->GetAuthGameMode<ADominoGameMode>();
     if (!Mode || !GetWorld()->GetNetDriver()) return;
     NextHeartbeat = FPlatformTime::Seconds() + 20;

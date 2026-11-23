@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "DominoMainMenuWidget.h"
+#include "DominoText.h"
 #include "DominonlineAccountWidget.h"
 #include "DominoViewRig.h"
 #include "DominoGameState.h"
@@ -65,6 +66,44 @@ namespace PremiumMenuTest
         GEngine->DestroyWorldContext(World);
         World->ReleasePhysicsScene();
     }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWave6MenuModeAvailability, "Dominonline.Menu.Wave6.ModeAvailability",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FWave6MenuModeAvailability::RunTest(const FString&)
+{
+    UWorld* World = PremiumMenuTest::MakeWorld();
+    auto* Menu = NewObject<UDominoMainMenuWidget>(World);
+    Menu->AddToRoot();
+    Menu->Initialize();
+    FDominoPremiumMenuTestAccessor::BuildSurface(Menu);
+    auto* Quick = Cast<UButton>(Menu->GetWidgetFromName(TEXT("QuickPlay")));
+    auto* Friends = Cast<UButton>(Menu->GetWidgetFromName(TEXT("FriendsVsBots")));
+    auto* Tutorial = Cast<UButton>(Menu->GetWidgetFromName(TEXT("PrimaryTutorial")));
+    TestNotNull(TEXT("Quick Play is present"), Quick);
+    TestNotNull(TEXT("Friends versus bots is present"), Friends);
+    TestNotNull(TEXT("Interactive tutorial is present"), Tutorial);
+    Menu->ApplyOnlineModeStatusForTest(false, 404);
+    Menu->ApplyOnlineModeStatusForTest(true, 404);
+    auto* QuickCopy = Quick ? Cast<UVerticalBox>(Quick->GetContent()) : nullptr;
+    auto* QuickLabel = QuickCopy ? Cast<UTextBlock>(QuickCopy->GetChildAt(0)) : nullptr;
+    auto* FriendsLabel = Friends ? Cast<UTextBlock>(Friends->GetContent()) : nullptr;
+    if (TestNotNull(TEXT("Quick Play has a status caption"), QuickLabel))
+        TestTrue(TEXT("Disabled Quick Play announces availability"), QuickLabel->GetText().ToString().Contains(TEXT("Tezliklə")));
+    if (TestNotNull(TEXT("Friends versus bots has a status caption"), FriendsLabel))
+        TestTrue(TEXT("Disabled friends mode announces availability"), FriendsLabel->GetText().ToString().Contains(TEXT("Tezliklə")));
+    const auto Shown = [](UWidget* W) { return W && W->GetParent() && W->GetVisibility() == ESlateVisibility::Visible
+        && W->GetParent()->GetVisibility() != ESlateVisibility::Collapsed && W->GetParent()->GetVisibility() != ESlateVisibility::Hidden; };
+    for (const FIntPoint Size : {FIntPoint(720, 1280), FIntPoint(1280, 720)})
+    {
+        FDominoPremiumMenuTestAccessor::Resize(Menu, Size);
+        if (Quick) TestTrue(TEXT("Quick Play remains visible and disabled"), Shown(Quick) && !Quick->GetIsEnabled());
+        if (Friends) TestTrue(TEXT("Friends versus bots remains visible and disabled"), Shown(Friends) && !Friends->GetIsEnabled());
+        if (Tutorial) TestTrue(TEXT("Tutorial remains visible and bound"), Shown(Tutorial) && Tutorial->OnClicked.IsBound());
+    }
+    Menu->RemoveFromRoot();
+    PremiumMenuTest::DropWorld(World);
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPremiumMenuNavigation, "Dominonline.PremiumMenu2.Navigation",

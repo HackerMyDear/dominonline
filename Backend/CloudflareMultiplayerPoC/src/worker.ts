@@ -1,3 +1,4 @@
+import { playerAccess } from "./auth/PlayerAccess";
 import type { ForwardEnv } from "./results/ResultForwarder";
 import { handleAdMobSsv, type AdsEnv } from "./ads/AdMobSsv";
 import { handleVenueContent, type VenueEnv } from "./venues/VenueContent";
@@ -35,6 +36,7 @@ export interface Env
     VenueEnv, QuickPlayEnv, Omit<PushEnv, "SUPABASE_URL"> {
   MATCHES: DurableObjectNamespace;
   ROOM_LIST_LIMIT?: string;
+  FRIENDS_VS_BOTS?: string;
 }
 const json = (x: unknown, status = 200, retry = 0) =>
   new Response(JSON.stringify(x), {
@@ -69,6 +71,10 @@ export default {
     if (url.pathname === "/ads/admob-ssv") return handleAdMobSsv(request, env);
     // Optional venue paks: public, read-only, served from R2 (VENUE_R2_PLAN.md).
     if (parts[0] === "venues") return handleVenueContent(request, env);
+    if (url.pathname === "/friends-vs-bots" && request.method === "GET")
+      return env.FRIENDS_VS_BOTS === "on" ? json({ enabled: true }) : json({ error: "not_found" }, 404);
+    if (url.pathname === "/quickplay" && request.method === "GET")
+      return env.QUICKPLAY === "on" ? json({ enabled: true }) : json({ error: "not_found" }, 404);
     const tournament = parts[0] === "tournament-sessions";
     const quickPlay = parts[0] === "quickplay" && env.QUICKPLAY === "on";
     const quickPlayReceivedAt = quickPlay ? Date.now() : 0;
@@ -97,6 +103,13 @@ export default {
       }
       authorize(env, auth.userId);
       await guard(env, { op: "http", user: auth.userId });
+      const admission = tournament ||
+        (quickPlay && url.pathname === "/quickplay/join" && request.method === "POST") ||
+        (parts[0] === "matches" && (request.method === "POST" || parts[2] === "ws"));
+      const access = admission ? await playerAccess(env, auth.userId) : null;
+      if (access?.banned) return json({ error: "player_banned" }, 403);
+      const anonymous = auth.anonymous === true || access?.anonymous === true;
+      if (anonymous && (tournament || quickPlay || (parts.length === 1 && request.method === "GET"))) return json({ error: "guest_friend_room_only" }, 403);
       if (quickPlay) return await quickPlayRequest(request, env, auth, quickPlayReceivedAt);
       if (!tournament && request.method === "GET" && parts.length === 1) {
         const listing = await guard(env, { op: "list", user: auth.userId });
@@ -118,7 +131,9 @@ export default {
         return json({ v: 1, type: "rooms", rooms });
       }
       if (!tournament && request.method === "POST" && parts.length === 1) {
-        await validateCreateRequest(request);
+        const mode = await validateCreateRequest(request);
+        if (mode && env.FRIENDS_VS_BOTS !== "on") return json({ error: "not_found" }, 404);
+        if (anonymous && !mode) return json({ error: "guest_friend_room_only" }, 403);
         const id = crypto.randomUUID().replaceAll("-", "");
         await guard(env, { op: "reserve", user: auth.userId, matchId: id });
         const r = await env.MATCHES.getByName(id).fetch(
@@ -126,6 +141,7 @@ export default {
           {
             method: "POST",
             headers: {
+              ...(mode ? { "x-room-mode": mode } : {}),
               "x-user": auth.userId,
               "x-match": id,
               "x-exp": String(auth.expiresAt),
@@ -149,6 +165,10 @@ export default {
           "x-exp": String(auth.expiresAt),
           "x-display-name": encodeURIComponent(auth.displayName??""),
         };
+      if (anonymous) headers["x-player-anonymous"] = "1";
+      if (request.headers.get("x-domino-expected-mode") === "friends_vs_bots")
+        headers["x-domino-expected-mode"] = "friends_vs_bots";
+      if (request.headers.get("x-domino-room-modes") === "1") headers["x-domino-room-modes"] = "1";
       if (tournament) headers["x-tournament-session"] = parts[1];
       if (request.headers.get(tablePropsHeader) === "1") headers[tablePropsHeader] = "1";
       let body: string | undefined;
@@ -204,7 +224,7 @@ export default {
         !(request.method === "POST" && ["action", "join", "ticket"].includes(endpoint))
       )
         return json({ error: "not_found" }, 404);
-      return env.MATCHES.getByName(id).fetch(`https://internal/${endpoint}`, {
+      return await env.MATCHES.getByName(id).fetch(`https://internal/${endpoint}`, {
         method: request.method,
         headers,
         body,

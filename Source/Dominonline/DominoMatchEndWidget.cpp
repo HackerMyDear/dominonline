@@ -1,5 +1,7 @@
 #include "DominoMatchEndWidget.h"
 #include "DominonlineAdsSubsystem.h"
+#include "DominonlineAccountSubsystem.h"
+#include "DominonlineRewardSubsystem.h"
 #include "DominonlineSecureGameInstance.h"
 #include "DominoPushSubsystem.h"
 #include "DominoQuickPlaySubsystem.h"
@@ -72,18 +74,31 @@ void UDominoMatchEndWidget::Present(bool bShow, bool bLocalTeamWon, int32 OurSet
     else if (bLadder && !bWon && NextLevel == INDEX_NONE && ComputerLevel < DominoComputerLevels::Count
         && ComputerLevel >= DominoComputerLevels::LoadUnlocked(GGameUserSettingsIni))
         ProgressLine = DominoText::Format(TEXT("Win this level to unlock level %d"), ComputerLevel + 1);
+    const UGameInstance* GI = Controller ? Controller->GetGameInstance() : nullptr;
+    const auto* Account = GI ? GI->GetSubsystem<UDominonlineAccountSubsystem>() : nullptr;
+    const bool bGuest = Account && Account->IsOfflineGuest();
     if (Controller && Controller->IsCloudOnline())
     {
-        const UGameInstance* GI = Controller->GetGameInstance();
         const UDominoTransportSubsystem* OnlineTransport = GI ? GI->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
         const UDominoQuickPlaySubsystem* QuickPlay = GI ? GI->GetSubsystem<UDominoQuickPlaySubsystem>() : nullptr;
-        const bool bBotNoReward = (OnlineTransport && OnlineTransport->GetRemoteMatchView().IsBotOnlyNoRewardMatch())
-            || (QuickPlay && QuickPlay->IsBotOnlyNoRewardMatch());
-        if (bBotNoReward)
+        if (OnlineTransport)
         {
-            ProgressLine = DominoText::String(TEXT("Bot match — no rewards"));
+            const auto& View = OnlineTransport->GetRemoteMatchView();
+            const bool bBotNoReward = View.IsBotOnlyNoRewardMatch()
+                || (QuickPlay && QuickPlay->GetMatchedRoomId() == View.MatchId && QuickPlay->IsBotOnlyNoRewardMatch());
+            if (View.bFriendsVsBots) ProgressLine = DominoText::String(TEXT("Reytinq dəyişmir"));
+            if (bBotNoReward) ProgressLine = DominoText::String(TEXT("Bot match — no rewards"));
+            if (!bGuest && !bBotNoReward && View.bValid && View.Status == TEXT("completed"))
+                if (auto* Reward = GI->GetSubsystem<UDominonlineRewardSubsystem>())
+                {
+                    Reward->RequestOnlineMatchReward(View.MatchId, View.bFriendsVsBots);
+                    const FString Notice = Reward->GetOnlineRewardNotice(View.MatchId);
+                    if (!Notice.IsEmpty()) ProgressLine += TEXT("\n") + DominoText::String(Notice);
+                }
         }
     }
+    if (bGuest)
+        ProgressLine = DominoText::String(TEXT("Qonaq rejimində coin verilmir. Hesab yarat və qazan"));
     Progress->SetText(FText::FromString(ProgressLine));
     Progress->SetColorAndOpacity(bWon ? AntiqueGold : Muted);
     Progress->SetVisibility(ProgressLine.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);

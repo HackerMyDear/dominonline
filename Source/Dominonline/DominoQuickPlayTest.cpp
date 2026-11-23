@@ -137,7 +137,7 @@ bool FDominoQuickPlayUnitTest::RunTest(const FString& Parameters)
 	Mock->RespondLast(404, TEXT("{\"error\":\"not_found\"}"));
 	TestEqual(TEXT("404 sets Failed state"), QP->GetState(), EDominoQuickPlayState::Failed);
 	TestTrue(TEXT("Server 404 flag set"), QP->IsServerDisabled404());
-	TestFalse(TEXT("QuickPlay hidden after 404"), QP->IsQuickPlayAvailable());
+	TestFalse(TEXT("Quick Play disabled after 404"), QP->IsQuickPlayAvailable());
 
 	// 7. CVar dom.QuickPlay=0 disables Quick Play availability.
 	QP->ResetServerDisabledForTest();
@@ -146,7 +146,7 @@ bool FDominoQuickPlayUnitTest::RunTest(const FString& Parameters)
 	{
 		const int32 Prev = Var->GetInt();
 		Var->Set(0);
-		TestFalse(TEXT("Hidden when dom.QuickPlay=0"), QP->IsQuickPlayAvailable());
+		TestFalse(TEXT("Disabled when dom.QuickPlay=0"), QP->IsQuickPlayAvailable());
 		Var->Set(Prev);
 	}
 
@@ -154,3 +154,25 @@ bool FDominoQuickPlayUnitTest::RunTest(const FString& Parameters)
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoQuickPlayWave6Test, "Dominonline.QuickPlay.Wave6.Admission",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDominoQuickPlayWave6Test::RunTest(const FString&)
+{
+    auto* QP = NewObject<UDominoQuickPlaySubsystem>(NewObject<UGameInstance>());
+    auto Mock = MakeShared<FMockQuickPlayTransport>();
+    QP->InstallTestTransport(Mock, TEXT("https://worker.example.com"), TEXT("token"));
+    QP->StartQuickPlay();
+    QP->TickForTest(90.0);
+    TestEqual(TEXT("Joining expires after 90 seconds"), QP->GetState(), EDominoQuickPlayState::Failed);
+    QP->StartQuickPlay();
+    Mock->RespondLast(401, TEXT("{}"));
+    TestEqual(TEXT("Unavailable refresh fails"), QP->GetState(), EDominoQuickPlayState::Failed);
+    QP->StartQuickPlay();
+    Mock->RespondLast(200, TEXT("{\"status\":\"matched\",\"room_id\":\"match\"}"));
+    TestEqual(TEXT("A rejected room handoff fails"), QP->GetState(), EDominoQuickPlayState::Failed);
+    QP->ResetToIdle();
+    return true;
+}
+#endif

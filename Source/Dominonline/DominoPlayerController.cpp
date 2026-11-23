@@ -1300,7 +1300,7 @@ bool ADominoPlayerController::PreparePlayerHostedRoomFromMainMenu(FString& OutHo
 		return false;
 	}
 	auto* Accounts = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineAccountSubsystem>() : nullptr;
-	if (!Accounts || !Accounts->IsReady())
+	if (!Accounts || (!Accounts->IsReady() && !Accounts->HasGuestFriendSession()))
 	{
 		OutError = TEXT("Əvvəlcə oyunçu hesabına daxil olun.");
 		return false;

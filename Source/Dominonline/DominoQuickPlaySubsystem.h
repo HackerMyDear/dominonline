@@ -60,7 +60,7 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** True when CVar dom.QuickPlay != 0 and the Worker has not reported 404 (QUICKPLAY=off). */
+	/** Available when enabled locally and by the Worker. */
 	bool IsQuickPlayAvailable() const;
 	bool IsSearchingOrJoining() const { return State == EDominoQuickPlayState::Joining || State == EDominoQuickPlayState::Searching; }
 	EDominoQuickPlayState GetState() const { return State; }
@@ -70,6 +70,10 @@ public:
 	const FString& GetStatusMessage() const { return StatusMessage; }
 	const TArray<int32>& GetActiveBotSeats() const { return ActiveBotSeats; }
 	bool IsServerDisabled404() const { return bServerDisabled404; }
+	void ApplyAvailabilityStatus(int32 HttpStatus)
+	{
+		if (HttpStatus == 404 || HttpStatus == 200) bServerDisabled404 = HttpStatus == 404;
+	}
 
 	/** True when < 2 humans participated in the active Quick Play match (Contract A: no rating/coins). */
 	bool IsBotOnlyNoRewardMatch() const { return ActiveBotSeats.Num() >= 3; }
@@ -101,6 +105,10 @@ private:
 	TArray<int32> ActiveBotSeats;
 	int32 WaitedSeconds = 0;
 	double SearchStartedSeconds = 0.0;
+	double RefreshDeadline = 0.0;
+	FString RejectedToken;
+	FSimpleDelegate RetryAfterRefresh;
+	bool bRefreshedRequest = false;
 	double TimeSinceLastPoll = 0.0;
 	bool bPollInFlight = false;
 	bool bServerDisabled404 = false;
@@ -119,7 +127,11 @@ private:
 	void StartTicker();
 	void StopTicker();
 	bool HandleTick(float DeltaTime);
+	void SendJoinRequest();
+	void SendCancelRequest();
 	void SendStatusPoll();
+	bool HandleUnauthorized(const FDominoQuickPlayHttpResponse& Response, FSimpleDelegate Retry);
+	void FailSearch(const FString& Message);
 	void HandleJoinResponse(uint64 Gen, const FDominoQuickPlayHttpResponse& Response);
 	void HandleStatusResponse(uint64 Gen, const FDominoQuickPlayHttpResponse& Response);
 	void HandleCancelResponse(uint64 Gen, const FDominoQuickPlayHttpResponse& Response);

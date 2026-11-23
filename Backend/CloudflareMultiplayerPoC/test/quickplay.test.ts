@@ -46,7 +46,14 @@ before(async () => {
       import worker, { MatchDurableObject, QuickPlayQueue } from "./src/worker";
       export { PilotGuard } from "./src/worker";
       export class TestMatch extends MatchDurableObject {
+        offset = 0;
+        now() { return Date.now() + this.offset; }
         async fetch(request) {
+          if (new URL(request.url).pathname === "/advance") {
+            this.offset += Number(request.headers.get("x-ms"));
+            await this.alarm();
+            return Response.json({ openSockets: this.ctx.getWebSockets().filter(ws => ws.readyState === WebSocket.OPEN).length });
+          }
           if (new URL(request.url).pathname === "/quickplay-bootstrap" && this.env.REJECT_ROSTER_USER) {
             const input = await request.clone().json();
             if (input.roster.some(p => p.userId === this.env.REJECT_ROSTER_USER))
@@ -85,6 +92,9 @@ async function fixture(
   banned = -1,
   rejectRosterUser = "",
   onProfile?: () => Promise<void>,
+  friendsFlag = "off",
+  playerAccess?: (user: string) => { banned: boolean; anonymous?: boolean },
+
 ) {
   const mf = new Miniflare({
     modules: true,
@@ -96,6 +106,7 @@ async function fixture(
       SUPABASE_PUBLISHABLE_KEY: "test-public-key",
       SUPABASE_SERVICE_ROLE_KEY: "test-service-key",
       QUICKPLAY: flag,
+      FRIENDS_VS_BOTS: friendsFlag,
       REJECT_ROSTER_USER: rejectRosterUser,
     },
     durableObjects: {
@@ -108,6 +119,12 @@ async function fixture(
       assert.equal(url.origin, supabase);
       if (url.pathname === "/auth/v1/.well-known/jwks.json")
         return Response.json({ keys: [jwk] });
+      if (url.pathname === "/rest/v1/rpc/get_player_access") {
+        const { p_user } = await request.json() as { p_user: string };
+        const verdict = playerAccess?.(p_user);
+        return Response.json({ banned: verdict?.banned ?? false, banned_until: null,
+          anonymous: verdict?.anonymous ?? false, exists: true });
+      }
       assert.equal(url.pathname, "/rest/v1/rpc/get_quickplay_profile");
       assert.equal(request.method, "POST");
       assert.equal(request.headers.get("apikey"), "test-service-key");
@@ -127,12 +144,14 @@ async function fixture(
     path: string,
     body?: object,
     upgrade?: string,
+    headers: Record<string, string> = {},
   ) {
     return mf.dispatchFetch("https://local" + path, {
       method: body === undefined ? "GET" : "POST",
       headers: {
         Authorization: "Bearer " + tokens[i],
         "CF-Connecting-IP": "127.0.0.1",
+        ...headers,
         ...(upgrade
           ? { Upgrade: "websocket", "X-WebSocket-Ticket": upgrade }
           : {}),
@@ -151,7 +170,14 @@ async function fixture(
       .fetch("https://internal/advance", { headers: { "x-ms": String(ms) } });
     assert.equal(r.status, 200, await r.text());
   };
-  return { mf, join, status, advance, request };
+  const advanceMatch = async (id: string, ms: number) => {
+    const ns = await mf.getDurableObjectNamespace("MATCHES");
+    const r = await ns.get(ns.idFromName(id))
+      .fetch("https://internal/advance", { headers: { "x-ms": String(ms) } });
+    assert.equal(r.status, 200, await r.clone().text());
+    return r.json() as Promise<{ openSockets: number }>;
+  };
+  return { mf, join, status, advance, advanceMatch, request };
 }
 
 test("four compatible humans share a room and use the existing join route", async (t) => {
@@ -217,7 +243,9 @@ test("15-second alarm fills three bot seats and bot turns use the short timer", 
   const f = await fixture();
   t.after(() => f.mf.dispose());
   const ticket = await f.join(0);
-  await f.advance(15000);
+  await f.advance(8000);
+  assert.equal((await f.status(0, ticket.ticket_id)).status, "searching");
+  await f.advance(7000);
   const found = await f.status(0, ticket.ticket_id);
   assert.equal(found.status, "matched");
   assert.deepEqual(found.bot_seats, [1, 2, 3]);
@@ -310,7 +338,9 @@ test("ordinary rooms retain their payload and make Quick Play report busy at the
   assert.equal(snapshot.payload.public.status, "waiting");
   assert.equal(snapshot.payload.public.bot_seats, undefined);
   const ticket = await f.join(1);
-  await f.advance(15000);
+  await f.advance(8000);
+  assert.equal((await f.status(1, ticket.ticket_id)).status, "searching");
+  await f.advance(7000);
   assert.deepEqual(await f.status(1, ticket.ticket_id), { status: "busy" });
 });
 
@@ -319,7 +349,10 @@ test("a rejected roster releases capacity and the next ticket still matches", as
   t.after(() => f.mf.dispose());
   const rejected = await f.join(0);
   const next = await f.join(1);
-  await f.advance(15000);
+  await f.advance(8000);
+  assert.equal((await f.status(0, rejected.ticket_id)).status, "searching");
+  assert.equal((await f.status(1, next.ticket_id)).status, "searching");
+  await f.advance(7100);
   assert.deepEqual(await f.status(0, rejected.ticket_id), {
     status: "expired",
   });
@@ -390,4 +423,124 @@ test("bot alarms use C7 choice rules, advance reviews and preserve result metada
     ),
     false,
   );
+});
+test("a silent Quick Play ticket expires before it can be assigned", async (t) => {
+  const f = await fixture();
+  t.after(() => f.mf.dispose());
+  const ticket = await f.join(0);
+  await f.advance(16000);
+  assert.equal((await f.status(0, ticket.ticket_id)).status, "expired");
+});
+
+test("cancellation reports a match that was already assigned", async (t) => {
+  const f = await fixture();
+  t.after(() => f.mf.dispose());
+  const tickets = await Promise.all(users.map((_, i) => f.join(i)));
+  const found = await f.status(0, tickets[0].ticket_id);
+  assert.deepEqual(await (await f.request(0, "/quickplay/cancel", { ticket: tickets[0].ticket_id })).json(), {
+    status: "already_matched", room_id: found.room_id,
+  });
+});
+
+test("the join deadline fills missing seats and preserves the connected player", async (t) => {
+  const f = await fixture();
+  t.after(() => f.mf.dispose());
+  const tickets = await Promise.all(users.map((_, i) => f.join(i)));
+  const found = await f.status(1, tickets[1].ticket_id);
+  const room = "/matches/" + found.room_id;
+  const entry = await (await f.request(1, room + "/ticket", {})).json() as any;
+  const response = await f.request(1, room + "/ws", undefined, entry.ticket);
+  assert.equal(response.status, 101);
+  response.webSocket!.accept();
+  await f.advanceMatch(found.room_id, 20000);
+  const snapshot = await (await f.request(1, room + "/snapshot", undefined, undefined,
+    { "x-domino-room-modes": "1" })).json() as any;
+  assert.equal(snapshot.payload.public.status, "playing");
+  assert.deepEqual(snapshot.payload.public.bot_seats, [0, 1, 2, 3].filter(seat => seat !== snapshot.payload.seat));
+  assert.equal(snapshot.payload.hand.length, 7);
+  assert.equal((await f.request(0, room + "/ticket", {})).status, 403);
+  response.webSocket!.close();
+});
+
+test("a Quick Play room with no connected players releases its slot", async (t) => {
+  const f = await fixture();
+  t.after(() => f.mf.dispose());
+  const tickets = await Promise.all(users.map((_, i) => f.join(i)));
+  const found = await f.status(0, tickets[0].ticket_id);
+  await f.advanceMatch(found.room_id, 20000);
+  const response = await f.request(1, "/matches", {});
+  assert.equal(response.status, 200, await response.text());
+});
+
+test("the private friends room seats a guest as partner and adds two opposing bots", async (t) => {
+  const f = await fixture(undefined, "on", -1, "", undefined, "on",
+    user => ({ banned: false, anonymous: user === users[1] }));
+  t.after(() => f.mf.dispose());
+  assert.equal((await f.request(1, "/matches", {})).status, 403);
+  assert.equal((await f.request(1, "/quickplay/join", {})).status, 403);
+  const response = await f.request(0, "/matches", { mode: "friends_vs_bots" });
+  assert.equal(response.status, 200, await response.clone().text());
+  const { matchId } = await response.json() as any;
+  assert.deepEqual((await (await f.request(2, "/matches")).json() as any).rooms, []);
+  const route = "/matches/" + matchId;
+  const action = (moveId: string, expectedVersion: number, type: string) =>
+    ({ v: 1, type: "action", moveId, expectedVersion, action: { type } });
+  const joined = await f.request(1, route + "/join", action("guest-join", 0, "join_match"));
+  assert.equal(joined.status, 200, await joined.clone().text());
+  const { stateVersion } = await joined.json() as any;
+  const extra = await f.request(2, route + "/join", action("extra-join", stateVersion, "join_match"));
+  assert.equal((await extra.json() as any).error, "match_full");
+  const started = await f.request(0, route + "/action", action("start-fvb", stateVersion, "start_match"));
+  assert.equal(started.status, 200, await started.clone().text());
+  const read = await f.request(1, route + "/snapshot", undefined, undefined, { "x-domino-room-modes": "1" });
+  const { payload } = await read.json() as any;
+  assert.equal(payload.seat, 2);
+  assert.equal(payload.public.mode, "friends_vs_bots");
+  assert.deepEqual(payload.public.bot_seats, [1, 3]);
+  assert.equal(payload.public.status, "playing");
+  const saved = createMatch(matchId, users[0], Date.now());
+  saved.mode = "friends_vs_bots";
+  saved.players[0].seat = 0;
+  saved.players[0].ready = true;
+  const roster = apply(saved, users[1], { type: "join_match" }, Date.now());
+  const playing = apply(roster, users[0], { type: "start_match" }, Date.now());
+  const final = finalResult({ ...playing, status: "completed", winner: 0, completedAt: Date.now() })!;
+  assert.equal(final.mode, "friends_vs_bots");
+  assert.deepEqual(final.bot_seats, [1, 3]);
+  assert.deepEqual(final.players.map(p => [p.seat, p.team, p.userId]), [[0, 0, users[0]], [2, 0, users[1]]]);
+});
+
+test("the friends room feature returns 404 when switched off", async (t) => {
+  const f = await fixture();
+  t.after(() => f.mf.dispose());
+  assert.equal((await f.request(0, "/friends-vs-bots")).status, 404);
+  assert.equal((await f.request(0, "/matches", { mode: "friends_vs_bots" })).status, 404);
+});
+
+test("M1 denies new admissions and a renewed socket access check closes a banned player", { timeout: 12000 }, async (t) => {
+  let bannedUser = users[1];
+  const checks: string[] = [];
+  const f = await fixture(undefined, "on", -1, "", undefined, "on",
+    user => { checks.push(user + (user === bannedUser ? ":banned" : ":allowed")); return { banned: user === bannedUser }; });
+  t.after(() => f.mf.dispose());
+  const create = await f.request(0, "/matches", {});
+  const { matchId } = await create.json() as any;
+  const room = "/matches/" + matchId;
+  for (const [path, body] of [
+    ["/matches", {}], ["/quickplay/join", {}], [room + "/ticket", {}],
+    ["/tournament-sessions/11111111-1111-4111-8111-111111111111/join", {}],
+    [room + "/join", { v: 1, type: "action", moveId: "test", expectedVersion: 0, action: { type: "join_match" } }],
+  ] as const) {
+    assert.equal((await (await f.request(1, path, body)).json() as any).error, "player_banned");
+  }
+  const entry = await (await f.request(0, room + "/ticket", {})).json() as any;
+  const upgraded = await f.request(0, room + "/ws", undefined, entry.ticket);
+  assert.equal(upgraded.status, 101);
+  const ws = upgraded.webSocket!;
+  ws.accept();
+  bannedUser = users[0];
+  const { openSockets } = await f.advanceMatch(matchId, 61000);
+  assert.ok(checks.includes(users[0] + ":banned"), JSON.stringify(checks));
+  assert.equal(openSockets, 0);
+  ws.close();
 });

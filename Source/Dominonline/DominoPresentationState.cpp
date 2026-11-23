@@ -105,12 +105,13 @@ void FDominoPresentationState::FromWorker(const FDominoRemoteMatchView& V, bool 
         const bool Assigned=V.Seats.IsValidIndex(I)&&V.Seats[I].bAssigned;
         const bool R=Assigned&&V.Seats[I].bReady;
         if (Assigned) PublicSeatTableProps[I] = V.Seats[I].TableProps;
-        PublicSeatOccupied.Add(Assigned);PublicSeatConnected.Add(Assigned);PublicSeatBotControlled.Add(false);
+        PublicSeatOccupied.Add(Assigned);PublicSeatConnected.Add(Assigned);PublicSeatBotControlled.Add(V.BotSeats.Contains(I));
         PublicSeatTeamIndices.Add(I%2);PublicSeatHandCounts.Add(Assigned?V.Seats[I].HandCount:0);
         LobbySeatReady.Add(R);LobbySeatNames.Add(Assigned?V.Seats[I].DisplayName:FString());
         LobbyPlayerCount+=Assigned?1:0;Ready&=R;
     }
-    bCanStartMatch=Ready&&LobbyPlayerCount==4&&GameplayPhase==EDominoGameplayPhase::WaitingForPlayers&&V.bLocalOwner&&bCanInput;
+    const bool bReadyToStart = V.bFriendsVsBots ? V.Status == TEXT("lobby_ready") : Ready && LobbyPlayerCount == 4;
+    bCanStartMatch = bReadyToStart && GameplayPhase == EDominoGameplayPhase::WaitingForPlayers && V.bLocalOwner && bCanInput;
     for(const auto& T:V.Board)
     {
         FDominoPublicBoardTile P;P.LeftPip=T.Id/7;P.RightPip=T.Id%7;P.OrientedLeft=T.Left;P.OrientedRight=T.Right;

@@ -49,11 +49,17 @@ export function splitSignedQuery(rawUrl: string): SignedQuery | null {
   const query = rawUrl.slice(start + 1, hash < 0 ? undefined : hash);
   const at = query.indexOf("&signature=");
   if (at <= 0) return null;
-  const params = new URLSearchParams(query);
-  const signature = params.get("signature") ?? "";
-  const keyId = params.get("key_id") ?? "";
-  if (!signature || !/^\d{1,20}$/.test(keyId)) return null;
-  return { message: query.slice(0, at), params, signature, keyId };
+  const suffix = /^&signature=([^&]+)&key_id=(\d{1,20})$/.exec(query.slice(at));
+  if (!suffix) return null;
+  const message = query.slice(0, at);
+  const params = new URLSearchParams(message);
+  const seen = new Set(["signature", "key_id"]);
+  for (const name of params.keys()) {
+    if (seen.has(name)) return null;
+    seen.add(name);
+  }
+  const signature = new URLSearchParams("signature=" + suffix[1]).get("signature")!;
+  return { message, params, signature, keyId: suffix[2] };
 }
 
 export function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> | null {

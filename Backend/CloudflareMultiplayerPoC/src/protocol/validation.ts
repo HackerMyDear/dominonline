@@ -161,8 +161,8 @@ export async function readLimited(
   }
 }
 
-/** Create has no client-selected authority fields. Permit only no body or {}. */
-export async function validateCreateRequest(request: Request): Promise<void> {
+/** Create has no client-selected authority fields. The optional mode selects the private two-player lobby. */
+export async function validateCreateRequest(request: Request): Promise<"friends_vs_bots" | undefined> {
   const body = await readLimited(request);
   if (!body.trim()) return;
   let value: unknown;
@@ -174,8 +174,11 @@ export async function validateCreateRequest(request: Request): Promise<void> {
   if (
     !value ||
     typeof value !== "object" ||
-    Array.isArray(value) ||
-    Object.keys(value).length !== 0
-  )
-    throw Error("malformed_message");
+    Array.isArray(value)
+  ) throw Error("malformed_message");
+  const keys = Object.keys(value);
+  if (!keys.length) return;
+  if (keys.length === 1 && keys[0] === "mode" && (value as { mode?: unknown }).mode === "friends_vs_bots")
+    return "friends_vs_bots";
+  throw Error("malformed_message");
 }

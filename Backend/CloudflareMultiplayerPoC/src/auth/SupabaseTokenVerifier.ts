@@ -5,7 +5,7 @@ import {
   decodeJwt,
 } from "jose";
 
-export type AuthIdentity = { userId: string; expiresAt: number; displayName?: string };
+export type AuthIdentity = { userId: string; expiresAt: number; displayName?: string; anonymous?: boolean };
 export type AuthEnv = {
   SUPABASE_URL: string;
   SUPABASE_PUBLISHABLE_KEY: string;
@@ -121,7 +121,7 @@ export async function verifyToken(
   const metadata=payload.user_metadata as Record<string,unknown>|undefined;
   const rawName=metadata?.display_name??metadata?.username;
   const displayName=typeof rawName==="string"?rawName.replace(/[\p{C}]/gu," ").trim().slice(0,32):"";
-  return { userId: payload.sub, expiresAt: payload.exp * 1000, ...(displayName?{displayName}:{}) };
+  return { userId: payload.sub, expiresAt: payload.exp * 1000, ...(payload.is_anonymous === true ? { anonymous: true } : {}), ...(displayName?{displayName}:{}) };
 }
 export function bearer(request: Request): string {
   const h = request.headers.get("Authorization");

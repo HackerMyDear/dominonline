@@ -3,7 +3,15 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "DominoTelemetry.h"
+#include "DominonlineAdsSubsystem.h"
+#include "DominonlineAdProvider.h"
+#include "Engine/GameInstance.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "UObject/StrongObjectPtr.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoTelemetryUnitTest, "Dominonline.Telemetry.Unit.BridgeAndPrivacy",
 	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -55,6 +63,93 @@ bool FDominoTelemetryUnitTest::RunTest(const FString&)
 		IConsoleManager::Get().FindConsoleObject(TEXT("dom.TelemetryTestCrash")));
 #endif
 
+	DominoTelemetry::ResetForTest();
+	return true;
+}
+
+namespace DominoTelemetryConsentTestInternal
+{
+	class FConsentFakeAdProvider final : public IDominonlineAdProvider
+	{
+	public:
+		int32 Starts = 0;
+		int32 RewardedLoads = 0;
+		int32 InterstitialLoads = 0;
+		int32 InterstitialShows = 0;
+		int32 PrivacyOptionOpens = 0;
+
+		virtual bool IsSupported() const override { return true; }
+		virtual void Start(const FDominonlineAdUnits&) override { ++Starts; }
+		virtual void LoadRewarded() override { ++RewardedLoads; }
+		virtual void ShowRewarded(const FString&, const FString&) override {}
+		virtual void LoadInterstitial() override { ++InterstitialLoads; }
+		virtual void ShowInterstitial() override { ++InterstitialShows; }
+		virtual bool IsPrivacyOptionsRequired() const override { return true; }
+		virtual void ShowPrivacyOptions() override { ++PrivacyOptionOpens; }
+
+		void Fire(EDominonlineAdEvent Event)
+		{
+			if (OnEvent) OnEvent(Event);
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoTelemetryConsentReevaluationTest, "Dominonline.Telemetry.Unit.ConsentReevaluationAndAdReset",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoTelemetryConsentReevaluationTest::RunTest(const FString&)
+{
+	DominoTelemetry::ResetForTest();
+
+	const FString PacingPath = FPaths::ConvertRelativePathToFull(
+		FPaths::ProjectSavedDir() / TEXT("Automation/TelemetryConsent") /
+		FString::Printf(TEXT("Pacing-%s.ini"), *FGuid::NewGuid().ToString(EGuidFormats::Digits)));
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(PacingPath), true);
+	FFileHelper::SaveStringToFile(TEXT("[Dominonline.AdPacing]\n"), *PacingPath);
+	GConfig->LoadFile(PacingPath);
+
+	TStrongObjectPtr<UGameInstance> Owner{NewObject<UGameInstance>()};
+	TStrongObjectPtr<UDominonlineAdsSubsystem> Ads{NewObject<UDominonlineAdsSubsystem>(Owner.Get())};
+	TSharedRef<DominoTelemetryConsentTestInternal::FConsentFakeAdProvider> Provider =
+		MakeShared<DominoTelemetryConsentTestInternal::FConsentFakeAdProvider>();
+
+	Ads->InstallForTest(nullptr, Provider, PacingPath, 1'800'000'000);
+	Ads->TickForTest(0.1f);
+	TestEqual(TEXT("Ad provider started"), Provider->Starts, 1);
+
+	// 1. Initial Ready enables analytics consent; preload interstitial.
+	Provider->Fire(EDominonlineAdEvent::Ready);
+	TestTrue(TEXT("Ready enables analytics consent"), DominoTelemetry::GetSnapshotForTest().bAnalyticsConsent);
+	Provider->Fire(EDominonlineAdEvent::InterstitialLoaded);
+
+	// 2. Privacy Options revokes consent: analytics turns OFF, cached interstitial is dropped and not reloaded.
+	Ads->ShowPrivacyOptions();
+	TestEqual(TEXT("Privacy options opened"), Provider->PrivacyOptionOpens, 1);
+	const int32 RewardedBeforeRevoke = Provider->RewardedLoads;
+	const int32 InterstitialBeforeRevoke = Provider->InterstitialLoads;
+	Ads->ReevaluateConsent(false);
+	TestFalse(TEXT("Revoked consent disables analytics"), DominoTelemetry::GetSnapshotForTest().bAnalyticsConsent);
+	TestEqual(TEXT("Revoked consent does not reload rewarded"), Provider->RewardedLoads, RewardedBeforeRevoke);
+	TestEqual(TEXT("Revoked consent does not reload interstitial"), Provider->InterstitialLoads, InterstitialBeforeRevoke);
+
+	// Even when interstitial pacing is due (4th computer match), stale preloaded ad must not show.
+	int32 Continued = 0;
+	for (int32 Match = 1; Match <= 4; ++Match)
+	{
+		Ads->RunAfterComputerMatch([&Continued]() { ++Continued; });
+	}
+	TestEqual(TEXT("All 4 matches continue without showing revoked ad"), Continued, 4);
+	TestEqual(TEXT("Revoked cached interstitial never shown"), Provider->InterstitialShows, 0);
+
+	// 3. Re-granting consent later is NOT blocked by prior Ready state: re-enables analytics and reloads fresh ads.
+	const int32 RewardedBeforeRegrant = Provider->RewardedLoads;
+	const int32 InterstitialBeforeRegrant = Provider->InterstitialLoads;
+	Ads->ReevaluateConsent(true);
+	TestTrue(TEXT("Re-granted consent re-enables analytics"), DominoTelemetry::GetSnapshotForTest().bAnalyticsConsent);
+	TestEqual(TEXT("Re-granted consent reloads rewarded ad"), Provider->RewardedLoads, RewardedBeforeRegrant + 1);
+	TestEqual(TEXT("Re-granted consent reloads interstitial ad"), Provider->InterstitialLoads, InterstitialBeforeRegrant + 1);
+
+	GConfig->UnloadFile(PacingPath);
+	IFileManager::Get().Delete(*PacingPath, false, true);
 	DominoTelemetry::ResetForTest();
 	return true;
 }

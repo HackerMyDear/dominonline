@@ -258,6 +258,19 @@ void UDominonlineAdsSubsystem::ShowPrivacyOptions()
 	if (IsSupported()) Provider->ShowPrivacyOptions();
 }
 
+void UDominonlineAdsSubsystem::ReevaluateConsent(bool bCanRequestAds)
+{
+	DominoTelemetry::SetAnalyticsConsent(bCanRequestAds);
+	bRewardedLoaded = false;
+	bInterstitialLoaded = false;
+	if (bCanRequestAds && IsSupported() && bProviderStarted)
+	{
+		if (!IsRewardedBusy()) Provider->LoadRewarded();
+		if (!bInterstitialShowing) Provider->LoadInterstitial();
+	}
+	Changed();
+}
+
 void UDominonlineAdsSubsystem::Changed(const FString& NewMessage)
 {
 	Message = NewMessage;

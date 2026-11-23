@@ -116,6 +116,11 @@ public:
 	/** EEA/UK players must be able to change ad consent: show a settings button while this is true. */
 	bool IsPrivacyOptionsRequired() const;
 	void ShowPrivacyOptions();
+	/**
+	 * Re-evaluates consent after UMP Privacy Options changes: syncs Firebase Analytics consent,
+	 * discards cached ad readiness flags from prior consent, and reloads fresh ads when allowed.
+	 */
+	void ReevaluateConsent(bool bCanRequestAds);
 
 	/** Bumps on every change so panels can repaint. */
 	int32 GetRevision() const { return Revision; }

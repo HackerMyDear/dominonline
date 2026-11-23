@@ -25,7 +25,8 @@ import { parseEnvelope } from "../protocol/validation";
 import { parseSocialEnvelope, parseSocialHello, socialHeader, type SocialMessage } from "../protocol/validation";
 import { readLimited } from "../protocol/validation";
 import type { Env } from "../worker";
-import type { QuickPlayPlayer } from "../quickplay/QuickPlayQueue";
+import { QUICKPLAY_JOIN_TTL, type QuickPlayPlayer } from "../quickplay/QuickPlayQueue";
+import { playerAccess, PLAYER_ACCESS_TTL } from "../auth/PlayerAccess";
 import {
   forwardFinalizations,
   pendingFinalizations,
@@ -54,6 +55,8 @@ type Attachment = {
   secondCount: number;
   lease: string;
   tableProps?: boolean;
+  roomModes?: boolean;
+  accessCheckAt?: number;
   social?: boolean;
 };
 type FinalizationRetry = { attempts: number; firstFailure: number; nextAt: number };
@@ -86,8 +89,8 @@ const randomToken = () => {
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 };
 function difference(before: Match, after: Match): Record<string, unknown> {
-  const a = publicState(before) as Record<string, unknown>,
-    b = publicState(after) as Record<string, unknown>,
+  const a = publicState(before, true, true) as Record<string, unknown>,
+    b = publicState(after, true, true) as Record<string, unknown>,
     patch: Record<string, unknown> = {};
   for (const key of Object.keys(b))
     if (key !== "board" && JSON.stringify(a[key]) !== JSON.stringify(b[key]))
@@ -332,6 +335,12 @@ export class MatchDurableObject extends DurableObject<Env> {
     const tournament = await this.ctx.storage.get<TournamentHostState>(TOURNAMENT_KEY);
     const retainingResult = m.expiresAt <= now && !!retry;
     const matchTarget = retainingResult ? Infinity : m.expiresAt;
+    const accessChecks = this.env.SUPABASE_SERVICE_ROLE_KEY
+      ? this.ctx.getWebSockets().flatMap(ws => {
+          const a = ws.deserializeAttachment() as Attachment | null;
+          return a && ws.readyState === WebSocket.OPEN ? [a.accessCheckAt ?? a.window + PLAYER_ACCESS_TTL] : [];
+        })
+      : [];
     const expiries = this.ctx
       .getWebSockets()
       .map(
@@ -349,6 +358,8 @@ export class MatchDurableObject extends DurableObject<Env> {
           retryTarget,
           tournament && !tournament.done ? tournament.nextAt : Infinity,
           inactiveTarget,
+          m.quickPlayJoinBy ?? Infinity,
+          ...accessChecks,
           socialRosterActive(m, now) ? now + 60000 : Infinity,
           ...expiries,
         ),
@@ -630,7 +641,14 @@ export class MatchDurableObject extends DurableObject<Env> {
         continue;
       }
       if (!gameplayChanged && !a.tableProps) continue;
-      if (event) this.send(ws, a.tableProps ? event : legacyEvent);
+      if (event) {
+        const outgoing = a.tableProps ? event : legacyEvent!;
+        if (a.roomModes) this.send(ws, outgoing);
+        else {
+          const { mode: _mode, bot_seats: _bots, ...patch } = outgoing.patch;
+          this.send(ws, { ...outgoing, patch });
+        }
+      }
       if (dealt || playersChanged || before.owner !== after.owner || onlySocket)
         this.send(ws, {
           v: 1,
@@ -638,7 +656,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           matchId: after.id,
           stateVersion: after.version,
           serverTime: Date.now(),
-          payload: privateState(after, a.user, a.tableProps === true),
+          payload: privateState(after, a.user, a.tableProps === true, a.roomModes === true),
         });
     }
   }
@@ -891,6 +909,7 @@ export class MatchDurableObject extends DurableObject<Env> {
       if (match && !match.botSeats) return error("already_exists", 409);
       if (!match) {
         match = createMatch(matchId, roster[0].userId, now);
+        match.quickPlayJoinBy = now + QUICKPLAY_JOIN_TTL;
         match.botSeats = [];
         match.players = Array.from({ length: 4 }, (_, seat) => {
           const player = roster[seat];
@@ -911,7 +930,7 @@ export class MatchDurableObject extends DurableObject<Env> {
   }
 
   private async startQuickPlay(match: Match, now: number) {
-    if (!match.botSeats || match.status !== "lobby_ready") return;
+    if (!match.botSeats || match.mode || match.status !== "lobby_ready") return;
     const connected = new Set(this.ctx.getWebSockets().flatMap(socket => {
       const auth = socket.deserializeAttachment() as Attachment | null;
       if (!auth || socket.readyState !== WebSocket.OPEN || auth.expiresAt <= now || !permitted(this.env, auth.user))
@@ -919,15 +938,37 @@ export class MatchDurableObject extends DurableObject<Env> {
       const latest = this.ctx.storage.sql.exec("SELECT session FROM sessions WHERE user=?", auth.user).toArray()[0];
       return latest?.session === auth.session ? [auth.user] : [];
     }));
-    if (!match.players.every(p => match.botSeats!.includes(p.seat!) || connected.has(p.userId))) return;
-    const started = apply(match, match.owner, { type: "start_match" }, now);
+    const missing = match.players.filter(p => !match.botSeats!.includes(p.seat!) && !connected.has(p.userId));
+    if (missing.length && (!match.quickPlayJoinBy || now < match.quickPlayJoinBy)) return;
+    const next = structuredClone(match);
+    delete next.quickPlayJoinBy;
+    const humans = next.players.filter(p => !next.botSeats!.includes(p.seat!) && connected.has(p.userId));
+    let started: Match;
+    if (!humans.length) {
+      next.status = "abandoned";
+      next.version++;
+      next.expiresAt = now + 60_000;
+      started = next;
+    } else {
+      for (const p of next.players) {
+        if (!missing.some(absent => absent.userId === p.userId)) continue;
+        next.botSeats!.push(p.seat!);
+        p.userId = crypto.randomUUID();
+        p.displayName = "Bot";
+      }
+      next.botSeats!.sort((a, b) => a - b);
+      if (!connected.has(next.owner)) next.owner = humans[0].userId;
+      started = apply(next, next.owner, { type: "start_match" }, now);
+    }
     await this.ctx.storage.transaction(async () => {
-      this.ctx.storage.sql.exec("UPDATE state SET payload=? WHERE id=1", JSON.stringify(started));
+      this.ctx.storage.sql.exec("UPDATE state SET payload=?,inactive_expires=? WHERE id=1",
+        JSON.stringify(started), this.nextInactive(started, now));
       this.ctx.storage.sql.exec("INSERT INTO events(version,payload) VALUES(?,?)",
         started.version, JSON.stringify({ patch: difference(match, started), moveId: null }));
       await this.schedule(started);
     });
     this.broadcast(match, started, null);
+    if (started.status === "abandoned") await this.finish(started);
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -939,6 +980,7 @@ export class MatchDurableObject extends DurableObject<Env> {
       expiresAt = Number(request.headers.get("x-exp"));
     const tableProps = request.headers.get(tablePropsHeader) === "1";
     const social = request.headers.get(socialHeader) === "1";
+    const roomModes = request.headers.get("x-domino-room-modes") === "1";
     try {
       if (url.pathname === "/quickplay-bootstrap" && request.method === "POST")
         return await this.bootstrapQuickPlay(request);
@@ -981,6 +1023,12 @@ export class MatchDurableObject extends DurableObject<Env> {
         }
         if (!tournament.admissions[user]) return error("tournament_join_required", 403);
       } else if (request.headers.has("x-tournament-session")) return error("not_found", 404);
+      const room = this.read();
+      if (request.headers.get("x-domino-expected-mode") === "friends_vs_bots" &&
+          room?.mode !== "friends_vs_bots") return error("not_found", 404);
+      if (room?.mode && this.env.FRIENDS_VS_BOTS !== "on") return error("not_found", 404);
+      if (request.headers.get("x-player-anonymous") === "1" && room?.mode !== "friends_vs_bots")
+        return error("guest_friend_room_only", 403);
       await this.resumeIfParked(user, expiresAt);
       authorize(this.env, user);
       if (expiresAt <= Date.now()) throw Error("auth_expired");
@@ -995,6 +1043,11 @@ export class MatchDurableObject extends DurableObject<Env> {
           this.initializeSchema();
           if (this.read()) throw Error("already_exists");
           m = createMatch(matchId, user, now);
+          if (request.headers.get("x-room-mode") === "friends_vs_bots") {
+            m.mode = "friends_vs_bots";
+            m.players[0].seat = 0;
+            m.players[0].ready = true;
+          }
           const name=decodeURIComponent(request.headers.get("x-display-name")??"").replace(/[\p{C}]/gu," ").trim().slice(0,32);
           if(name)m.players[0].displayName=name;
           m.expiresAt = now + MATCH_TTL;
@@ -1018,6 +1071,9 @@ export class MatchDurableObject extends DurableObject<Env> {
         const ticket = request.headers.get("X-WebSocket-Ticket") ?? "",
           digest = await hash(ticket);
         return await this.ctx.blockConcurrencyWhile(async () => {
+          const waiting = this.read();
+          if (waiting?.quickPlayJoinBy && this.now() >= waiting.quickPlayJoinBy)
+            await this.startQuickPlay(waiting, this.now());
           const auth = await this.ctx.storage.transaction(async () => {
             authorize(this.env, user);
             const row = this.ctx.storage.sql
@@ -1043,8 +1099,9 @@ export class MatchDurableObject extends DurableObject<Env> {
           });
           if (!auth) return error("invalid_ticket", 401);
           const m = this.read();
-          if (!m) return error("not_found", 404);
-          this.ensureMember(m, auth.user);
+          if (!m || m.status === "abandoned") return error("not_found", 404);
+          if (!m.players.some(p => p.userId === auth.user && !m.botSeats?.includes(p.seat!)))
+            return error("not_member", 403);
           let connection;
           try { connection = await guard(this.env, {
             op: "connect",
@@ -1098,6 +1155,8 @@ export class MatchDurableObject extends DurableObject<Env> {
             secondCount: 0,
             lease: connection.lease,
             tableProps,
+            roomModes,
+            accessCheckAt: wsNow + PLAYER_ACCESS_TTL,
             social,
           } satisfies Attachment);
           this.touchActivity(m, wsNow);
@@ -1108,7 +1167,7 @@ export class MatchDurableObject extends DurableObject<Env> {
             matchId: m.id,
             stateVersion: m.version,
             serverTime: wsNow,
-            payload: privateState(m, auth.user, tableProps),
+            payload: privateState(m, auth.user, tableProps, roomModes),
           });
           if (m.botSeats) await this.startQuickPlay(m, wsNow);
           if (social) this.ctx.waitUntil(this.refreshSocialRoster().then(() => {
@@ -1132,7 +1191,7 @@ export class MatchDurableObject extends DurableObject<Env> {
         const inactive = this.inactiveDeadline();
         const activeWatchdog = inactive === 0 || inactive > previewNow;
         const resume = !!m && m.players.some(p => p.userId === user);
-        return response({ joinable: !!m && !m.botSeats && m.expiresAt > previewNow && activeWatchdog &&
+        return response({ joinable: !!m && !m.botSeats && !m.mode && m.expiresAt > previewNow && activeWatchdog &&
           !["completed", "abandoned"].includes(m.status) && (resume ||
           ["waiting", "lobby_ready"].includes(m.status) && m.players.length < 4),
           players: m?.players.length ?? 0, resume });
@@ -1158,6 +1217,13 @@ export class MatchDurableObject extends DurableObject<Env> {
           )
           .toArray()[0] as { payload: string } | undefined;
         if (!row) return error("result_unavailable", 503);
+        let unpaid: boolean | undefined;
+        if (roomModes && m.mode) {
+          const sql = this.ctx.storage.sql;
+          const hasUnpaid = sql.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='finalization_unpaid'").toArray().length > 0;
+          const outcome = hasUnpaid ? sql.exec("SELECT users FROM finalization_unpaid WHERE id=?", m.finalizationId).toArray()[0] : undefined;
+          if (typeof outcome?.users === "string") unpaid = (JSON.parse(outcome.users) as string[]).includes(user);
+        }
         // Read the atomic authority outbox. No submitted scores, XP or Coins are
         // accepted. A client receipt is not an authorization to persist rewards.
         return response({
@@ -1167,6 +1233,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           stateVersion: m.version,
           serverTime: Date.now(),
           rewardPersistence: "blocked",
+          ...(unpaid !== undefined ? { unpaid } : {}),
           payload: JSON.parse(row.payload),
         });
       }
@@ -1178,7 +1245,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           matchId: m.id,
           stateVersion: m.version,
           serverTime: Date.now(),
-          payload: privateState(m, user, tableProps),
+          payload: privateState(m, user, tableProps, roomModes),
         });
       }
       if (url.pathname === "/ticket" && request.method === "POST") {
@@ -1429,7 +1496,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           matchId: m.id,
           stateVersion: m.version,
           serverTime: this.now(),
-          payload: privateState(m, a.user, a.tableProps === true),
+          payload: privateState(m, a.user, a.tableProps === true, a.roomModes === true),
         });
         if (a.social) {
           await this.refreshSocialRoster();
@@ -1558,6 +1625,18 @@ export class MatchDurableObject extends DurableObject<Env> {
       catch { console.error("TOURNAMENT_ALARM_RETRY", tournament.pending.session_id); }
       if (!this.read()) return;
     }
+    await Promise.all(this.ctx.getWebSockets().map(async ws => {
+      const a = ws.deserializeAttachment() as Attachment | null;
+      if (!a || ws.readyState !== WebSocket.OPEN || !this.env.SUPABASE_SERVICE_ROLE_KEY ||
+          (a.accessCheckAt ?? a.window + PLAYER_ACCESS_TTL) > this.now()) return;
+      const verdict = await playerAccess(this.env, a.user, this.now());
+      const current = ws.deserializeAttachment() as Attachment | null;
+      if (!current || current.session !== a.session || ws.readyState !== WebSocket.OPEN) return;
+      if (verdict?.banned) {
+        ws.close(4003, "player_banned");
+        await this.release(ws);
+      } else ws.serializeAttachment({ ...current, accessCheckAt: this.now() + PLAYER_ACCESS_TTL });
+    }));
     const currentMatch = this.read();
     const retry = await this.ctx.storage.get<FinalizationRetry>(
       FINALIZATION_RETRY_KEY,
@@ -1583,6 +1662,9 @@ export class MatchDurableObject extends DurableObject<Env> {
           await this.release(ws);
         }
       }
+      const waiting = this.read();
+      if (waiting?.quickPlayJoinBy && alarmNow >= waiting.quickPlayJoinBy)
+        await this.startQuickPlay(waiting, alarmNow);
       if (!pilotActive(this.env)) {
         await this.pause();
         return;

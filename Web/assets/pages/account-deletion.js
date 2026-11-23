@@ -45,7 +45,7 @@
     await client.auth.signOut({ scope: "local" });
     $("signin").hidden = true;
     $("confirm").hidden = true;
-    say(data && data.deleted ? "Hesabınız və bütün məlumatlarınız silindi." : "Hesab silindi.", true);
+    say(data && data.deleted ? "Hesabınız və şəxsi məlumatlarınız silindi; turnir və matç tarixçəsindəki qeydlər anonimləşdirildi." : "Hesab silindi.", true);
   };
 
   show();

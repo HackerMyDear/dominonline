@@ -31,7 +31,9 @@ export type Status =
 export type Player = { userId: string; seat: number | null; ready: boolean; displayName?: string; tableProps?: TableProps };
 export type Match = {
   initial13?: Initial13;
-  botSeats?: number[]; // Only present in Quick Play matches, including all-human rooms.
+  botSeats?: number[];
+  quickPlayJoinBy?: number;
+  mode?: "friends_vs_bots";
   id: string;
   version: number;
   status: Status;
@@ -347,12 +349,13 @@ export function apply(
     if (n.status !== "waiting" && n.status !== "lobby_ready")
       fail("invalid_phase");
     if (p) fail("already_member");
-    if (n.players.length >= 4) fail("match_full");
-    n.players.push({ userId: user, seat: null, ready: false });
+    if (n.players.length >= (n.mode === "friends_vs_bots" ? 2 : 4)) fail("match_full");
+    n.players.push({ userId: user, seat: n.mode === "friends_vs_bots" ? 2 : null, ready: n.mode === "friends_vs_bots" });
   } else {
     if (!p) fail("not_member");
     switch (action.type) {
       case "select_seat":
+        if (n.mode === "friends_vs_bots") fail("invalid_phase");
         if (n.status !== "waiting" && n.status !== "lobby_ready")
           fail("invalid_phase");
         if (
@@ -378,6 +381,7 @@ export function apply(
         return n; // Cosmetics have no effect on the gameplay revision.
       }
       case "set_ready":
+        if (n.mode === "friends_vs_bots") fail("invalid_phase");
         if (n.status !== "waiting" && n.status !== "lobby_ready")
           fail("invalid_phase");
         if (p!.seat === null || typeof action.ready !== "boolean")
@@ -387,6 +391,11 @@ export function apply(
         break;
       case "start_match":
         if (user !== n.owner) fail("owner_required");
+        if (n.mode === "friends_vs_bots" && n.status === "lobby_ready" && n.players.length === 2) {
+          n.botSeats = [1, 3];
+          for (const seat of n.botSeats)
+            n.players.push({ userId: crypto.randomUUID(), seat, displayName: "Bot", ready: true });
+        }
         if (
           n.status !== "lobby_ready" ||
           n.players.length !== 4 ||
@@ -425,7 +434,10 @@ export function apply(
           fail("invalid_phase");
         if (n.status === "waiting" || n.status === "lobby_ready") {
           n.players = n.players.filter((x) => x.userId !== user);
-          if (user === n.owner) n.owner = n.players[0]?.userId ?? "";
+          if (user === n.owner) {
+            if (n.mode === "friends_vs_bots") n.players = [];
+            n.owner = n.players[0]?.userId ?? "";
+          }
           if (!n.players.length) {
             n.status = "abandoned";
             n.expiresAt = now + 3600000;
@@ -438,7 +450,7 @@ export function apply(
   }
   if (n.status === "waiting" || n.status === "lobby_ready")
     n.status =
-      n.players.length === 4 &&
+      n.players.length === (n.mode === "friends_vs_bots" ? 2 : 4) &&
       n.players.every((x) => x.seat !== null && x.ready)
         ? "lobby_ready"
         : "waiting";
@@ -619,7 +631,9 @@ function publicLastRound(
   return projected;
 }
 
-export const publicState = (m: Match, includeTableProps = true) => ({
+export const publicState = (m: Match, includeTableProps = true, includeModes = false) => ({
+  ...(includeModes && m.mode ? { mode: m.mode } : {}),
+  ...(includeModes && m.botSeats ? { bot_seats: m.botSeats } : {}),
   id: m.id,
   version: m.version,
   status: m.status,
@@ -647,8 +661,8 @@ export const publicState = (m: Match, includeTableProps = true) => ({
   vote: m.status === "extension_vote" ? m.vote : null,
   voteDeadline: m.voteDeadline,
 });
-export const privateState = (m: Match, user: string, includeTableProps = true) => ({
-  public: publicState(m, includeTableProps),
+export const privateState = (m: Match, user: string, includeTableProps = true, includeModes = false) => ({
+  public: publicState(m, includeTableProps, includeModes),
   seat: m.players.find((p) => p.userId === user)?.seat ?? null,
   hand: (() => {
     const s = m.players.find((p) => p.userId === user)?.seat;
@@ -659,9 +673,10 @@ export const finalResult = (m: Match) =>
   m.status === "completed"
     ? {
         matchId: m.id,
+        ...(m.mode ? { mode: m.mode } : {}),
         ...(m.botSeats ? { bot_seats: m.botSeats } : {}),
         finalizationId: m.finalizationId,
-        players: m.players.map((p) => ({
+        players: m.players.filter(p => !m.mode || !m.botSeats?.includes(p.seat!)).map((p) => ({
           userId: p.userId,
           seat: p.seat,
           team: team(p.seat!),

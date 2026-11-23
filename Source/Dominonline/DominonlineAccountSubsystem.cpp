@@ -53,7 +53,7 @@ void UDominonlineAccountSubsystem::Deinitialize()
     FTSTicker::GetCoreTicker().RemoveTicker(RestoreTicker); FTSTicker::GetCoreTicker().RemoveTicker(GoogleReturnTicker);
     FCoreDelegates::OnActivatedByProtocol.Remove(ProtocolActivationHandle);
     FCoreDelegates::ApplicationHasEnteredForegroundDelegate.Remove(ForegroundHandle);
-    CancelRequest(); Session.Clear(); ClearBackendPresentation(); ClearPendingGoogleFlow(false);
+    CancelRequest(); GuestFriendSession.Clear(); bGuestFriendRequestPending = false; Session.Clear(); ClearBackendPresentation(); ClearPendingGoogleFlow(false);
     Transport.Reset(); Store.Reset(); OAuthStore.Reset(); OAuthBrowser.Reset();
     OnAuthStateChanged.Clear(); OnProfileRefreshed.Clear(); Super::Deinitialize();
 }
@@ -191,7 +191,7 @@ void UDominonlineAccountSubsystem::SignInAsGuest()
 #if UE_BUILD_DEVELOPMENT
     UE_LOG(LogTemp, Display, TEXT("DominonlineGuest: offline entry ready; no account session"));
 #endif
-    SetState(EDominonlineAuthState::OfflineGuest,TEXT("Qonaq rejimi: yalnız kompüterlə offline oyun."));
+    SetState(EDominonlineAuthState::OfflineGuest,TEXT("Qonaq rejimi: kompüterlə və dost otağında oyun."));
 }
 
 void UDominonlineAccountSubsystem::ExitOfflineGuest()
@@ -200,7 +200,42 @@ void UDominonlineAccountSubsystem::ExitOfflineGuest()
 #if UE_BUILD_DEVELOPMENT
     UE_LOG(LogTemp, Display, TEXT("DominonlineGuest: returning to account sign-in"));
 #endif
+    CancelRequest();
+    GuestFriendSession.Clear();
+    bGuestFriendRequestPending = false;
     SetState(EDominonlineAuthState::Unauthenticated);
+}
+
+bool UDominonlineAccountSubsystem::HasGuestFriendSession() const
+{
+    return IsOfflineGuest() && !GuestFriendSession.AccessToken.IsEmpty()
+        && !GuestFriendSession.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp());
+}
+
+void UDominonlineAccountSubsystem::EnsureGuestFriendSession(TFunction<void(bool)> Completion)
+{
+    if (HasGuestFriendSession()) { Completion(true); return; }
+    if (!IsOfflineGuest() || !bConfigured || !Transport || bGuestFriendRequestPending)
+    { Completion(false); return; }
+
+    const bool bRefresh = !GuestFriendSession.RefreshToken.IsEmpty();
+    const auto Kind = bRefresh ? EDominonlineAccountRequest::Refresh : EDominonlineAccountRequest::GuestSignup;
+    const FString Body = bRefresh ? DominonlineAccountProtocol::RefreshBody(GuestFriendSession.RefreshToken) : TEXT("{}");
+    bGuestFriendRequestPending = true;
+    Send(Kind, Body, [this, Completion = MoveTemp(Completion)](const FDominonlineHttpResult& Response)
+    {
+        bGuestFriendRequestPending = false;
+        if (!IsOfflineGuest()) { Completion(false); return; }
+        FDominonlineSession NewSession;
+        bool bConfirmation = false;
+        const bool bOk = Response.bConnected && Response.Status >= 200 && Response.Status < 300
+            && DominonlineAccountProtocol::ParseSession(Response.Json, FDateTime::UtcNow().ToUnixTimestamp(),
+                NewSession, false, bConfirmation)
+            && (GuestFriendSession.UserId.IsEmpty() || NewSession.UserId == GuestFriendSession.UserId);
+        if (bOk) GuestFriendSession = MoveTemp(NewSession);
+        else if (Response.Status == 400 || Response.Status == 401) GuestFriendSession.Clear();
+        Completion(bOk);
+    });
 }
 
 bool UDominonlineAccountSubsystem::SavePendingGoogleFlow()
@@ -853,11 +888,13 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendF
     const bool Allowed = Kind == EDominonlineAccountRequest::FriendRoomCreate || Kind == EDominonlineAccountRequest::FriendRoomList
         || Kind == EDominonlineAccountRequest::FriendRoomJoin || Kind == EDominonlineAccountRequest::FriendRoomUpdate
         || Kind == EDominonlineAccountRequest::FriendRoomClose;
-    if (!Allowed || !IsReady() || IsBusy() || !Transport.IsValid() || Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
+    const auto& Credentials = IsOfflineGuest() ? GuestFriendSession : Session;
+    if (!Allowed || (!IsReady() && !HasGuestFriendSession()) || IsBusy() || !Transport.IsValid()
+        || Credentials.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
     { Completion({false,0,FString()}); return nullptr; }
     const uint64 Stamp = Generation;
     const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
-    return Transport->Send(Kind, Body, Session.AccessToken, Session.UserId,
+    return Transport->Send(Kind, Body, Credentials.AccessToken, Credentials.UserId,
         [Weak,Stamp,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& Result)
         { if (Weak.IsValid() && Weak->Generation == Stamp) Completion(Result); });
 }

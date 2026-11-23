@@ -267,13 +267,33 @@ namespace
 		return true;
 	}
 
+	bool ValidateRoomMode(const TSharedPtr<FJsonObject>& Object)
+	{
+		FString Mode;
+		if (Object->HasField(TEXT("mode")) &&
+			(!Object->TryGetStringField(TEXT("mode"), Mode) || Mode != TEXT("friends_vs_bots"))) return false;
+		if (!Object->HasField(TEXT("bot_seats"))) return true;
+		const TArray<TSharedPtr<FJsonValue>>* Seats = nullptr;
+		if (!Object->TryGetArrayField(TEXT("bot_seats"), Seats) || !Seats || Seats->Num() > 3) return false;
+		TSet<int32> Seen;
+		for (const auto& Seat : *Seats)
+		{
+			double Number = 0;
+			if (!Seat || !Seat->TryGetNumber(Number) || Number < 0 || Number > 3 || Number != FMath::FloorToDouble(Number)
+				|| Seen.Contains(int32(Number))) return false;
+			Seen.Add(int32(Number));
+		}
+		return true;
+	}
+
 	bool ValidatePatch(const TSharedPtr<FJsonObject>& Patch, int64 EventVersion)
 	{
 		if (!Patch.IsValid() || Patch->Values.IsEmpty() || !HasOnlyKeys(Patch, {
 			TEXT("version"), TEXT("status"), TEXT("ownerSeat"), TEXT("players"), TEXT("board"), TEXT("ends"),
 			TEXT("handCounts"), TEXT("turn"), TEXT("deadline"), TEXT("requiredDouble"), TEXT("opening"),
 			TEXT("setScores"), TEXT("matchWins"), TEXT("target"), TEXT("round"), TEXT("lastRound"),
-			TEXT("continued"), TEXT("winner"), TEXT("completedAt"), TEXT("vote"), TEXT("voteDeadline"), TEXT("placement")})) return false;
+			TEXT("continued"), TEXT("winner"), TEXT("completedAt"), TEXT("vote"), TEXT("voteDeadline"), TEXT("placement"),
+			TEXT("mode"), TEXT("bot_seats")}) || !ValidateRoomMode(Patch)) return false;
 		int64 Version = 0;
 		if (!ReadInteger(Patch, TEXT("version"), Version) || Version != EventVersion) return false;
 		if (Patch->HasField(TEXT("status")))
@@ -388,8 +408,10 @@ namespace
 			TEXT("lastRound"), TEXT("continued"), TEXT("winner"), TEXT("completedAt"), TEXT("vote"), TEXT("voteDeadline")};
 		if (!Public.IsValid() || Public->HasField(TEXT("hand")) || Public->HasField(TEXT("hands"))) return false;
 		for (const TCHAR* Key : Allowed) if (!Public->HasField(Key)) return false;
+		if (!ValidateRoomMode(Public)) return false;
 		for (const auto& Pair : Public->Values)
 		{
+			if (Pair.Key == TEXT("mode") || Pair.Key == TEXT("bot_seats")) continue;
 			bool bAllowed = false;
 			for (const TCHAR* Key : Allowed) if (Pair.Key == Key) { bAllowed = true; break; }
 			if (!bAllowed) return false;

@@ -29,6 +29,7 @@ type Ticket = QuickPlayPlayer & {
   rating: number;
   joinedAt: number;
   expiresAt: number;
+  presenceUntil?: number;
   result?:
     | { status: "busy" | "expired" }
     | {
@@ -44,7 +45,10 @@ type QueueState = {
   pending?: { roomId: string; ids: string[]; expiresAt: number };
 };
 
-const MATCH_AFTER = 15000;
+const MATCH_AFTER = 15_000;
+const PRESENCE_TTL = 15_000;
+export const QUICKPLAY_JOIN_TTL = 20_000;
+const presenceUntil = (t: Ticket) => t.presenceUntil ?? t.joinedAt + PRESENCE_TTL;
 const WINDOW_STEP = 5000;
 const RESULT_TTL = 180000;
 const MAX_TICKETS = 256;
@@ -167,6 +171,7 @@ export class QuickPlayQueue extends DurableObject<Env> {
           ? t.expiresAt
           : Math.min(
               t.expiresAt,
+              presenceUntil(t),
               t.joinedAt +
                 (Math.floor((now - t.joinedAt) / WINDOW_STEP) + 1) *
                   WINDOW_STEP,
@@ -193,7 +198,7 @@ export class QuickPlayQueue extends DurableObject<Env> {
     let join: JoinAck | undefined;
     if (
       assignment.expiresAt <= now ||
-      selected.some((t) => t.expiresAt <= now || !permitted(this.env, t.userId))
+      selected.some((t) => t.expiresAt <= now || presenceUntil(t) <= now || !permitted(this.env, t.userId))
     ) {
       await cancelReservation();
       result = "expired";
@@ -242,7 +247,7 @@ export class QuickPlayQueue extends DurableObject<Env> {
             join: { ...join, moveId: ticket.id, duplicate: false },
           }
         : { status: result! };
-      ticket.expiresAt = this.now() + RESULT_TTL;
+      ticket.expiresAt = this.now() + (join ? QUICKPLAY_JOIN_TTL : RESULT_TTL);
     }
     delete state.pending;
     await this.save(state);
@@ -255,7 +260,7 @@ export class QuickPlayQueue extends DurableObject<Env> {
     }
     const now = this.now();
     state.tickets = state.tickets.filter(
-      (t) => t.expiresAt > now && permitted(this.env, t.userId),
+      (t) => t.expiresAt > now && (t.result || presenceUntil(t) > now) && permitted(this.env, t.userId),
     );
     const waiting = state.tickets.filter((t) => !t.result);
     // Exhaust full human groups before assigning a partial group to bots.
@@ -329,6 +334,11 @@ export class QuickPlayQueue extends DurableObject<Env> {
               state.cancellations.push({ userId: auth.userId, receivedAt });
             state.cancellations = state.cancellations.slice(-MAX_TICKETS);
           }
+          const owned = state.tickets.find((ticket) => ticket.userId === auth.userId &&
+            (ticketId === undefined || ticket.id === ticketId));
+          if (owned && state.pending?.ids.includes(owned.id)) await this.completeAssignment(state);
+          if (owned?.expiresAt && owned.expiresAt > this.now() && owned.result?.status === "matched")
+            return json({ status: "already_matched", room_id: owned.result.room_id });
           state.tickets = state.tickets.filter(
             (ticket) =>
               ticket.userId !== auth.userId ||
@@ -337,6 +347,13 @@ export class QuickPlayQueue extends DurableObject<Env> {
               (ticketId !== undefined && ticket.id !== ticketId),
           );
           return json({ status: "cancelled" });
+        }
+        if (path === "/quickplay/status") {
+          const waiting = state.tickets.find((t) => t.id === ticketId && t.userId === auth.userId && !t.result);
+          if (waiting && waiting.expiresAt > this.now() && presenceUntil(waiting) > this.now()) {
+            waiting.presenceUntil = this.now() + PRESENCE_TTL;
+            waiting.expiresAt = auth.expiresAt;
+          }
         }
         await this.match(state);
         if (path === "/quickplay/join") {
@@ -370,6 +387,7 @@ export class QuickPlayQueue extends DurableObject<Env> {
               rating,
               joinedAt: this.now(),
               expiresAt: auth.expiresAt,
+              presenceUntil: this.now() + PRESENCE_TTL,
             };
             state.tickets.push(ticket);
             await this.schedule(state);

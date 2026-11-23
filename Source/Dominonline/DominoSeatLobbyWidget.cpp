@@ -3,6 +3,9 @@
 #include "DominoPresentationStyle.h"
 #include "DominoPlayerController.h"
 #include "DominoPlayerState.h"
+#include "DominoTransportSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "HAL/PlatformTime.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/ScrollBox.h"
@@ -72,7 +75,8 @@ void UDominoPrototypeHUDWidget::BuildSeatSelectionLobby(UCanvasPanel* Canvas)
     LobbyFillBotsButton->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleLobbyFillBotsClicked);
     LobbyFillBotsButton->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
     Button(LobbyReadyButton,true); Button(LobbyStartButton,true);
-    Action(TEXT("COPY INVITATION"))->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleCopyRoomInviteCodeClicked);
+    LobbyInviteButton = Action(TEXT("COPY INVITATION"));
+    LobbyInviteButton->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleCopyRoomInviteCodeClicked);
     SeatLobbyConnectionHint=Label(TEXT("LAN: use the same Wi-Fi. Internet: the host needs a reachable public address and UDP port 7777. Supabase finds rooms; it does not relay game traffic."),22);
     SeatLobbyConnectionHint->SetColorAndOpacity(Muted);
     SeatLobbyBorder->SetVisibility(ESlateVisibility::Collapsed);
@@ -122,17 +126,55 @@ void UDominoPrototypeHUDWidget::UpdateSeatSelectionLobby()
     if(!bFeedbackWasSuccessful && GetWorld() && GetWorld()->GetTimeSeconds()<FeedbackUntil) Status+=TEXT("\n")+DominoText::String(FeedbackSource);
     SeatLobbyStatus->SetText(FText::FromString(Status));
     RoomInvitation=RoomInviteCode.IsEmpty()?FString():DominoText::Format(TEXT("Room name: %s\nInvite code: %s\nOpen Join Friend and enter the code and password."),*RoomInviteName,*RoomInviteCode);
-    if(DominoGameState->bCloudflare)RoomInvitation=DominoText::String(TEXT("Your room is open. Friends can join from Online > Refresh Rooms."));
+    const auto* GI = OwningDominoController ? OwningDominoController->GetGameInstance() : nullptr;
+    const auto* Transport = GI ? GI->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
+    const auto* View = DominoGameState->bCloudflare && Transport ? &Transport->GetRemoteMatchView() : nullptr;
+    const bool bFriendsVsBots = View && View->bFriendsVsBots;
+    const bool bHost = View && View->bLocalOwner;
+    if (bFriendsVsBots)
+    {
+        if (FriendsVsBotsLobbyId != View->MatchId)
+        {
+            FriendsVsBotsLobbyId = View->MatchId;
+            FriendsVsBotsWaitStarted = FPlatformTime::Seconds();
+        }
+        if (SeatLobbyConnectionHint) SeatLobbyConnectionHint->SetText(DominoText::Text(TEXT("Dostun dəvət kodu ilə qoşula bilər.")));
+        SeatLobbyStatus->SetText(DominoText::Text(DominoText::Format(TEXT("Oyunçular %d/2"), DominoGameState->LobbyPlayerCount)));
+        if (ScorePanelTextBlock) ScorePanelTextBlock->SetText(DominoText::Text(TEXT("Dostla botlara qarşı")));
+        for (const int32 BotSeat : {1, 3}) LobbySeatLabels[BotSeat]->SetText(DominoText::Text(TEXT("Bot")));
+        if (bHost && DominoGameState->LobbyPlayerCount < 2)
+        {
+            RoomInvitation = FPlatformTime::Seconds() - FriendsVsBotsWaitStarted >= 60.
+                ? DominoText::String(TEXT("Dost gəlmədi"))
+                : DominoText::String(TEXT("Dostunu dəvət et və qoşulmasını gözlə."));
+        }
+        else RoomInvitation = DominoText::String(TEXT("İki dost eyni komandada oynayır."));
+    }
+    else if (DominoGameState->bCloudflare)
+        RoomInvitation = DominoText::String(TEXT("Your room is open. Friends can join from Online > Refresh Rooms."));
+    if (LobbyInviteButton)
+    {
+        LobbyInviteButton->SetIsEnabled(!bFriendsVsBots || bHost);
+        Cast<UTextBlock>(LobbyInviteButton->GetContent())->SetText(
+            DominoText::Text(bFriendsVsBots ? TEXT("Dostu dəvət et") : TEXT("COPY INVITATION")));
+    }
+    Cast<UTextBlock>(LobbyStartButton->GetContent())->SetText(
+        DominoText::Text(bFriendsVsBots ? TEXT("Başla (botlarla)") : TEXT("START MATCH")));
     SeatLobbyInvite->SetText(FText::FromString(RoomInvitation));
-    LobbyReadyButton->SetIsEnabled(DominoGameState->bInputSynchronized&&Local!=INDEX_NONE);
+    LobbyReadyButton->SetIsEnabled(!bFriendsVsBots && DominoGameState->bInputSynchronized && Local != INDEX_NONE);
+    if (bFriendsVsBots)
+    {
+        if (LobbyStandButton) LobbyStandButton->SetIsEnabled(false);
+        for (const auto& SeatButton : LobbySeatButtons) SeatButton->SetIsEnabled(false);
+    }
     Cast<UTextBlock>(LobbyReadyButton->GetContent())->SetText(DominoText::Text(DominoPlayerState&&DominoPlayerState->bLobbyReady?TEXT("NOT READY"):TEXT("READY")));
     LobbyStartButton->SetVisibility(DominoPlayerState&&DominoPlayerState->bLobbyHost?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
     LobbyStartButton->SetIsEnabled(DominoGameState->bCanStartMatch);
     if(LobbyFillBotsButton)
     {
-        const bool bHost=DominoPlayerState&&DominoPlayerState->bLobbyHost&&!DominoGameState->bCloudflare;
-        LobbyFillBotsButton->GetParent()->SetVisibility(bHost?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
-        LobbyFillBotsButton->SetIsEnabled(bHost&&DominoGameState->bInputSynchronized&&DominoGameState->bCanStartVsComputer);
+        const bool bLanHost=DominoPlayerState&&DominoPlayerState->bLobbyHost&&!DominoGameState->bCloudflare;
+        LobbyFillBotsButton->GetParent()->SetVisibility(bLanHost?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+        LobbyFillBotsButton->SetIsEnabled(bLanHost&&DominoGameState->bInputSynchronized&&DominoGameState->bCanStartVsComputer);
     }
 }
 void UDominoPrototypeHUDWidget::HandleSeat0(){if(OwningDominoController)OwningDominoController->ServerRequestLobbySeat(0);}

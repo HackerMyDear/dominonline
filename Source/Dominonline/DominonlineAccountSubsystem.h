@@ -81,6 +81,10 @@ public:
     /** Push notification device registration and preferences (Wave 4, Contract B). */
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendPushRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     FSimpleMulticastDelegate OnBeforeLogout;
+    bool HasGuestFriendSession() const;
+    void EnsureGuestFriendSession(TFunction<void(bool)> Completion);
+    bool BeginFriendsVsBots(const FString& MatchId, bool bCreate);
+
 
 #if WITH_DEV_AUTOMATION_TESTS
     void InstallTestServices(TSharedRef<IDominonlineAccountTransport> InTransport, TSharedRef<IDominonlineSessionStore> InStore);
@@ -99,6 +103,8 @@ public:
 private:
     EDominonlineAuthState State = EDominonlineAuthState::Unauthenticated;
     FDominonlineSession Session;
+    FDominonlineSession GuestFriendSession;
+    bool bGuestFriendRequestPending = false;
     FDominonlinePlayerProfile Profile;
     FDominonlineLevelProgression Progression;
     EDominonlineAccountRole AccountRole = EDominonlineAccountRole::Player;

@@ -12,6 +12,7 @@
 #include "Domino3DPrototype.h"
 #include "DominoMobilePresentation.h"
 #include "DominoTransportSubsystem.h"
+#include "Engine/GameInstance.h"
 #include "DominoQuickReactionWidget.h"
 #include "DominoComputerLevels.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
@@ -617,6 +618,16 @@ void UDominoPrototypeHUDWidget::HandleCopyRoomInviteCodeClicked()
 {
     if(DominoGameState&&DominoGameState->bCloudflare)
     {
+        auto* GI = OwningDominoController ? OwningDominoController->GetGameInstance() : nullptr;
+        const auto* T = GI ? GI->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
+        if (T && T->GetRemoteMatchView().bFriendsVsBots && T->GetRemoteMatchView().bLocalOwner)
+        {
+            FPlatformApplicationMisc::ClipboardCopy(*T->GetRemoteMatchView().MatchId);
+            const double Now = FPlatformTime::Seconds();
+            if (Now - FriendsVsBotsWaitStarted >= 60.) FriendsVsBotsWaitStarted = Now;
+            SetFeedbackText(TEXT("Dəvət kodu kopyalandı. Dostuna göndər."), true);
+            return;
+        }
         FPlatformApplicationMisc::ClipboardCopy(*DominoText::String(TEXT("Join my room from Online > Refresh Rooms.")));
         SetFeedbackText(TEXT("Room invitation copied. Friends can join from the room list."),true);return;
     }

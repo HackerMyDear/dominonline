@@ -79,6 +79,14 @@ bool UDominonlineAccountSubsystem::BeginCloudflareOnline(const FString& Url,cons
     auto* T=GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
     return IsReady()&&T&&T->BeginOnlineRoom(Url,Id,Session.AccessToken,bCreate);
 }
+bool UDominonlineAccountSubsystem::BeginFriendsVsBots(const FString& MatchId, bool bCreate)
+{
+    auto* GI = GetGameInstance();
+    auto* T = GI ? GI->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
+    if (!T || (!IsReady() && !HasGuestFriendSession())) return false;
+    const auto& Credentials = IsOfflineGuest() ? GuestFriendSession : Session;
+    return T->BeginOnlineRoom(T->GetConfiguredOnlineBaseUrl(), MatchId, Credentials.AccessToken, bCreate, true);
+}
 FString UDominoTransportSubsystem::GetConfiguredOnlineBaseUrl() const
 {
     FString Value;GConfig->GetString(TEXT("Dominonline.Online"),TEXT("BaseUrl"),Value,GGameIni);
@@ -107,17 +115,19 @@ void UDominoTransportSubsystem::ScheduleAutoRecovery(double Now)
     if (RecoveryStarted <= 0.0) RecoveryStarted = Now;
     NextRecoveryAttempt = FMath::Max(OnlineRetryNotBefore, Now + OnlineBackoffSeconds(OnlineRecoveryAttempts + 1));
 }
-bool UDominoTransportSubsystem::BeginOnlineRoom(const FString& Url,const FString& Id,const FString& Token,bool bCreate)
+bool UDominoTransportSubsystem::BeginOnlineRoom(const FString& Url,const FString& Id,const FString& Token,bool bCreate,bool bFriendsVsBots)
 {
     if(!IsInGameThread()||bShuttingDown||TicketRequest||Mode!=EDominoTransportMode::Udp||
-        !GetWorld()||GetWorld()->GetNetMode()!=NM_Standalone||!Account||!Account->IsCurrentAccessToken(Token)||
+        !GetWorld()||GetWorld()->GetNetMode()!=NM_Standalone||!Account||
+        !(Account->IsCurrentAccessToken(Token) || (bFriendsVsBots && Account->HasGuestFriendSession()
+            && Token == Account->GuestFriendSession.AccessToken))||
         !IsSafeBaseUrl(Url)||!DominoOnlineEndpoint::IsAllowedByCurrentBuild(Url)||
         (!bCreate&&!DominoTransportProtocol::IsValidMatchId(Id)))return false;
     StopActiveTransport();bOnlineFlow=true;bOnlineSessionAutoRecover=true;bOnlineLobbyLeaveRequested=false;bOnlineLobbyLeaveConfirmed=false;
-    bRetryRoomAdmission=true;bOnlineRoomCreate=bCreate;
+    bRetryRoomAdmission=true;bOnlineRoomCreate=bCreate;bFriendsVsBotsRoom=bFriendsVsBots;
     LastNetworkErrorCode.Reset();OnlineRecoveryAttempts=0;RecoveryStarted=NextRecoveryAttempt=PendingStarted=0;
     Mode=EDominoTransportMode::CloudflareWebSocket;BaseUrl=Url;MatchId=Id;TournamentSessionId.Reset();AccessToken=Token;
-    ConnectionOwner=Account->GetProfile().UserId;
+    ConnectionOwner=GetOnlineCredentials()->UserId;
     DominoTelemetry::Log(bCreate ? TEXT("online_room_create") : TEXT("online_room_join"));
     DominoTelemetry::LogMatchStart(TEXT("online"));
     return StartOnlineRoomRequest();
@@ -264,7 +274,7 @@ bool UDominoTransportSubsystem::StartOnlineRoomRequest()
         (!bOnlineRoomCreate&&!DominoTransportProtocol::IsValidMatchId(MatchId)))
     {DisconnectTransport();return false;}
     const bool bCreate=bOnlineRoomCreate;
-    const FString Url=BaseUrl,Id=MatchId,Token=Account->Session.AccessToken;
+    const FString Url=BaseUrl,Id=MatchId,Token=GetOnlineCredentials()->AccessToken;
     AccessToken=Token;
     SetState(OnlineRecoveryAttempts>0?EDominoTransportState::Reconnecting:EDominoTransportState::Connecting);
     OnlineConnectionDeadline=FPlatformTime::Seconds()+20.;OnlineConnectionTimeoutCode=TEXT("room_request_timeout");
@@ -273,7 +283,8 @@ bool UDominoTransportSubsystem::StartOnlineRoomRequest()
     R->SetVerb(TEXT("POST"));R->SetTimeout(15);R->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Token);
     R->SetHeader(TEXT("Content-Type"),TEXT("application/json"));
     if(Url.StartsWith(TEXT("http://127.0.0.1:")))R->SetHeader(TEXT("CF-Connecting-IP"),TEXT("127.0.0.1"));
-    FString Body=TEXT("{}");
+    if (bFriendsVsBotsRoom) R->SetHeader(TEXT("X-Domino-Expected-Mode"), TEXT("friends_vs_bots"));
+    FString Body = bFriendsVsBotsRoom && bCreate ? TEXT("{\"mode\":\"friends_vs_bots\"}") : TEXT("{}");
     if(!bCreate)
     {
         auto A=MakeShared<FJsonObject>();A->SetStringField(TEXT("type"),TEXT("join_match"));FString Error;
@@ -311,7 +322,7 @@ bool UDominoTransportSubsystem::StartOnlineRoomRequest()
             {S->LastNetworkErrorCode=TEXT("online_security_check_failed");S->bOnlineSessionAutoRecover=false;S->ClearSensitiveToken();S->SetState(EDominoTransportState::ConnectionFailed);return;}
             S->bRetryRoomAdmission=false;S->MatchId=Id;
             S->OnlineRecoveryAttempts=0;S->RecoveryStarted=S->NextRecoveryAttempt=0;
-            const FString Token=S->Account->Session.AccessToken,Url=S->BaseUrl;S->State=EDominoTransportState::Disconnected;
+            const FString Token=S->GetOnlineCredentials()->AccessToken,Url=S->BaseUrl;S->State=EDominoTransportState::Disconnected;
             if(!S->BeginCloudflareConnection(Url,Id,Token)&&S->State!=EDominoTransportState::MatchRecoveryPending&&S->State!=EDominoTransportState::AuthenticationExpired)
                 S->SetState(EDominoTransportState::ConnectionFailed);
         });
@@ -333,6 +344,39 @@ bool UDominoTransportSubsystem::CanSubmitOnlineAction() const
         MatchViewModel.GetView().bValid&&MatchViewModel.GetView().bPrivateHandSynchronized&&
         L!=EDominoRemoteActionLifecycle::PendingServer&&L!=EDominoRemoteActionLifecycle::Recovering&&
         MatchViewModel.GetAcknowledgedVersion()<=MatchViewModel.GetView().StateVersion;
+}
+
+bool UDominoTransportSubsystem::WasFriendsVsBotsCreateUnavailable() const
+{
+    return bFriendsVsBotsRoom && bOnlineRoomCreate
+        && (LastNetworkErrorCode == TEXT("not_found") || LastNetworkErrorCode == TEXT("online_room_unavailable"));
+}
+
+void UDominoTransportSubsystem::RequestFriendsVsBotsRewardStatus(TFunction<void(bool)> Completion)
+{
+    const auto* Credentials = GetOnlineCredentials();
+    if (!Credentials || !HasCurrentCloudOwner() || !GetRemoteMatchView().bFriendsVsBots)
+    { Completion(false); return; }
+    auto Request = FHttpModule::Get().CreateRequest();
+    Request->SetURL(BaseUrl + GetWorkerRoutePrefix() + TEXT("/result"));
+    Request->SetVerb(TEXT("GET"));
+    Request->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Credentials->AccessToken);
+    Request->SetHeader(TEXT("X-Domino-Room-Modes"), TEXT("1"));
+    Request->SetTimeout(5.f);
+    Request->OnProcessRequestComplete().BindWeakLambda(this,
+        [Weak = TWeakObjectPtr<UDominoTransportSubsystem>(this), Match = MatchId, Completion = MoveTemp(Completion)]
+        (FHttpRequestPtr Req, FHttpResponsePtr Response, bool bOk)
+        {
+            Req->SetHeader(TEXT("Authorization"), FString());
+            if (!Weak.IsValid() || Weak->MatchId != Match) return;
+            TSharedPtr<FJsonObject> Json;
+            bool bUnpaid = false;
+            if (bOk && Response && Response->GetResponseCode() == 200 &&
+                FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Response->GetContentAsString()), Json) && Json)
+                Json->TryGetBoolField(TEXT("unpaid"), bUnpaid);
+            Completion(bUnpaid);
+        });
+    Request->ProcessRequest();
 }
 
 bool UDominoTransportSubsystem::RequestOnlineLobbyLeave(FString& OutError)
@@ -391,7 +435,7 @@ void UDominoTransportSubsystem::RecordOnlineHttpFailure(int32 HttpStatus,const F
             Object->Values.Num()==1&&Object->TryGetStringField(TEXT("error"),GatewayCode))
             for(const TCHAR* Known:{TEXT("auth_expired"),TEXT("invalid_token"),TEXT("unauthenticated"),TEXT("invalid_ticket"),
                 TEXT("online_security_check_failed"),TEXT("ticket_response_invalid"),TEXT("not_member"),TEXT("session_superseded"),
-                TEXT("online_room_unavailable"),TEXT("not_found"),TEXT("pilot_forbidden"),TEXT("pilot_disabled"),
+                TEXT("online_room_unavailable"),TEXT("not_found"),TEXT("pilot_forbidden"),TEXT("pilot_disabled"),TEXT("player_banned"),
                 TEXT("pilot_config_invalid"),TEXT("invalid_auth_config"),TEXT("auth_unavailable"),TEXT("pilot_unavailable"),TEXT("rate_limited")})
                 if(GatewayCode==Known){Code=Known;break;}
     }
@@ -399,7 +443,7 @@ void UDominoTransportSubsystem::RecordOnlineHttpFailure(int32 HttpStatus,const F
     const bool Auth=Code==TEXT("auth_expired")||Code==TEXT("invalid_token")||Code==TEXT("unauthenticated")||Code==TEXT("invalid_ticket");
     const bool Terminal=Code==TEXT("online_security_check_failed")||Code==TEXT("ticket_response_invalid")||Code==TEXT("not_member")||
         Code==TEXT("session_superseded")||Code==TEXT("online_room_unavailable")||Code==TEXT("not_found")||Code==TEXT("pilot_forbidden")||
-        Code==TEXT("pilot_disabled")||Code==TEXT("pilot_config_invalid")||Code==TEXT("invalid_auth_config");
+        Code==TEXT("pilot_disabled")||Code==TEXT("pilot_config_invalid")||Code==TEXT("invalid_auth_config")||Code==TEXT("player_banned");
     if(HttpStatus==401||Auth){LastNetworkErrorCode=TEXT("auth_expired");return;}
     if(Terminal){LastNetworkErrorCode=Code;return;}
     if(HttpStatus==403){LastNetworkErrorCode=TEXT("online_access_unavailable");return;}
@@ -431,12 +475,12 @@ bool UDominoTransportSubsystem::RetryOnlineConnection()
     if(!IsInGameThread()||!CanRetryOnlineConnection())return false;
     // Copy before cancellation: BaseUrl/MatchId are transport-owned strings, and
     // retry must acquire the current credential after a possible token refresh.
-    const FString Url=BaseUrl,Id=MatchId,Token=Account->Session.AccessToken;
-    const bool Admission=bRetryRoomAdmission,Create=bOnlineRoomCreate;
+    const FString Url=BaseUrl,Id=MatchId,Token=GetOnlineCredentials()->AccessToken;
+    const bool Admission=bRetryRoomAdmission,Create=bOnlineRoomCreate,bFriendsVsBots=bFriendsVsBotsRoom;
     if(Admission)
     {
         DisconnectTransport();
-        return BeginOnlineRoom(Url,Id,Token,Create);
+        return BeginOnlineRoom(Url,Id,Token,Create,bFriendsVsBots);
     }
     OnlineRecoveryAttempts=0;RecoveryStarted=NextRecoveryAttempt=PendingStarted=0;
     // Existing-match recovery retains the canonical pending move ID/envelope.
@@ -446,8 +490,23 @@ void UDominoTransportSubsystem::TickOnlineRecovery()
 {
     if(!bOnlineFlow||bShuttingDown||Mode!=EDominoTransportMode::CloudflareWebSocket)return;
     const double Now=FPlatformTime::Seconds();
-    if(!Account||!Account->HasSession()){DisconnectTransport();return;}
-    if(!Account->IsReady())return;
+    if (bFriendsVsBotsRoom && Account && Account->IsOfflineGuest())
+    {
+        if (!Account->HasGuestFriendSession())
+        {
+            if (!Account->bGuestFriendRequestPending && Now >= OnlineRetryNotBefore)
+            {
+                OnlineRetryNotBefore = Now + 5.;
+                Account->EnsureGuestFriendSession([](bool) {});
+            }
+            return;
+        }
+    }
+    else
+    {
+        if (!Account || !Account->HasSession()) { DisconnectTransport(); return; }
+        if (!Account->IsReady()) return;
+    }
     if(!HasCurrentCloudOwner()){DisconnectTransport();return;}
     if(OnlineConnectionDeadline>0&&Now>=OnlineConnectionDeadline)
     {
@@ -481,5 +540,5 @@ void UDominoTransportSubsystem::TickOnlineRecovery()
     if(Now<NextRecoveryAttempt)return;
     ++OnlineRecoveryAttempts;NextRecoveryAttempt=FMath::Max(OnlineRetryNotBefore,Now+OnlineBackoffSeconds(OnlineRecoveryAttempts+1));
     if(bRetryRoomAdmission)StartOnlineRoomRequest();
-    else BeginCloudflareConnection(BaseUrl,MatchId,Account->Session.AccessToken);
+    else BeginCloudflareConnection(BaseUrl,MatchId,GetOnlineCredentials()->AccessToken);
 }

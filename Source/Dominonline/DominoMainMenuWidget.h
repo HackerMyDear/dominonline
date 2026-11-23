@@ -190,6 +190,9 @@ private:
 	TObjectPtr<UBorder> CafePrimaryBorder;
 	UPROPERTY(Transient)
 	TObjectPtr<USizeBox> CafePrimaryActionSize;
+	UPROPERTY(Transient) TObjectPtr<USizeBox> CafePrimaryModesSize;
+	UPROPERTY(Transient) TObjectPtr<USizeBox> FriendsVsBotsActionSize;
+	UPROPERTY(Transient) TObjectPtr<USizeBox> PrimaryTutorialSize;
 	UPROPERTY(Transient) TObjectPtr<UButton> CafePrimaryButton;
 	UPROPERTY(Transient)
 	TObjectPtr<USizeBox> CafeActionLeadSpacer;
@@ -398,6 +401,26 @@ private:
 	void MaybeAutoOpenTutorial();
 
 	UPROPERTY(Transient) TObjectPtr<UButton> QuickPlayActionButton;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> QuickPlayActionCaption;
+	UPROPERTY(Transient) TObjectPtr<UButton> FriendsVsBotsActionButton;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> FriendsVsBotsActionCaption;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> FriendsVsBotsControls;
+	UPROPERTY(Transient) TObjectPtr<UEditableTextBox> FriendsVsBotsCode;
+	bool bQuickPlayDisabled = false;
+	bool bFriendsVsBotsDisabled = false;
+	bool bFriendsVsBotsConnecting = false;
+	void BuildFriendsVsBotsControls(UVerticalBox* Parent);
+	void ProbeOnlineModes();
+	void ApplyOnlineModeStatus(bool bFriends, int32 HttpStatus);
+	void StartFriendsVsBots(bool bCreate);
+	UFUNCTION() void HandleFriendsVsBotsClicked();
+	UFUNCTION() void HandleCreateFriendsVsBots();
+	UFUNCTION() void HandleJoinFriendsVsBots();
+#if WITH_DEV_AUTOMATION_TESTS
+public:
+	void ApplyOnlineModeStatusForTest(bool bFriends, int32 HttpStatus) { ApplyOnlineModeStatus(bFriends, HttpStatus); }
+private:
+#endif
 	UPROPERTY(Transient) TObjectPtr<USizeBox> QuickPlayActionSize;
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> QuickPlayControls;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> QuickPlayStatusText;
