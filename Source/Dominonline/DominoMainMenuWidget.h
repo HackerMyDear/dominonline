@@ -343,6 +343,8 @@ private:
 	void HandleMenuKeyboardHidden();
 	void ScrollFocusedRoomInputIntoView();
 	void ShowPanel(const FString& Title, const FString& Body);
+	void StaggerPanelItems(const FString& Title);
+	void StaggerHomeTiles();
     bool ShowGuestFeaturePrompt(const FString& FeatureTitle);
 	void SetNetworkPanelMessage(const FString& Message);
 	void SetJoinRoomFeedback(const FString& Message);

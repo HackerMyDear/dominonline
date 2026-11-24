@@ -1,6 +1,7 @@
 ﻿#include "DominoStitchBackdrop.h"
 #include "DominoPresentationStyle.h"
 #include "Rendering/DrawElements.h"
+#include "Brushes/SlateColorBrush.h"
 #include "Widgets/SLeafWidget.h"
 
 class SDominoStitchBackdrop final : public SLeafWidget
@@ -21,8 +22,8 @@ public:
             // built from thin solid bands between rounded top and bottom caps.
             // Each piece gets its own layer: draw order within one layer is not guaranteed.
             const float R = FMath::Min(12.f, S.Y * .5f);
-            const FLinearColor Top = DominoPresentationStyle::Color(TEXT("F5C542")) * Tint;
-            const FLinearColor Bottom = DominoPresentationStyle::Color(TEXT("C88E1A")) * Tint;
+            const FLinearColor Top = DominoPresentationStyle::Color(TEXT("F6C95C")) * Tint;
+            const FLinearColor Bottom = DominoPresentationStyle::Color(TEXT("D9A136")) * Tint;
             const FSlateRoundedBoxBrush CapBrush(FLinearColor::White, R);
             FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(), &CapBrush, ESlateDrawEffect::None, Bottom);
             FSlateDrawElement::MakeBox(Out, Layer+1, G.ToPaintGeometry(FVector2f(S.X, 2.f * R), FSlateLayoutTransform()),
@@ -47,13 +48,25 @@ public:
             FSlateDrawElement::MakeBox(Out, Layer+3, G.ToPaintGeometry(), &Bevel, ESlateDrawEffect::None, FLinearColor::Transparent);
             return Layer+3;
         }
-        // Gentle top and bottom scrims keep the scene visible behind the UI.
-        TArray<FSlateGradientStop> Stops;
-        Stops.Emplace(FVector2D(0, 0), FLinearColor(0.f, 0.f, 0.f, .34f) * Tint);
-        Stops.Emplace(FVector2D(0, S.Y * .20f), FLinearColor::Transparent);
-        Stops.Emplace(FVector2D(0, S.Y * .78f), FLinearColor::Transparent);
-        Stops.Emplace(FVector2D(0, S.Y), FLinearColor(0.f, 0.f, 0.f, .24f) * Tint);
-        FSlateDrawElement::MakeGradient(Out, Layer, G.ToPaintGeometry(), Stops, Orient_Vertical);
+        // Pass 2 scrim: the lit windows sit high in the cafe, so the shade falls from the top
+        // (30%) and only lightly rises from the bottom (18%). Built from solid bands because
+        // MakeGradient renders flat or white under ES3.1.
+        const FLinearColor Ink = DominoPresentationStyle::Color(TEXT("0B0E0C"));
+        const FSlateColorBrush Band(FLinearColor::White);
+        constexpr int32 Bands = 24;
+        auto Ramp = [&](float Y0, float Height, float AlphaStart, float AlphaEnd)
+        {
+            const float Step = Height / Bands;
+            for (int32 Index = 0; Index < Bands; ++Index)
+            {
+                const float Alpha = FMath::Lerp(AlphaStart, AlphaEnd, (Index + .5f) / Bands);
+                FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(FVector2f(S.X, Step + 1.f),
+                    FSlateLayoutTransform(FVector2f(0.f, Y0 + Index * Step))), &Band, ESlateDrawEffect::None,
+                    Ink.CopyWithNewOpacity(Alpha) * Tint);
+            }
+        };
+        Ramp(0.f, S.Y * .30f, .55f, 0.f);
+        Ramp(S.Y * .82f, S.Y * .18f, 0.f, .20f);
         return Layer;
     }
 };

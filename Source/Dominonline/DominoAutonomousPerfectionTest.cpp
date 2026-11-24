@@ -575,8 +575,9 @@ bool FDominoAutonomousPerfectionPhase2StitchResponsiveTest::RunTest(const FStrin
 
 		TestEqual(TEXT("Shop orientation tracks viewport"), ShopWidget->IsPortraitPresentation(), bPortrait);
 		TestEqual(TEXT("Tournaments orientation tracks viewport"), TournamentWidget->IsPortraitPresentation(), bPortrait);
-		TestEqual(TEXT("Shop category filters wrap cleanly (2 rows portrait, 1 row landscape)"),
-			FDominoAutonomousPerfectionAccessor::InventoryCategoryRowCount(*ShopWidget), bPortrait ? 2 : 1);
+		// UI pass 2 (2026-11-24): categories are one horizontally scrolling chip row in both orientations.
+		TestEqual(TEXT("Shop category filters stay one scrollable row"),
+			FDominoAutonomousPerfectionAccessor::InventoryCategoryRowCount(*ShopWidget), 1);
 
 		if (!bPortrait)
 		{

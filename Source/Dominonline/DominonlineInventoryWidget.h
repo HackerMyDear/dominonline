@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
+#include "Components/WrapBox.h"
 #include "DominoMenuLayerGuard.h"
 #include "DominonlineAccountTypes.h"
 #include "DominonlineInventoryWidget.generated.h"
@@ -51,7 +52,7 @@ private:
  UPROPERTY(Transient) TObjectPtr<UDominonlineGiftSubsystem> Gifts;
  UPROPERTY(Transient) TObjectPtr<UEditableTextBox> UsernameEdit;
  UPROPERTY(Transient) TObjectPtr<UEditableTextBox> MessageEdit;
- UPROPERTY(Transient) TObjectPtr<UVerticalBox> Cards;
+ UPROPERTY(Transient) TObjectPtr<UWrapBox> Cards;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Status;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Balance;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Preview;
@@ -63,6 +64,10 @@ private:
  UPROPERTY(Transient) TObjectPtr<UBorder> LayoutPanel;
  TMap<TWeakObjectPtr<UWidget>,int32> BaseFontSizes;
  FIntPoint LastLayoutViewport=FIntPoint::ZeroValue;
+ UPROPERTY(Transient) TObjectPtr<UTextBlock> CoinBalance;
+ UPROPERTY(Transient) TObjectPtr<UHorizontalBox> GiftNavigation;
+ int32 AnimatedView=-1,AnimatedModal=0;
+ FString AnimatedFilter;
  bool bPortraitLayout=false;
  void UpdateResponsiveLayout(FIntPoint Viewport);
  void LayoutShopNavigation();

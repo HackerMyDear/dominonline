@@ -4,6 +4,7 @@
 #include "DominoPlayerController.h"
 #include "DominoPresentationStyle.h"
 #include "DominoText.h"
+#include "DominoUiKit.h"
 #include "Engine/GameInstance.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -38,9 +39,10 @@ TSharedRef<SWidget> UDominoQuickReactionWidget::RebuildWidget()
 UDominoQuickReactionButton* UDominoQuickReactionWidget::MakeButton(const FString& Caption, int32 Action, int32 Value, int32 FontSize)
 {
     auto* Button = WidgetTree->ConstructWidget<UDominoQuickReactionButton>();
-    DominoPresentationStyle::Button(Button);
+    DominoUi::StyleTile(Button, false);
+    DominoUiMotion::AttachPress(Button);
     auto* Text = WidgetTree->ConstructWidget<UTextBlock>();
-    DominoPresentationStyle::Text(Text, FontSize);
+    DominoPresentationStyle::Text(Text, FontSize, DominoPresentationStyle::TextMain);
     Text->SetColorAndOpacity(FSlateColor::UseForeground()); Text->SetAutoWrapText(true);
     Text->SetJustification(ETextJustify::Center); Text->SetText(DominoText::Text(Caption));
     Button->SetContent(Text); Button->Configure(this, Action, Value);
@@ -49,17 +51,20 @@ UDominoQuickReactionButton* UDominoQuickReactionWidget::MakeButton(const FString
 
 void UDominoQuickReactionWidget::Build()
 {
+    using namespace DominoPresentationStyle;
     Root = WidgetTree->ConstructWidget<UCanvasPanel>(); WidgetTree->RootWidget = Root;
     Root->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     Entry = MakeButton(TEXT("☺"), 0, 0, 28);
     Entry->Rename(TEXT("SocialReactionEntry"), WidgetTree);
     FButtonStyle Round = Entry->GetStyle();
-    Round.Normal = FSlateRoundedBoxBrush(DominoPresentationStyle::Emerald, 36.f, DominoPresentationStyle::GoldContainer, 2.f);
-    Round.Hovered = FSlateRoundedBoxBrush(DominoPresentationStyle::EmeraldHighlight, 36.f, DominoPresentationStyle::GoldContainer, 2.f);
-    Round.Pressed = Round.Hovered; Entry->SetStyle(Round);
+    Round.Normal = DominoPresentationStyle::PillBrush(GlassRaised, HairlineStrong, 1.f);
+    Round.Hovered = DominoPresentationStyle::PillBrush(GlassHover, Mint.CopyWithNewOpacity(.70f), 1.5f);
+    Round.Pressed = DominoPresentationStyle::PillBrush(GlassPressed, Mint.CopyWithNewOpacity(.85f), 1.5f);
+    Entry->SetStyle(Round);
     Entry->SetToolTipText(DominoText::Text(TEXT("Quick reactions")));
     Root->AddChildToCanvas(Entry)->SetSize(FVector2D(56));
-    Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SocialReactionPanel")); DominoPresentationStyle::HudPanel(Panel);
+    Panel = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Raised, TEXT("SocialReactionPanel"));
+    Panel->SetPadding(FMargin(Space16, Space12));
     auto* PanelSlot = Root->AddChildToCanvas(Panel); PanelSlot->SetSize(FVector2D(392, 350)); PanelSlot->SetZOrder(10);
     auto* Column = WidgetTree->ConstructWidget<UVerticalBox>(); Panel->SetContent(Column);
     // The shared button padding is sized for wide menu buttons; two-word Azerbaijani phrases overflow these cells.
@@ -90,7 +95,7 @@ void UDominoQuickReactionWidget::Build()
         auto* Target = MakeButton(TEXT(""), 4, Seat);
         FButtonStyle TargetStyle = Target->GetStyle();
         TargetStyle.Normal = FSlateColorBrush(FLinearColor::Transparent);
-        TargetStyle.Hovered = FSlateRoundedBoxBrush(FLinearColor(1, 1, 1, .06f), 14.f);
+        TargetStyle.Hovered = FSlateRoundedBoxBrush(GlassSheen, RadiusButton);
         TargetStyle.Pressed = TargetStyle.Hovered; Target->SetStyle(TargetStyle);
         auto* TargetSlot = Root->AddChildToCanvas(Target); TargetSlot->SetZOrder(1);
         Target->SetVisibility(ESlateVisibility::Collapsed); GiftTargets.Add(Target);
@@ -100,7 +105,8 @@ void UDominoQuickReactionWidget::Build()
         auto* BubbleSlot = Root->AddChildToCanvas(Bubble); BubbleSlot->SetSize(FVector2D(220, 66)); BubbleSlot->SetZOrder(5);
         Bubble->SetVisibility(ESlateVisibility::Collapsed);
     }
-    GiftPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SocialGiftPanel")); DominoPresentationStyle::HudPanel(GiftPanel);
+    GiftPanel = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Raised, TEXT("SocialGiftPanel"));
+    GiftPanel->SetPadding(FMargin(Space16, Space12));
     auto* GiftSlot = Root->AddChildToCanvas(GiftPanel); GiftSlot->SetZOrder(12);
     auto* Gifts = WidgetTree->ConstructWidget<UVerticalBox>(); GiftPanel->SetContent(Gifts);
     const TCHAR* GiftLabels[] = {TEXT("Send tea (20 coins)"), TEXT("Lemon tea (30 coins)"), TEXT("Turkish coffee (40 coins)"), TEXT("Retry pending gift"), TEXT("Close")};
@@ -117,13 +123,36 @@ void UDominoQuickReactionWidget::Act(int32 Action, int32 Value)
 {
     auto* Social = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineSocialSubsystem>() : nullptr;
     if (!Social || !Panel) return;
-    if (Action == 0) { GiftPanel->SetVisibility(ESlateVisibility::Collapsed); Panel->SetVisibility(Panel->GetVisibility() == ESlateVisibility::Collapsed ? ESlateVisibility::Visible : ESlateVisibility::Collapsed); }
+    if (Action == 0)
+    {
+        GiftPanel->SetVisibility(ESlateVisibility::Collapsed);
+        const bool bOpen = Panel->GetVisibility() == ESlateVisibility::Collapsed;
+        Panel->SetVisibility(bOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+        if (bOpen)
+        {
+            DominoUiMotion::EnterPanel(Panel);
+            TArray<UWidget*> StaggerItems;
+            StaggerItems.Reserve(Choices.Num());
+            for (UButton* Choice : Choices) if (Choice) StaggerItems.Add(Choice);
+            DominoUiMotion::Stagger(StaggerItems);
+        }
+    }
     else if (Action == 1) { if (Social->SendReaction(uint8(Value))) Panel->SetVisibility(ESlateVisibility::Collapsed); }
     else if (Action == 2) Social->SetReactionsHidden(!Social->AreReactionsHidden());
     else if (Action == 4 && Social->CanGiftSeat(Value))
     {
         GiftSeat = Value; Panel->SetVisibility(ESlateVisibility::Collapsed);
-        GiftPanel->SetVisibility(GiftPanel->GetVisibility() == ESlateVisibility::Collapsed ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+        const bool bOpen = GiftPanel->GetVisibility() == ESlateVisibility::Collapsed;
+        GiftPanel->SetVisibility(bOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+        if (bOpen)
+        {
+            DominoUiMotion::EnterPanel(GiftPanel);
+            TArray<UWidget*> StaggerItems;
+            StaggerItems.Reserve(GiftChoices.Num());
+            for (UButton* Choice : GiftChoices)
+                if (Choice && Choice->GetVisibility() != ESlateVisibility::Collapsed) StaggerItems.Add(Choice);
+            DominoUiMotion::Stagger(StaggerItems);
+        }
     }
     else if (Action == 5 && Value >= 0 && Value < 3)
     {

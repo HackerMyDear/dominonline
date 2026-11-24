@@ -4,12 +4,17 @@
 #include "DominonlineRewardSubsystem.h"
 #include "DominoText.h"
 #include "DominoPresentationStyle.h"
+#include "DominoUiKit.h"
+#include "DominoGlass.h"
+#include "DominoUiMotion.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/ScaleBox.h"
+#include "Components/ScrollBox.h"
+#include "Components/ScrollBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -25,6 +30,7 @@ TSharedRef<SWidget> UDominonlineRewardPreviewPanel::RebuildWidget()
 void UDominonlineRewardPreviewPanel::NativeConstruct()
 {
 	Super::NativeConstruct();
+    if(WidgetTree&&WidgetTree->RootWidget)DominoUiMotion::EnterPanel(WidgetTree->RootWidget);
 	Rewards = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineRewardSubsystem>() : nullptr;
 }
 
@@ -38,8 +44,8 @@ void UDominonlineRewardPreviewPanel::Build()
 	Canvas->AddChildToCanvas(Shade)->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
 	Cast<UCanvasPanelSlot>(Shade->Slot)->SetOffsets(FMargin(0.f));
 
-	UBorder* Card = WidgetTree->ConstructWidget<UBorder>();
-	Panel(Card, Charcoal);
+	auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Strong);
+    Card->SetAccentRim(GoldGlow,1.5f);
 	Card->SetPadding(FMargin(32.f, 26.f));
 	UCanvasPanelSlot* CardSlot = Canvas->AddChildToCanvas(Card);
 	CardSlot->SetAnchors(FAnchors(.5f));
@@ -47,26 +53,27 @@ void UDominonlineRewardPreviewPanel::Build()
 	CardSlot->SetSize(FVector2D(660.f, 510.f));
 
 	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>();
-	Card->SetContent(Content);
+    auto* Scroll=WidgetTree->ConstructWidget<UScrollBox>();DominoPresentationStyle::ScrollContent(Scroll);
+    Card->SetContent(Scroll);Cast<UScrollBoxSlot>(Scroll->AddChild(Content))->SetPadding(FMargin(8));
 	auto Label = [this, Content](const TCHAR* TextValue, int32 Size, FLinearColor Color)
 	{
 		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>();
 		BrandText(Text, Size);
 		Text->SetColorAndOpacity(Color);
-		Text->SetJustification(ETextJustify::Center);
+		Text->SetJustification(ETextJustify::Center);Text->SetAutoWrapText(true);
 		Text->SetAutoWrapText(true);
 		Content->AddChildToVerticalBox(Text)->SetPadding(FMargin(0.f, 6.f));
 		Text->SetText(DominoText::Text(TextValue));
 		return Text;
 	};
 	Label(TEXT("GAME-001 · DEVELOPER QA"), 17, AntiqueGold);
-	Label(TEXT("Match Result Preview"), 30, Ivory);
+    Content->AddChildToVerticalBox(DominoUi::MakeScreenHeader(*WidgetTree,DominoText::Text(TEXT("Match result preview")),false,false));
 	Label(TEXT("Test data only. No profile, SaveGame or server balance is changed."), 16, Muted);
 
 	auto Button = [this, Content](const TCHAR* Caption, bool bPrimary)
 	{
 		UButton* Widget = WidgetTree->ConstructWidget<UButton>();
-		DominoPresentationStyle::Button(Widget, bPrimary);
+		DominoUi::StyleButton(Widget,bPrimary?DominoUi::EButtonKind::Primary:DominoUi::EButtonKind::Secondary);DominoUiMotion::AttachPress(Widget);
 		FButtonStyle Style = Widget->GetStyle();
 		Style.SetNormalPadding(FMargin(12.f)).SetPressedPadding(FMargin(12.f));
 		Widget->SetStyle(Style);
@@ -74,7 +81,7 @@ void UDominonlineRewardPreviewPanel::Build()
 		BrandText(Text, 19);
 		Text->SetColorAndOpacity(FSlateColor::UseForeground());
 		Text->SetText(DominoText::Text(Caption));
-		Text->SetJustification(ETextJustify::Center);
+		Text->SetJustification(ETextJustify::Center);Text->SetAutoWrapText(true);
 		Widget->SetContent(Text);
 		Content->AddChildToVerticalBox(Widget)->SetPadding(FMargin(0.f, 5.f));
 		return Widget;

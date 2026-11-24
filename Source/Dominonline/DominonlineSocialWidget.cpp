@@ -2,6 +2,10 @@
 
 #include "DominonlineSocialSubsystem.h"
 #include "DominoPresentationStyle.h"
+#include "DominoUiKit.h"
+#include "DominoGlass.h"
+#include "DominoUiMotion.h"
+#include "Components/ScrollBoxSlot.h"
 #include "DominoText.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
@@ -39,7 +43,7 @@ namespace DominonlineSocialUI
     {
         auto* Result = Tree->ConstructWidget<UDominonlineSocialActionButton>(UDominonlineSocialActionButton::StaticClass(), Name);
         Result->Configure(Owner, Action, Payload);
-        DominoPresentationStyle::Button(Result, bPrimary);
+        DominoUi::StyleButton(Result,bPrimary?DominoUi::EButtonKind::Primary:DominoUi::EButtonKind::Secondary);DominoUiMotion::AttachPress(Result);
         auto Style = Result->GetStyle();
         Style.SetNormalPadding(FMargin(20.f, 18.f)).SetPressedPadding(FMargin(20.f, 19.f, 20.f, 17.f));
         Result->SetStyle(Style);
@@ -131,8 +135,8 @@ void UDominonlineSocialWidget::Build()
     ShadeSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
     ShadeSlot->SetOffsets(FMargin(0.f));
 
-    LayoutPanel = WidgetTree->ConstructWidget<UBorder>();
-    DominoPresentationStyle::GlassPanel(LayoutPanel);
+    LayoutPanel = DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Strong);
+    DominoUiMotion::EnterPanel(LayoutPanel);
     LayoutPanel->SetPadding(FMargin(24.f));
     auto* PanelSlot = Canvas->AddChildToCanvas(LayoutPanel);
     PanelSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
@@ -142,13 +146,10 @@ void UDominonlineSocialWidget::Build()
 
     auto* Header = WidgetTree->ConstructWidget<UHorizontalBox>();
     Content->AddChildToVerticalBox(Header)->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
-    auto* Heading = Label(WidgetTree, TEXT("Friends"), 32);
-    DominoPresentationStyle::BrandText(Heading, 32);
-    auto* HeadingSlot = Header->AddChildToHorizontalBox(Heading);
-    HeadingSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    HeadingSlot->SetVerticalAlignment(VAlign_Center);
     auto* Back = Button(WidgetTree, this, TEXT("Back"), TEXT("back"), FString(), false, TEXT("SocialBack"));
-    Header->AddChildToHorizontalBox(TouchBox(WidgetTree, Back, 112.f));
+    auto* Arrow=WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>();Arrow->Configure(EDominoPresentationGlyph::Back,28.f,DominoPresentationStyle::TextMain);Arrow->SetVisibility(ESlateVisibility::HitTestInvisible);Back->SetContent(Arrow);Back->SetToolTipText(DominoText::Text(TEXT("Back")));
+    Header->AddChildToHorizontalBox(TouchBox(WidgetTree,Back,68.f));
+    Header->AddChildToHorizontalBox(DominoUi::MakeScreenHeader(*WidgetTree,DominoText::Text(TEXT("Dostlar")),false,false))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
     // The form lives in the scroll area so the software keyboard and a short
     // landscape viewport never make a request control unreachable.
@@ -157,7 +158,7 @@ void UDominonlineSocialWidget::Build()
     Scroll->SetConsumeMouseWheel(EConsumeMouseWheel::WhenScrollingPossible);
     Content->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* Body = WidgetTree->ConstructWidget<UVerticalBox>();
-    Scroll->AddChild(Body);
+    Cast<UScrollBoxSlot>(Scroll->AddChild(Body))->SetPadding(FMargin(8));
     Body->AddChildToVerticalBox(Label(WidgetTree, TEXT("Add a friend by exact display name"), 22))->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
     NameInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("SocialDisplayName"));
     DominoPresentationStyle::Input(NameInput);
@@ -195,8 +196,8 @@ void UDominonlineSocialWidget::Refresh()
     Rows->ClearChildren();
     const bool bBusy = Social && Social->IsBusy();
     bLastCanInvite = Social && Social->CanInvite();
-    DominoPresentationStyle::Button(FriendsTab, !bRequests);
-    DominoPresentationStyle::Button(RequestsTab, bRequests);
+    DominoUi::StyleTile(FriendsTab, !bRequests);
+    DominoUi::StyleTile(RequestsTab, bRequests);
     NameChanged(NameInput->GetText());
     Status->SetText(Social ? DominoText::Text(Social->GetMessage()) : FText::GetEmpty());
     Status->SetVisibility(Status->GetText().IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
@@ -206,40 +207,17 @@ void UDominonlineSocialWidget::Refresh()
         const bool bAccepted = Friend.Status == TEXT("accepted");
         if (bRequests == bAccepted) continue;
         ++Count;
-        auto* Card = WidgetTree->ConstructWidget<UBorder>();
-        DominoPresentationStyle::GlassPanel(Card, true);
-        Card->SetPadding(FMargin(16.f));
-        Rows->AddChildToVerticalBox(Card)->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
-        auto* Stack = WidgetTree->ConstructWidget<UVerticalBox>();
-        Card->SetContent(Stack);
-        auto* Main = WidgetTree->ConstructWidget<UHorizontalBox>();
-        Stack->AddChildToVerticalBox(Main);
-        auto* DotBox = WidgetTree->ConstructWidget<USizeBox>();
-        DotBox->SetWidthOverride(14.f);
-        DotBox->SetHeightOverride(14.f);
-        auto* Dot = WidgetTree->ConstructWidget<UBorder>();
-        const FLinearColor DotColor = Friend.bOnline ? DominoPresentationStyle::Color(TEXT("7DDEA6")) : DominoPresentationStyle::Color(TEXT("819087"));
-        Dot->SetBrush(FSlateRoundedBoxBrush(DotColor, 7.f));
-        Dot->SetBrushColor(FLinearColor::White);
-        Dot->SetToolTipText(DominoText::Text(Friend.bOnline ? TEXT("Online") : TEXT("Offline")));
-        DotBox->SetContent(Dot);
-        auto* DotSlot = Main->AddChildToHorizontalBox(DotBox);
-        DotSlot->SetVerticalAlignment(VAlign_Center);
-        DotSlot->SetPadding(FMargin(0.f, 0.f, 12.f, 0.f));
-        auto* Identity = WidgetTree->ConstructWidget<UVerticalBox>();
-        auto* IdentitySlot = Main->AddChildToHorizontalBox(Identity);
-        IdentitySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-        IdentitySlot->SetVerticalAlignment(VAlign_Center);
-        Identity->AddChildToVerticalBox(Label(WidgetTree, Friend.DisplayName, 24, true));
-        auto* Detail = Label(WidgetTree, FString(), 19);
-        Detail->SetText(FText::AsCultureInvariant(DominoText::Format(TEXT("Level %d"), FMath::Max(1, Friend.Level)) + TEXT("  ·  ") +
-            DominoText::String(bAccepted ? (Friend.bOnline ? TEXT("Online") : TEXT("Offline")) :
-                (Friend.Direction == TEXT("incoming") ? TEXT("Incoming request") : TEXT("Request sent")))));
-        Detail->SetColorAndOpacity(DominoPresentationStyle::Color(TEXT("BFD2C5")));
-        Identity->AddChildToVerticalBox(Detail)->SetPadding(FMargin(0.f, 4.f, 8.f, 0.f));
-        auto* Actions = WidgetTree->ConstructWidget<UHorizontalBox>();
-        if (bPortrait) Stack->AddChildToVerticalBox(Actions)->SetPadding(FMargin(0.f, 14.f, 0.f, 0.f));
-        else Main->AddChildToHorizontalBox(Actions)->SetVerticalAlignment(VAlign_Center);
+        auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);
+        Card->SetPadding(FMargin(12.f));
+        Rows->AddChildToVerticalBox(Card)->SetPadding(FMargin(0,0,0,12));
+        auto* Stack=WidgetTree->ConstructWidget<UVerticalBox>();Card->SetContent(Stack);
+        const FString Detail=DominoText::Format(TEXT("Level %d"),FMath::Max(1,Friend.Level))+TEXT("  ·  ")+DominoText::String(bAccepted?(Friend.bOnline?TEXT("Online"):TEXT("Offline")):(Friend.Direction==TEXT("incoming")?TEXT("Incoming request"):TEXT("Request sent")));
+        auto Row=DominoUi::MakeListRow(*WidgetTree,EDominoPresentationGlyph::Mature,FText::AsCultureInvariant(Friend.DisplayName),FText::AsCultureInvariant(Detail),false,false);
+        // Use the row's content as a passive layout: action buttons stay separate touch targets.
+        auto* RowContent=Row.Button->GetContent();RowContent->RemoveFromParent();Stack->AddChildToVerticalBox(RowContent);
+        Row.Detail->SetColorAndOpacity(DominoPresentationStyle::TextDim);
+        auto* Actions=Row.Trailing;
+        if(bPortrait){Actions->RemoveFromParent();Stack->AddChildToVerticalBox(Actions)->SetPadding(FMargin(0,12,0,0));}
         if (bAccepted)
         {
             auto* Invite = Button(WidgetTree, this, TEXT("Invite"), TEXT("invite"), Friend.FriendId, true);
@@ -268,6 +246,7 @@ void UDominonlineSocialWidget::Refresh()
     }
     if (!Count) Rows->AddChildToVerticalBox(Label(WidgetTree,
         bBusy ? TEXT("Loading friends...") : (bRequests ? TEXT("No pending friend requests") : TEXT("Your friends will appear here")), 22))->SetPadding(FMargin(8.f, 20.f));
+    if(Count>0&&AnimatedTab!=int32(bRequests)){DominoUiMotion::Stagger(Rows->GetAllChildren());AnimatedTab=int32(bRequests);}
     if (Scroll) Scroll->SetScrollOffset(Offset);
 }
 
@@ -366,8 +345,8 @@ void UDominonlineSocialInviteWidget::Build()
     auto* Top = WidgetTree->ConstructWidget<UVerticalBox>();
     Top->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     Safe->SetContent(Top);
-    Banner = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SocialInviteBanner"));
-    DominoPresentationStyle::GlassPanel(Banner);
+    Banner = DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Raised,TEXT("SocialInviteBanner"));
+    Cast<UDominoGlassBorder>(Banner)->SetAccentRim(DominoPresentationStyle::Mint);
     Banner->SetPadding(FMargin(18.f, 12.f));
     Top->AddChildToVerticalBox(Banner);
     auto* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
@@ -403,6 +382,7 @@ void UDominonlineSocialInviteWidget::Refresh()
     Banner->SetVisibility(Invite ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (!Invite) return;
     CurrentInvite = Invite->Id;
+    if(AnimatedInvite!=CurrentInvite){DominoUiMotion::EnterPanel(Banner);AnimatedInvite=CurrentInvite;}
     Caption->SetText(FText::AsCultureInvariant(DominoText::Format(TEXT("%s invites you to the table"), *Invite->FromDisplayName)));
     JoinButton->SetIsEnabled(!Social->IsBusy());
 }

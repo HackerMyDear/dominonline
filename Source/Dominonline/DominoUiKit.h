@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Components/Widget.h"
 #include "DominoPresentationStyle.h"
+#include "DominoGlass.h"
+#include "DominoUiMotion.h"
 #include "DominoTileFaceWidget.h"
 #include "DominoUiKit.generated.h"
 
@@ -56,6 +58,37 @@ DOMINONLINE_API UWidget* MakeScreenHeader(UWidgetTree& Tree, const FText& Title,
 DOMINONLINE_API UHorizontalBox* MakeSegmentedTabs(UWidgetTree& Tree, const TArray<FText>& Labels, bool bPortrait,
     TArray<UButton*>* OutButtons = nullptr);
 DOMINONLINE_API void SetSegmentedSelection(const TArray<UButton*>& Buttons, int32 Selected);
+
+/** Pass 2: a glass sheet (UBorder subclass). Put content in it like any border. */
+DOMINONLINE_API UDominoGlassBorder* MakeGlass(UWidgetTree& Tree, EDominoGlassKind Kind = EDominoGlassKind::Panel, FName Name = NAME_None);
+
+/** Small uppercase kicker label above a section (the only place capitals are used). */
+DOMINONLINE_API UTextBlock* MakeSectionLabel(UWidgetTree& Tree, const FText& Label, bool bPortrait = false, FName Name = NAME_None);
+
+struct FListRow
+{
+    UButton* Button = nullptr;       // whole row is the touch target
+    UTextBlock* Title = nullptr;
+    UTextBlock* Detail = nullptr;    // collapsed when empty
+    UHorizontalBox* Trailing = nullptr; // put chips/values/toggles here
+};
+/** A settings/friends/tournament row: glyph in a glass disc, title + detail, trailing slot, chevron. */
+DOMINONLINE_API FListRow MakeListRow(UWidgetTree& Tree, EDominoPresentationGlyph Glyph, const FText& Title, const FText& Detail,
+    bool bPortrait = false, bool bChevron = true, FName Name = NAME_None);
+
+struct FTileCard
+{
+    UButton* Button = nullptr;
+    UTextBlock* Title = nullptr;
+    UTextBlock* Hint = nullptr;      // collapsed when empty
+    UDominoPresentationGlyphWidget* Glyph = nullptr;
+};
+/** A menu/shop tile: glyph in a glass disc, title, optional hint. Hero = gold. Size it with a USizeBox. */
+DOMINONLINE_API FTileCard MakeTileCard(UWidgetTree& Tree, EDominoPresentationGlyph Glyph, const FText& Title, const FText& Hint,
+    bool bHero = false, bool bPortrait = false, FName Name = NAME_None);
+
+/** Styles a button as a glass tile (translucent, light rim, mint rim when pressed). bSelected adds a mint rim. */
+DOMINONLINE_API void StyleTile(UButton* Button, bool bSelected = false);
 
 /** Full-screen dimming layer for modals. */
 DOMINONLINE_API UBorder* MakeModalScrim(UWidgetTree& Tree, FName Name = NAME_None, float Opacity = .72f);

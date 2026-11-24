@@ -13,6 +13,8 @@
 #include "DominoPresentationStyle.h"
 #include "DominoTileFaceWidget.h"
 #include "DominoUiKit.h"
+#include "DominoUiMotion.h"
+#include "DominoGlass.h"
 #include "DominoPlayerController.h"
 #include "DominoViewRig.h"
 #include "DominoMobilePresentation.h"
@@ -32,15 +34,24 @@
 
 namespace
 {
-    const FLinearColor LoungeObsidian = DominoPresentationStyle::Color(TEXT("1C110A"));
-    const FLinearColor LoungeWalnut = DominoPresentationStyle::Color(TEXT("291D15"));
-    const FLinearColor LoungeEmerald = DominoPresentationStyle::Color(TEXT("0D3B26"));
-    const FLinearColor LoungeBronze = DominoPresentationStyle::Color(TEXT("D4AF37"));
-    const FLinearColor LoungeGold = DominoPresentationStyle::Color(TEXT("F2CA50"));
-    const FLinearColor LoungeIvory = DominoPresentationStyle::Color(TEXT("F5DED1"));
+    // Pass 2: the lounge names stay for readability but resolve to the shared glass tokens.
+    const FLinearColor LoungeWalnut = DominoPresentationStyle::SurfaceRaised;
+    const FLinearColor LoungeEmerald = DominoPresentationStyle::Felt;
+    const FLinearColor LoungeBronze = DominoPresentationStyle::GoldDeep;
+    const FLinearColor LoungeGold = DominoPresentationStyle::Gold;
+    const FLinearColor LoungeIvory = DominoPresentationStyle::TextMain;
     void LoungeButton(UButton* Widget, bool bPrimary = false, bool bUtility = false)
     {
-        DominoPresentationStyle::Button(Widget, bPrimary);
+        // Settings rows and utility buttons read as glass tiles; the primary stays solid gold.
+        if (bPrimary) DominoPresentationStyle::Button(Widget, true);
+        else DominoUi::StyleTile(Widget, false);
+        if (!bPrimary)
+        {
+            FButtonStyle Style = Widget->GetStyle();
+            Style.SetNormalPadding(FMargin(14.f, 10.f)); Style.SetPressedPadding(FMargin(14.f, 11.f, 14.f, 9.f));
+            Widget->SetStyle(Style);
+        }
+        DominoUiMotion::AttachPress(Widget);
     }
 }
 
@@ -59,7 +70,16 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     auto* Backdrop = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CafeBackdropTint"));
     Backdrop->SetBrushColor(MenuTint);
     Backdrop->SetPadding(FMargin(0));
-    Backdrop->SetContent(WidgetTree->ConstructWidget<UDominoStitchBackdrop>());
+    {
+        // Pass 2: a very slow warm glow drifts under the scrim so the menu never looks frozen.
+        auto* BackdropLayers = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("CafeBackdropLayers"));
+        auto* Glow = WidgetTree->ConstructWidget<UDominoAmbientGlow>(UDominoAmbientGlow::StaticClass(), TEXT("CafeAmbientGlow"));
+        auto* GlowSlot = BackdropLayers->AddChildToOverlay(Glow);
+        GlowSlot->SetHorizontalAlignment(HAlign_Fill); GlowSlot->SetVerticalAlignment(VAlign_Fill);
+        auto* Scrim = BackdropLayers->AddChildToOverlay(WidgetTree->ConstructWidget<UDominoStitchBackdrop>());
+        Scrim->SetHorizontalAlignment(HAlign_Fill); Scrim->SetVerticalAlignment(VAlign_Fill);
+        Backdrop->SetContent(BackdropLayers);
+    }
     Backdrop->SetVisibility(ESlateVisibility::HitTestInvisible);
     Place(Backdrop, FVector2D::ZeroVector, FVector2D(1280,720));
     auto Label = [&](const TCHAR* Caption, int32 Size, FLinearColor Tint)
@@ -95,6 +115,13 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     else SeasonalGreeting->SetVisibility(ESlateVisibility::Collapsed);
     auto* GuestSettings = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HeaderSettings"));
     LoungeButton(GuestSettings);
+    {
+        FButtonStyle Style = GuestSettings->GetStyle();
+        Style.SetNormal(FSlateRoundedBoxBrush(GlassRaised, 48.f, HairlineStrong, 1.f));
+        Style.SetHovered(FSlateRoundedBoxBrush(GlassHover, 48.f, Mint.CopyWithNewOpacity(.6f), 1.5f));
+        Style.SetPressed(FSlateRoundedBoxBrush(GlassPressed, 48.f, Mint.CopyWithNewOpacity(.8f), 1.5f));
+        GuestSettings->SetStyle(Style);
+    }
     GuestSettings->SetContent(Icon(EDominoPresentationGlyph::Settings, 32));
     GuestSettings->SetToolTipText(DominoText::Text(TEXT("AYARLAR")));
     GuestSettings->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleSettingsClicked);
@@ -120,14 +147,24 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     auto Action=[&](FName Name,const TCHAR* Caption,const TCHAR* Hint,EDominoPresentationGlyph Glyph,bool Primary=false)
     {
         auto* B=WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(),Name);
-        RaisedGlassButton(B, LoungeGold, Primary);
+        if (Primary) RaisedGlassButton(B, LoungeGold, true); else DominoUi::StyleTile(B, false);
+        DominoUiMotion::AttachPress(B);
         auto* Copy=WidgetTree->ConstructWidget<UVerticalBox>();
         auto* Title=Label(Caption,Primary?30:22,Primary?OnGold:Ivory);
         BrandText(Title,Primary?30:22);
         Title->SetColorAndOpacity(Primary?OnGold:Ivory);
         if (Primary) Title->SetWrapTextAt(220.f);
-        auto* SymbolSize=WidgetTree->ConstructWidget<USizeBox>();SymbolSize->SetWidthOverride(40);SymbolSize->SetHeightOverride(40);
-        auto* Symbol=Icon(Glyph,Primary?40.f:32.f);if(Primary)Symbol->Configure(Glyph,40,OnGold);SymbolSize->SetContent(Symbol);
+        auto* SymbolSize=WidgetTree->ConstructWidget<USizeBox>();SymbolSize->SetWidthOverride(Primary?40:52);SymbolSize->SetHeightOverride(Primary?40:52);
+        auto* Symbol=Icon(Glyph,Primary?40.f:28.f);if(Primary)Symbol->Configure(Glyph,40,OnGold);
+        if (Primary) SymbolSize->SetContent(Symbol);
+        else
+        {
+            // Icons sit in a small glass disc, the same treatment as list rows.
+            auto* Disc=WidgetTree->ConstructWidget<UBorder>();
+            Disc->SetBrush(FSlateRoundedBoxBrush(FLinearColor(1.f,1.f,1.f,.07f),26.f,Hairline,1.f)); Disc->SetBrushColor(FLinearColor::White);
+            Disc->SetHorizontalAlignment(HAlign_Center); Disc->SetVerticalAlignment(VAlign_Center); Disc->SetPadding(FMargin(0));
+            Disc->SetVisibility(ESlateVisibility::HitTestInvisible); Disc->SetContent(Symbol); SymbolSize->SetContent(Disc);
+        }
         auto* Row=WidgetTree->ConstructWidget<UHorizontalBox>();B->SetContent(Row);
         auto* SymbolSlot=Row->AddChildToHorizontalBox(SymbolSize);SymbolSlot->SetVerticalAlignment(VAlign_Center);SymbolSlot->SetPadding(FMargin(0,0,12,0));
         auto* TextSlot = Row->AddChildToHorizontalBox(Copy);
@@ -136,7 +173,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         Copy->AddChildToVerticalBox(Title);
         if (Hint)
         {
-            auto* Subtitle = Label(Hint, 15, Color(TEXT("554300")));
+            auto* Subtitle = Label(Hint, 15, OnGold.CopyWithNewOpacity(.74f));
             Subtitle->SetWrapTextAt(220.f);
             Copy->AddChildToVerticalBox(Subtitle)->SetPadding(FMargin(0,4,0,0));
         }
@@ -150,13 +187,17 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
             Gradient->UseGoldGradient(); Gradient->SetVisibility(ESlateVisibility::HitTestInvisible);
             auto* GradientSlot = Layers->AddChildToOverlay(Gradient);
             GradientSlot->SetHorizontalAlignment(HAlign_Fill); GradientSlot->SetVerticalAlignment(VAlign_Fill);
+            // A light band sweeps across the gold every few seconds: the one moving thing on the home screen.
+            auto* Shine = WidgetTree->ConstructWidget<UDominoGlassShine>(UDominoGlassShine::StaticClass(), TEXT("PlayShine"));
+            auto* ShineSlot = Layers->AddChildToOverlay(Shine);
+            ShineSlot->SetHorizontalAlignment(HAlign_Fill); ShineSlot->SetVerticalAlignment(VAlign_Fill);
             auto* CopySlot = Layers->AddChildToOverlay(CopyContent);
             CopySlot->SetHorizontalAlignment(HAlign_Fill); CopySlot->SetVerticalAlignment(VAlign_Center); CopySlot->SetPadding(FMargin(24,12));
             B->SetContent(Layers);
             auto Style=B->GetStyle();
-            Style.SetNormal(FSlateRoundedBoxBrush(LoungeGold,12.f));
-            Style.SetHovered(FSlateRoundedBoxBrush(LoungeGold,12.f));
-            Style.SetPressed(FSlateRoundedBoxBrush(LoungeBronze,12.f));
+            Style.SetNormal(FSlateRoundedBoxBrush(LoungeGold,RadiusButton));
+            Style.SetHovered(FSlateRoundedBoxBrush(GoldGlow,RadiusButton));
+            Style.SetPressed(FSlateRoundedBoxBrush(LoungeBronze,RadiusButton));
             Style.SetNormalPadding(FMargin(0)); Style.SetPressedPadding(FMargin(0,2,0,0)); B->SetStyle(Style);
             auto* ContentSlot=Cast<UButtonSlot>(Layers->Slot);
             ContentSlot->SetPadding(FMargin(0.f));
@@ -189,7 +230,8 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         // Mode cards share one shape: an icon, a title and one quiet line underneath.
         auto ModeCard = [&](UButton* Button, EDominoPresentationGlyph Glyph, const TCHAR* Caption, const TCHAR* Hint, UTextBlock*& OutTitle)
         {
-            RaisedGlassButton(Button, LoungeGold, false);
+            DominoUi::StyleTile(Button, false);
+            DominoUiMotion::AttachPress(Button);
             auto* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
             auto* GlyphSize = WidgetTree->ConstructWidget<USizeBox>(); GlyphSize->SetWidthOverride(40); GlyphSize->SetHeightOverride(40);
             GlyphSize->SetContent(Icon(Glyph, 36.f));
@@ -251,15 +293,16 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     Action(TEXT("HowToPlay"),TEXT("Oyun qaydaları"),nullptr,EDominoPresentationGlyph::Book)->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleHowToPlayClicked);
 
     CafeModalDimmer = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CafeModalDimmer"));
-    CafeModalDimmer->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, .22f));
+    // Pass 2: a deeper ink scrim so the glass modal reads clearly over the lit cafe.
+    CafeModalDimmer->SetBrushColor(Color(TEXT("080C0A"), .55f));
     Place(CafeModalDimmer, FVector2D::ZeroVector, FVector2D(1280,720));
     Cast<UCanvasPanelSlot>(CafeModalDimmer->Slot)->SetZOrder(10);
     CafeModalDimmer->SetVisibility(ESlateVisibility::Collapsed);
     auto* ModalGlass = FrostedGlass(WidgetTree, TEXT("CafeModalGlass"));
     Place(ModalGlass, FVector2D(304, 76), FVector2D(672, 568));
     Cast<UCanvasPanelSlot>(ModalGlass->Slot)->SetZOrder(19);
-    PanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InfoPanel"));
-    FrostedPanel(PanelBorder); PanelBorder->SetPadding(FMargin(24.f));
+    UDominoGlassBorder* InfoGlass = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Strong, TEXT("InfoPanel"));
+    PanelBorder = InfoGlass; PanelBorder->SetPadding(FMargin(24.f));
     Place(PanelBorder, FVector2D(304, 76), FVector2D(672, 568));
     Cast<UCanvasPanelSlot>(PanelBorder->Slot)->SetZOrder(20);
     UVerticalBox* Info = WidgetTree->ConstructWidget<UVerticalBox>(); PanelBorder->SetContent(Info);
@@ -288,7 +331,8 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         EDominoPresentationGlyph Glyph, const FLinearColor& Accent)
     {
         UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-        RaisedGlassButton(Control, Secondary);
+        DominoUi::StyleTile(Control, false);
+        DominoUiMotion::AttachPress(Control);
         UVerticalBox* Card = WidgetTree->ConstructWidget<UVerticalBox>(); Control->SetContent(Card);
         if(auto* ContentSlot=Cast<UButtonSlot>(Card->Slot))ContentSlot->SetHorizontalAlignment(HAlign_Fill);
         UBorder* Visual = WidgetTree->ConstructWidget<UBorder>();
@@ -438,7 +482,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         if (Name == TEXT("VolumeDown") || Name == TEXT("VolumeUp")) Slot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
         return Control;
     };
-    auto* SoundHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(SoundHeading, 16, TextDim);
+    auto* SoundHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(SoundHeading, 16, Mint);
     SoundHeading->SetText(DominoText::Text(TEXT("SƏS")));
     auto* SoundHeadingSlot=SoundControls->AddChildToHorizontalBox(SoundHeading);
     SoundHeadingSlot->SetVerticalAlignment(VAlign_Center); SoundHeadingSlot->SetPadding(FMargin(0,0,10,0));
@@ -478,7 +522,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
 
     // Wave 4 (G15): Push notification preferences (3 toggles + Android OS permission shortcut).
     auto* PushHeading = WidgetTree->ConstructWidget<UTextBlock>();
-    Text(PushHeading, 16, TextDim);
+    Text(PushHeading, 16, Mint);
     PushHeading->SetText(DominoText::Text(TEXT("NOTIFICATIONS")));
     SoundExtraControls->AddChildToVerticalBox(PushHeading)->SetPadding(FMargin(0.f, 12.f, 0.f, 4.f));
     ExtraButton(TEXT("PushFriendsToggle"), PushFriendsLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushFriendsToggle);
@@ -568,7 +612,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
         LanguageControls->AddChildToVerticalBox(TouchSize)->SetPadding(FMargin(0.f, 4.f));
         return Control;
     };
-    auto* LanguageHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(LanguageHeading, 16, TextDim);
+    auto* LanguageHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(LanguageHeading, 16, Mint);
     LanguageHeading->SetText(DominoText::Text(TEXT("DİL"))); LanguageControls->AddChildToVerticalBox(LanguageHeading)->SetPadding(FMargin(0,10,0,6));
     LanguageButton(TEXT("LanguageAz"),TEXT("Azərbaycanca"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleLanguageAz);
     LanguageButton(TEXT("LanguageEn"),TEXT("English"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleLanguageEn);
@@ -576,7 +620,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
 
     AboutControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("AboutControls"));
     ScrollContent->AddChildToVerticalBox(AboutControls)->SetPadding(FMargin(0.f, 14.f, 0.f, 6.f));
-    auto* AboutHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(AboutHeading, 18, LoungeGold);
+    auto* AboutHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(AboutHeading, 16, Mint);
     AboutHeading->SetText(DominoText::Text(TEXT("ABOUT"))); AboutControls->AddChildToVerticalBox(AboutHeading)->SetPadding(FMargin(0, 0, 0, 6));
     AboutText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("AboutCredits")); Text(AboutText, 15, LoungeIvory);
     AboutText->SetAutoWrapText(true);
@@ -666,7 +710,8 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     if (auto* ModalGlass = GetWidgetFromName(TEXT("CafeModalGlass")))
     {
         Place(ModalGlass, PanelPosition, PanelSize);
-        ModalGlass->SetVisibility(bShowingSubPanel ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        // One real blur at most, and only where dom.UiGlassBlur allows it (off on phones).
+        ModalGlass->SetVisibility(bShowingSubPanel && DominoPresentationStyle::IsGlassBlurEnabled() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     }
     const bool bMenuModalOpen = bShowingSubPanel || IsAccountModalBlocking();
     Place(CafeModalDimmer, FVector2D::ZeroVector, Design);

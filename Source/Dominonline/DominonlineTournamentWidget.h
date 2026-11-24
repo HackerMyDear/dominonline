@@ -86,6 +86,8 @@ private:
  void RewardForm();
  void ParticipantForm();
  void Submit();
+ FString AnimatedView;
+ UFUNCTION() void BackFromHeader();
  UFUNCTION() void Refresh();
 #if WITH_DEV_AUTOMATION_TESTS
 public:

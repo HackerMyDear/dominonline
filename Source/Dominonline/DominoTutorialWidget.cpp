@@ -16,6 +16,7 @@
 #include "DominoPresentationStyle.h"
 #include "DominoText.h"
 #include "DominoTileFaceWidget.h"
+#include "DominoUiKit.h"
 
 void UDominoTutorialTileButton::InitializeIndex(int32 InIndex)
 {
@@ -38,8 +39,7 @@ TSharedRef<SWidget> UDominoTutorialWidget::RebuildWidget()
 		UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("TutorialRoot"));
 		WidgetTree->RootWidget = Root;
 
-		UBorder* Dimmer = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialDimmer"));
-		Dimmer->SetBrushColor(FLinearColor(0.02f, 0.03f, 0.04f, 0.78f));
+		UBorder* Dimmer = DominoUi::MakeModalScrim(*WidgetTree, TEXT("TutorialDimmer"), 0.72f);
 		UOverlaySlot* DimSlot = Root->AddChildToOverlay(Dimmer);
 		DimSlot->SetHorizontalAlignment(HAlign_Fill);
 		DimSlot->SetVerticalAlignment(VAlign_Fill);
@@ -49,11 +49,10 @@ TSharedRef<SWidget> UDominoTutorialWidget::RebuildWidget()
 		UOverlaySlot* CardSlot = Root->AddChildToOverlay(CardSize);
 		CardSlot->SetHorizontalAlignment(HAlign_Center);
 		CardSlot->SetVerticalAlignment(VAlign_Center);
-		CardSlot->SetPadding(FMargin(24.f));
+		CardSlot->SetPadding(FMargin(Space24));
 
-		UBorder* Card = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialCard"));
-		Panel(Card);
-		Card->SetPadding(FMargin(24.f, 20.f));
+		UDominoGlassBorder* Card = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Strong, TEXT("TutorialCard"));
+		Card->SetPadding(FMargin(Space24, 20.f));
 		CardSize->SetContent(Card);
 
 		UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TutorialCol"));
@@ -61,18 +60,20 @@ TSharedRef<SWidget> UDominoTutorialWidget::RebuildWidget()
 
 		// Header: Step counter + Skip button
 		UHorizontalBox* Header = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("TutorialHeader"));
-		Col->AddChildToVerticalBox(Header)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+		Col->AddChildToVerticalBox(Header)->SetPadding(FMargin(0.f, 0.f, 0.f, Space8));
 
 		StepCounterText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TutorialStepCounter"));
-		Text(StepCounterText, 16, AntiqueGold);
+		DominoUi::Type(StepCounterText, ETypeRole::Caption, false, Mint, true);
 		UHorizontalBoxSlot* CounterSlot = Header->AddChildToHorizontalBox(StepCounterText);
 		CounterSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		CounterSlot->SetVerticalAlignment(VAlign_Center);
 
 		SkipButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("TutorialSkipButton"));
-		Button(SkipButton, false);
+		DominoUi::StyleButton(SkipButton, DominoUi::EButtonKind::Secondary);
+		DominoUiMotion::AttachPress(SkipButton);
 		UTextBlock* SkipLabel = WidgetTree->ConstructWidget<UTextBlock>();
-		Text(SkipLabel, 16, Ivory);
+		Text(SkipLabel, 16, TextMain);
+		SkipLabel->SetColorAndOpacity(FSlateColor::UseForeground());
 		SkipLabel->SetText(DominoText::Text(TEXT("Skip")));
 		SkipButton->SetContent(SkipLabel);
 		SkipButton->OnClicked.AddDynamic(this, &UDominoTutorialWidget::HandleSkipClicked);
@@ -80,25 +81,25 @@ TSharedRef<SWidget> UDominoTutorialWidget::RebuildWidget()
 
 		// Title & Body
 		TitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TutorialTitle"));
-		Text(TitleText, 24, AntiqueGold);
+		DominoUi::Type(TitleText, ETypeRole::H2, false, Gold, true);
 		TitleText->SetAutoWrapText(true);
 		Col->AddChildToVerticalBox(TitleText)->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
 
 		BodyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TutorialBody"));
-		Text(BodyText, 17, Ivory);
+		DominoUi::Type(BodyText, ETypeRole::Body, false, TextMain);
 		BodyText->SetAutoWrapText(true);
-		Col->AddChildToVerticalBox(BodyText)->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
+		Col->AddChildToVerticalBox(BodyText)->SetPadding(FMargin(0.f, 0.f, 0.f, Space12));
 
 		// Score / Practice notice
 		ScoreBannerText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TutorialScoreBanner"));
-		Text(ScoreBannerText, 15, Muted);
+		DominoUi::Type(ScoreBannerText, ETypeRole::Caption, false, TextDim);
 		ScoreBannerText->SetAutoWrapText(true);
 		Col->AddChildToVerticalBox(ScoreBannerText)->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
 
 		// Table area (Board tiles)
-		UBorder* TableArea = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialTableArea"));
-		TableArea->SetBrushColor(FLinearColor(0.06f, 0.22f, 0.14f, 0.92f));
-		TableArea->SetPadding(FMargin(16.f, 14.f));
+		UDominoGlassBorder* TableArea = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Panel, TEXT("TutorialTableArea"));
+		TableArea->SetFillOverride(Felt.CopyWithNewOpacity(0.86f));
+		TableArea->SetPadding(FMargin(Space16, 14.f));
 		Col->AddChildToVerticalBox(TableArea)->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
 
 		UVerticalBox* TableStack = WidgetTree->ConstructWidget<UVerticalBox>();
@@ -109,11 +110,11 @@ TSharedRef<SWidget> UDominoTutorialWidget::RebuildWidget()
 		BoardSlot->SetHorizontalAlignment(HAlign_Center);
 
 		ArrowHintText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TutorialArrowHint"));
-		Text(ArrowHintText, 18, AntiqueGold);
+		Text(ArrowHintText, 18, Gold);
 		ArrowHintText->SetJustification(ETextJustify::Center);
 		UVerticalBoxSlot* ArrowSlot = TableStack->AddChildToVerticalBox(ArrowHintText);
 		ArrowSlot->SetHorizontalAlignment(HAlign_Center);
-		ArrowSlot->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
+		ArrowSlot->SetPadding(FMargin(0.f, Space8, 0.f, 0.f));
 
 		// Player hand row
 		HandRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("TutorialHandRow"));
@@ -123,16 +124,18 @@ TSharedRef<SWidget> UDominoTutorialWidget::RebuildWidget()
 
 		// Hint feedback
 		HintFeedbackText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TutorialHintFeedback"));
-		Text(HintFeedbackText, 15, AntiqueGold);
+		Text(HintFeedbackText, 15, Gold);
 		HintFeedbackText->SetJustification(ETextJustify::Center);
 		HintFeedbackText->SetVisibility(ESlateVisibility::Collapsed);
-		Col->AddChildToVerticalBox(HintFeedbackText)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+		Col->AddChildToVerticalBox(HintFeedbackText)->SetPadding(FMargin(0.f, 0.f, 0.f, Space8));
 
 		// Action button (Pass / Continue / Finish)
 		ActionButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("TutorialActionButton"));
-		Button(ActionButton, true);
+		DominoUi::StyleButton(ActionButton, DominoUi::EButtonKind::Primary);
+		DominoUiMotion::AttachPress(ActionButton);
 		ActionButtonLabel = WidgetTree->ConstructWidget<UTextBlock>();
-		Text(ActionButtonLabel, 18, Ivory);
+		Text(ActionButtonLabel, 18, OnGold);
+		ActionButtonLabel->SetColorAndOpacity(FSlateColor::UseForeground());
 		ActionButtonLabel->SetJustification(ETextJustify::Center);
 		ActionButton->SetContent(ActionButtonLabel);
 		ActionButton->OnClicked.AddDynamic(this, &UDominoTutorialWidget::HandleActionClicked);
@@ -234,12 +237,13 @@ void UDominoTutorialWidget::RefreshStepUI()
 		const bool bHighlighted = (Index == View.HighlightedHandIndex);
 
 		UBorder* Frame = WidgetTree->ConstructWidget<UBorder>();
-		Frame->SetBrushColor(bHighlighted ? AntiqueGold : FLinearColor(0.25f, 0.25f, 0.25f, 0.45f));
+		Frame->SetBrushColor(bHighlighted ? Gold : Hairline);
 		Frame->SetPadding(FMargin(bHighlighted ? 3.f : 1.f));
 
 		UDominoTutorialTileButton* Btn = WidgetTree->ConstructWidget<UDominoTutorialTileButton>();
 		Btn->InitializeIndex(Index);
 		Btn->OnTileTapped.BindUObject(this, &UDominoTutorialWidget::HandleTileTapped);
+		DominoUiMotion::AttachPress(Btn);
 
 		USizeBox* TileBox = WidgetTree->ConstructWidget<USizeBox>();
 		TileBox->SetWidthOverride(52.f);
@@ -266,6 +270,11 @@ void UDominoTutorialWidget::RefreshStepUI()
 	}
 
 	HintFeedbackText->SetVisibility(ESlateVisibility::Collapsed);
+
+	if (UWidget* Card = WidgetTree->FindWidget(TEXT("TutorialCard")))
+	{
+		DominoUiMotion::EnterPanel(Card);
+	}
 }
 
 void UDominoTutorialWidget::HandleTileTapped(int32 HandIndex)

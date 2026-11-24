@@ -60,6 +60,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> FriendsTab;
     UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> RequestsTab;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> Status;
+    int32 AnimatedTab=-1;
     bool bRequests = false;
     bool bPortrait = false;
     bool bLastCanInvite = false;
@@ -94,6 +95,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UTextBlock> Caption;
     UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> JoinButton;
     FString CurrentInvite;
+    FString AnimatedInvite;
     float ExpirySeconds = 0.f;
     void Build();
     UFUNCTION() void Refresh();

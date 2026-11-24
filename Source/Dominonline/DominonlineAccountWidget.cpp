@@ -1,5 +1,7 @@
 #include "DominonlineAccountWidget.h"
 #include "DominoUiKit.h"
+#include "DominoGlass.h"
+#include "DominoUiMotion.h"
 #include "DominoText.h"
 #include "Internationalization/Internationalization.h"
 #include "DominonlineInventorySubsystem.h"
@@ -45,18 +47,18 @@
 
 namespace
 {
+    const FLinearColor GoogleWhite=FLinearColor::White;
+    const FLinearColor GoogleHover(0.96f,0.96f,0.96f);
+    const FLinearColor GooglePressedFill(0.91f,0.92f,0.93f);
+    const FLinearColor GoogleInk(0.18f,0.18f,0.18f);
     const FLinearColor Gold = DominoPresentationStyle::AntiqueGold;
     const FLinearColor Ivory = DominoPresentationStyle::Ivory;
 
     void StyleAccountInput(UEditableTextBox* Input, const FSlateFontInfo& Font)
     {
+        DominoPresentationStyle::Input(Input);
         auto Style = Input->GetWidgetStyle();
         Style.SetFont(Font);
-        Style.SetBackgroundImageNormal(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("251911")),8.f,
-            DominoPresentationStyle::Color(TEXT("4D4635")),1.f));
-        Style.SetBackgroundImageHovered(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("34271F")),8.f,Gold,1.f));
-        Style.SetBackgroundImageFocused(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("173D2B")),8.f,Gold,2.f));
-        Style.SetBackgroundImageReadOnly(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("251911")),8.f));
         Style.SetPadding(FMargin(14.f,10.f));
         Style.SetForegroundColor(FSlateColor(Ivory)).SetFocusedForegroundColor(FSlateColor(Ivory));
         Style.TextStyle.SetColorAndOpacity(FSlateColor(Ivory));
@@ -65,18 +67,12 @@ namespace
 
     void StyleAuthChoice(UButton* Button, bool bSelected = false)
     {
-        auto Style = Button->GetStyle();
-        const FLinearColor Edge = Gold.CopyWithNewOpacity(bSelected ? 1.f : .55f);
-        Style.SetNormal(FSlateRoundedBoxBrush(FLinearColor(0.08f,0.14f,0.11f,0.75f), 12.f, Edge, bSelected ? 2.f : 1.f));
-        Style.SetHovered(FSlateRoundedBoxBrush(Gold.CopyWithNewOpacity(.12f), 12.f, Gold, 1.f));
-        Style.SetPressed(FSlateRoundedBoxBrush(Gold.CopyWithNewOpacity(.20f), 12.f, Gold, 1.f));
-        Style.SetNormalForeground(FSlateColor(Ivory)).SetHoveredForeground(FSlateColor(Ivory)).SetPressedForeground(FSlateColor(Ivory));
-        Button->SetStyle(Style);
+        DominoUi::StyleTile(Button,bSelected);
     }
 
     void StyleAccountPrimary(UButton* Button)
     {
-        DominoPresentationStyle::Button(Button,true);
+        DominoUi::StyleButton(Button,DominoUi::EButtonKind::Primary);
         auto Style=Button->GetStyle();
         Style.SetNormalPadding(FMargin(14.f,22.f)).SetPressedPadding(FMargin(14.f,23.f,14.f,21.f));
         Button->SetStyle(Style);
@@ -176,7 +172,9 @@ void UDominonlineAccountWidget::Build()
     Gate = WidgetTree->ConstructWidget<UBorder>(); Gate->SetBrushColor(DominoPresentationStyle::MenuTint); Gate->SetPadding(FMargin(0));
     auto* GateSlot = Root->AddChildToOverlay(Gate); GateSlot->SetHorizontalAlignment(HAlign_Fill); GateSlot->SetVerticalAlignment(VAlign_Fill);
     auto* AuthBlur = WidgetTree->ConstructWidget<UBackgroundBlur>(UBackgroundBlur::StaticClass(), TEXT("AuthBackgroundBlur"));
-    AuthBlur->SetBlurStrength(2.5f); Gate->SetContent(AuthBlur);
+    AuthBlur->SetBlurStrength(DominoPresentationStyle::IsGlassBlurEnabled()?2.5f:0.f);
+    AuthBlur->SetLowQualityFallbackBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassFillStrong,0.f));
+    Gate->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassFillStrong,0.f)); Gate->SetContent(AuthBlur);
     AuthScroll = WidgetTree->ConstructWidget<UScrollBox>(); AuthBlur->SetContent(AuthScroll);
     AuthScroll->SetAllowOverscroll(false); AuthScroll->SetScrollBarVisibility(ESlateVisibility::Visible);
     AuthScroll->SetScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll);
@@ -187,7 +185,7 @@ void UDominonlineAccountWidget::Build()
     CardFrameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); CardFrameSlot->SetPadding(FMargin(16,24));
     auto* AuthScale = WidgetTree->ConstructWidget<UScaleBox>(); AuthScale->SetStretch(EStretch::ScaleToFitX); AuthCardFrame->AddChild(AuthScale);
     AuthDesignFrame = WidgetTree->ConstructWidget<USizeBox>(); AuthDesignFrame->SetWidthOverride(580); AuthScale->AddChild(AuthDesignFrame);
-    auto* Card = WidgetTree->ConstructWidget<UBorder>(); DominoPresentationStyle::GlassPanel(Card); Card->SetPadding(FMargin(24, 24));
+    auto* Card = DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Strong); Card->SetPadding(FMargin(24, 24));
     AuthDesignFrame->AddChild(Card);
     auto* Content = WidgetTree->ConstructWidget<UVerticalBox>(); Card->SetContent(Content);
     auto Label = [this](const FString& Text, int32 Size, FLinearColor Color)
@@ -198,15 +196,14 @@ void UDominonlineAccountWidget::Build()
         Widget->SetColorAndOpacity(Color);
         Widget->SetAutoWrapText(true); return Widget;
     };
-    auto* Brand = Label(TEXT("DOMINONLINE"), 34, Gold); Brand->SetJustification(ETextJustify::Center);
-    Content->AddChildToVerticalBox(Brand)->SetPadding(FMargin(0,0,0,4));
-    auto* Welcome = Label(TEXT("ÇAYXANAYA XOŞ GƏLMİSİNİZ"), 13, DominoPresentationStyle::Color(TEXT("96D4AF"))); Welcome->SetJustification(ETextJustify::Center);
+    Content->AddChildToVerticalBox(DominoUi::MakeScreenHeader(*WidgetTree,DominoText::Text(TEXT("Hesab")),false,false))->SetPadding(FMargin(0,0,0,4));
+    auto* Welcome = Label(TEXT("ÇAYXANAYA XOŞ GƏLMİSİNİZ"), 13, DominoPresentationStyle::TextDim); Welcome->SetJustification(ETextJustify::Center);
     Content->AddChildToVerticalBox(Welcome)->SetPadding(FMargin(0,0,0,14));
     auto Button = [this, Label](const FString& Text, UTextBlock** OutLabel = nullptr)
     {
-        auto* Widget = WidgetTree->ConstructWidget<UButton>(); DominoPresentationStyle::Button(Widget);
+        auto* Widget = WidgetTree->ConstructWidget<UButton>(); DominoUi::StyleButton(Widget,DominoUi::EButtonKind::Secondary);DominoUiMotion::AttachPress(Widget);
         auto Style = Widget->GetStyle(); Style.SetNormalPadding(FMargin(12,22)).SetPressedPadding(FMargin(12,23,12,21)); Widget->SetStyle(Style);
-        auto* Caption = Label(Text, 19, Ivory); DominoPresentationStyle::BrandText(Caption, 19); Caption->SetColorAndOpacity(FSlateColor::UseForeground()); Caption->SetAutoWrapText(false); Caption->SetJustification(ETextJustify::Center);
+        auto* Caption = Label(Text, 19, Ivory); DominoPresentationStyle::BrandText(Caption, 19); Caption->SetColorAndOpacity(FSlateColor::UseForeground()); Caption->SetAutoWrapText(true); Caption->SetJustification(ETextJustify::Center);
         Widget->SetContent(Caption); if (OutLabel) *OutLabel = Caption; return Widget;
     };
     GuestSignIn = Button(TEXT("QONAQ KİMİ DAVAM ET"));
@@ -275,15 +272,15 @@ void UDominonlineAccountWidget::Build()
     OtpBack = Button(TEXT("GERİ — DAXİL OL")); OtpForm->AddChildToVerticalBox(OtpBack)->SetPadding(FMargin(0,4)); OtpBack->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleOtpBack);
     UTextBlock* Caption = nullptr;
     Submit = Button(TEXT("DAXİL OL"), &Caption); SubmitLabel = Caption;
-    StyleAccountPrimary(Submit); StyleAuthChoice(Submit);
+    StyleAccountPrimary(Submit);
     Content->AddChildToVerticalBox(Submit)->SetPadding(FMargin(0,12,0,6)); Submit->OnClicked.AddDynamic(this, &UDominonlineAccountWidget::HandleSubmit);
     GoogleSeparator = Label(TEXT("VƏ YA"),12,DominoPresentationStyle::Muted); GoogleSeparator->SetJustification(ETextJustify::Center);
     Content->AddChildToVerticalBox(GoogleSeparator)->SetPadding(FMargin(0,4));
-    GoogleSignIn = WidgetTree->ConstructWidget<UButton>();
+    GoogleSignIn = WidgetTree->ConstructWidget<UButton>();DominoUiMotion::AttachPress(GoogleSignIn);
     auto GoogleStyle = GoogleSignIn->GetStyle();
-    auto GoogleNormal = GoogleStyle.Normal; GoogleNormal.TintColor = FSlateColor(FLinearColor::White);
-    auto GoogleHovered = GoogleStyle.Hovered; GoogleHovered.TintColor = FSlateColor(FLinearColor(0.96f,0.96f,0.96f));
-    auto GooglePressed = GoogleStyle.Pressed; GooglePressed.TintColor = FSlateColor(FLinearColor(0.91f,0.92f,0.93f));
+    auto GoogleNormal = GoogleStyle.Normal; GoogleNormal.TintColor = FSlateColor(GoogleWhite);
+    auto GoogleHovered = GoogleStyle.Hovered; GoogleHovered.TintColor = FSlateColor(GoogleHover);
+    auto GooglePressed = GoogleStyle.Pressed; GooglePressed.TintColor = FSlateColor(GooglePressedFill);
     GoogleStyle.SetNormal(GoogleNormal).SetHovered(GoogleHovered).SetPressed(GooglePressed);
     GoogleStyle.SetNormalPadding(FMargin(12,20)).SetPressedPadding(FMargin(12,21,12,19)); GoogleSignIn->SetStyle(GoogleStyle);
     auto* GoogleRow = WidgetTree->ConstructWidget<UHorizontalBox>(); GoogleSignIn->SetContent(GoogleRow);
@@ -294,8 +291,8 @@ void UDominonlineAccountWidget::Build()
     GoogleMark->SetDesiredSizeOverride(FVector2D(32,32));
     auto* MarkBox = WidgetTree->ConstructWidget<USizeBox>(); MarkBox->SetWidthOverride(44); MarkBox->SetHeightOverride(40); MarkBox->AddChild(GoogleMark);
     GoogleRow->AddChildToHorizontalBox(MarkBox)->SetVerticalAlignment(VAlign_Center);
-    GoogleSignInLabel = Label(TEXT("Google ilə davam et"),17,FLinearColor(0.18f,0.18f,0.18f));
-    GoogleSignInLabel->SetJustification(ETextJustify::Center); GoogleSignInLabel->SetAutoWrapText(false);
+    GoogleSignInLabel = Label(TEXT("Google ilə davam et"),17,GoogleInk);
+    GoogleSignInLabel->SetJustification(ETextJustify::Center); GoogleSignInLabel->SetAutoWrapText(true);
     auto* GoogleTextSlot = GoogleRow->AddChildToHorizontalBox(GoogleSignInLabel);
     GoogleTextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); GoogleTextSlot->SetVerticalAlignment(VAlign_Center);
     Content->AddChildToVerticalBox(GoogleSignIn)->SetPadding(FMargin(0,4,0,6));
@@ -306,9 +303,7 @@ void UDominonlineAccountWidget::Build()
 
     // The Stitch welcome card uses only the signed-in player's live account
     // data. Its whole identity area opens the existing account sheet.
-    ProfileBar = WidgetTree->ConstructWidget<UBorder>();
-    ProfileBar->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("173D2B")),14.f,
-        Gold.CopyWithNewOpacity(0.30f),1.5f));
+    ProfileBar = DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);
     ProfileBar->SetPadding(FMargin(0)); ProfileBar->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     ProfileFrame = WidgetTree->ConstructWidget<USizeBox>(); ProfileFrame->SetWidthOverride(380); ProfileFrame->SetHeightOverride(200);
     auto* ProfileScale = WidgetTree->ConstructWidget<UScaleBox>(); ProfileScale->SetStretch(EStretch::ScaleToFitX); ProfileFrame->SetContent(ProfileScale);
@@ -317,11 +312,11 @@ void UDominonlineAccountWidget::Build()
     auto* ProfileCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(); ProfileBar->SetContent(ProfileCanvas);
     FButtonStyle HeaderStyle;
     HeaderStyle.SetNormal(FSlateRoundedBoxBrush(FLinearColor::Transparent,10.f));
-    HeaderStyle.SetHovered(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("1E6B47"),0.60f),10.f));
-    HeaderStyle.SetPressed(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("0D3B26")),10.f));
+    HeaderStyle.SetHovered(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassHover,10.f));
+    HeaderStyle.SetPressed(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassPressed,10.f));
     HeaderStyle.SetNormalPadding(FMargin(0)).SetPressedPadding(FMargin(0,1,0,0));
     ProfileMenuEntry = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("ProfileAccountShortcut"));
-    ProfileMenuEntry->SetStyle(HeaderStyle);
+    ProfileMenuEntry->SetStyle(HeaderStyle);DominoUiMotion::AttachPress(ProfileMenuEntry);
     ProfileMenuEntry->SetToolTipText(DominoText::Text(TEXT("Hesab və səviyyə məlumatları")));
     ProfileIdentityFrame = WidgetTree->ConstructWidget<USizeBox>(); ProfileIdentityFrame->SetContent(ProfileMenuEntry);
     ProfileCanvas->AddChildToCanvas(ProfileIdentityFrame);
@@ -329,7 +324,7 @@ void UDominonlineAccountWidget::Build()
     if (auto* IdentityButtonSlot=Cast<UButtonSlot>(Identity->Slot))
     { IdentityButtonSlot->SetHorizontalAlignment(HAlign_Fill); IdentityButtonSlot->SetVerticalAlignment(VAlign_Center); }
     auto* AvatarFrame = WidgetTree->ConstructWidget<UBorder>();
-    AvatarFrame->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("0D3B26")),12.f,Gold,2.f));
+    AvatarFrame->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassPressed,12.f,DominoPresentationStyle::Mint,2.f));
     AvatarFrame->SetPadding(FMargin(12));
     auto* Avatar=WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>(); Avatar->Configure(EDominoPresentationGlyph::Mature,48.f); Avatar->SetVisibility(ESlateVisibility::HitTestInvisible);
     AvatarFrame->SetContent(Avatar);
@@ -338,24 +333,24 @@ void UDominonlineAccountWidget::Build()
     auto* IdentityText = WidgetTree->ConstructWidget<UVerticalBox>();
     auto* IdentitySlot=Identity->AddChildToHorizontalBox(IdentityText);
     IdentitySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); IdentitySlot->SetPadding(FMargin(16,0,0,0)); IdentitySlot->SetVerticalAlignment(VAlign_Center);
-    ProfileWelcomeLabel=Label(TEXT("XOŞ GƏLMİSİNİZ"),13,DominoPresentationStyle::Color(TEXT("96D4AF")));
+    ProfileWelcomeLabel=Label(TEXT("XOŞ GƏLMİSİNİZ"),13,DominoPresentationStyle::TextDim);
     ProfileWelcomeLabel->SetAutoWrapText(false); IdentityText->AddChildToVerticalBox(ProfileWelcomeLabel)->SetPadding(FMargin(0,0,0,3));
     ProfileDisplayName=Label(FString(),27,Ivory);
     ProfileDisplayName->SetAutoWrapText(false);
     ProfileDisplayName->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
     IdentityText->AddChildToVerticalBox(ProfileDisplayName);
-    ProfileLevelCompact=Label(FString(),17,Gold);
-    DominoPresentationStyle::Text(ProfileLevelCompact,17,Gold);
+    ProfileLevelCompact=Label(FString(),17,DominoPresentationStyle::TextDim);
+    DominoPresentationStyle::Text(ProfileLevelCompact,17,DominoPresentationStyle::TextDim);
     ProfileLevelCompact->SetAutoWrapText(false); IdentityText->AddChildToVerticalBox(ProfileLevelCompact);
     ProfileMenuEntry->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleProfileMenu);
     auto* CoinSurface=WidgetTree->ConstructWidget<UBorder>();
-    CoinSurface->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("0A2518"),0.95f),9.f));
+    CoinSurface->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassFillStrong,9.f));
     CoinSurface->SetPadding(FMargin(16,8));
     ProfileBalanceFrame = WidgetTree->ConstructWidget<USizeBox>(); ProfileBalanceFrame->SetContent(CoinSurface); ProfileCanvas->AddChildToCanvas(ProfileBalanceFrame);
     auto* BalanceRow=WidgetTree->ConstructWidget<UHorizontalBox>(); CoinSurface->SetContent(BalanceRow);
     // A small gold coin marks the balance so it does not read as another settings control.
     auto* CoinRim=WidgetTree->ConstructWidget<UBorder>();
-    CoinRim->SetBrush(FSlateRoundedBoxBrush(Gold,13.f,DominoPresentationStyle::Color(TEXT("FFE088")),1.5f)); CoinRim->SetPadding(FMargin(6.f));
+    CoinRim->SetBrush(FSlateRoundedBoxBrush(Gold,13.f,DominoPresentationStyle::GoldGlow,1.5f)); CoinRim->SetPadding(FMargin(6.f));
     auto* CoinFace=WidgetTree->ConstructWidget<UBorder>();
     CoinFace->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::GoldContainer,7.f,DominoPresentationStyle::OnGold.CopyWithNewOpacity(.55f),1.5f));
     CoinRim->SetContent(CoinFace); CoinRim->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -364,13 +359,13 @@ void UDominonlineAccountWidget::Build()
     ProfileBalance = Label(FString(),23,Gold);
     ProfileBalance->SetAutoWrapText(false);
     BalanceRow->AddChildToHorizontalBox(ProfileBalance)->SetVerticalAlignment(VAlign_Center);
-    ProfileContextLabel=Label(TEXT("ÇAYXANA HESABINIZ"),12,DominoPresentationStyle::Color(TEXT("96D4AF")));
+    ProfileContextLabel=Label(TEXT("ÇAYXANA HESABINIZ"),12,DominoPresentationStyle::TextDim);
     ProfileContextLabel->SetAutoWrapText(false); ProfileContextLabel->SetJustification(ETextJustify::Right);
     auto* ContextSlot=BalanceRow->AddChildToHorizontalBox(ProfileContextLabel); ContextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); ContextSlot->SetVerticalAlignment(VAlign_Center);
     ProfileSettingsShortcut=WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("ProfileSettingsShortcut"));
     auto SettingsStyle=HeaderStyle;
-    SettingsStyle.SetNormal(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("291D15")),12.f,Gold.CopyWithNewOpacity(0.30f),1.f));
-    ProfileSettingsShortcut->SetStyle(SettingsStyle);
+    SettingsStyle.SetNormal(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassRaised,12.f,Gold.CopyWithNewOpacity(0.30f),1.f));
+    ProfileSettingsShortcut->SetStyle(SettingsStyle);DominoUiMotion::AttachPress(ProfileSettingsShortcut);
     ProfileSettingsShortcut->SetToolTipText(DominoText::Text(TEXT("AYARLAR")));
     auto* SettingsGlyph=WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>();
     SettingsGlyph->Configure(EDominoPresentationGlyph::Settings,34.f); SettingsGlyph->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -378,7 +373,7 @@ void UDominonlineAccountWidget::Build()
     ProfileSettingsFrame=WidgetTree->ConstructWidget<USizeBox>(); ProfileSettingsFrame->SetContent(ProfileSettingsShortcut); ProfileCanvas->AddChildToCanvas(ProfileSettingsFrame);
     ProfileSettingsShortcut->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleProfileSettings);
     ProfileLabel = Label(FString(),17,Ivory); DominoPresentationStyle::Text(ProfileLabel,17,Ivory);
-    XPBar = WidgetTree->ConstructWidget<UProgressBar>(); XPBar->SetFillColorAndOpacity(Gold);
+    XPBar = WidgetTree->ConstructWidget<UProgressBar>(); XPBar->SetFillColorAndOpacity(DominoPresentationStyle::Mint);
     auto* ProgressBox = WidgetTree->ConstructWidget<USizeBox>(); ProgressBox->SetHeightOverride(10); ProgressBox->AddChild(XPBar);
     ProfileActions = WidgetTree->ConstructWidget<UVerticalBox>();
     auto* Cosmetics=Button(TEXT("KOSMETİKA"));ProfileActions->AddChildToVerticalBox(Cosmetics)->SetPadding(FMargin(0,4));
@@ -404,22 +399,18 @@ void UDominonlineAccountWidget::Build()
     UtilityFrameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic)); UtilityFrameSlot->SetPadding(FMargin(16,24));
     auto* UtilityScale = WidgetTree->ConstructWidget<UScaleBox>(); UtilityScale->SetStretch(EStretch::ScaleToFitX); UtilityCardFrame->AddChild(UtilityScale);
     UtilityDesignFrame = WidgetTree->ConstructWidget<USizeBox>(); UtilityDesignFrame->SetWidthOverride(620); UtilityScale->AddChild(UtilityDesignFrame);
-    auto* UtilityCard = WidgetTree->ConstructWidget<UBorder>();
-    UtilityCard->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassSheet,14.f,
-        DominoPresentationStyle::GlassRim,1.5f)); UtilityCard->SetPadding(FMargin(24,24));
+    auto* UtilityCard = DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Strong);UtilityCard->SetPadding(FMargin(24,24));
     UtilityDesignFrame->AddChild(UtilityCard);
     auto* UtilityContent = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityCard->SetContent(UtilityContent);
-    auto* UtilityHeader = WidgetTree->ConstructWidget<UHorizontalBox>();
-    UtilityContent->AddChildToVerticalBox(UtilityHeader)->SetPadding(FMargin(0,0,0,14));
-    UtilityTitle = Label(FString(),30,DominoPresentationStyle::TextMain);
-    auto* UtilityTitleSlot = UtilityHeader->AddChildToHorizontalBox(UtilityTitle);
-    UtilityTitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    UtilityTitleSlot->SetVerticalAlignment(VAlign_Center);
+    UButton* UtilityBack=nullptr;UTextBlock* HeaderTitle=nullptr;
+    UtilityContent->AddChildToVerticalBox(DominoUi::MakeScreenHeader(*WidgetTree,DominoText::Text(TEXT("Hesab")),true,false,nullptr,&UtilityBack,&HeaderTitle))->SetPadding(FMargin(0,0,0,14));
+    UtilityTitle=HeaderTitle;UtilityBackAction=UtilityBack;
+    UtilityBack->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleUtilityBack);
     ProfileUtilityContent = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(ProfileUtilityContent);
     auto* IdentityRow = WidgetTree->ConstructWidget<UHorizontalBox>();
     ProfileUtilityContent->AddChildToVerticalBox(IdentityRow)->SetPadding(FMargin(0,0,0,14));
     auto* PortraitFrame = WidgetTree->ConstructWidget<UBorder>();
-    PortraitFrame->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("0D3B26")),12.f,Gold,2.f));
+    PortraitFrame->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassPressed,12.f,DominoPresentationStyle::Mint,2.f));
     PortraitFrame->SetPadding(FMargin(9));
     auto* PortraitGlyph = WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>();
     PortraitGlyph->Configure(EDominoPresentationGlyph::Mature,46.f);
@@ -431,25 +422,18 @@ void UDominonlineAccountWidget::Build()
     ProfileUtilityLabel = Label(FString(),16,Ivory);
     DominoPresentationStyle::Text(ProfileUtilityLabel,16,Ivory);
     auto* UtilityIdentitySlot=IdentityRow->AddChildToHorizontalBox(ProfileUtilityLabel); UtilityIdentitySlot->SetVerticalAlignment(VAlign_Center); UtilityIdentitySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    DominoPresentationStyle::Text(ProfileLabel,15,DominoPresentationStyle::Color(TEXT("96D4AF")));
-    ProfileUtilityContent->AddChildToVerticalBox(ProfileLabel)->SetPadding(FMargin(0,0,0,8));
+    DominoPresentationStyle::Text(ProfileLabel,15,DominoPresentationStyle::TextDim);
+    auto StatsRow=DominoUi::MakeListRow(*WidgetTree,EDominoPresentationGlyph::Trophy,FText::GetEmpty(),FText::GetEmpty(),false,false);
+    StatsRow.Title->SetVisibility(ESlateVisibility::Collapsed);
+    auto* StatsContent=StatsRow.Button->GetContent();StatsContent->RemoveFromParent();
+    auto* StatsCopy=Cast<UVerticalBox>(StatsRow.Detail->GetParent());StatsCopy->AddChildToVerticalBox(ProfileLabel);
+    auto* StatsCard=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);StatsCard->SetContent(StatsContent);
+    ProfileUtilityContent->AddChildToVerticalBox(StatsCard)->SetPadding(FMargin(0,0,0,8));
     ProfileUtilityContent->AddChildToVerticalBox(ProgressBox)->SetPadding(FMargin(0,0,0,14));
-    auto AccountAction = [this,Label](const TCHAR* Caption)
+    auto AccountAction = [this](const TCHAR* Caption)
     {
-        UButton* Action = WidgetTree->ConstructWidget<UButton>();
-        const FLinearColor Rest=FLinearColor::Transparent;
-        const FLinearColor Hover=DominoPresentationStyle::GlassSheet.CopyWithNewOpacity(0.25f);
-        const FLinearColor Edge=DominoPresentationStyle::GlassRim;
-        FButtonStyle Style;
-        Style.SetNormal(FSlateRoundedBoxBrush(Rest,12.f,Edge,1.f));
-        Style.SetHovered(FSlateRoundedBoxBrush(Hover,12.f,Edge,1.5f));
-        Style.SetPressed(FSlateRoundedBoxBrush(Hover,12.f,Edge,1.5f));
-        Style.SetNormalPadding(FMargin(14,24)).SetPressedPadding(FMargin(14,25,14,23));
-        Action->SetStyle(Style);
-        UTextBlock* CaptionText=Label(Caption,15,Ivory);
-        DominoPresentationStyle::Text(CaptionText,15,Ivory);
-        CaptionText->SetJustification(ETextJustify::Left); CaptionText->SetAutoWrapText(false);
-        Action->SetContent(CaptionText);
+        auto Row=DominoUi::MakeListRow(*WidgetTree,EDominoPresentationGlyph::Mature,DominoText::Text(Caption),FText::GetEmpty(),false,false);
+        UButton* Action=Row.Button;
         return Action;
     };
     auto* UtilityCosmetics = AccountAction(TEXT("KOSMETİKA")); ProfileUtilityContent->AddChildToVerticalBox(UtilityCosmetics)->SetPadding(FMargin(0,3)); UtilityCosmetics->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleCosmetics);
@@ -458,7 +442,7 @@ void UDominonlineAccountWidget::Build()
     auto* UtilityPasswordSettings = AccountAction(TEXT("PAROLU DƏYİŞ")); ProfileUtilityContent->AddChildToVerticalBox(UtilityPasswordSettings)->SetPadding(FMargin(0,3)); UtilityPasswordSettings->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandlePasswordSettings);
     auto* UtilityLogout = AccountAction(TEXT("HESABDAN ÇIX")); ProfileUtilityContent->AddChildToVerticalBox(UtilityLogout)->SetPadding(FMargin(0,3)); UtilityLogout->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleLogout);
     auto* UtilityDelete = AccountAction(TEXT("HESABI SİL")); ProfileUtilityContent->AddChildToVerticalBox(UtilityDelete)->SetPadding(FMargin(0,12,0,3)); UtilityDelete->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleDeleteSettings);
-    if (auto* DeleteCaption = Cast<UTextBlock>(UtilityDelete->GetContent())) DeleteCaption->SetColorAndOpacity(DominoPresentationStyle::DangerText);
+    DominoUi::StyleButton(UtilityDelete,DominoUi::EButtonKind::Danger);
     AdminPlaceholders = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(AdminPlaceholders);
     // Presentation placeholders only; privileged operations must later reauthorize on the backend.
     auto* AdminTournaments=Button(TEXT("TURNİRLƏRİ İDARƏ ET"));AdminPlaceholders->AddChildToVerticalBox(AdminTournaments)->SetPadding(FMargin(0,5));
@@ -499,13 +483,6 @@ void UDominonlineAccountWidget::Build()
     DeleteForm->AddChildToVerticalBox(DeleteSubmit)->SetPadding(FMargin(0,16));
     DeleteSubmit->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleDeleteSubmit);
     UtilityMessage = Label(FString(),18,Ivory); UtilityContent->AddChildToVerticalBox(UtilityMessage)->SetPadding(FMargin(0,12));
-    // Same round back arrow as the other screens, at the left of the title.
-    auto* UtilityBack = DominoUi::MakeIconButton(*WidgetTree, EDominoPresentationGlyph::Back, 72.f, DominoText::Text(TEXT("GERİ"))); UtilityBackAction=UtilityBack;
-    auto* UtilityBackSize = WidgetTree->ConstructWidget<USizeBox>();
-    UtilityBackSize->SetMinDesiredWidth(72.f); UtilityBackSize->SetMinDesiredHeight(72.f); UtilityBackSize->SetContent(UtilityBack);
-    UtilityHeader->InsertChildAt(0, UtilityBackSize);
-    if (auto* BackSlot = Cast<UHorizontalBoxSlot>(UtilityBackSize->Slot)) { BackSlot->SetVerticalAlignment(VAlign_Center); BackSlot->SetPadding(FMargin(0, 0, 14, 0)); }
-    UtilityBack->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleUtilityBack);
     GuestExit = Button(TEXT("HESABA DAXİL OL"));
     StyleAccountPrimary(GuestExit);
     auto* GuestExitSlot = Root->AddChildToOverlay(GuestExit);
@@ -513,11 +490,15 @@ void UDominonlineAccountWidget::Build()
     GuestExitSlot->SetVerticalAlignment(VAlign_Top);
     GuestExitSlot->SetPadding(FMargin(12,12));
     GuestExit->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleGuestExit);
-    UpdateResponsiveLayout(); Refresh();
+    UpdateResponsiveLayout(); Refresh();DominoUiMotion::EnterPanel(AuthDesignFrame);
 }
 void UDominonlineAccountWidget::Refresh()
 {
     if (!Gate) return;
+    if(auto* Blur=Cast<UBackgroundBlur>(GetWidgetFromName(TEXT("AuthBackgroundBlur"))))Blur->SetBlurStrength(DominoPresentationStyle::IsGlassBlurEnabled()?2.5f:0.f);
+    const ESlateVisibility PreviousAuthVisibility=Gate->GetVisibility();
+    const ESlateVisibility PreviousUtilityVisibility=UtilityGate->GetVisibility();
+    const FString PreviousUtilityTitle=UtilityTitle->GetText().ToString();
     const bool bReady = Account && Account->IsReady(), bBusy = Account && Account->IsBusy();
     const bool bOfflineGuest = Account && Account->IsOfflineGuest();
     const bool bCanAdmin = Account && Account->CanOpenAdminPanel();
@@ -538,10 +519,12 @@ void UDominonlineAccountWidget::Refresh()
     PasswordForm->SetIsEnabled(!bBusy); PasswordSubmit->SetIsEnabled(bReady && !bBusy);
     DeleteForm->SetVisibility(bDeleteScreen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     DeleteSubmit->SetIsEnabled(bReady && !bBusy);
-    UtilityTitle->SetText(DominoText::Text(bAdminScreen ? TEXT("ADMİN") : bProfileScreen ? TEXT("HESAB") : bDeleteScreen ? TEXT("HESABI SİL") : TEXT("PAROLU DƏYİŞ")));
+    UtilityTitle->SetText(DominoText::Text(bAdminScreen ? TEXT("Admin") : bProfileScreen ? TEXT("Hesab") : bDeleteScreen ? TEXT("Hesabı sil") : TEXT("Parolu dəyiş")));
     UtilityMessage->SetText(DominoText::Text(bAdminScreen ? TEXT("İdarəetmə bölmələri hazırlanır.")
         : Account ? Account->GetUserMessage() : FString()));
     Gate->SetVisibility(bReady || bOfflineGuest ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    if(Gate->GetVisibility()==ESlateVisibility::Visible&&PreviousAuthVisibility!=ESlateVisibility::Visible)DominoUiMotion::EnterPanel(AuthDesignFrame);
+    if(UtilityGate->GetVisibility()==ESlateVisibility::Visible&&(PreviousUtilityVisibility!=ESlateVisibility::Visible||PreviousUtilityTitle!=UtilityTitle->GetText().ToString()))DominoUiMotion::EnterPanel(UtilityDesignFrame);
     GuestExit->SetVisibility(bOfflineGuest ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     GuestFeedback->SetText(DominoText::Text(bGuestAttempted && Account && Account->GetAuthState() == EDominonlineAuthState::AuthError
         ? Account->GetUserMessage() : FString()));

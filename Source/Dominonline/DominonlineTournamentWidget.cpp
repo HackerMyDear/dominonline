@@ -1,4 +1,9 @@
 #include "DominonlineTournamentWidget.h"
+#include "DominoUiKit.h"
+#include "DominoGlass.h"
+#include "DominoUiMotion.h"
+#include "Components/ScrollBoxSlot.h"
+#include "Misc/ScopeExit.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -242,31 +247,25 @@ void UDominonlineTournamentWidget::Build()
     auto *StitchSlot = Canvas->AddChildToCanvas(StitchBg);
     StitchSlot->SetAnchors(FAnchors(0, 0, 1, 1));
     StitchSlot->SetOffsets(FMargin(0));
-    auto *Panel = WidgetTree->ConstructWidget<UBorder>();
-    LayoutPanel = Panel;
-    DominoPresentationStyle::GlassPanel(Panel);
+    auto *Panel = DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Strong);
+    LayoutPanel = Panel;DominoUiMotion::EnterPanel(Panel);
     Panel->SetPadding(FMargin(24));
     auto *PanelSlot = Canvas->AddChildToCanvas(Panel);
     PanelSlot->SetAnchors(FAnchors(0, 0, 1, 1));
     PanelSlot->SetOffsets(FMargin(24));
     auto *Content = WidgetTree->ConstructWidget<UVerticalBox>();
     Panel->SetContent(Content);
-    auto *Hero = WidgetTree->ConstructWidget<UBorder>();
-    DominoPresentationStyle::GlassPanel(Hero, true);
+    auto *Hero = DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);
     Hero->SetPadding(FMargin(20, 14));
     Content->AddChildToVerticalBox(Hero)->SetPadding(FMargin(0, 0, 0, 16));
     auto *HeroContent = WidgetTree->ConstructWidget<UVerticalBox>();
     Hero->SetContent(HeroContent);
-    Heading = Label(WidgetTree, TEXT("Turnirlər"), 30);
-    DominoPresentationStyle::BrandText(Heading, 30);
-    Heading->SetColorAndOpacity(DominoPresentationStyle::TextMain);
-    auto *PageHeader = WidgetTree->ConstructWidget<UHorizontalBox>();
-    HeroContent->AddChildToVerticalBox(PageHeader);
-    auto *HeadingSlot = PageHeader->AddChildToHorizontalBox(Heading);
-    HeadingSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-    HeadingSlot->SetVerticalAlignment(VAlign_Center);
+    UButton* HeaderBack=nullptr;UTextBlock* HeaderTitle=nullptr;
+    HeroContent->AddChildToVerticalBox(DominoUi::MakeScreenHeader(*WidgetTree,DominoText::Text(TEXT("Turnirlər")),true,bPortraitLayout,nullptr,&HeaderBack,&HeaderTitle));
+    Heading=HeaderTitle;
+    HeaderBack->OnClicked.AddDynamic(this,&UDominonlineTournamentWidget::BackFromHeader);
     auto *Subtitle = Label(WidgetTree, TEXT("Çempionatlar · Qeydiyyat · Nəticələr"), 17);
-    Subtitle->SetColorAndOpacity(DominoPresentationStyle::Color(TEXT("96D4AF")));
+    Subtitle->SetColorAndOpacity(DominoPresentationStyle::Mint);
     HeroContent->AddChildToVerticalBox(Subtitle)->SetPadding(FMargin(0, 6, 0, 0));
     Scroll = WidgetTree->ConstructWidget<UScrollBox>();
     Scroll->SetConsumeMouseWheel(EConsumeMouseWheel::WhenScrollingPossible);
@@ -274,27 +273,9 @@ void UDominonlineTournamentWidget::Build()
     DominoPresentationStyle::ScrollContent(Scroll);
     Content->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     Rows = WidgetTree->ConstructWidget<UVerticalBox>();
-    Scroll->AddChild(Rows);
+    Cast<UScrollBoxSlot>(Scroll->AddChild(Rows))->SetPadding(FMargin(8));
     Status = Label(WidgetTree, FString(), 18);
     Content->AddChildToVerticalBox(Status)->SetPadding(FMargin(0, 12));
-    auto *Footer = WidgetTree->ConstructWidget<UDominonlineTournamentActionButton>();
-    Footer->Configure(this, TEXT("back"), FString());
-    // Back is a round arrow at the left of the title, the same as every other screen.
-    {
-        auto *Arrow = WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>();
-        Arrow->Configure(EDominoPresentationGlyph::Back, 32.f, DominoPresentationStyle::TextMain);
-        Arrow->SetVisibility(ESlateVisibility::HitTestInvisible);
-        Footer->SetContent(Arrow);
-        FButtonStyle Style;
-        Style.SetNormal(FSlateRoundedBoxBrush(DominoPresentationStyle::BgDeep.CopyWithNewOpacity(.78f), 32.f, DominoPresentationStyle::HairlineStrong, 1.f));
-        Style.SetHovered(FSlateRoundedBoxBrush(DominoPresentationStyle::SurfaceRaised, 32.f, DominoPresentationStyle::Gold.CopyWithNewOpacity(.6f), 1.5f));
-        Style.SetPressed(FSlateRoundedBoxBrush(DominoPresentationStyle::SurfacePressed, 32.f, DominoPresentationStyle::Gold.CopyWithNewOpacity(.8f), 1.5f));
-        Style.SetNormalPadding(FMargin(16)).SetPressedPadding(FMargin(16, 17, 16, 15));
-        Footer->SetStyle(Style);
-        Footer->SetToolTipText(DominoText::Text(TEXT("GERİ")));
-        PageHeader->InsertChildAt(0, Footer);
-        if (auto *BackSlot = Cast<UHorizontalBoxSlot>(Footer->Slot)) { BackSlot->SetVerticalAlignment(VAlign_Center); BackSlot->SetPadding(FMargin(0, 0, 14, 0)); }
-    }
     BaseFontSizes.Reset();
     WidgetTree->ForEachWidget([this](UWidget *W) {
         if (auto *T = Cast<UTextBlock>(W))
@@ -304,6 +285,7 @@ void UDominonlineTournamentWidget::Build()
     const FVector2D Viewport = UWidgetLayoutLibrary::GetViewportSize(this);
     UpdateResponsiveLayout(FIntPoint(FMath::RoundToInt(Viewport.X), FMath::RoundToInt(Viewport.Y)));
 }
+void UDominonlineTournamentWidget::BackFromHeader(){Act(TEXT("back"));}
 void UDominonlineTournamentWidget::UserText(const FString &S, int32 Size)
 {
     auto *L = DominonlineTournamentUI::Label(WidgetTree, FString(), Size);
@@ -314,13 +296,13 @@ void UDominonlineTournamentWidget::Text(const FString &S, int32 Size)
 {
     auto *L = DominonlineTournamentUI::Label(WidgetTree, S, Size);
     if (Size >= 24)
-        L->SetColorAndOpacity(DominoPresentationStyle::AntiqueGold);
+        L->SetColorAndOpacity(DominoPresentationStyle::TextMain);
     Rows->AddChildToVerticalBox(L)->SetPadding(FMargin(0, 5));
 }
 void UDominonlineTournamentWidget::Button(const FString &Label, const FString &Action, const FString &Val, bool Enabled)
 {
     auto *B = WidgetTree->ConstructWidget<UDominonlineTournamentActionButton>();
-    B->Configure(this, Action, Val);
+    B->Configure(this, Action, Val);DominoUiMotion::AttachPress(B);
     DominoPresentationStyle::Button(B, Action == TEXT("confirm_join") || Action == TEXT("routing_join") ||
                                            Action == TEXT("op_ready"));
     auto S = B->GetStyle();
@@ -477,11 +459,17 @@ void UDominonlineTournamentWidget::Refresh()
         return;
     }
     Rows->ClearChildren();
+    ON_SCOPE_EXIT
+    {
+        const FString AnimationKey=View+TEXT("|")+Filter+TEXT("|")+Selected;
+        const bool HasContent=View!=TEXT("list")||!Tournaments->GetList().IsEmpty();
+        if(HasContent&&Rows->GetChildrenCount()>0&&AnimatedView!=AnimationKey){DominoUiMotion::Stagger(Rows->GetAllChildren());AnimatedView=AnimationKey;}
+    };
     Inputs.Empty();
     Choices.Empty();
     ChoiceValues.Empty();
     Rows->SetIsEnabled(!Busy);
-    Heading->SetText(DominoText::Text(bAdmin ? TEXT("ADMİN · TURNİRLƏR") : TEXT("Turnirlər")));
+    Heading->SetText(DominoText::Text(bAdmin ? TEXT("Admin · Turnirlər") : TEXT("Turnirlər")));
     if (View == TEXT("details") && Selected.IsEmpty() && !Busy)
         Selected = Tournaments->GetDetails().Tournament.Id;
     if (OperationsView())
@@ -512,7 +500,7 @@ void UDominonlineTournamentWidget::Refresh()
                 }
                 auto *B = WidgetTree->ConstructWidget<UDominonlineTournamentActionButton>();
                 B->Configure(this, TEXT("filter"), Filters[I]);
-                DominoPresentationStyle::Button(B, Filter == Filters[I]);
+                DominoUi::StyleTile(B, Filter == Filters[I]);DominoUiMotion::AttachPress(B);
                 auto S = B->GetStyle();
                 const float Vertical = bPortraitLayout ? 30.f : 10.f;
                 S.SetNormalPadding(FMargin(10, Vertical)).SetPressedPadding(FMargin(10, Vertical));
@@ -537,8 +525,7 @@ void UDominonlineTournamentWidget::Refresh()
                                                                   : T.Status == Filter))
                 continue;
             ++VisibleTournaments;
-            auto *Card = WidgetTree->ConstructWidget<UBorder>();
-            DominoPresentationStyle::GlassPanel(Card, true);
+            auto *Card = DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);
             Card->SetPadding(FMargin(20, 16));
             Rows->AddChildToVerticalBox(Card)->SetPadding(FMargin(0, 10));
             auto *CardRows = WidgetTree->ConstructWidget<UVerticalBox>();
@@ -552,13 +539,7 @@ void UDominonlineTournamentWidget::Refresh()
                 return L;
             };
             const bool Active = T.Status == TEXT("in_progress") || T.Status == TEXT("registration_open");
-            auto *Ribbon = WidgetTree->ConstructWidget<UBorder>();
-            DominoPresentationStyle::Panel(Ribbon, Active ? DominoPresentationStyle::Color(TEXT("115135"))
-                                                          : DominoPresentationStyle::Charcoal);
-            Ribbon->SetPadding(FMargin(12, 8));
-            auto *State = Label(WidgetTree, StatusName(T.Status), 16);
-            State->SetColorAndOpacity(Active ? DominoPresentationStyle::Color(TEXT("96D4AF")) : Gold);
-            Ribbon->SetContent(State);
+            auto *Ribbon=DominoUi::MakeChip(*WidgetTree,DominoText::Text(StatusName(T.Status)),Active?DominoUi::EChipTone::Gold:DominoUi::EChipTone::Neutral,16);
             CardRows->AddChildToVerticalBox(Ribbon)->SetPadding(FMargin(0, 0, 0, 8));
             CardText(T.Name, 26, Ivory, true);
             CardText(FormatName(T.Format) + TEXT(" · ") +
@@ -570,7 +551,7 @@ void UDominonlineTournamentWidget::Refresh()
                                         T.MaxParticipants, T.MinimumLevel),
                      18, Ivory);
             auto *Meter = WidgetTree->ConstructWidget<UProgressBar>();
-            Meter->SetFillColorAndOpacity(DominoPresentationStyle::Color(TEXT("96D4AF")));
+            Meter->SetFillColorAndOpacity(DominoPresentationStyle::Mint);
             Meter->SetPercent(T.MaxParticipants > 0
                                   ? FMath::Clamp(static_cast<float>(T.ParticipantCount) / T.MaxParticipants, 0.f, 1.f)
                                   : 0.f);
@@ -585,7 +566,7 @@ void UDominonlineTournamentWidget::Refresh()
                      16, DominoPresentationStyle::Muted);
             auto *Details = WidgetTree->ConstructWidget<UDominonlineTournamentActionButton>();
             Details->Configure(this, TEXT("details"), T.Id);
-            DominoPresentationStyle::Button(Details, T.Status == TEXT("registration_open"));
+            DominoUi::StyleButton(Details,DominoUi::EButtonKind::Secondary);DominoUiMotion::AttachPress(Details);
             auto Style = Details->GetStyle();
             const float Vertical = bPortraitLayout ? 30.f : 10.f;
             Style.SetNormalPadding(FMargin(18, Vertical)).SetPressedPadding(FMargin(18, Vertical));
@@ -668,11 +649,13 @@ void UDominonlineTournamentWidget::Details()
     using namespace DominonlineTournamentUI;
     const auto &D = Tournaments->GetDetails();
     const auto &T = D.Tournament;
+
     if (T.Id != Selected)
     {
         Text(TEXT("Turnir məlumatları yüklənir…"));
         return;
     }
+    if(D.bRegistered){UTextBlock* ChipText=nullptr;auto* Chip=DominoUi::MakeChip(*WidgetTree,DominoText::Text(TEXT("Qeydiyyatlı")),DominoUi::EChipTone::Neutral,16,NAME_None,&ChipText);Chip->SetBrush(DominoPresentationStyle::PillBrush(DominoPresentationStyle::SuccessFill, DominoPresentationStyle::Success,1.f));ChipText->SetColorAndOpacity(DominoPresentationStyle::Success);Rows->AddChildToVerticalBox(Chip)->SetPadding(FMargin(0,6));}
     UserText(T.Name, 28);
     Text(StatusName(T.Status), 23);
     if (View != TEXT("bracket"))
@@ -766,12 +749,10 @@ void UDominonlineTournamentWidget::Details()
                                    (M.TeamA == D.OwnRegistration.TeamId || M.TeamB == D.OwnRegistration.TeamId)));
                 // Each match is a card: both sides on their own row, the winner in gold, the player's own match on a
                 // gold rim.
-                auto *Card = WidgetTree->ConstructWidget<UBorder>();
-                DominoPresentationStyle::GlassPanel(Card, true);
+                auto *Card = DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Raised);
                 Card->SetPadding(FMargin(18, 12));
                 if (Own)
-                    Card->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassSheet.CopyWithNewOpacity(.35f),
-                                                         14.f, DominoPresentationStyle::AntiqueGold, 2.f));
+                    Card->SetAccentRim(DominoPresentationStyle::Mint,2.f);
                 Rows->AddChildToVerticalBox(Card)->SetPadding(FMargin(0, 6));
                 auto *CardRows = WidgetTree->ConstructWidget<UVerticalBox>();
                 Card->SetContent(CardRows);
@@ -786,7 +767,7 @@ void UDominonlineTournamentWidget::Details()
                 CardLine(DominoText::Format(TEXT("Matç %d · %s"), M.Number,
                                             *DominonlineTournamentMatchProtocol::MatchState(M)) +
                              (Own ? TEXT("  ·  ") + DominoText::String(TEXT("▶ SİZİN MATÇINIZ")) : FString()),
-                         17, Own ? DominoPresentationStyle::AntiqueGold : DominoPresentationStyle::Secondary, true);
+                         17, Own ? DominoPresentationStyle::Mint : DominoPresentationStyle::TextDim, true);
                 const bool bDecided = !M.WinnerParticipant.IsEmpty() || !M.WinnerTeam.IsEmpty();
                 for (int32 Side = 0; Side < 2; ++Side)
                 {
@@ -797,7 +778,7 @@ void UDominonlineTournamentWidget::Details()
                                      (!M.WinnerTeam.IsEmpty() && M.WinnerTeam == Team));
                     const FString Name = DominonlineTournamentMatchProtocol::SideLabel(D, Participant, Team);
                     CardLine((bWinner ? TEXT("✓  ") : TEXT("     ")) + Name, 22,
-                             bWinner    ? DominoPresentationStyle::AntiqueGold
+                             bWinner    ? DominoPresentationStyle::Success
                              : bDecided ? DominoPresentationStyle::Muted
                                         : DominoPresentationStyle::Ivory,
                              true);

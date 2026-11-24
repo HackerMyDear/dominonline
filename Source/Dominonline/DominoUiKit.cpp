@@ -8,6 +8,8 @@
 #include "Components/BorderSlot.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Overlay.h"
@@ -41,7 +43,7 @@ FLinearColor ToneFill(EChipTone Tone)
     case EChipTone::TeamB: return TeamBColor.CopyWithNewOpacity(.20f);
     case EChipTone::Danger: return Danger.CopyWithNewOpacity(.92f);
     case EChipTone::Felt: return Felt.CopyWithNewOpacity(.95f);
-    default: return BgDeep.CopyWithNewOpacity(.78f);
+    default: return GlassFillStrong;
     }
 }
 FLinearColor ToneRim(EChipTone Tone)
@@ -80,22 +82,133 @@ void Type(UTextBlock* Text, ETypeRole Role, bool bPortrait, const FLinearColor& 
 
 FCard MakeCard(UWidgetTree& Tree, ECardVariant Variant, FName Name)
 {
-    // Shadow: a dark rounded plate under the card, offset down by 4 units through padding.
-    UBorder* Shadow = Tree.ConstructWidget<UBorder>(UBorder::StaticClass(),
-        Name.IsNone() ? NAME_None : FName(*(Name.ToString() + TEXT("_Shadow"))));
-    Shadow->SetBrush(FSlateRoundedBoxBrush(FLinearColor(0.f, 0.f, 0.f, .40f), RadiusCard + 2.f));
-    Shadow->SetBrushColor(FLinearColor::White);
-    Shadow->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));
-    UBorder* Body = Tree.ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-    const FLinearColor Fill = Variant == ECardVariant::Hero ? Gold : Variant == ECardVariant::Selected ? SurfaceRaised : Surface;
-    const FLinearColor Rim = Variant == ECardVariant::Hero ? GoldGlow.CopyWithNewOpacity(.85f)
-        : Variant == ECardVariant::Selected ? Gold.CopyWithNewOpacity(.75f) : HairlineStrong;
-    Body->SetBrush(FSlateRoundedBoxBrush(Fill.CopyWithNewOpacity(Variant == ECardVariant::Hero ? 1.f : .96f), RadiusCard, Rim,
-        Variant == ECardVariant::Selected ? 2.f : 1.f));
-    Body->SetBrushColor(FLinearColor::White);
+    // Pass 2: cards are glass sheets that paint their own soft shadow, sheen and rim.
+    UDominoGlassBorder* Body = Tree.ConstructWidget<UDominoGlassBorder>(UDominoGlassBorder::StaticClass(), Name);
+    Body->SetGlassKind(Variant == ECardVariant::Hero ? EDominoGlassKind::Hero
+        : Variant == ECardVariant::Selected ? EDominoGlassKind::Raised : EDominoGlassKind::Panel);
+    if (Variant == ECardVariant::Selected) { Body->SetCornerRadius(RadiusCard); Body->SetAccentRim(Mint.CopyWithNewOpacity(.85f), 2.f); }
     Body->SetPadding(FMargin(Space16, Space12));
-    Shadow->SetContent(Body);
-    return { Shadow, Body };
+    return { Body, Body };
+}
+
+UDominoGlassBorder* MakeGlass(UWidgetTree& Tree, EDominoGlassKind Kind, FName Name)
+{
+    UDominoGlassBorder* Glass = Tree.ConstructWidget<UDominoGlassBorder>(UDominoGlassBorder::StaticClass(), Name);
+    Glass->SetGlassKind(Kind);
+    Glass->SetPadding(Kind == EDominoGlassKind::Strong ? FMargin(Space24) : FMargin(Space16, Space12));
+    return Glass;
+}
+
+UTextBlock* MakeSectionLabel(UWidgetTree& Tree, const FText& Label, bool bPortrait, FName Name)
+{
+    UTextBlock* Text = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+    Type(Text, ETypeRole::Caption, bPortrait, Mint, true);
+    Text->SetText(FText::FromString(Label.ToString().ToUpper()));
+    Text->SetAutoWrapText(true);
+    return Text;
+}
+
+void StyleTile(UButton* Button, bool bSelected)
+{
+    if (!Button) return;
+    DominoPresentationStyle::Button(Button, false);
+    FButtonStyle Style = Button->GetStyle();
+    const FLinearColor Rim = bSelected ? Mint.CopyWithNewOpacity(.85f) : FLinearColor(1.f, 1.f, 1.f, .14f);
+    const FLinearColor Fill = bSelected ? FMath::Lerp(GlassRaised, Mint.CopyWithNewOpacity(.72f), .22f) : GlassFill;
+    Style.SetNormal(FSlateRoundedBoxBrush(Fill, RadiusCard, Rim, bSelected ? 2.f : 1.f));
+    Style.SetHovered(FSlateRoundedBoxBrush(GlassHover, RadiusCard, bSelected ? Mint : HairlineStrong, bSelected ? 2.f : 1.5f));
+    Style.SetPressed(FSlateRoundedBoxBrush(GlassPressed, RadiusCard, Mint.CopyWithNewOpacity(.7f), 1.5f));
+    Style.SetDisabled(FSlateRoundedBoxBrush(GlassFill.CopyWithNewOpacity(.40f), RadiusCard, Hairline, 1.f));
+    Style.SetNormalPadding(FMargin(Space16, Space12)); Style.SetPressedPadding(FMargin(Space16, Space12 + 1.f, Space16, Space12 - 1.f));
+    Button->SetStyle(Style);
+}
+
+namespace
+{
+UWidget* GlyphDisc(UWidgetTree& Tree, EDominoPresentationGlyph Glyph, float Diameter, bool bHero, UDominoPresentationGlyphWidget** OutGlyph)
+{
+    UBorder* Disc = Tree.ConstructWidget<UBorder>();
+    Disc->SetBrush(FSlateRoundedBoxBrush(bHero ? OnGold.CopyWithNewOpacity(.12f) : FLinearColor(1.f, 1.f, 1.f, .07f), Diameter * .5f,
+        bHero ? OnGold.CopyWithNewOpacity(.25f) : Hairline, 1.f));
+    Disc->SetBrushColor(FLinearColor::White);
+    Disc->SetPadding(FMargin(Diameter * .2f));
+    Disc->SetHorizontalAlignment(HAlign_Center); Disc->SetVerticalAlignment(VAlign_Center);
+    UDominoPresentationGlyphWidget* Symbol = Tree.ConstructWidget<UDominoPresentationGlyphWidget>();
+    Symbol->Configure(Glyph, Diameter * .6f, bHero ? OnGold : TextMain);
+    Symbol->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Disc->SetContent(Symbol);
+    Disc->SetVisibility(ESlateVisibility::HitTestInvisible);
+    USizeBox* Size = Tree.ConstructWidget<USizeBox>();
+    Size->SetWidthOverride(Diameter); Size->SetHeightOverride(Diameter);
+    Size->SetContent(Disc);
+    if (OutGlyph) *OutGlyph = Symbol;
+    return Size;
+}
+}
+
+FListRow MakeListRow(UWidgetTree& Tree, EDominoPresentationGlyph Glyph, const FText& Title, const FText& Detail, bool bPortrait,
+    bool bChevron, FName Name)
+{
+    FListRow Row;
+    Row.Button = Tree.ConstructWidget<UButton>(UButton::StaticClass(), Name);
+    StyleTile(Row.Button, false);
+    UHorizontalBox* Line = Tree.ConstructWidget<UHorizontalBox>();
+    Row.Button->SetContent(Line);
+    if (UButtonSlot* Slot = Cast<UButtonSlot>(Line->Slot)) { Slot->SetHorizontalAlignment(HAlign_Fill); Slot->SetVerticalAlignment(VAlign_Center); }
+    Line->AddChildToHorizontalBox(GlyphDisc(Tree, Glyph, bPortrait ? 64.f : 40.f, false, nullptr))->SetVerticalAlignment(VAlign_Center);
+    UVerticalBox* Copy = Tree.ConstructWidget<UVerticalBox>();
+    UHorizontalBoxSlot* CopySlot = Line->AddChildToHorizontalBox(Copy);
+    CopySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); CopySlot->SetVerticalAlignment(VAlign_Center);
+    CopySlot->SetPadding(FMargin(Space12, 0.f));
+    Row.Title = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name.IsNone() ? NAME_None : FName(*(Name.ToString() + TEXT("_Title"))));
+    Type(Row.Title, ETypeRole::Body, bPortrait, TextMain, true);
+    Row.Title->SetColorAndOpacity(FSlateColor(TextMain));
+    Row.Title->SetText(Title); Row.Title->SetAutoWrapText(true);
+    Copy->AddChildToVerticalBox(Row.Title);
+    Row.Detail = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name.IsNone() ? NAME_None : FName(*(Name.ToString() + TEXT("_Detail"))));
+    Type(Row.Detail, ETypeRole::Caption, bPortrait, TextDim);
+    Row.Detail->SetText(Detail); Row.Detail->SetAutoWrapText(true);
+    if (Detail.IsEmpty()) Row.Detail->SetVisibility(ESlateVisibility::Collapsed);
+    Copy->AddChildToVerticalBox(Row.Detail)->SetPadding(FMargin(0.f, 2.f, 0.f, 0.f));
+    Row.Trailing = Tree.ConstructWidget<UHorizontalBox>();
+    Line->AddChildToHorizontalBox(Row.Trailing)->SetVerticalAlignment(VAlign_Center);
+    if (bChevron)
+    {
+        UDominoPresentationGlyphWidget* Chevron = Tree.ConstructWidget<UDominoPresentationGlyphWidget>();
+        Chevron->Configure(EDominoPresentationGlyph::Chevron, bPortrait ? 28.f : 18.f, TextDim);
+        Chevron->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Line->AddChildToHorizontalBox(Chevron)->SetVerticalAlignment(VAlign_Center);
+    }
+    DominoUiMotion::AttachPress(Row.Button);
+    return Row;
+}
+
+FTileCard MakeTileCard(UWidgetTree& Tree, EDominoPresentationGlyph Glyph, const FText& Title, const FText& Hint, bool bHero,
+    bool bPortrait, FName Name)
+{
+    FTileCard Card;
+    Card.Button = Tree.ConstructWidget<UButton>(UButton::StaticClass(), Name);
+    if (bHero) DominoPresentationStyle::Button(Card.Button, true); else StyleTile(Card.Button, false);
+    UHorizontalBox* Line = Tree.ConstructWidget<UHorizontalBox>();
+    Card.Button->SetContent(Line);
+    if (UButtonSlot* Slot = Cast<UButtonSlot>(Line->Slot)) { Slot->SetHorizontalAlignment(HAlign_Fill); Slot->SetVerticalAlignment(VAlign_Center); }
+    Line->AddChildToHorizontalBox(GlyphDisc(Tree, Glyph, bPortrait ? 72.f : 48.f, bHero, &Card.Glyph))->SetVerticalAlignment(VAlign_Center);
+    UVerticalBox* Copy = Tree.ConstructWidget<UVerticalBox>();
+    UHorizontalBoxSlot* CopySlot = Line->AddChildToHorizontalBox(Copy);
+    CopySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); CopySlot->SetVerticalAlignment(VAlign_Center);
+    CopySlot->SetPadding(FMargin(Space12, 0.f, 0.f, 0.f));
+    Card.Title = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name.IsNone() ? NAME_None : FName(*(Name.ToString() + TEXT("_Title"))));
+    Type(Card.Title, ETypeRole::H2, bPortrait, bHero ? OnGold : TextMain, true);
+    Card.Title->SetColorAndOpacity(FSlateColor(bHero ? OnGold : TextMain));
+    Card.Title->SetText(Title); Card.Title->SetAutoWrapText(true);
+    Copy->AddChildToVerticalBox(Card.Title);
+    Card.Hint = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name.IsNone() ? NAME_None : FName(*(Name.ToString() + TEXT("_Hint"))));
+    Type(Card.Hint, ETypeRole::Caption, bPortrait, bHero ? OnGold.CopyWithNewOpacity(.78f) : TextDim);
+    Card.Hint->SetText(Hint); Card.Hint->SetAutoWrapText(true);
+    if (Hint.IsEmpty()) Card.Hint->SetVisibility(ESlateVisibility::Collapsed);
+    Copy->AddChildToVerticalBox(Card.Hint)->SetPadding(FMargin(0.f, 2.f, 0.f, 0.f));
+    DominoUiMotion::AttachPress(Card.Button);
+    return Card;
 }
 
 void StyleButton(UButton* Button, EButtonKind Kind)
@@ -139,6 +252,7 @@ UButton* MakeButton(UWidgetTree& Tree, EButtonKind Kind, const FText& Caption, b
         Slot->SetHorizontalAlignment(HAlign_Center); Slot->SetVerticalAlignment(VAlign_Center);
     }
     if (OutCaption) *OutCaption = Label;
+    DominoUiMotion::AttachPress(Control);
     return Control;
 }
 
@@ -147,10 +261,10 @@ UButton* MakeIconButton(UWidgetTree& Tree, EDominoPresentationGlyph Glyph, float
     UButton* Control = Tree.ConstructWidget<UButton>(UButton::StaticClass(), Name);
     FButtonStyle Style;
     const float Radius = Diameter * .5f;
-    Style.SetNormal(FSlateRoundedBoxBrush(BgDeep.CopyWithNewOpacity(.78f), Radius, HairlineStrong, 1.f));
-    Style.SetHovered(FSlateRoundedBoxBrush(SurfaceRaised, Radius, Gold.CopyWithNewOpacity(.6f), 1.5f));
-    Style.SetPressed(FSlateRoundedBoxBrush(SurfacePressed, Radius, Gold.CopyWithNewOpacity(.8f), 1.5f));
-    Style.SetDisabled(FSlateRoundedBoxBrush(BgDeep.CopyWithNewOpacity(.5f), Radius, Hairline, 1.f));
+    Style.SetNormal(FSlateRoundedBoxBrush(GlassRaised, Radius, HairlineStrong, 1.f));
+    Style.SetHovered(FSlateRoundedBoxBrush(GlassHover, Radius, Mint.CopyWithNewOpacity(.6f), 1.5f));
+    Style.SetPressed(FSlateRoundedBoxBrush(GlassPressed, Radius, Mint.CopyWithNewOpacity(.8f), 1.5f));
+    Style.SetDisabled(FSlateRoundedBoxBrush(GlassFill.CopyWithNewOpacity(.45f), Radius, Hairline, 1.f));
     const float Inset = Diameter * .22f;
     Style.SetNormalPadding(FMargin(Inset)); Style.SetPressedPadding(FMargin(Inset, Inset + 1.f, Inset, Inset - 1.f));
     Control->SetStyle(Style);
@@ -164,6 +278,7 @@ UButton* MakeIconButton(UWidgetTree& Tree, EDominoPresentationGlyph Glyph, float
         Slot->SetHorizontalAlignment(HAlign_Center); Slot->SetVerticalAlignment(VAlign_Center);
     }
     Control->SetToolTipText(AccessibleName);
+    DominoUiMotion::AttachPress(Control);
     return Control;
 }
 
@@ -176,6 +291,7 @@ UBorder* MakeChip(UWidgetTree& Tree, const FText& Label, EChipTone Tone, int32 F
         Name.IsNone() ? NAME_None : FName(*(Name.ToString() + TEXT("_Text"))));
     DominoPresentationStyle::Text(Text, FontSize, ToneText(Tone));
     Text->SetJustification(ETextJustify::Center);
+    Text->SetAutoWrapText(true);
     Text->SetText(Label);
     Chip->SetContent(Text);
     SetChipTone(Chip, Text, Tone);
@@ -187,7 +303,7 @@ void SetChipTone(UBorder* Chip, UTextBlock* Text, EChipTone Tone)
 {
     if (Chip)
     {
-        Chip->SetBrush(FSlateRoundedBoxBrush(ToneFill(Tone), RadiusChip, ToneRim(Tone), 1.f));
+        Chip->SetBrush(DominoPresentationStyle::PillBrush(ToneFill(Tone), ToneRim(Tone), 1.f));
         Chip->SetBrushColor(FLinearColor::White);
     }
     if (Text) Text->SetColorAndOpacity(FSlateColor(ToneText(Tone)));
@@ -202,6 +318,7 @@ UWidget* MakeScreenHeader(UWidgetTree& Tree, const FText& Title, bool bShowBack,
     Type(TitleText, ETypeRole::H1, bPortrait, TextMain, true);
     TitleText->SetText(Title);
     TitleText->SetJustification(ETextJustify::Center);
+    TitleText->SetAutoWrapText(true);
     if (UOverlaySlot* Slot = Root->AddChildToOverlay(TitleText))
     {
         Slot->SetHorizontalAlignment(HAlign_Center); Slot->SetVerticalAlignment(VAlign_Center);
@@ -246,8 +363,15 @@ UHorizontalBox* MakeSegmentedTabs(UWidgetTree& Tree, const TArray<FText>& Labels
 
 void SetSegmentedSelection(const TArray<UButton*>& Buttons, int32 Selected)
 {
+    // Pass 2: the selected segment is mint-rimmed glass; gold stays for the primary action.
     for (int32 Index = 0; Index < Buttons.Num(); ++Index)
-        StyleButton(Buttons[Index], Index == Selected ? EButtonKind::Primary : EButtonKind::Secondary);
+    {
+        if (!Buttons[Index]) continue;
+        if (Index == Selected) StyleTile(Buttons[Index], true); else StyleButton(Buttons[Index], EButtonKind::Secondary);
+        FButtonStyle Style = Buttons[Index]->GetStyle();
+        Style.SetNormalPadding(FMargin(Space12, Space8)); Style.SetPressedPadding(FMargin(Space12, Space8 + 1.f, Space12, Space8 - 1.f));
+        Buttons[Index]->SetStyle(Style);
+    }
 }
 
 UBorder* MakeModalScrim(UWidgetTree& Tree, FName Name, float Opacity)

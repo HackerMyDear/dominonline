@@ -1,5 +1,8 @@
 #include "DominonlineRewardWidget.h"
 #include "DominoUiKit.h"
+#include "DominoGlass.h"
+#include "DominoUiMotion.h"
+#include "Components/ScrollBoxSlot.h"
 #include "DominoText.h"
 #include "Internationalization/Internationalization.h"
 #include "DominonlineRewardSubsystem.h"
@@ -35,8 +38,10 @@ TSharedRef<SWidget> UDominonlineRewardWidget::RebuildWidget()
 void UDominonlineRewardWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+    if(ResultFrame)DominoUiMotion::EnterPanel(ResultFrame);
     FInternationalization::Get().OnCultureChanged().AddWeakLambda(this,[this]()
     {
+        AnimatedCoins=-1;
 #if WITH_EDITOR && !UE_BUILD_SHIPPING
         if(bPreviewMode){UpdatePreviewAnimation();return;}
 #endif
@@ -133,10 +138,8 @@ void UDominonlineRewardWidget::Build()
 	auto* ShadeSlot = Canvas->AddChildToCanvas(Shade);
 	ShadeSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
 	ShadeSlot->SetOffsets(FMargin(0.f));
-	ResultFrame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("MatchRewardFrame"));
-	ResultFrame->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::Surface, DominoPresentationStyle::RadiusModal,
-		DominoPresentationStyle::Gold.CopyWithNewOpacity(.55f), 1.5f));
-	ResultFrame->SetBrushColor(FLinearColor::White);
+    ResultFrame=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Strong,TEXT("MatchRewardFrame"));
+    Cast<UDominoGlassBorder>(ResultFrame)->SetAccentRim(DominoPresentationStyle::GoldGlow,1.5f);
 	ResultFrame->SetPadding(FMargin(24.f, 18.f));
 	auto* CardSlot = Canvas->AddChildToCanvas(ResultFrame);
 	CardSlot->SetPosition(FVector2D(340.f, 130.f));
@@ -148,7 +151,7 @@ void UDominonlineRewardWidget::Build()
 	DominoPresentationStyle::ScrollContent(Scroll);
 	Root->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	auto* Content = WidgetTree->ConstructWidget<UVerticalBox>();
-	Scroll->AddChild(Content);
+	Cast<UScrollBoxSlot>(Scroll->AddChild(Content))->SetPadding(FMargin(8));
 	auto* Footer = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RewardFooter"));
 	Root->AddChildToVerticalBox(Footer)->SetPadding(FMargin(0,8,0,0));
 	auto Label = [this, Content, Ivory](const TCHAR* TextValue, int32 Size)
@@ -158,13 +161,13 @@ void UDominonlineRewardWidget::Build()
 		DominoPresentationStyle::BrandText(LabelWidget, Size);
 		LabelWidget->SetColorAndOpacity(Ivory);
 		LabelWidget->SetAutoWrapText(true);
-		LabelWidget->SetJustification(ETextJustify::Center);
+		LabelWidget->SetJustification(ETextJustify::Center);LabelWidget->SetAutoWrapText(true);
 		Content->AddChildToVerticalBox(LabelWidget)->SetPadding(FMargin(0.f, 4.f));
 		return LabelWidget;
 	};
-	auto* Title = Label(TEXT("MATÇ NƏTİCƏSİ"), 18);
-	ResultHeading=Title;
-	Title->SetColorAndOpacity(Gold);
+    UTextBlock* Title=nullptr;
+    Content->AddChildToVerticalBox(DominoUi::MakeScreenHeader(*WidgetTree,DominoText::Text(TEXT("Matç nəticəsi")),false,false,nullptr,nullptr,&Title));
+    ResultHeading=Title;
 	auto* Trophy = WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>(); Trophy->Configure(EDominoPresentationGlyph::Trophy, 28.f);
 	TrophyMotif = Trophy; Trophy->SetVisibility(ESlateVisibility::Collapsed);
 	Content->AddChildToVerticalBox(Trophy)->SetHorizontalAlignment(HAlign_Center);
@@ -179,8 +182,8 @@ void UDominonlineRewardWidget::Build()
 	Content->AddChildToVerticalBox(PreviewRewardCards)->SetPadding(FMargin(0.f, 8.f));
 	auto MakeRewardCard = [this, Gold](const TCHAR* Heading, const FName CardName, TObjectPtr<UTextBlock>& OutValue)
 	{
-		UBorder* Card = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), CardName);
-		DominoPresentationStyle::RewardCard(Card);
+		auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Strong,CardName);
+        Card->SetAccentRim(DominoPresentationStyle::GoldGlow,1.5f);Card->SetPadding(FMargin(12));
 		UVerticalBox* CardContent = WidgetTree->ConstructWidget<UVerticalBox>();
 		Card->SetContent(CardContent);
 		UTextBlock* Caption = WidgetTree->ConstructWidget<UTextBlock>();
@@ -222,7 +225,7 @@ void UDominonlineRewardWidget::Build()
 	auto Button = [this, Content, Footer](const TCHAR* Caption, bool bFooter = false)
 	{
 		auto* Widget = WidgetTree->ConstructWidget<UButton>();
-		DominoPresentationStyle::Button(Widget);
+		DominoUi::StyleButton(Widget,DominoUi::EButtonKind::Secondary);DominoUiMotion::AttachPress(Widget);
 		auto Style = Widget->GetStyle();
 		Style.SetNormalPadding(FMargin(12.f)).SetPressedPadding(FMargin(12.f));
 		Widget->SetStyle(Style);
@@ -230,14 +233,14 @@ void UDominonlineRewardWidget::Build()
 		DominoPresentationStyle::Text(LabelWidget, 17);
 		LabelWidget->SetColorAndOpacity(FSlateColor::UseForeground());
 		LabelWidget->SetText(DominoText::Text(Caption));
-		LabelWidget->SetJustification(ETextJustify::Center);
+		LabelWidget->SetJustification(ETextJustify::Center);LabelWidget->SetAutoWrapText(true);
 		Widget->SetContent(LabelWidget);
 		(bFooter ? Footer : Content)->AddChildToVerticalBox(Widget)->SetPadding(FMargin(0.f, 3.f));
 		return Widget;
 	};
 	Normal = Button(TEXT("NORMAL MÜKAFATI AL"));
 	Normal->OnClicked.AddDynamic(this, &UDominonlineRewardWidget::ClaimNormal);
-	DominoPresentationStyle::Button(Normal, true);
+	DominoUi::StyleButton(Normal,DominoUi::EButtonKind::Primary);
 	Ad = Button(TEXT("REKLAM — 10 COIN CƏMİ · ƏLÇATAN DEYİL"));
 	Ad->OnClicked.AddDynamic(this, &UDominonlineRewardWidget::ClaimAd);
 	Retry = Button(TEXT("YENİDƏN CƏHD ET"));
@@ -273,7 +276,14 @@ void UDominonlineRewardWidget::Refresh(EDominonlineRewardState State)
 	const int64 DisplayXP = Claimed ? Result.XPGained : Event.XPAmount;
 	const int64 DisplayCoins = Claimed ? Result.CoinsGained : Event.NormalCoins;
 	PreviewXPReward->SetText(DominoText::Text(DominoText::Format(TEXT("+%lld XP"), static_cast<long long>(DisplayXP))));
-	PreviewCoinReward->SetText(DominoText::Text(DominoText::Format(TEXT("+%lld Coins"), static_cast<long long>(DisplayCoins))));
+    if(AnimatedEvent!=Event.EventId||AnimatedCoins!=DisplayCoins)
+    {
+        // The shared counter is int32. Larger server receipts retain their exact int64 text.
+        if(DisplayCoins>=0&&DisplayCoins<=MAX_int32)
+            DominoUiMotion::CountUp(PreviewCoinReward,DisplayCoins>0?1:0,static_cast<int32>(DisplayCoins),DominoText::Text(TEXT("+{0} Coins")));
+        else PreviewCoinReward->SetText(DominoText::Text(DominoText::Format(TEXT("+%lld Coins"),static_cast<long long>(DisplayCoins))));
+        AnimatedEvent=Event.EventId;AnimatedCoins=DisplayCoins;
+    }
 	PreviewRewardCards->SetVisibility(Event.EventId.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	Summary->SetText(DominoText::Text(Claimed
 		? DominoText::Format(TEXT("+%lld Coin  ·  +%lld XP\nBalans: %lld Coin  ·  XP: %lld"), static_cast<long long>(Result.CoinsGained), static_cast<long long>(Result.XPGained), static_cast<long long>(Result.CoinBalance), static_cast<long long>(Result.TotalXP))

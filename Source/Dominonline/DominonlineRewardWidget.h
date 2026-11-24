@@ -62,6 +62,8 @@ private:
  UPROPERTY(Transient) TObjectPtr<USizeBox> DesignSize;
  UPROPERTY(Transient) TObjectPtr<UBorder> ResultFrame;
  FIntPoint LastLayoutViewport = FIntPoint::ZeroValue;
+ FString AnimatedEvent;
+ int64 AnimatedCoins=-1;
  bool bPortraitLayout = false;
 #if WITH_EDITOR && !UE_BUILD_SHIPPING
  FDominonlineRewardPreviewData PreviewData;

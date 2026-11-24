@@ -1,6 +1,8 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "DominoMainMenuWidget.h"
+#include "DominoUiMotion.h"
+#include "DominoUiKit.h"
 #include "DominoTutorial.h"
 #include "DominoTutorialWidget.h"
 #include "DominoQuickPlaySubsystem.h"
@@ -814,7 +816,34 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 	RefreshPushSettingsControls();
 	LastLayoutViewport = FIntPoint::ZeroValue;
 	if (OwningDominoController) UpdateResponsiveLayout(OwningDominoController->GetPresentationViewport());
+	if (bCafeLayout) StaggerPanelItems(Title);
 	if (PanelBackButton) PanelBackButton->SetKeyboardFocus();
+}
+
+void UDominoMainMenuWidget::StaggerPanelItems(const FString& Title)
+{
+	// Pass 2: the cards and rows of the panel that just opened arrive one after another.
+	TArray<UWidget*> Items;
+	auto AddChildren = [&Items](UPanelWidget* Panel)
+	{
+		if (!Panel || Panel->GetVisibility() == ESlateVisibility::Collapsed) return;
+		for (int32 Index = 0; Index < Panel->GetChildrenCount(); ++Index) Items.Add(Panel->GetChildAt(Index));
+	};
+	if (Title == TEXT("PLAY MODES")) for (USizeBox* Size : StitchModeSizes) Items.Add(Size);
+	if (Title == TEXT("COMPUTER LEVELS")) for (USizeBox* Size : ComputerLevelSizes) Items.Add(Size);
+	if (Title == TEXT("SETTINGS")) AddChildren(SoundExtraControls);
+	if (Title == TEXT("FRIENDS")) AddChildren(StitchFriendsControls);
+	if (Title == TEXT("DAILY")) AddChildren(DailyControls);
+	if (Title == TEXT("ACHIEVEMENTS")) AddChildren(AchievementControls);
+	DominoUiMotion::Stagger(Items, .025f, .08f);
+}
+
+void UDominoMainMenuWidget::StaggerHomeTiles()
+{
+	TArray<UWidget*> Items;
+	for (USizeBox* Size : { QuickPlayActionSize.Get(), FriendsVsBotsActionSize.Get(), PrimaryTutorialSize.Get() }) Items.Add(Size);
+	for (USizeBox* Size : CafeActionSizes) Items.Add(Size);
+	DominoUiMotion::Stagger(Items, .025f, .06f);
 }
 
 void UDominoMainMenuWidget::SetNetworkPanelMessage(const FString& Message)
@@ -1161,12 +1190,12 @@ void UDominoMainMenuWidget::RefreshLanguageControls()
 	const bool bAz = DominoText::GetLanguage() == TEXT("az");
 	if (auto* AzBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageAz"))))
 	{
-		DominoPresentationStyle::Button(AzBtn, bAz);
+		DominoUi::StyleTile(AzBtn, bAz);
 		if (auto* L = Cast<UTextBlock>(AzBtn->GetContent())) L->SetColorAndOpacity(FSlateColor::UseForeground());
 	}
 	if (auto* EnBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageEn"))))
 	{
-		DominoPresentationStyle::Button(EnBtn, !bAz);
+		DominoUi::StyleTile(EnBtn, !bAz);
 		if (auto* L = Cast<UTextBlock>(EnBtn->GetContent())) L->SetColorAndOpacity(FSlateColor::UseForeground());
 	}
 }
@@ -1572,6 +1601,7 @@ void UDominoMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
 		OwningDominoController->GetViewRig()->SetMenuPanelOpen(bShowingSubPanel || IsAccountModalBlocking());
 	if (EntranceTime < 0.24f)
 	{
+		if (EntranceTime <= 0.f) StaggerHomeTiles();
 		EntranceTime = FMath::Min(0.24f, EntranceTime + InDeltaTime);
 		const float Alpha = FMath::SmoothStep(0.f, 1.f, EntranceTime / 0.24f);
 		for (UBorder* Border : { CafeLogoBorder.Get(), CafeActionsBorder.Get(), CafePrimaryBorder.Get() })
@@ -1677,7 +1707,7 @@ void UDominoMainMenuWidget::RefreshOnlineRoomControls()
         // Seat chip: gold once the table is full, so a waiting room reads apart from a ready one.
         const bool bFull=Room.Players>=4;
         auto* Chip=WidgetTree->ConstructWidget<UBorder>();
-        Chip->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::Color(TEXT("000000"),.22f),12.f,bFull?DominoPresentationStyle::AntiqueGold:DominoPresentationStyle::Muted,1.f));
+        Chip->SetBrush(DominoPresentationStyle::PillBrush(DominoPresentationStyle::GlassFill, bFull?DominoPresentationStyle::Gold:DominoPresentationStyle::Hairline,1.f));
         Chip->SetPadding(FMargin(10,3));
         auto* ChipText=WidgetTree->ConstructWidget<UTextBlock>();DominoPresentationStyle::Text(ChipText,15,bFull?DominoPresentationStyle::AntiqueGold:DominoPresentationStyle::Muted);
         ChipText->SetText(DominoText::Text(DominoText::Format(TEXT("%d/4 players"),Room.Players)));Chip->SetContent(ChipText);

@@ -4,17 +4,37 @@
 #include "Components/TextBlock.h"
 #include "DominoPresentationStyle.h"
 #include "DominoText.h"
+#include "DominoUiKit.h"
 TSharedRef<SWidget> UDominoReconnectStatusWidget::RebuildWidget()
 {
-    auto* Border=WidgetTree->ConstructWidget<UBorder>();
-    Border->SetBrushColor(FLinearColor(.025f,.035f,.035f,.96f));Border->SetPadding(FMargin(24,12));
-    Label=WidgetTree->ConstructWidget<UTextBlock>();Label->SetAutoWrapText(true);Label->SetJustification(ETextJustify::Center);
-    Label->SetWrapTextAt(560.f);DominoPresentationStyle::Text(Label,18);
-    Label->SetColorAndOpacity(FSlateColor(FLinearColor(.95f,.81f,.50f)));Border->SetContent(Label);
-    WidgetTree->RootWidget=Border;return Super::RebuildWidget();
+    using namespace DominoPresentationStyle;
+    UDominoGlassBorder* Border = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Pill);
+    Border->SetFillOverride(GlassFillStrong);
+    Border->SetPadding(FMargin(Space24, Space12));
+    Label = WidgetTree->ConstructWidget<UTextBlock>();
+    Label->SetAutoWrapText(true);
+    Label->SetJustification(ETextJustify::Center);
+    Label->SetWrapTextAt(560.f);
+    DominoPresentationStyle::Text(Label, 18, Gold);
+    Border->SetContent(Label);
+    WidgetTree->RootWidget = Border;
+    return Super::RebuildWidget();
 }
 void UDominoReconnectStatusWidget::SetStatus(const FString& Message)
 {
-    TakeWidget();if(Label)Label->SetText(DominoText::Text(Message));
-    SetVisibility(Message.IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::HitTestInvisible);
+    TakeWidget();
+    if (Label) Label->SetText(DominoText::Text(Message));
+    const bool bWasCollapsed = GetVisibility() == ESlateVisibility::Collapsed;
+    if (Message.IsEmpty())
+    {
+        SetVisibility(ESlateVisibility::Collapsed);
+    }
+    else
+    {
+        SetVisibility(ESlateVisibility::HitTestInvisible);
+        if (bWasCollapsed && WidgetTree && WidgetTree->RootWidget)
+        {
+            DominoUiMotion::EnterPanel(WidgetTree->RootWidget);
+        }
+    }
 }
