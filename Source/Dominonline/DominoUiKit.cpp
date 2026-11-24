@@ -32,6 +32,56 @@ using namespace DominoPresentationStyle;
 
 namespace DominoUi
 {
+void SingleLine(UTextBlock* Text)
+{
+    if(!Text)return;
+    const FText Full=Text->GetText();
+    Text->SetToolTipText(Full);
+    Text->SetText(FText::AsCultureInvariant(Full.ToString().Replace(TEXT("\r"),TEXT(" ")).Replace(TEXT("\n"),TEXT(" "))));
+    Text->SetAutoWrapText(false);Text->SetWrapTextAt(0.f);Text->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+}
+
+USizeBox* TouchTarget(UWidgetTree& Tree, UWidget* Content, float Height)
+{
+    auto* Box=Tree.ConstructWidget<USizeBox>();Box->SetMinDesiredHeight(Height);Box->SetContent(Content);return Box;
+}
+
+int32 PageCount(int32 Items, int32 PageSize)
+{
+    return FMath::Max(1, FMath::DivideAndRoundUp(FMath::Max(0, Items), FMath::Max(1, PageSize)));
+}
+
+UHorizontalBox* MakePager(UWidgetTree& Tree, FName Prefix, UButton*& Prev, UTextBlock*& Label, UButton*& Next)
+{
+    auto Name = [Prefix](const TCHAR* Suffix) { return FName(*(Prefix.ToString() + Suffix)); };
+    auto* Row = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), Name(TEXT("Pager")));
+    Prev = MakeIconButton(Tree, EDominoPresentationGlyph::Back, 56.f, DominoText::Text(TEXT("Previous page")), Name(TEXT("Prev")));
+    Next = MakeIconButton(Tree, EDominoPresentationGlyph::Chevron, 56.f, DominoText::Text(TEXT("Next page")), Name(TEXT("Next")));
+    for (auto* Button : {Prev, Next})
+    {
+        auto* Box = Tree.ConstructWidget<USizeBox>(); Box->SetWidthOverride(56.f); Box->SetHeightOverride(56.f); Box->SetContent(Button);
+        Row->AddChildToHorizontalBox(Box)->SetVerticalAlignment(VAlign_Center);
+        if (Button == Prev)
+        {
+            Label = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name(TEXT("PageLabel")));
+            DominoPresentationStyle::Text(Label, 18); Label->SetJustification(ETextJustify::Center);
+            Label->SetAutoWrapText(false);Label->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+            auto* LabelSlot = Row->AddChildToHorizontalBox(Label); LabelSlot->SetPadding(FMargin(16,0)); LabelSlot->SetVerticalAlignment(VAlign_Center);
+        }
+    }
+    return Row;
+}
+
+void UpdatePager(UHorizontalBox* Pager, UButton* Prev, UTextBlock* Label, UButton* Next, int32& Page, int32 Items, int32 PageSize)
+{
+    const int32 Pages = PageCount(Items, PageSize);
+    Page = FMath::Clamp(Page, 0, Pages - 1);
+    if (Pager) Pager->SetVisibility(Pages > 1 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    if (Prev) Prev->SetIsEnabled(Page > 0);
+    if (Next) Next->SetIsEnabled(Page + 1 < Pages);
+    if (Label) Label->SetText(FText::AsCultureInvariant(FString::Printf(TEXT("%d / %d"), Page + 1, Pages)));
+}
+
 namespace
 {
 FLinearColor ToneFill(EChipTone Tone)

@@ -45,10 +45,10 @@ namespace DominonlineSocialUI
         Result->Configure(Owner, Action, Payload);
         DominoUi::StyleButton(Result,bPrimary?DominoUi::EButtonKind::Primary:DominoUi::EButtonKind::Secondary);DominoUiMotion::AttachPress(Result);
         auto Style = Result->GetStyle();
-        Style.SetNormalPadding(FMargin(20.f, 18.f)).SetPressedPadding(FMargin(20.f, 19.f, 20.f, 17.f));
+        Style.SetNormalPadding(FMargin(12.f, 16.f)).SetPressedPadding(FMargin(12.f, 16.f));
         Result->SetStyle(Style);
         Result->SetTouchMethod(EButtonTouchMethod::PreciseTap);
-        auto* Caption = Label(Tree, LabelText);
+        auto* Caption = Label(Tree, LabelText, 18);
         Caption->SetJustification(ETextJustify::Center);
         Caption->SetColorAndOpacity(FSlateColor::UseForeground());
         Result->SetContent(Caption);
@@ -58,7 +58,7 @@ namespace DominonlineSocialUI
     USizeBox* TouchBox(UWidgetTree* Tree, UWidget* Content, float MinWidth = 0.f)
     {
         auto* Result = Tree->ConstructWidget<USizeBox>();
-        Result->SetMinDesiredHeight(68.f);
+        Result->SetMinDesiredHeight(56.f);
         if (MinWidth > 0.f) Result->SetMinDesiredWidth(MinWidth);
         Result->SetContent(Content);
         return Result;
@@ -154,7 +154,7 @@ void UDominonlineSocialWidget::Build()
     // The form lives in the scroll area so the software keyboard and a short
     // landscape viewport never make a request control unreachable.
     Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("SocialScroll"));
-    DominoPresentationStyle::ScrollContent(Scroll);
+    DominoPresentationStyle::ScrollContent(Scroll);Scroll->SetScrollBarVisibility(ESlateVisibility::Collapsed);Scroll->SetAllowOverscroll(false);
     Scroll->SetConsumeMouseWheel(EConsumeMouseWheel::WhenScrollingPossible);
     Content->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* Body = WidgetTree->ConstructWidget<UVerticalBox>();
@@ -169,9 +169,10 @@ void UDominonlineSocialWidget::Build()
     NameInput->SetClearKeyboardFocusOnCommit(false);
     NameInput->OnTextChanged.AddUniqueDynamic(this, &UDominonlineSocialWidget::NameChanged);
     NameInput->OnTextCommitted.AddUniqueDynamic(this, &UDominonlineSocialWidget::NameCommitted);
-    Body->AddChildToVerticalBox(TouchBox(WidgetTree, NameInput))->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
+    auto* SearchRow=WidgetTree->ConstructWidget<UHorizontalBox>();Body->AddChildToVerticalBox(SearchRow)->SetPadding(FMargin(0,0,0,8));
+    SearchRow->AddChildToHorizontalBox(TouchBox(WidgetTree,NameInput))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     AddButton = Button(WidgetTree, this, TEXT("Send friend request"), TEXT("add"), FString(), true, TEXT("SocialAdd"));
-    Body->AddChildToVerticalBox(TouchBox(WidgetTree, AddButton))->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
+    SearchRow->AddChildToHorizontalBox(TouchBox(WidgetTree,AddButton))->SetPadding(FMargin(8,0,0,0));
 
     auto* Tabs = WidgetTree->ConstructWidget<UHorizontalBox>();
     Body->AddChildToVerticalBox(Tabs)->SetPadding(FMargin(0.f, 0.f, 0.f, 16.f));
@@ -183,6 +184,10 @@ void UDominonlineSocialWidget::Build()
     Body->AddChildToVerticalBox(Status)->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
     Rows = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SocialRows"));
     Body->AddChildToVerticalBox(Rows);
+    UButton* Prev=nullptr;UButton* Next=nullptr;UTextBlock* PageText=nullptr;
+    Pager=DominoUi::MakePager(*WidgetTree,TEXT("Social"),Prev,PageText,Next);PagePrev=Prev;PageNext=Next;PageLabel=PageText;
+    Prev->OnClicked.AddDynamic(this,&UDominonlineSocialWidget::PreviousPage);Next->OnClicked.AddDynamic(this,&UDominonlineSocialWidget::NextPage);
+    Content->AddChildToVerticalBox(Pager)->SetHorizontalAlignment(HAlign_Center);
     const FVector2D Viewport = GetWorld() ? UWidgetLayoutLibrary::GetViewportSize(this) : FVector2D::ZeroVector;
     UpdateResponsiveLayout(FIntPoint(FMath::RoundToInt(Viewport.X), FMath::RoundToInt(Viewport.Y)));
     Refresh();
@@ -192,7 +197,9 @@ void UDominonlineSocialWidget::Refresh()
 {
     using namespace DominonlineSocialUI;
     if (!Rows) return;
-    const float Offset = Scroll ? Scroll->GetScrollOffset() : 0.f;
+    PageItems=0;if(Social)for(const auto& Friend:Social->GetFriends())if(bRequests!=(Friend.Status==TEXT("accepted")))++PageItems;
+    const int32 PerPage=bPortrait?4:2;
+    DominoUi::UpdatePager(Pager,PagePrev,PageLabel,PageNext,PageIndex,PageItems,PerPage);
     Rows->ClearChildren();
     const bool bBusy = Social && Social->IsBusy();
     bLastCanInvite = Social && Social->CanInvite();
@@ -206,15 +213,18 @@ void UDominonlineSocialWidget::Refresh()
     {
         const bool bAccepted = Friend.Status == TEXT("accepted");
         if (bRequests == bAccepted) continue;
-        ++Count;
+        const int32 ItemIndex=Count++;if(ItemIndex<PageIndex*PerPage||ItemIndex>=(PageIndex+1)*PerPage)continue;
         auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);
-        Card->SetPadding(FMargin(12.f));
+        Card->SetPadding(FMargin(8.f));
         Rows->AddChildToVerticalBox(Card)->SetPadding(FMargin(0,0,0,12));
         auto* Stack=WidgetTree->ConstructWidget<UVerticalBox>();Card->SetContent(Stack);
         const FString Detail=DominoText::Format(TEXT("Level %d"),FMath::Max(1,Friend.Level))+TEXT("  ·  ")+DominoText::String(bAccepted?(Friend.bOnline?TEXT("Online"):TEXT("Offline")):(Friend.Direction==TEXT("incoming")?TEXT("Incoming request"):TEXT("Request sent")));
         auto Row=DominoUi::MakeListRow(*WidgetTree,EDominoPresentationGlyph::Mature,FText::AsCultureInvariant(Friend.DisplayName),FText::AsCultureInvariant(Detail),false,false);
         // Use the row's content as a passive layout: action buttons stay separate touch targets.
         auto* RowContent=Row.Button->GetContent();RowContent->RemoveFromParent();Stack->AddChildToVerticalBox(RowContent);
+        DominoUi::SingleLine(Row.Title);
+        DominoUi::SingleLine(Row.Detail);
+        DominoPresentationStyle::Text(Row.Title,20);DominoPresentationStyle::Text(Row.Detail,15);
         Row.Detail->SetColorAndOpacity(DominoPresentationStyle::TextDim);
         auto* Actions=Row.Trailing;
         if(bPortrait){Actions->RemoveFromParent();Stack->AddChildToVerticalBox(Actions)->SetPadding(FMargin(0,12,0,0));}
@@ -247,7 +257,7 @@ void UDominonlineSocialWidget::Refresh()
     if (!Count) Rows->AddChildToVerticalBox(Label(WidgetTree,
         bBusy ? TEXT("Loading friends...") : (bRequests ? TEXT("No pending friend requests") : TEXT("Your friends will appear here")), 22))->SetPadding(FMargin(8.f, 20.f));
     if(Count>0&&AnimatedTab!=int32(bRequests)){DominoUiMotion::Stagger(Rows->GetAllChildren());AnimatedTab=int32(bRequests);}
-    if (Scroll) Scroll->SetScrollOffset(Offset);
+    if (Scroll) Scroll->SetScrollOffset(0.f);
 }
 
 void UDominonlineSocialWidget::NameChanged(const FText& Text)
@@ -265,7 +275,7 @@ void UDominonlineSocialWidget::Act(const FString& Action, const FString& Payload
     if (Action == TEXT("back")) { Close(); return; }
     if (Action == TEXT("friends") || Action == TEXT("requests"))
     {
-        bRequests = Action == TEXT("requests");
+        PageIndex=0;bRequests = Action == TEXT("requests");
         if (Scroll) Scroll->SetScrollOffset(0.f);
         Refresh();
         return;
@@ -313,7 +323,7 @@ void UDominonlineSocialWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     DesignSize->SetWidthOverride(bPortrait ? 720.f : 1280.f);
     DesignSize->SetHeightOverride(bPortrait ? 1280.f : 720.f);
     LayoutPanel->SetPadding(FMargin(bPortrait ? 20.f : 24.f));
-    if (bChanged) Refresh();
+    if (bChanged) {PageIndex=0;Refresh();}
 }
 
 void UDominonlineSocialInviteWidget::Configure(UDominonlineSocialSubsystem* InSocial)
@@ -400,3 +410,6 @@ void UDominonlineSocialInviteWidget::NativeTick(const FGeometry& Geometry, float
     ExpirySeconds += DeltaSeconds;
     if (ExpirySeconds >= 1.f) { ExpirySeconds = 0.f; Refresh(); }
 }
+
+void UDominonlineSocialWidget::PreviousPage(){PageIndex=FMath::Max(0,PageIndex-1);Refresh();}
+void UDominonlineSocialWidget::NextPage(){PageIndex=FMath::Min(DominoUi::PageCount(PageItems,bPortrait?4:2)-1,PageIndex+1);Refresh();}

@@ -51,7 +51,8 @@ bool FDominoSocialWidgetResponsive::RunTest(const FString&)
 {
     TStrongObjectPtr<UDominonlineSocialWidget> Widget(NewObject<UDominonlineSocialWidget>());
     FDominoSocialWidgetTestAccessor::Build(*Widget);
-    TestNotNull(TEXT("Friends body is scrollable"), FDominoSocialWidgetTestAccessor::Scroll(*Widget));
+    TestNotNull(TEXT("Friends retains its compatibility scroll container"), FDominoSocialWidgetTestAccessor::Scroll(*Widget));
+    TestEqual(TEXT("Paged friends hide the scroll rail"), FDominoSocialWidgetTestAccessor::Scroll(*Widget)->GetScrollBarVisibility(), ESlateVisibility::Collapsed);
     auto* Back = Widget->GetWidgetFromName(TEXT("SocialBack"));
     auto* Input = FDominoSocialWidgetTestAccessor::Input(*Widget);
     if (!TestNotNull(TEXT("Sheet exposes a fixed Back action"), Back) ||

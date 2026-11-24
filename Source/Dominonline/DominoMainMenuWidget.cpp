@@ -59,6 +59,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Components/WrapBox.h"
 #include "Kismet/KismetSystemLibrary.h"
 
 namespace DominoMenuVisuals
@@ -768,7 +769,7 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 	if (ActionList) ActionList->SetVisibility(ESlateVisibility::Collapsed);
 	if (PanelTitleText) PanelTitleText->SetText(DominoText::Text(Title));
 	if (PanelBodyText) PanelBodyText->SetText(DominoText::Text(Body));
-	if (PanelBodyText) PanelBodyText->SetVisibility(Title == TEXT("COMPUTER LEVELS") || Title == TEXT("PLAY MODES")
+	if (PanelBodyText) PanelBodyText->SetVisibility(Title == TEXT("COMPUTER LEVELS") || Title == TEXT("PLAY MODES") || Title == TEXT("SETTINGS")
 		? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	if (PanelBorder) PanelBorder->SetVisibility(ESlateVisibility::Visible);
 	bPanelClosing = false;
@@ -794,6 +795,8 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 	if (SoundControls) SoundControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (SoundExtraControls) SoundExtraControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (AboutControls) AboutControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (PushSettingsControls) PushSettingsControls->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (SettingsColumns) SettingsColumns->SetVisibility(Title == TEXT("SETTINGS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (PlayModeControls) PlayModeControls->SetVisibility(Title == TEXT("PLAY MODES") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (VariantModeControls) VariantModeControls->SetVisibility(Title == TEXT("Yeni oyun növləri") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (ComputerLevelControls) ComputerLevelControls->SetVisibility(Title == TEXT("COMPUTER LEVELS") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -831,7 +834,7 @@ void UDominoMainMenuWidget::StaggerPanelItems(const FString& Title)
 	};
 	if (Title == TEXT("PLAY MODES")) for (USizeBox* Size : StitchModeSizes) Items.Add(Size);
 	if (Title == TEXT("COMPUTER LEVELS")) for (USizeBox* Size : ComputerLevelSizes) Items.Add(Size);
-	if (Title == TEXT("SETTINGS")) AddChildren(SoundExtraControls);
+	if (Title == TEXT("SETTINGS")) { AddChildren(SoundExtraControls); AddChildren(PushSettingsControls); }
 	if (Title == TEXT("FRIENDS")) AddChildren(StitchFriendsControls);
 	if (Title == TEXT("DAILY")) AddChildren(DailyControls);
 	if (Title == TEXT("ACHIEVEMENTS")) AddChildren(AchievementControls);
@@ -1494,7 +1497,7 @@ void UDominoMainMenuWidget::RefreshAudioControls()
 		FString Version;
 		if (!GConfig || !GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Version, GGameIni) || Version.IsEmpty())
 			Version = TEXT("1.0.0.0");
-		AboutText->SetText(DominoText::Text(DominoText::Format(TEXT("Dominonline version %s"), *Version) + TEXT("\n\n")
+		AboutText->SetText(DominoText::Text(DominoText::Format(TEXT("Dominonline version %s"), *Version) + TEXT("  ·  ")
 			+ DominoText::String(TEXT("Cafe ambience: \"Turkish Cafe Breakfast Ambience\" by TheFieldRecordist (freesound.org/s/789044), CC BY 4.0, modified.")) + TEXT("\n")
 			+ DominoText::String(TEXT("Wood, panel, parquet, chair and sconce assets: Poly Haven (CC0).")) + TEXT("\n")
 			+ DominoText::String(TEXT("Fonts: Epilogue and Plus Jakarta Sans, SIL Open Font License 1.1."))));

@@ -24,6 +24,7 @@ public:
  void Configure(UDominonlineInventorySubsystem* InInventory,const FString& InKey,const FString& InCategory,int32 InAction);
  void SetShop(UDominonlineInventoryWidget* InShop){Shop=InShop;}
 private:
+ friend struct FDominoNoScrollAccessor;
  UPROPERTY(Transient) TObjectPtr<UDominonlineInventorySubsystem> Inventory;
  UPROPERTY(Transient) TObjectPtr<UDominonlineInventoryWidget> Shop;
  FString Key,Category;int32 Action=0;
@@ -46,6 +47,14 @@ protected:
  void NativeTick(const FGeometry& Geometry,float Delta) override;
  FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
 private:
+ friend struct FDominoNoScrollAccessor;
+ UPROPERTY(Transient) TObjectPtr<UHorizontalBox> Pager;
+ UPROPERTY(Transient) TObjectPtr<UButton> PagePrev;
+ UPROPERTY(Transient) TObjectPtr<UButton> PageNext;
+ UPROPERTY(Transient) TObjectPtr<UTextBlock> PageLabel;
+ int32 PageIndex=0, PageItems=0;
+ UFUNCTION() void PreviousPage();
+ UFUNCTION() void NextPage();
  FDominoMenuLayerGuard MenuLayerGuard;
  UPROPERTY(Transient) TObjectPtr<UDominonlineAccountSubsystem> AccountSession;
  UPROPERTY(Transient) TObjectPtr<UDominonlineInventorySubsystem> Inventory;
@@ -56,6 +65,7 @@ private:
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Status;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Balance;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Preview;
+ UPROPERTY(Transient) TObjectPtr<USizeBox> PreviewFrame;
  UPROPERTY(Transient) TObjectPtr<UVerticalBox> ShopNavigation;
  UPROPERTY(Transient) TArray<TObjectPtr<UButton>> ShopTabButtons;
  UPROPERTY(Transient) TObjectPtr<UVerticalBox> CategoryFilters;
@@ -100,10 +110,10 @@ private:
 public:
  friend struct FDominoMaster105GuestAccessor;
  friend struct FDominoAutonomousPerfectionAccessor;
- void FilterForTest(const FString& Category){Filter=Category;Refresh();}
+ void FilterForTest(const FString& Category){PageIndex=0;Filter=Category;Refresh();}
  FString PreviewForTest() const;
  int32 CardCountForTest() const;
- void ViewForTest(int32 InView){View=InView;Modal=0;Refresh();}
+ void ViewForTest(int32 InView){PageIndex=0;View=InView;Modal=0;Refresh();}
  void SearchForTest(const FString& Name);
  void SelectForTest(){SelectRecipient();}
  void ConfirmForTest(){Confirm();}

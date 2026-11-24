@@ -8,6 +8,7 @@
 class UDominonlineTournamentWidget;
 class UDominonlineAccountSubsystem;
 class UDominonlineTournamentSubsystem;
+class UHorizontalBox;
 class UVerticalBox;
 class UTextBlock;
 class UEditableTextBox;
@@ -30,6 +31,7 @@ class DOMINONLINE_API UDominonlineTournamentActionButton:public UButton
 public:
  void Configure(UDominonlineTournamentWidget* InOwner,const FString& InAction,const FString& InValue);
 private:
+ friend struct FDominoNoScrollAccessor;
  UPROPERTY(Transient) TObjectPtr<UDominonlineTournamentWidget> Owner;
  FString Action,Value;
  UFUNCTION() void Click();
@@ -49,6 +51,14 @@ protected:
  void NativeDestruct() override;
  FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
 private:
+ friend struct FDominoNoScrollAccessor;
+ UPROPERTY(Transient) TObjectPtr<UHorizontalBox> Pager;
+ UPROPERTY(Transient) TObjectPtr<UButton> PagePrev;
+ UPROPERTY(Transient) TObjectPtr<UButton> PageNext;
+ UPROPERTY(Transient) TObjectPtr<UTextBlock> PageLabel;
+ int32 PageIndex=0, PageItems=0;
+ UFUNCTION() void PreviousPage();
+ UFUNCTION() void NextPage();
  FDominoMenuLayerGuard MenuLayerGuard;
  UPROPERTY(Transient) TObjectPtr<UDominonlineAccountSubsystem> AccountSession;
  UPROPERTY(Transient) TObjectPtr<UDominonlineTournamentSubsystem> Tournaments;
@@ -71,6 +81,11 @@ private:
  bool bSaving=false;float RefreshSeconds=0;
  TMap<FString,FString> ChoiceValues;
  FString ConfirmationAction;int64 QuotedFee=0;
+ UPROPERTY(Transient) TArray<TObjectPtr<UWidget>> ContentRows;
+ FString PageView;
+ void PageContent();
+ void ShowContentPage();
+ void Bracket();
  void Build();
  bool EnsureSessionReady();
  bool OperationsView();
@@ -96,6 +111,7 @@ public:
  FString ViewForTest() const{return View;}
  void FillForTest(const FString& Key,const FString& Text);
  int32 RowCountForTest() const;
+ float ScrollEndForTest() const;
  void ScrollForTest(float Offset);
  void CreateKeyForTest(const FString& Key){TestCreateKey=Key;}
  void ShowRoutingForTest(){View=TEXT("routing");Refresh();}

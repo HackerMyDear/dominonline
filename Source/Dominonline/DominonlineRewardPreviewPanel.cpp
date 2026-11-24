@@ -4,6 +4,8 @@
 #include "DominonlineRewardSubsystem.h"
 #include "DominoText.h"
 #include "DominoPresentationStyle.h"
+#include "DominoMobilePresentation.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "DominoUiKit.h"
 #include "DominoGlass.h"
 #include "DominoUiMotion.h"
@@ -37,8 +39,8 @@ void UDominonlineRewardPreviewPanel::NativeConstruct()
 void UDominonlineRewardPreviewPanel::Build()
 {
 	using namespace DominoPresentationStyle;
-	UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>();
-	WidgetTree->RootWidget = Canvas;
+	auto* Canvas = DominoPresentationStyle::LandscapeCanvas(WidgetTree);
+    DesignSize=Cast<USizeBox>(Canvas->GetParent());
 	UBorder* Shade = WidgetTree->ConstructWidget<UBorder>();
 	Shade->SetBrushColor(Walnut.CopyWithNewOpacity(.84f));
 	Canvas->AddChildToCanvas(Shade)->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
@@ -46,14 +48,14 @@ void UDominonlineRewardPreviewPanel::Build()
 
 	auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Strong);
     Card->SetAccentRim(GoldGlow,1.5f);
-	Card->SetPadding(FMargin(32.f, 26.f));
+	Card->SetPadding(FMargin(24.f, 16.f));
 	UCanvasPanelSlot* CardSlot = Canvas->AddChildToCanvas(Card);
 	CardSlot->SetAnchors(FAnchors(.5f));
 	CardSlot->SetAlignment(FVector2D(.5f));
-	CardSlot->SetSize(FVector2D(660.f, 510.f));
+	CardSlot->SetSize(FVector2D(672.f, 620.f));
 
 	UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>();
-    auto* Scroll=WidgetTree->ConstructWidget<UScrollBox>();DominoPresentationStyle::ScrollContent(Scroll);
+    auto* Scroll=WidgetTree->ConstructWidget<UScrollBox>();DominoPresentationStyle::ScrollContent(Scroll);Scroll->SetScrollBarVisibility(ESlateVisibility::Collapsed);Scroll->SetAllowOverscroll(false);
     Card->SetContent(Scroll);Cast<UScrollBoxSlot>(Scroll->AddChild(Content))->SetPadding(FMargin(8));
 	auto Label = [this, Content](const TCHAR* TextValue, int32 Size, FLinearColor Color)
 	{
@@ -75,7 +77,7 @@ void UDominonlineRewardPreviewPanel::Build()
 		UButton* Widget = WidgetTree->ConstructWidget<UButton>();
 		DominoUi::StyleButton(Widget,bPrimary?DominoUi::EButtonKind::Primary:DominoUi::EButtonKind::Secondary);DominoUiMotion::AttachPress(Widget);
 		FButtonStyle Style = Widget->GetStyle();
-		Style.SetNormalPadding(FMargin(12.f)).SetPressedPadding(FMargin(12.f));
+		Style.SetNormalPadding(FMargin(12.f,16.f)).SetPressedPadding(FMargin(12.f,16.f));
 		Widget->SetStyle(Style);
 		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>();
 		BrandText(Text, 19);
@@ -83,7 +85,7 @@ void UDominonlineRewardPreviewPanel::Build()
 		Text->SetText(DominoText::Text(Caption));
 		Text->SetJustification(ETextJustify::Center);Text->SetAutoWrapText(true);
 		Widget->SetContent(Text);
-		Content->AddChildToVerticalBox(Widget)->SetPadding(FMargin(0.f, 5.f));
+		Content->AddChildToVerticalBox(DominoUi::TouchTarget(*WidgetTree,Widget))->SetPadding(FMargin(0.f, 3.f));
 		return Widget;
 	};
 	UButton* Victory = Button(TEXT("PREVIEW VICTORY"), true);
@@ -122,5 +124,13 @@ void UDominonlineRewardPreviewPanel::ResetPreview()
 void UDominonlineRewardPreviewPanel::ClosePanel()
 {
 	RemoveFromParent();
+}
+#endif
+
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+void UDominonlineRewardPreviewPanel::NativeTick(const FGeometry& Geometry,float DeltaSeconds)
+{
+ Super::NativeTick(Geometry,DeltaSeconds);
+ const FVector2D Size=Geometry.GetLocalSize();if(DesignSize&&Size.X>0.f&&Size.Y>0.f){const FVector2D Design=DominoMobilePresentation::DesignSize(FIntPoint(FMath::RoundToInt(Size.X),FMath::RoundToInt(Size.Y)));DesignSize->SetWidthOverride(Design.X);DesignSize->SetHeightOverride(Design.Y);}
 }
 #endif

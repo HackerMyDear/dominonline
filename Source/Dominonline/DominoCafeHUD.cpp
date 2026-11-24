@@ -711,8 +711,8 @@ void UDominoPrototypeHUDWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     Place(TEXT("CafeRoomInvite"), FVector2D(24, 310), FVector2D(672, 126), FVector2D((W - 680) * .5f, 110), FVector2D(680, 112));
     Place(TEXT("VoteContainer"), FVector2D(60, H * .5f - 65), FVector2D(600, 130), FVector2D((W - 520) * .5f, H * .5f - 106), FVector2D(520, 106));
     for (const TCHAR* Name : { TEXT("InGameSettings"), TEXT("InGameGlassBlur") })
-        Place(Name, FVector2D(40, H * .5f - 310), FVector2D(640, 620),
-            FVector2D((W - 920) * .5f, (H - 608) * .5f), FVector2D(920, 608));
+        Place(Name, FVector2D(24, 48), FVector2D(672, H - 96),
+            FVector2D((W - 1080) * .5f, (H - 640) * .5f), FVector2D(1080, 640));
     Place(TEXT("SeatSelectionLobby"), FVector2D(24, 24), FVector2D(672, H - 48), FVector2D((W - 900) * .5f, 20), FVector2D(900, H - 40));
     for (UBorder* Border : SeatPanelBorders)
         if (auto* LayoutSlot = Cast<UCanvasPanelSlot>(Border->Slot)) LayoutSlot->SetSize(bPortraitLayout ? FVector2D(188, 54) : FVector2D(184, 66));
@@ -831,14 +831,6 @@ void UDominoPrototypeHUDWidget::BuildInGameSettings(UCanvasPanel* Canvas)
     SettingsTouchSensitivity->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsTouchSensitivityClicked);
 #endif
 
-    auto* LanguageHeading = WidgetTree->ConstructWidget<UTextBlock>();
-    Text(LanguageHeading, 17, Secondary);
-    LanguageHeading->SetText(DominoText::Text(TEXT("DİL")));
-    Camera->AddChildToVerticalBox(LanguageHeading)->SetPadding(FMargin(2.f, 10.f, 2.f, 5.f));
-    auto* Languages = WidgetTree->ConstructWidget<UHorizontalBox>();
-    Camera->AddChildToVerticalBox(Languages);
-    Action(Languages, TEXT("LanguageAz"), TEXT("Azərbaycanca"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageAz);
-    Action(Languages, TEXT("LanguageEn"), TEXT("English"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageEn);
 
     auto* Audio = Group(TEXT("SƏS"));
     auto* Sound = Action(Audio, TEXT("InGameSound"), TEXT("Sound"));
@@ -871,6 +863,15 @@ void UDominoPrototypeHUDWidget::BuildInGameSettings(UCanvasPanel* Canvas)
     SettingsHapticsText = Cast<UTextBlock>(Haptics->GetContent());
     Haptics->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsHapticsClicked);
 #endif
+    // No-scroll pass: language sits under audio so neither column outgrows the panel.
+    auto* LanguageHeading = WidgetTree->ConstructWidget<UTextBlock>();
+    Text(LanguageHeading, 17, Secondary);
+    LanguageHeading->SetText(DominoText::Text(TEXT("DİL")));
+    Audio->AddChildToVerticalBox(LanguageHeading)->SetPadding(FMargin(2.f, 10.f, 2.f, 5.f));
+    auto* Languages = WidgetTree->ConstructWidget<UHorizontalBox>();
+    Audio->AddChildToVerticalBox(Languages);
+    Action(Languages, TEXT("LanguageAz"), TEXT("Azərbaycanca"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageAz);
+    Action(Languages, TEXT("LanguageEn"), TEXT("English"))->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleLanguageEn);
 
     auto* Footer = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InGameSettingsFooter"));
     Root->AddChildToVerticalBox(Footer)->SetPadding(FMargin(0.f, 12.f, 0.f, 0.f));

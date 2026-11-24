@@ -171,6 +171,7 @@ class Review : public IAutomationLatentCommand
         Test->TestTrue(TEXT("Unrelated operations polling does not disable routing buttons"),
                        Widget->RoutingInputsEnabledForTest());
         Test->TestTrue(TEXT("Native routing rows rendered"), Widget->RowCountForTest() >= 4);
+        Test->TestTrue(TEXT("Routing controls fit without scrolling"), Widget->ScrollEndForTest() < 1.f);
         Test->TestEqual(TEXT("Reconnect and ready button gate"), Routing->CanJoin(),
                         Index == 1 || Index == 3 || Index == 6);
         FScreenshotRequest::RequestScreenshot(

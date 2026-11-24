@@ -447,19 +447,25 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
 
     StitchFriendsControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("StitchFriendsControls"));
     ScrollContent->AddChildToVerticalBox(StitchFriendsControls);
-    auto* SocialArt=Icon(EDominoPresentationGlyph::People,56);
-    StitchFriendsControls->AddChildToVerticalBox(SocialArt)->SetHorizontalAlignment(HAlign_Center);
-    auto* FriendsHeading=Label(TEXT("Bir masa, dörd dost"),24,TextMain);BrandText(FriendsHeading,24);FriendsHeading->SetColorAndOpacity(TextMain);
-    StitchFriendsControls->AddChildToVerticalBox(FriendsHeading)->SetPadding(FMargin(0,8));
-    StitchFriendsControls->AddChildToVerticalBox(Label(TEXT("Onlayn otaq aç və ya eyni Wi-Fi şəbəkəsində dostlarının masasına qoşul."),18,TextDim))->SetPadding(FMargin(0,0,0,12));
+    // No-scroll pass: a compact header row (icon + heading + hint) leaves room for all three actions.
+    auto* FriendsHeader=WidgetTree->ConstructWidget<UHorizontalBox>();
+    StitchFriendsControls->AddChildToVerticalBox(FriendsHeader)->SetPadding(FMargin(0,0,0,8));
+    auto* SocialArt=Icon(EDominoPresentationGlyph::People,44);
+    FriendsHeader->AddChildToHorizontalBox(SocialArt)->SetVerticalAlignment(VAlign_Center);
+    auto* FriendsWords=WidgetTree->ConstructWidget<UVerticalBox>();
+    auto* FriendsWordsSlot=FriendsHeader->AddChildToHorizontalBox(FriendsWords);
+    FriendsWordsSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));FriendsWordsSlot->SetPadding(FMargin(14,0,0,0));FriendsWordsSlot->SetVerticalAlignment(VAlign_Center);
+    auto* FriendsHeading=Label(TEXT("Bir masa, dörd dost"),22,TextMain);BrandText(FriendsHeading,22);FriendsHeading->SetColorAndOpacity(TextMain);
+    FriendsWords->AddChildToVerticalBox(FriendsHeading);
+    FriendsWords->AddChildToVerticalBox(Label(TEXT("Onlayn otaq aç və ya eyni Wi-Fi şəbəkəsində dostlarının masasına qoşul."),17,TextDim))->SetPadding(FMargin(0,2,0,0));
     auto SocialAction=[&](FName Name,const TCHAR* Caption)
     {
         const bool bPrimary=Name==TEXT("SocialOnline");
         auto* B=WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(),Name);LoungeButton(B,bPrimary);
-        auto* CaptionLabel=Label(Caption,24,Ivory);BrandText(CaptionLabel,24);CaptionLabel->SetJustification(ETextJustify::Center);CaptionLabel->SetColorAndOpacity(FSlateColor::UseForeground());
+        auto* CaptionLabel=Label(Caption,22,Ivory);BrandText(CaptionLabel,22);CaptionLabel->SetJustification(ETextJustify::Center);CaptionLabel->SetColorAndOpacity(FSlateColor::UseForeground());
         B->SetContent(CaptionLabel);
-        auto* S=WidgetTree->ConstructWidget<USizeBox>();S->SetMinDesiredHeight(80);S->SetContent(B);
-        StitchFriendsControls->AddChildToVerticalBox(S)->SetPadding(FMargin(0,8));return B;
+        auto* S=WidgetTree->ConstructWidget<USizeBox>();S->SetMinDesiredHeight(68);S->SetContent(B);
+        StitchFriendsControls->AddChildToVerticalBox(S)->SetPadding(FMargin(0,5));return B;
     };
     SocialAction(TEXT("SocialOnline"),TEXT("Onlayn otaqlara bax"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleOnlineClicked);
     SocialAction(TEXT("SocialLan"),TEXT("Dostlarla yerli şəbəkədə oyna"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleLanClicked);
@@ -472,10 +478,10 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     auto SoundButton = [&](FName Name, const TCHAR* Caption)
     {
         UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name); LoungeButton(Control);
-        UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 22, LoungeIvory);
+        UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 20, LoungeIvory);
         Label->SetText(DominoText::Text(Caption)); Label->SetJustification(ETextJustify::Center); Control->SetContent(Label);
-        USizeBox* TouchSize=WidgetTree->ConstructWidget<USizeBox>(); TouchSize->SetMinDesiredHeight(96.f);
-        if (Name == TEXT("VolumeDown") || Name == TEXT("VolumeUp")) TouchSize->SetWidthOverride(96.f);
+        USizeBox* TouchSize=WidgetTree->ConstructWidget<USizeBox>(); TouchSize->SetMinDesiredHeight(64.f);
+        if (Name == TEXT("VolumeDown") || Name == TEXT("VolumeUp")) TouchSize->SetWidthOverride(72.f);
         TouchSize->SetContent(Control);
         UHorizontalBoxSlot* Slot = SoundControls->AddChildToHorizontalBox(TouchSize);
         Slot->SetPadding(FMargin(3.f, 0.f)); Slot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -495,20 +501,40 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     SoundControls->AddChildToHorizontalBox(MasterVolumeLabel)->SetVerticalAlignment(VAlign_Center);
     UButton* Up = SoundButton(TEXT("VolumeUp"), TEXT("+")); Up->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleVolumeUpClicked);
     SoundControls->SetVisibility(ESlateVisibility::Collapsed);
+    // No-scroll pass: the rest of the settings sit in columns (three in landscape, one in
+    // portrait) so the whole screen is visible at once. UpdateResponsiveLayout sizes them.
+    SettingsColumns = WidgetTree->ConstructWidget<UWrapBox>(UWrapBox::StaticClass(), TEXT("SettingsColumns"));
+    SettingsColumns->SetExplicitWrapSize(true); SettingsColumns->SetWrapSize(1104.f);
+    ScrollContent->AddChildToVerticalBox(SettingsColumns)->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
+    auto SettingsColumn = [&](UVerticalBox* Column)
+    {
+        auto* Size = WidgetTree->ConstructWidget<USizeBox>(); Size->SetWidthOverride(360.f); Size->SetContent(Column);
+        SettingsColumns->AddChildToWrapBox(Size)->SetPadding(FMargin(0.f, 0.f, 8.f, 6.f));
+        SettingsColumnSizes.Add(Size);
+    };
+    SettingsColumns->SetVisibility(ESlateVisibility::Collapsed);
     // Ambience and vibration mirror the in-game menu so both settings screens offer the same choices.
     SoundExtraControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SoundExtraControls"));
-    ScrollContent->AddChildToVerticalBox(SoundExtraControls)->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));
+    SettingsColumn(SoundExtraControls);
+    PushSettingsControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PushSettingsControls"));
+    SettingsColumn(PushSettingsControls);
+    UVerticalBox* GeneralColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SettingsGeneralColumn"));
+    SettingsColumn(GeneralColumn);
+    UVerticalBox* ExtraTarget = SoundExtraControls;
     auto ExtraButton = [&](FName Name, TObjectPtr<UTextBlock>& Label)
     {
         UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name); LoungeButton(Control);
-        Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 22, LoungeIvory);
+        Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 19, LoungeIvory);
         // Settings read as rows: the label starts at the left like a list, not centred like a button.
-        Label->SetJustification(ETextJustify::Left); Control->SetContent(Label);
-        if (auto* RowSlot = Cast<UButtonSlot>(Label->Slot)) { RowSlot->SetHorizontalAlignment(HAlign_Fill); RowSlot->SetPadding(FMargin(14.f, 0.f)); }
-        USizeBox* TouchSize = WidgetTree->ConstructWidget<USizeBox>(); TouchSize->SetMinDesiredHeight(96.f); TouchSize->SetContent(Control);
-        SoundExtraControls->AddChildToVerticalBox(TouchSize)->SetPadding(FMargin(3.f, 3.f));
+        Label->SetJustification(ETextJustify::Left); Label->SetAutoWrapText(true); Control->SetContent(Label);
+        if (auto* RowSlot = Cast<UButtonSlot>(Label->Slot)) { RowSlot->SetHorizontalAlignment(HAlign_Fill); RowSlot->SetPadding(FMargin(12.f, 0.f)); }
+        USizeBox* TouchSize = WidgetTree->ConstructWidget<USizeBox>(); TouchSize->SetMinDesiredHeight(60.f); TouchSize->SetContent(Control);
+        ExtraTarget->AddChildToVerticalBox(TouchSize)->SetPadding(FMargin(0.f, 3.f));
         return Control;
     };
+    auto* LookHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(LookHeading, 16, Mint);
+    LookHeading->SetText(DominoText::Text(TEXT("LOOK AND SOUND")));
+    SoundExtraControls->AddChildToVerticalBox(LookHeading)->SetPadding(FMargin(0.f, 0.f, 0.f, 2.f));
     ExtraButton(TEXT("AmbienceToggle"), AmbienceLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleAmbienceClicked);
     UButton* Haptics = ExtraButton(TEXT("HapticsToggle"), HapticsLabel);
     Haptics->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleHapticsClicked);
@@ -524,13 +550,15 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     auto* PushHeading = WidgetTree->ConstructWidget<UTextBlock>();
     Text(PushHeading, 16, Mint);
     PushHeading->SetText(DominoText::Text(TEXT("NOTIFICATIONS")));
-    SoundExtraControls->AddChildToVerticalBox(PushHeading)->SetPadding(FMargin(0.f, 12.f, 0.f, 4.f));
+    PushSettingsControls->AddChildToVerticalBox(PushHeading)->SetPadding(FMargin(0.f, 0.f, 0.f, 2.f));
+    ExtraTarget = PushSettingsControls;
     ExtraButton(TEXT("PushFriendsToggle"), PushFriendsLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushFriendsToggle);
     ExtraButton(TEXT("PushTournamentsToggle"), PushTournamentsLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushTournamentsToggle);
     ExtraButton(TEXT("PushDailyToggle"), PushDailyLabel)->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushDailyToggle);
     PushPermissionButton = ExtraButton(TEXT("PushPermissionToggle"), PushPermissionLabel);
     PushPermissionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePushPermissionSettingsClicked);
     SoundExtraControls->SetVisibility(ESlateVisibility::Collapsed);
+    PushSettingsControls->SetVisibility(ESlateVisibility::Collapsed);
 
     // Wave 4 (G13): Replay interactive tutorial button inside How To Play panel.
     HowToPlayTutorialControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HowToPlayTutorialControls"));
@@ -601,34 +629,38 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     PushPrimerControls->SetVisibility(ESlateVisibility::Collapsed);
 
     LanguageControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MenuLanguageChoices"));
-    ScrollContent->AddChildToVerticalBox(LanguageControls)->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));
+    GeneralColumn->AddChildToVerticalBox(LanguageControls);
+    auto* LanguageRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("MenuLanguageRow"));
     auto LanguageButton = [&](FName Name, const TCHAR* Caption)
     {
         UButton* Control = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name); LoungeButton(Control);
-        UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 24, LoungeIvory);
+        UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(); Text(Label, 19, LoungeIvory);
         Label->SetText(DominoText::Text(Caption)); Label->SetJustification(ETextJustify::Center);
         Control->SetContent(Label);
-        USizeBox* TouchSize=WidgetTree->ConstructWidget<USizeBox>(); TouchSize->SetMinDesiredHeight(96.f); TouchSize->SetContent(Control);
-        LanguageControls->AddChildToVerticalBox(TouchSize)->SetPadding(FMargin(0.f, 4.f));
+        USizeBox* TouchSize=WidgetTree->ConstructWidget<USizeBox>(); TouchSize->SetMinDesiredHeight(60.f); TouchSize->SetContent(Control);
+        UHorizontalBoxSlot* LanguageSlot = LanguageRow->AddChildToHorizontalBox(TouchSize);
+        LanguageSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); LanguageSlot->SetPadding(FMargin(0.f, 3.f, 6.f, 3.f));
         return Control;
     };
     auto* LanguageHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(LanguageHeading, 16, Mint);
-    LanguageHeading->SetText(DominoText::Text(TEXT("DİL"))); LanguageControls->AddChildToVerticalBox(LanguageHeading)->SetPadding(FMargin(0,10,0,6));
+    LanguageHeading->SetText(DominoText::Text(TEXT("DİL"))); LanguageControls->AddChildToVerticalBox(LanguageHeading)->SetPadding(FMargin(0,0,0,2));
+    LanguageControls->AddChildToVerticalBox(LanguageRow);
     LanguageButton(TEXT("LanguageAz"),TEXT("Azərbaycanca"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleLanguageAz);
     LanguageButton(TEXT("LanguageEn"),TEXT("English"))->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleLanguageEn);
     LanguageControls->SetVisibility(ESlateVisibility::Collapsed);
 
     AboutControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("AboutControls"));
-    ScrollContent->AddChildToVerticalBox(AboutControls)->SetPadding(FMargin(0.f, 14.f, 0.f, 6.f));
+    GeneralColumn->AddChildToVerticalBox(AboutControls)->SetPadding(FMargin(0.f, 12.f, 0.f, 0.f));
     auto* AboutHeading = WidgetTree->ConstructWidget<UTextBlock>(); Text(AboutHeading, 16, Mint);
-    AboutHeading->SetText(DominoText::Text(TEXT("ABOUT"))); AboutControls->AddChildToVerticalBox(AboutHeading)->SetPadding(FMargin(0, 0, 0, 6));
-    AboutText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("AboutCredits")); Text(AboutText, 15, LoungeIvory);
+    AboutHeading->SetText(DominoText::Text(TEXT("ABOUT"))); AboutControls->AddChildToVerticalBox(AboutHeading)->SetPadding(FMargin(0, 0, 0, 4));
+    AboutText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("AboutCredits")); Text(AboutText, 15, TextDim);
     AboutText->SetAutoWrapText(true);
     AboutControls->AddChildToVerticalBox(AboutText);
     auto* Exit = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("Exit"));
     LoungeButton(Exit);
-    Exit->SetContent(Label(TEXT("Çıxış"), 22, Ivory));
-    AboutControls->AddChildToVerticalBox(Exit)->SetPadding(FMargin(0, 12));
+    Exit->SetContent(Label(TEXT("Çıxış"), 20, Ivory));
+    auto* ExitSize = WidgetTree->ConstructWidget<USizeBox>(); ExitSize->SetMinDesiredHeight(60.f); ExitSize->SetContent(Exit);
+    AboutControls->AddChildToVerticalBox(ExitSize)->SetPadding(FMargin(0, 8, 0, 0));
     Exit->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleExitClicked);
     AboutControls->SetVisibility(ESlateVisibility::Collapsed);
 
@@ -686,8 +718,9 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     const bool bRoomPanel = LastPanelName == TEXT("CREATE ROOM") || LastPanelName == TEXT("FRIEND ROOMS");
     const bool bInputPanel = bRoomPanel || LastPanelName == TEXT("ONLAYN OYUN") || LastPanelName == TEXT("Dostla botlara qarşı");
     const bool bRoomKeyboard = bInputPanel && bMenuKeyboardVisible;
-    const FVector2D PanelPosition=bPortrait?FVector2D(24,bRoomKeyboard?112:24):FVector2D(250,48);
-    FVector2D PanelSize=bPortrait?FVector2D(672,Design.Y-PanelPosition.Y-24):FVector2D(780,624);
+    // No-scroll pass: the landscape modal uses the whole width so panels fit without scrolling.
+    const FVector2D PanelPosition=bPortrait?FVector2D(24,bRoomKeyboard?112:24):FVector2D(64,36);
+    FVector2D PanelSize=bPortrait?FVector2D(672,Design.Y-PanelPosition.Y-24):FVector2D(Design.X-128.f,Design.Y-72.f);
     if (bRoomKeyboard && MenuKeyboardRight > MenuKeyboardLeft && MenuKeyboardBottom > MenuKeyboardTop && MenuKeyboardTop > 0)
     {
         // The keyboard rectangle uses Android decor-view pixels. Map its top
@@ -773,9 +806,16 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     {
         ActionSize->SetWidthOverride(bPortrait ? 328.f : 270.f);
     }
-    if(StitchModeWrap)StitchModeWrap->SetWrapSize(bPortrait?614.f:720.f);
-    for(USizeBox* Mode:StitchModeSizes){Mode->SetWidthOverride(bPortrait?604.f:228.f);Mode->SetHeightOverride(bPortrait?240.f:320.f);}
-    if(ComputerLevelWrap)ComputerLevelWrap->SetWrapSize(bPortrait?614.f:720.f);
-    for(USizeBox* Card:ComputerLevelSizes)Card->SetWidthOverride(bPortrait?606.f:712.f);
+    const float ModalContent = PanelSize.X - 48.f;
+    if(StitchModeWrap)StitchModeWrap->SetWrapSize(bPortrait?614.f:ModalContent);
+    const float ModeWidth = bPortrait ? 604.f : FMath::FloorToFloat((ModalContent - 30.f) / 3.f);
+    for(USizeBox* Mode:StitchModeSizes){Mode->SetWidthOverride(ModeWidth);Mode->SetHeightOverride(bPortrait?240.f:300.f);}
+    // Computer levels: two columns in landscape keep the whole ladder on screen.
+    if(ComputerLevelWrap)ComputerLevelWrap->SetWrapSize(bPortrait?614.f:ModalContent);
+    for(USizeBox* Card:ComputerLevelSizes)Card->SetWidthOverride(bPortrait?606.f:FMath::FloorToFloat(ModalContent*.5f-8.f));
+    if(SettingsColumns)SettingsColumns->SetWrapSize(bPortrait?624.f:ModalContent);
+    // Landscape: the general column (language, about and credits) gets the extra width so the credits fit without scrolling.
+    for(int32 Column=0;Column<SettingsColumnSizes.Num();++Column)
+        SettingsColumnSizes[Column]->SetWidthOverride(bPortrait?616.f:FMath::FloorToFloat(ModalContent*(Column==SettingsColumnSizes.Num()-1?.46f:.27f)-8.f));
     if (bRoomKeyboard) { ForceLayoutPrepass(); ScrollFocusedRoomInputIntoView(); }
 }

@@ -292,7 +292,7 @@ bool FDominoPaletteVisualTest::RunTest(const FString&)
 
     auto* Shop = CreateWidget<UDominonlineInventoryWidget>(Fixture.Controller);
     Capture(Shop, TEXT("Shop"));
-    TestTrue(TEXT("Real shop cards populated"), Shop->CardCountForTest() >= 3);
+    TestTrue(TEXT("First shop page populated"), Shop->CardCountForTest() >= 3);
     Shop->ViewForTest(1); Capture(Shop, TEXT("InventoryEquipped"));
     Shop->ViewForTest(0); Fixture.Inventory->RefreshInventory();
     Capture(Shop, TEXT("ShopDisabled"));
@@ -303,7 +303,8 @@ bool FDominoPaletteVisualTest::RunTest(const FString&)
     Fixture.Transport->Reply(EDominonlineAccountRequest::TournamentNotifications, Notifications(Fixture.User));
     Fixture.Tournaments->FetchList(); Fixture.Transport->Reply(EDominonlineAccountRequest::TournamentList, List());
     Tournament->Act(TEXT("filter"), TEXT("registration_open")); Capture(Tournament, TEXT("Tournament"));
-    TestTrue(TEXT("Real tournament rows populated"), Tournament->RowCountForTest() >= 8);
+    TestTrue(TEXT("Paged tournament content populated"), Tournament->RowCountForTest() >= 8);
+    TestTrue(TEXT("Tournament page fits without scrolling"), Tournament->ScrollEndForTest() < 1.f);
     TestFalse(TEXT("Tournament list fixture settled before detail navigation"), Fixture.Tournaments->IsBusy());
     TestFalse(TEXT("Notification fixture settled before detail navigation"), Fixture.Operations->IsBusy());
     Fixture.Tournaments->FetchDetails(TournamentId);

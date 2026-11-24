@@ -31,6 +31,8 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
+#include "Components/WrapBox.h"
+#include "Components/WrapBoxSlot.h"
 #include "Components/OverlaySlot.h"
 #include "Components/ProgressBar.h"
 #include "Components/ScaleBox.h"
@@ -74,7 +76,7 @@ namespace
     {
         DominoUi::StyleButton(Button,DominoUi::EButtonKind::Primary);
         auto Style=Button->GetStyle();
-        Style.SetNormalPadding(FMargin(14.f,22.f)).SetPressedPadding(FMargin(14.f,23.f,14.f,21.f));
+        Style.SetNormalPadding(FMargin(14.f,18.f)).SetPressedPadding(FMargin(14.f,18.f));
         Button->SetStyle(Style);
     }
 }
@@ -176,7 +178,7 @@ void UDominonlineAccountWidget::Build()
     AuthBlur->SetLowQualityFallbackBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassFillStrong,0.f));
     Gate->SetBrush(FSlateRoundedBoxBrush(DominoPresentationStyle::GlassFillStrong,0.f)); Gate->SetContent(AuthBlur);
     AuthScroll = WidgetTree->ConstructWidget<UScrollBox>(); AuthBlur->SetContent(AuthScroll);
-    AuthScroll->SetAllowOverscroll(false); AuthScroll->SetScrollBarVisibility(ESlateVisibility::Visible);
+    AuthScroll->SetAllowOverscroll(false); AuthScroll->SetScrollBarVisibility(ESlateVisibility::Collapsed);
     AuthScroll->SetScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll);
     AuthScroll->SetNavigationDestination(EDescendantScrollDestination::Center);
     AuthCardFrame = WidgetTree->ConstructWidget<USizeBox>(); AuthCardFrame->SetWidthOverride(580);
@@ -185,14 +187,14 @@ void UDominonlineAccountWidget::Build()
     CardFrameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); CardFrameSlot->SetPadding(FMargin(16,24));
     auto* AuthScale = WidgetTree->ConstructWidget<UScaleBox>(); AuthScale->SetStretch(EStretch::ScaleToFitX); AuthCardFrame->AddChild(AuthScale);
     AuthDesignFrame = WidgetTree->ConstructWidget<USizeBox>(); AuthDesignFrame->SetWidthOverride(580); AuthScale->AddChild(AuthDesignFrame);
-    auto* Card = DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Strong); Card->SetPadding(FMargin(24, 24));
+    auto* Card = DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Strong); Card->SetPadding(FMargin(20,16));
     AuthDesignFrame->AddChild(Card);
     auto* Content = WidgetTree->ConstructWidget<UVerticalBox>(); Card->SetContent(Content);
     auto Label = [this](const FString& Text, int32 Size, FLinearColor Color)
     {
         auto* Widget = WidgetTree->ConstructWidget<UTextBlock>(); Widget->SetText(DominoText::Text(Text));
         if (Size >= 22) DominoPresentationStyle::BrandText(Widget, Size);
-        else DominoPresentationStyle::Text(Widget, Size, Color);
+        else DominoPresentationStyle::Text(Widget, FMath::Max(15,Size), Color);
         Widget->SetColorAndOpacity(Color);
         Widget->SetAutoWrapText(true); return Widget;
     };
@@ -202,7 +204,7 @@ void UDominonlineAccountWidget::Build()
     auto Button = [this, Label](const FString& Text, UTextBlock** OutLabel = nullptr)
     {
         auto* Widget = WidgetTree->ConstructWidget<UButton>(); DominoUi::StyleButton(Widget,DominoUi::EButtonKind::Secondary);DominoUiMotion::AttachPress(Widget);
-        auto Style = Widget->GetStyle(); Style.SetNormalPadding(FMargin(12,22)).SetPressedPadding(FMargin(12,23,12,21)); Widget->SetStyle(Style);
+        auto Style = Widget->GetStyle(); Style.SetNormalPadding(FMargin(12,18)).SetPressedPadding(FMargin(12,18)); Widget->SetStyle(Style);
         auto* Caption = Label(Text, 19, Ivory); DominoPresentationStyle::BrandText(Caption, 19); Caption->SetColorAndOpacity(FSlateColor::UseForeground()); Caption->SetAutoWrapText(true); Caption->SetJustification(ETextJustify::Center);
         Widget->SetContent(Caption); if (OutLabel) *OutLabel = Caption; return Widget;
     };
@@ -218,7 +220,7 @@ void UDominonlineAccountWidget::Build()
     Tabs = WidgetTree->ConstructWidget<UHorizontalBox>(); Content->AddChildToVerticalBox(Tabs)->SetPadding(FMargin(0,0,0,10));
     auto* LoginTab = Button(TEXT("DAXİL OL")); auto* RegisterTab = Button(TEXT("QEYDİYYAT"));
     LoginTabButton = LoginTab; RegisterTabButton = RegisterTab;
-    for (auto* Tab : {LoginTab, RegisterTab}) { auto* TabSlot = Tabs->AddChildToHorizontalBox(Tab); TabSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); TabSlot->SetPadding(FMargin(3,0)); }
+    for (auto* Tab : {LoginTab, RegisterTab}) { auto* TabSlot = Tabs->AddChildToHorizontalBox(DominoUi::TouchTarget(*WidgetTree,Tab)); TabSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); TabSlot->SetPadding(FMargin(3,0)); }
     LoginTab->OnClicked.AddDynamic(this, &UDominonlineAccountWidget::ShowLogin);
     RegisterTab->OnClicked.AddDynamic(this, &UDominonlineAccountWidget::ShowRegister);
     Form = WidgetTree->ConstructWidget<UVerticalBox>(); Content->AddChildToVerticalBox(Form);
@@ -228,18 +230,18 @@ void UDominonlineAccountWidget::Build()
     auto Field = [this, Label, Button, FieldFont, &PasswordButtons, &PasswordButtonLabels](const FString& Text, UEditableTextBox*& Edit, bool bPassword)
     {
         auto* Row = WidgetTree->ConstructWidget<UVerticalBox>(); Form->AddChildToVerticalBox(Row)->SetPadding(FMargin(0,2));
-        Row->AddChildToVerticalBox(Label(Text, 14, Ivory));
+        Row->AddChildToVerticalBox(Label(Text, 15, Ivory));
         Edit = WidgetTree->ConstructWidget<UEditableTextBox>(); Edit->SetIsPassword(bPassword);
         auto Font = FieldFont; Font.Size = 19; StyleAccountInput(Edit,Font);
-        auto* Box = WidgetTree->ConstructWidget<USizeBox>(); Box->SetHeightOverride(68);
+        auto* Box = WidgetTree->ConstructWidget<USizeBox>(); Box->SetHeightOverride(56);
         auto* InputRow = WidgetTree->ConstructWidget<UHorizontalBox>(); Box->AddChild(InputRow);
         InputRow->AddChildToHorizontalBox(Edit)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
         if (bPassword)
         {
             UTextBlock* ToggleCaption = nullptr; auto* Toggle = Button(TEXT("GÖSTƏR"),&ToggleCaption);
-            DominoPresentationStyle::BrandText(ToggleCaption,12);
+            DominoPresentationStyle::BrandText(ToggleCaption,15);
             auto ToggleStyle = Toggle->GetStyle(); ToggleStyle.SetNormalPadding(FMargin(4)).SetPressedPadding(FMargin(4)); Toggle->SetStyle(ToggleStyle);
-            auto* ToggleBox = WidgetTree->ConstructWidget<USizeBox>(); ToggleBox->SetWidthOverride(88); ToggleBox->SetHeightOverride(68); ToggleBox->AddChild(Toggle);
+            auto* ToggleBox = WidgetTree->ConstructWidget<USizeBox>(); ToggleBox->SetWidthOverride(88); ToggleBox->SetHeightOverride(56); ToggleBox->AddChild(Toggle);
             InputRow->AddChildToHorizontalBox(ToggleBox)->SetPadding(FMargin(6,0,0,0));
             PasswordButtons.Add(Toggle); PasswordButtonLabels.Add(ToggleCaption);
         }
@@ -262,7 +264,7 @@ void UDominonlineAccountWidget::Build()
     OtpCode = WidgetTree->ConstructWidget<UEditableTextBox>(); OtpCode->KeyboardType = EVirtualKeyboardType::Number;
     OtpCode->SetHintText(DominoText::Text(TEXT("6 rəqəm"))); OtpCode->SetJustification(ETextJustify::Center);
     auto OtpFont = FieldFont; OtpFont.Size = 28; StyleAccountInput(OtpCode,OtpFont);
-    auto* OtpBox = WidgetTree->ConstructWidget<USizeBox>(); OtpBox->SetHeightOverride(68); OtpBox->AddChild(OtpCode); OtpForm->AddChildToVerticalBox(OtpBox);
+    auto* OtpBox = WidgetTree->ConstructWidget<USizeBox>(); OtpBox->SetHeightOverride(56); OtpBox->AddChild(OtpCode); OtpForm->AddChildToVerticalBox(OtpBox);
     OtpCode->OnTextChanged.AddDynamic(this,&UDominonlineAccountWidget::HandleOtpChanged);
     OtpCode->OnTextCommitted.AddDynamic(this,&UDominonlineAccountWidget::HandleOtpCommitted);
     OtpSubmit = Button(TEXT("KODU TƏSDİQLƏ")); StyleAccountPrimary(OtpSubmit);
@@ -282,7 +284,7 @@ void UDominonlineAccountWidget::Build()
     auto GoogleHovered = GoogleStyle.Hovered; GoogleHovered.TintColor = FSlateColor(GoogleHover);
     auto GooglePressed = GoogleStyle.Pressed; GooglePressed.TintColor = FSlateColor(GooglePressedFill);
     GoogleStyle.SetNormal(GoogleNormal).SetHovered(GoogleHovered).SetPressed(GooglePressed);
-    GoogleStyle.SetNormalPadding(FMargin(12,20)).SetPressedPadding(FMargin(12,21,12,19)); GoogleSignIn->SetStyle(GoogleStyle);
+    GoogleStyle.SetNormalPadding(FMargin(12,8)).SetPressedPadding(FMargin(12,8)); GoogleSignIn->SetStyle(GoogleStyle);
     auto* GoogleRow = WidgetTree->ConstructWidget<UHorizontalBox>(); GoogleSignIn->SetContent(GoogleRow);
     auto* GoogleMark = WidgetTree->ConstructWidget<UImage>();
     UTexture2D* GoogleMarkTexture = LoadObject<UTexture2D>(nullptr,TEXT("/Game/UI/V2/Auth/T_GoogleG_Official.T_GoogleG_Official"));
@@ -300,6 +302,15 @@ void UDominonlineAccountWidget::Build()
     Status = Label(FString(), 14, Ivory); Content->AddChildToVerticalBox(Status)->SetPadding(FMargin(0,4));
     Retry = Button(TEXT("YENİDƏN CƏHD ET")); Content->AddChildToVerticalBox(Retry)->SetPadding(FMargin(0,4)); Retry->OnClicked.AddDynamic(this, &UDominonlineAccountWidget::HandleRetry);
     Cancel = Button(TEXT("GERİ / HESABDAN ÇIX")); Content->AddChildToVerticalBox(Cancel)->SetPadding(FMargin(0,4)); Cancel->OnClicked.AddDynamic(this, &UDominonlineAccountWidget::HandleLogout);
+
+    // The same fields/actions form two columns on a wide screen and wrap on a phone.
+    AuthColumns=WidgetTree->ConstructWidget<UWrapBox>();AuthColumns->SetExplicitWrapSize(true);Content->AddChildToVerticalBox(AuthColumns);
+    auto* Fields=WidgetTree->ConstructWidget<UVerticalBox>();auto* Actions=WidgetTree->ConstructWidget<UVerticalBox>();
+    AuthFieldsColumn=WidgetTree->ConstructWidget<USizeBox>();AuthFieldsColumn->SetContent(Fields);
+    AuthActionsColumn=WidgetTree->ConstructWidget<USizeBox>();AuthActionsColumn->SetContent(Actions);
+    AuthColumns->AddChildToWrapBox(AuthFieldsColumn)->SetPadding(FMargin(4));AuthColumns->AddChildToWrapBox(AuthActionsColumn)->SetPadding(FMargin(4));
+    for(UWidget* FieldWidget:{static_cast<UWidget*>(Form.Get()),static_cast<UWidget*>(OtpForm.Get())}){FieldWidget->RemoveFromParent();Fields->AddChildToVerticalBox(FieldWidget);}
+    for(UWidget* ActionWidget:{static_cast<UWidget*>(GuestSignIn.Get()),static_cast<UWidget*>(GuestFeedback.Get()),static_cast<UWidget*>(Submit.Get()),static_cast<UWidget*>(GoogleSeparator.Get()),static_cast<UWidget*>(GoogleSignIn.Get()),static_cast<UWidget*>(Status.Get()),static_cast<UWidget*>(Retry.Get()),static_cast<UWidget*>(Cancel.Get())}){ActionWidget->RemoveFromParent();UWidget* LayoutAction=Cast<UButton>(ActionWidget)?static_cast<UWidget*>(DominoUi::TouchTarget(*WidgetTree,ActionWidget)):ActionWidget;Actions->AddChildToVerticalBox(LayoutAction)->SetPadding(FMargin(0,3));}
 
     // The Stitch welcome card uses only the signed-in player's live account
     // data. Its whole identity area opens the existing account sheet.
@@ -391,7 +402,7 @@ void UDominonlineAccountWidget::Build()
     auto* UtilityOverlay = WidgetTree->ConstructWidget<UOverlay>(); UtilityGate->SetContent(UtilityOverlay);
     UtilityScroll = WidgetTree->ConstructWidget<UScrollBox>();
     auto* UtilityScrollSlot = UtilityOverlay->AddChildToOverlay(UtilityScroll); UtilityScrollSlot->SetHorizontalAlignment(HAlign_Fill); UtilityScrollSlot->SetVerticalAlignment(VAlign_Fill);
-    UtilityScroll->SetAllowOverscroll(false); UtilityScroll->SetScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll);
+    UtilityScroll->SetAllowOverscroll(false); UtilityScroll->SetScrollBarVisibility(ESlateVisibility::Collapsed); UtilityScroll->SetScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll);
     UtilityScroll->SetNavigationDestination(EDescendantScrollDestination::Center);
     UtilityCardFrame = WidgetTree->ConstructWidget<USizeBox>(); UtilityCardFrame->SetWidthOverride(620);
     auto* UtilityFrameSlot = Cast<UScrollBoxSlot>(UtilityScroll->AddChild(UtilityCardFrame));
@@ -433,6 +444,8 @@ void UDominonlineAccountWidget::Build()
     auto AccountAction = [this](const TCHAR* Caption)
     {
         auto Row=DominoUi::MakeListRow(*WidgetTree,EDominoPresentationGlyph::Mature,DominoText::Text(Caption),FText::GetEmpty(),false,false);
+        DominoPresentationStyle::Text(Row.Title,18);Row.Title->SetAutoWrapText(false);Row.Title->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+        auto Style=Row.Button->GetStyle();Style.SetNormalPadding(FMargin(12,8)).SetPressedPadding(FMargin(12,8));Row.Button->SetStyle(Style);
         UButton* Action=Row.Button;
         return Action;
     };
@@ -443,6 +456,15 @@ void UDominonlineAccountWidget::Build()
     auto* UtilityLogout = AccountAction(TEXT("HESABDAN ÇIX")); ProfileUtilityContent->AddChildToVerticalBox(UtilityLogout)->SetPadding(FMargin(0,3)); UtilityLogout->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleLogout);
     auto* UtilityDelete = AccountAction(TEXT("HESABI SİL")); ProfileUtilityContent->AddChildToVerticalBox(UtilityDelete)->SetPadding(FMargin(0,12,0,3)); UtilityDelete->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleDeleteSettings);
     DominoUi::StyleButton(UtilityDelete,DominoUi::EButtonKind::Danger);
+    UtilityColumns=WidgetTree->ConstructWidget<UWrapBox>();UtilityColumns->SetExplicitWrapSize(true);
+    auto* Summary=WidgetTree->ConstructWidget<UVerticalBox>();auto* UtilityActions=WidgetTree->ConstructWidget<UVerticalBox>();
+    UtilitySummaryColumn=WidgetTree->ConstructWidget<USizeBox>();UtilitySummaryColumn->SetContent(Summary);
+    UtilityActionsColumn=WidgetTree->ConstructWidget<USizeBox>();UtilityActionsColumn->SetContent(UtilityActions);
+    // Snapshot before removing children from the stack.
+    const auto ProfileChildren=ProfileUtilityContent->GetAllChildren();
+    for(int32 I=0;I<ProfileChildren.Num();++I){auto* Child=ProfileChildren[I];Child->RemoveFromParent();(I<3?Summary:UtilityActions)->AddChildToVerticalBox(Child)->SetPadding(FMargin(0,3));}
+    ProfileUtilityContent->AddChildToVerticalBox(UtilityColumns);
+    UtilityColumns->AddChildToWrapBox(UtilitySummaryColumn)->SetPadding(FMargin(4));UtilityColumns->AddChildToWrapBox(UtilityActionsColumn)->SetPadding(FMargin(4));
     AdminPlaceholders = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(AdminPlaceholders);
     // Presentation placeholders only; privileged operations must later reauthorize on the backend.
     auto* AdminTournaments=Button(TEXT("TURNİRLƏRİ İDARƏ ET"));AdminPlaceholders->AddChildToVerticalBox(AdminTournaments)->SetPadding(FMargin(0,5));
@@ -455,12 +477,12 @@ void UDominonlineAccountWidget::Build()
         PasswordForm->AddChildToVerticalBox(Label(Title,18,Ivory))->SetPadding(FMargin(0,6));
         auto* Input = WidgetTree->ConstructWidget<UEditableTextBox>(); Input->SetIsPassword(true);
         auto Font = FieldFont; Font.Size = 20; StyleAccountInput(Input,Font);
-        auto* Box = WidgetTree->ConstructWidget<USizeBox>(); Box->SetHeightOverride(68);
+        auto* Box = WidgetTree->ConstructWidget<USizeBox>(); Box->SetHeightOverride(56);
         auto* InputRow = WidgetTree->ConstructWidget<UHorizontalBox>(); Box->AddChild(InputRow);
         InputRow->AddChildToHorizontalBox(Input)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-        UTextBlock* ToggleCaption = nullptr; auto* Toggle = Button(TEXT("GÖSTƏR"),&ToggleCaption); DominoPresentationStyle::BrandText(ToggleCaption,12);
+        UTextBlock* ToggleCaption = nullptr; auto* Toggle = Button(TEXT("GÖSTƏR"),&ToggleCaption); DominoPresentationStyle::BrandText(ToggleCaption,15);
         auto ToggleStyle = Toggle->GetStyle(); ToggleStyle.SetNormalPadding(FMargin(4)).SetPressedPadding(FMargin(4)); Toggle->SetStyle(ToggleStyle);
-        auto* ToggleBox = WidgetTree->ConstructWidget<USizeBox>(); ToggleBox->SetWidthOverride(88); ToggleBox->SetHeightOverride(68); ToggleBox->AddChild(Toggle);
+        auto* ToggleBox = WidgetTree->ConstructWidget<USizeBox>(); ToggleBox->SetWidthOverride(88); ToggleBox->SetHeightOverride(56); ToggleBox->AddChild(Toggle);
         InputRow->AddChildToHorizontalBox(ToggleBox)->SetPadding(FMargin(6,0,0,0)); PasswordForm->AddChildToVerticalBox(Box);
         PasswordButtons.Add(Toggle); PasswordButtonLabels.Add(ToggleCaption);
         return Input;
@@ -557,7 +579,7 @@ void UDominonlineAccountWidget::Refresh()
         if (!Tab) return;
         DominoPresentationStyle::Button(Tab, bSelected);
         auto Style = Tab->GetStyle();
-        Style.SetNormalPadding(FMargin(12, 22)).SetPressedPadding(FMargin(12, 23, 12, 21));
+        Style.SetNormalPadding(FMargin(12,18)).SetPressedPadding(FMargin(12,18));
         Tab->SetStyle(Style);
         StyleAuthChoice(Tab, bSelected);
     };
@@ -584,6 +606,10 @@ void UDominonlineAccountWidget::Refresh()
     Status->SetText(DominoText::Text(Message));
     Status->SetColorAndOpacity(Account && Account->GetAuthState() == EDominonlineAuthState::AuthError
         ? DominoPresentationStyle::DangerText : DominoPresentationStyle::Muted);
+    Status->SetVisibility(Status->GetText().IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
+    for(UWidget* Action:{static_cast<UWidget*>(GuestSignIn.Get()),static_cast<UWidget*>(GuestFeedback.Get()),static_cast<UWidget*>(Submit.Get()),static_cast<UWidget*>(GoogleSeparator.Get()),static_cast<UWidget*>(GoogleSignIn.Get()),static_cast<UWidget*>(Status.Get()),static_cast<UWidget*>(Retry.Get()),static_cast<UWidget*>(Cancel.Get())})
+        if(auto* Wrapper=Cast<USizeBox>(Action->GetParent()))Wrapper->SetVisibility(Action->GetVisibility());
+    UtilityMessage->SetVisibility(UtilityMessage->GetText().IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
     if (bReady)
     {
         const auto Profile = Account->GetProfile();
@@ -856,12 +882,16 @@ void UDominonlineAccountWidget::UpdateResponsiveLayout(FVector2D LayoutSize)
     const float DesignWidth=static_cast<float>(Design.X);
     const float DesignHeight=static_cast<float>(Design.Y);
     const float DesignScale=FMath::Min(Width/DesignWidth,Height/DesignHeight);
-    AuthDesignFrame->SetWidthOverride(bPortraitLayout ? 400.f : 580.f);
+    const float CardDesignWidth=bPortraitLayout?624.f:980.f;
+    AuthDesignFrame->SetWidthOverride(CardDesignWidth);
+    const float ColumnWidth=bPortraitLayout?576.f:462.f;
+    AuthColumns->SetWrapSize(CardDesignWidth-40.f);AuthFieldsColumn->SetWidthOverride(ColumnWidth);AuthActionsColumn->SetWidthOverride(ColumnWidth);
+    UtilityColumns->SetWrapSize(CardDesignWidth-48.f);UtilitySummaryColumn->SetWidthOverride(ColumnWidth-8.f);UtilityActionsColumn->SetWidthOverride(ColumnWidth-8.f);
     // Match the menu canvas scale without changing the account card's
     // physical width or shrinking its action-button touch targets.
-    UtilityDesignFrame->SetWidthOverride(bPortraitLayout ? PortraitCardWidth/FMath::Max(.01f,DesignScale) : 620.f);
-    AuthCardFrame->SetWidthOverride(bPortraitLayout ? PortraitCardWidth : 580.f*DesktopDesignScale);
-    UtilityCardFrame->SetWidthOverride(bPortraitLayout ? PortraitCardWidth : 620.f*DesktopDesignScale);
+    UtilityDesignFrame->SetWidthOverride(CardDesignWidth);
+    AuthCardFrame->SetWidthOverride(bPortraitLayout ? PortraitCardWidth : 980.f*DesktopDesignScale);
+    UtilityCardFrame->SetWidthOverride(bPortraitLayout ? PortraitCardWidth : 980.f*DesktopDesignScale);
     const float WelcomeWidth=bPortraitLayout ? 672.f : 380.f;
     const float WelcomeTop=bPortraitLayout ? 130.f : 122.f;
     ProfileFrame->SetWidthOverride(WelcomeWidth*DesignScale); ProfileFrame->SetHeightOverride(200.f*DesignScale);
@@ -887,7 +917,7 @@ void UDominonlineAccountWidget::UpdateResponsiveLayout(FVector2D LayoutSize)
     ProfileLevelCompact->SetFont(LevelFont);
     auto CoinFont = ProfileBalance->GetFont(); CoinFont.Size = bPortraitLayout ? 24 : 20;
     ProfileBalance->SetFont(CoinFont);
-    ProfileLabel->SetWrapTextAt(bPortraitLayout ? 390.f : 550.f);
+    ProfileLabel->SetWrapTextAt(ColumnWidth-90.f);
     KeyboardInset = 0.f;
     if (bKeyboardVisible && KeyboardRight>KeyboardLeft && KeyboardBottom>KeyboardTop && KeyboardTop>0)
     {

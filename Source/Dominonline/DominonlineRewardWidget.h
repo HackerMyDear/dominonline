@@ -38,6 +38,7 @@ protected:
  virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event) override;
  void UpdateResponsiveLayout(FIntPoint Viewport);
 private:
+ friend struct FDominoNoScrollAccessor;
  UPROPERTY(Transient) TObjectPtr<UDominonlineRewardSubsystem> Rewards;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> Summary;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> ResultHeading;

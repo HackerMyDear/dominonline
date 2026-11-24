@@ -7,6 +7,7 @@
 #include "DominoMenuLayerGuard.h"
 #include "DominonlineSocialWidget.generated.h"
 
+class UHorizontalBox;
 class UBorder;
 class UScrollBox;
 class USizeBox;
@@ -24,6 +25,7 @@ class DOMINONLINE_API UDominonlineSocialActionButton : public UButton
 public:
     void Configure(UUserWidget* InOwner, const FString& InAction, const FString& InPayload = FString());
 private:
+ friend struct FDominoNoScrollAccessor;
     UPROPERTY(Transient) TObjectPtr<UUserWidget> ActionOwner;
     FString Action;
     FString Payload;
@@ -48,6 +50,14 @@ protected:
     void NativeTick(const FGeometry& Geometry, float DeltaSeconds) override;
     FReply NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 private:
+ friend struct FDominoNoScrollAccessor;
+ UPROPERTY(Transient) TObjectPtr<UHorizontalBox> Pager;
+ UPROPERTY(Transient) TObjectPtr<UButton> PagePrev;
+ UPROPERTY(Transient) TObjectPtr<UButton> PageNext;
+ UPROPERTY(Transient) TObjectPtr<UTextBlock> PageLabel;
+ int32 PageIndex=0, PageItems=0;
+ UFUNCTION() void PreviousPage();
+ UFUNCTION() void NextPage();
     FDominoMenuLayerGuard MenuLayerGuard;
     TWeakPtr<SWidget> PreviousFocus;
     UPROPERTY(Transient) TObjectPtr<UDominonlineSocialSubsystem> Social;

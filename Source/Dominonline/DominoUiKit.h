@@ -14,6 +14,7 @@ class UHorizontalBox;
 class UTextBlock;
 class UTexture2D;
 class UWidgetTree;
+class USizeBox;
 class SDominoPlayerBadge;
 
 // Shared building blocks for the 2026-11-23 UI redesign. Every screen builds its
@@ -58,6 +59,14 @@ DOMINONLINE_API UWidget* MakeScreenHeader(UWidgetTree& Tree, const FText& Title,
 DOMINONLINE_API UHorizontalBox* MakeSegmentedTabs(UWidgetTree& Tree, const TArray<FText>& Labels, bool bPortrait,
     TArray<UButton*>* OutButtons = nullptr);
 DOMINONLINE_API void SetSegmentedSelection(const TArray<UButton*>& Buttons, int32 Selected);
+
+/** Fixed 56px navigation targets; page indices are zero based. */
+DOMINONLINE_API UHorizontalBox* MakePager(UWidgetTree& Tree, FName Prefix, UButton*& Prev, UTextBlock*& Label, UButton*& Next);
+DOMINONLINE_API int32 PageCount(int32 Items, int32 PageSize);
+DOMINONLINE_API void UpdatePager(UHorizontalBox* Pager, UButton* Prev, UTextBlock* Label, UButton* Next, int32& Page, int32 Items, int32 PageSize);
+DOMINONLINE_API USizeBox* TouchTarget(UWidgetTree& Tree, UWidget* Content, float Height = 56.f);
+/** Secondary copy keeps its full tooltip while hard line breaks become spaces. */
+DOMINONLINE_API void SingleLine(UTextBlock* Text);
 
 /** Pass 2: a glass sheet (UBorder subclass). Put content in it like any border. */
 DOMINONLINE_API UDominoGlassBorder* MakeGlass(UWidgetTree& Tree, EDominoGlassKind Kind = EDominoGlassKind::Panel, FName Name = NAME_None);

@@ -17,6 +17,7 @@ class UDominonlineInventorySubsystem;
 class UScrollBox;
 class USizeBox;
 class UOverlay;
+class UWrapBox;
 class FViewport;
 struct FPlatformRect;
 DECLARE_MULTICAST_DELEGATE(FDominonlineMenuSettingsRequest);
@@ -41,6 +42,13 @@ protected:
     virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
     virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 private:
+ friend struct FDominoNoScrollAccessor;
+    UPROPERTY(Transient) TObjectPtr<UWrapBox> AuthColumns;
+    UPROPERTY(Transient) TObjectPtr<USizeBox> AuthFieldsColumn;
+    UPROPERTY(Transient) TObjectPtr<USizeBox> AuthActionsColumn;
+    UPROPERTY(Transient) TObjectPtr<UWrapBox> UtilityColumns;
+    UPROPERTY(Transient) TObjectPtr<USizeBox> UtilitySummaryColumn;
+    UPROPERTY(Transient) TObjectPtr<USizeBox> UtilityActionsColumn;
     UPROPERTY(Transient) TObjectPtr<UDominonlineAccountSubsystem> Account;
     UPROPERTY(Transient) TObjectPtr<UDominonlineInventorySubsystem> Inventory;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> ProfileDisplayName;

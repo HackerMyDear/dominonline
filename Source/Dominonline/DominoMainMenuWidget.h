@@ -205,6 +205,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> MasterVolumeLabel;
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> SoundExtraControls;
+	// No-scroll pass: settings sit in three columns in landscape, one column in portrait.
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> PushSettingsControls;
+	UPROPERTY(Transient) TObjectPtr<class UWrapBox> SettingsColumns;
+	UPROPERTY(Transient) TArray<TObjectPtr<USizeBox>> SettingsColumnSizes;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> AmbienceLabel;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> HapticsLabel;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> TableClothLabel;

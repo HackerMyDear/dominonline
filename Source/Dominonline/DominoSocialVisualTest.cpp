@@ -144,7 +144,8 @@ namespace DominoSocialVisual
                 auto* Text = Cast<UTextBlock>(Widget);
                 if (!Text || Text->GetText().IsEmpty()) return;
                 ++TextCount;
-                Test->TestTrue(*FString::Printf(TEXT("%s captions permit wrapping"), Label), Text->GetAutoWrapText());
+                Test->TestTrue(*FString::Printf(TEXT("%s captions wrap or use a bounded secondary line"), Label),
+                    Text->GetAutoWrapText() || Text->GetTextOverflowPolicy() == ETextOverflowPolicy::Ellipsis);
                 if (auto* Parent = Text->GetParent())
                 {
                     const auto R = Text->GetCachedGeometry().GetLayoutBoundingRect();
@@ -311,10 +312,11 @@ namespace DominoSocialVisual
             {
                 auto* Scroll = Cast<UScrollBox>(Friends->GetWidgetFromName(TEXT("SocialScroll")));
                 auto* Rows = Cast<UVerticalBox>(Friends->GetWidgetFromName(TEXT("SocialRows")));
-                if (!CheckBounds(Scroll, Friends.Get(), TEXT("Friends sheet scroll viewport")) ||
+                if (!CheckBounds(Scroll, Friends.Get(), TEXT("Friends sheet page viewport")) ||
                     !CheckBounds(Friends->GetWidgetFromName(TEXT("SocialBack")), Friends.Get(), TEXT("Fixed friends Back action")) ||
                     !CheckBounds(Friends->GetWidgetFromName(TEXT("SocialDisplayName")), Friends.Get(), TEXT("Exact-display-name field"))) return Finish();
                 Test->TestTrue(TEXT("Both fixture friends render without an account request"), Rows && Rows->GetChildrenCount() == 2);
+                Test->TestTrue(TEXT("Friends page fits without scrolling"), Scroll && Scroll->GetScrollOffsetOfEnd() < 1.f);
                 auto* Add = Cast<UButton>(Friends->GetWidgetFromName(TEXT("SocialAdd")));
                 Test->TestTrue(TEXT("Empty friend name cannot submit a request"), Add && !Add->GetIsEnabled());
                 CheckText(Friends->GetRootWidget(), TEXT("Friends sheet"));

@@ -95,32 +95,16 @@ void UDominonlineRewardWidget::UpdateResponsiveLayout(FIntPoint Viewport)
 {
 	if (!ResultFrame || !DesignSize || Viewport.X <= 0 || Viewport.Y <= 0 || Viewport == LastLayoutViewport) return;
 	LastLayoutViewport = Viewport;
-	const bool Changed = bPortraitLayout != DominoMobilePresentation::IsPortrait(Viewport);
 	bPortraitLayout = DominoMobilePresentation::IsPortrait(Viewport);
 	// Same canvas as the HUD so the shade reaches the edges of wide phones.
 	const FVector2D Design = DominoMobilePresentation::HudDesignSize(Viewport);
 	DesignSize->SetWidthOverride(Design.X);
 	DesignSize->SetHeightOverride(Design.Y);
-	if (Changed)
-	{
-		const float Ratio = bPortraitLayout ? 1.5f : 1.f / 1.5f;
-		WidgetTree->ForEachWidget([this, Ratio](UWidget* Widget)
-		{
-			if (auto* Text = Cast<UTextBlock>(Widget))
-			{
-				auto Font = Text->GetFont(); Font.Size = FMath::RoundToInt(Font.Size * Ratio); Text->SetFont(Font);
-			}
-			if (auto* Button = Cast<UButton>(Widget))
-			{
-				auto Style = Button->GetStyle(); const float Vertical = bPortraitLayout ? 30.f : 16.f;
-				Style.SetNormalPadding(FMargin(16.f, Vertical)).SetPressedPadding(FMargin(16.f, Vertical)); Button->SetStyle(Style);
-			}
-		});
-	}
+
 	if (UCanvasPanelSlot* FrameSlot = Cast<UCanvasPanelSlot>(ResultFrame->Slot))
 	{
 		// Sized to its content: two reward cards and the actions, without an empty middle.
-		const FVector2D Card = bPortraitLayout ? FVector2D(672.f, 760.f) : FVector2D(600.f, 460.f);
+		const FVector2D Card = bPortraitLayout ? FVector2D(672.f, 1000.f) : FVector2D(800.f, 664.f);
 		FrameSlot->SetPosition((Design - Card) * .5f);
 		FrameSlot->SetSize(Card);
 	}
@@ -142,13 +126,13 @@ void UDominonlineRewardWidget::Build()
     Cast<UDominoGlassBorder>(ResultFrame)->SetAccentRim(DominoPresentationStyle::GoldGlow,1.5f);
 	ResultFrame->SetPadding(FMargin(24.f, 18.f));
 	auto* CardSlot = Canvas->AddChildToCanvas(ResultFrame);
-	CardSlot->SetPosition(FVector2D(340.f, 130.f));
-	CardSlot->SetSize(FVector2D(600.f, 460.f));
+	CardSlot->SetPosition(FVector2D(240.f, 28.f));
+	CardSlot->SetSize(FVector2D(800.f, 664.f));
 	auto* Root = WidgetTree->ConstructWidget<UVerticalBox>(); ResultFrame->SetContent(Root);
 	auto* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("ResultScroll"));
 	Scroll->SetAllowOverscroll(false);
 	Scroll->SetScrollBarVisibility(ESlateVisibility::Collapsed);
-	DominoPresentationStyle::ScrollContent(Scroll);
+	DominoPresentationStyle::ScrollContent(Scroll);Scroll->SetScrollBarVisibility(ESlateVisibility::Collapsed);
 	Root->AddChildToVerticalBox(Scroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	auto* Content = WidgetTree->ConstructWidget<UVerticalBox>();
 	Cast<UScrollBoxSlot>(Scroll->AddChild(Content))->SetPadding(FMargin(8));
@@ -171,7 +155,7 @@ void UDominonlineRewardWidget::Build()
 	auto* Trophy = WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>(); Trophy->Configure(EDominoPresentationGlyph::Trophy, 28.f);
 	TrophyMotif = Trophy; Trophy->SetVisibility(ESlateVisibility::Collapsed);
 	Content->AddChildToVerticalBox(Trophy)->SetHorizontalAlignment(HAlign_Center);
-	PreviewMarker = Label(TEXT("GAME-001 · TEST DATA ONLY · NO REWARD IS GRANTED"), 11);
+	PreviewMarker = Label(TEXT("GAME-001 · TEST DATA ONLY · NO REWARD IS GRANTED"), 15);
 	PreviewMarker->SetColorAndOpacity(Gold);
 	PreviewMarker->SetVisibility(ESlateVisibility::Collapsed);
 	PreviewOutcome = Label(TEXT("QƏLƏBƏ"), 28);
@@ -187,7 +171,7 @@ void UDominonlineRewardWidget::Build()
 		UVerticalBox* CardContent = WidgetTree->ConstructWidget<UVerticalBox>();
 		Card->SetContent(CardContent);
 		UTextBlock* Caption = WidgetTree->ConstructWidget<UTextBlock>();
-		DominoPresentationStyle::BrandText(Caption, 13);
+		DominoPresentationStyle::BrandText(Caption, 15);
 		Caption->SetColorAndOpacity(DominoPresentationStyle::Muted);
 		Caption->SetJustification(ETextJustify::Center);
 		Caption->SetText(DominoText::Text(Heading));
@@ -208,7 +192,7 @@ void UDominonlineRewardWidget::Build()
 	Summary = Label(TEXT("Mükafat yoxlanılır…"), 24);
 	LevelUp = Label(TEXT(""), 20);
 	LevelUp->SetColorAndOpacity(Gold);
-	Message = Label(TEXT(""), 14);
+	Message = Label(TEXT(""), 15);
 	Message->SetColorAndOpacity(DominoPresentationStyle::Muted);
 	PreviewProgressText = Label(TEXT(""), 16);
 	PreviewProgressText->RemoveFromParent(); Footer->AddChildToVerticalBox(PreviewProgressText)->SetPadding(FMargin(2,3));
@@ -221,13 +205,14 @@ void UDominonlineRewardWidget::Build()
 	PreviewProgressSize->SetContent(PreviewProgressBar);
 	Footer->AddChildToVerticalBox(PreviewProgressSize)->SetPadding(FMargin(4.f, 3.f, 4.f, 8.f));
 	PreviewProgressSize->SetVisibility(ESlateVisibility::Collapsed);
+	auto* FooterActions=WidgetTree->ConstructWidget<UHorizontalBox>();Footer->AddChildToVerticalBox(FooterActions);
 
-	auto Button = [this, Content, Footer](const TCHAR* Caption, bool bFooter = false)
+	auto Button = [this, Content, FooterActions](const TCHAR* Caption, bool bFooter = false)
 	{
 		auto* Widget = WidgetTree->ConstructWidget<UButton>();
 		DominoUi::StyleButton(Widget,DominoUi::EButtonKind::Secondary);DominoUiMotion::AttachPress(Widget);
 		auto Style = Widget->GetStyle();
-		Style.SetNormalPadding(FMargin(12.f)).SetPressedPadding(FMargin(12.f));
+		Style.SetNormalPadding(FMargin(12.f,20.f)).SetPressedPadding(FMargin(12.f,20.f));
 		Widget->SetStyle(Style);
 		auto* LabelWidget = WidgetTree->ConstructWidget<UTextBlock>();
 		DominoPresentationStyle::Text(LabelWidget, 17);
@@ -235,12 +220,14 @@ void UDominonlineRewardWidget::Build()
 		LabelWidget->SetText(DominoText::Text(Caption));
 		LabelWidget->SetJustification(ETextJustify::Center);LabelWidget->SetAutoWrapText(true);
 		Widget->SetContent(LabelWidget);
-		(bFooter ? Footer : Content)->AddChildToVerticalBox(Widget)->SetPadding(FMargin(0.f, 3.f));
+		if(bFooter){auto* ActionSlot=FooterActions->AddChildToHorizontalBox(Widget);ActionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));ActionSlot->SetPadding(FMargin(4,3));}
+		else Content->AddChildToVerticalBox(Widget)->SetPadding(FMargin(0.f, 3.f));
 		return Widget;
 	};
 	Normal = Button(TEXT("NORMAL MÜKAFATI AL"));
 	Normal->OnClicked.AddDynamic(this, &UDominonlineRewardWidget::ClaimNormal);
 	DominoUi::StyleButton(Normal,DominoUi::EButtonKind::Primary);
+	{auto Style=Normal->GetStyle();Style.SetNormalPadding(FMargin(12,20)).SetPressedPadding(FMargin(12,20));Normal->SetStyle(Style);}
 	Ad = Button(TEXT("REKLAM — 10 COIN CƏMİ · ƏLÇATAN DEYİL"));
 	Ad->OnClicked.AddDynamic(this, &UDominonlineRewardWidget::ClaimAd);
 	Retry = Button(TEXT("YENİDƏN CƏHD ET"));
@@ -248,6 +235,7 @@ void UDominonlineRewardWidget::Build()
 	Back = Button(TEXT("BAĞLA"), true);
 	// Close is the quiet way out; the gold claim stays the one obvious action.
 	DominoUi::StyleButton(Back, DominoUi::EButtonKind::Ghost);
+	{auto Style=Back->GetStyle();Style.SetNormalPadding(FMargin(12,20)).SetPressedPadding(FMargin(12,20));Back->SetStyle(Style);}
 	Back->OnClicked.AddDynamic(this, &UDominonlineRewardWidget::Close);
 	PreviewReplay = Button(TEXT("ANİMASİYANI TƏKRARLA"), true);
 #if WITH_EDITOR && !UE_BUILD_SHIPPING
@@ -291,9 +279,11 @@ void UDominonlineRewardWidget::Refresh(EDominonlineRewardState State)
 		: DominoText::Format(TEXT("Normal: +%lld Coin  ·  +%lld XP"), static_cast<long long>(Event.NormalCoins), static_cast<long long>(Event.XPAmount))));
 	Summary->SetVisibility(Claimed || Event.EventId.IsEmpty() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	LevelUp->SetText(DominoText::Text(Claimed && Result.bLevelUp && !Result.bDuplicate ? DominoText::Format(TEXT("SƏVİYYƏ ARTDI!\nSəviyyə %d"), Result.Level) : FString()));
+	LevelUp->SetVisibility(LevelUp->GetText().IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
 	FString TextValue = Rewards->GetRewardMessage();
 	if (Claimed && Result.bDuplicate) TextValue = TEXT("Bu mükafat artıq alınıb. Əlavə məbləğ yazılmadı.");
 	Message->SetText(DominoText::Text(TextValue));
+	Message->SetVisibility(TextValue.IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
 	Message->SetColorAndOpacity(State == EDominonlineRewardState::Error ? DominoPresentationStyle::DangerText : DominoPresentationStyle::Muted);
 	Normal->SetVisibility(Claimed ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	Normal->SetIsEnabled(!Rewards->IsBusy() && Event.bEnabled && !Event.EventId.IsEmpty());
