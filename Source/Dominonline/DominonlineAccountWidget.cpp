@@ -6,6 +6,7 @@
 #include "Internationalization/Internationalization.h"
 #include "DominonlineInventorySubsystem.h"
 #include "DominonlineTournamentSubsystem.h"
+#include "DominoAdminSubsystem.h"
 #include "DominonlineNameRenderer.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominoPresentationStyle.h"
@@ -149,6 +150,7 @@ void UDominonlineAccountWidget::NativeDestruct()
 void UDominonlineAccountWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
+    if (RenameForm) RenameForm->SetIsEnabled(Account && !Account->IsBusy() && !Account->IsRefreshingProfileSilently());
     const FVector2D LocalSize=MyGeometry.GetLocalSize();
     const FVector2D SafeSize=LayoutLayers ? LayoutLayers->GetCachedGeometry().GetLocalSize() : FVector2D::ZeroVector;
     // DrawWidget/offscreen rendering has no game viewport. The same local
@@ -252,7 +254,7 @@ void UDominonlineAccountWidget::Build()
     UsernameRow = Field(TEXT("İstifadəçi adı"), Edit, false); Username = Edit;
     DisplayNameRow = Field(TEXT("Görünən ad"), Edit, false); DisplayName = Edit;
     Field(TEXT("E-poçt"), Edit, false); Email = Edit; Email->KeyboardType = EVirtualKeyboardType::Email;
-    Field(TEXT("Parol"), Edit, true); Password = Edit;
+    PasswordRow = Field(TEXT("Parol"), Edit, true); Password = Edit;
     ConfirmationRow = Field(TEXT("Parolu təkrar daxil edin"), Edit, true); Confirmation = Edit;
     PasswordVisibilityLabel = PasswordButtonLabels[0]; ConfirmationVisibilityLabel = PasswordButtonLabels[1];
     PasswordButtons[0]->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::TogglePasswordVisibility);
@@ -276,6 +278,9 @@ void UDominonlineAccountWidget::Build()
     Submit = Button(TEXT("DAXİL OL"), &Caption); SubmitLabel = Caption;
     StyleAccountPrimary(Submit);
     Content->AddChildToVerticalBox(Submit)->SetPadding(FMargin(0,12,0,6)); Submit->OnClicked.AddDynamic(this, &UDominonlineAccountWidget::HandleSubmit);
+    ForgotPassword = Button(TEXT("Forgot password"));
+    Content->AddChildToVerticalBox(ForgotPassword)->SetPadding(FMargin(0,4));
+    ForgotPassword->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleForgotPassword);
     GoogleSeparator = Label(TEXT("VƏ YA"),12,DominoPresentationStyle::Muted); GoogleSeparator->SetJustification(ETextJustify::Center);
     Content->AddChildToVerticalBox(GoogleSeparator)->SetPadding(FMargin(0,4));
     GoogleSignIn = WidgetTree->ConstructWidget<UButton>();DominoUiMotion::AttachPress(GoogleSignIn);
@@ -310,7 +315,7 @@ void UDominonlineAccountWidget::Build()
     AuthActionsColumn=WidgetTree->ConstructWidget<USizeBox>();AuthActionsColumn->SetContent(Actions);
     AuthColumns->AddChildToWrapBox(AuthFieldsColumn)->SetPadding(FMargin(4));AuthColumns->AddChildToWrapBox(AuthActionsColumn)->SetPadding(FMargin(4));
     for(UWidget* FieldWidget:{static_cast<UWidget*>(Form.Get()),static_cast<UWidget*>(OtpForm.Get())}){FieldWidget->RemoveFromParent();Fields->AddChildToVerticalBox(FieldWidget);}
-    for(UWidget* ActionWidget:{static_cast<UWidget*>(GuestSignIn.Get()),static_cast<UWidget*>(GuestFeedback.Get()),static_cast<UWidget*>(Submit.Get()),static_cast<UWidget*>(GoogleSeparator.Get()),static_cast<UWidget*>(GoogleSignIn.Get()),static_cast<UWidget*>(Status.Get()),static_cast<UWidget*>(Retry.Get()),static_cast<UWidget*>(Cancel.Get())}){ActionWidget->RemoveFromParent();UWidget* LayoutAction=Cast<UButton>(ActionWidget)?static_cast<UWidget*>(DominoUi::TouchTarget(*WidgetTree,ActionWidget)):ActionWidget;Actions->AddChildToVerticalBox(LayoutAction)->SetPadding(FMargin(0,3));}
+    for(UWidget* ActionWidget:{static_cast<UWidget*>(GuestSignIn.Get()),static_cast<UWidget*>(GuestFeedback.Get()),static_cast<UWidget*>(Submit.Get()),static_cast<UWidget*>(ForgotPassword.Get()),static_cast<UWidget*>(GoogleSeparator.Get()),static_cast<UWidget*>(GoogleSignIn.Get()),static_cast<UWidget*>(Status.Get()),static_cast<UWidget*>(Retry.Get()),static_cast<UWidget*>(Cancel.Get())}){ActionWidget->RemoveFromParent();UWidget* LayoutAction=Cast<UButton>(ActionWidget)?static_cast<UWidget*>(DominoUi::TouchTarget(*WidgetTree,ActionWidget)):ActionWidget;Actions->AddChildToVerticalBox(LayoutAction)->SetPadding(FMargin(0,3));}
 
     // The Stitch welcome card uses only the signed-in player's live account
     // data. Its whole identity area opens the existing account sheet.
@@ -453,8 +458,18 @@ void UDominonlineAccountWidget::Build()
     auto* UtilityTournaments = AccountAction(TEXT("TURNİRLƏR")); ProfileUtilityContent->AddChildToVerticalBox(UtilityTournaments)->SetPadding(FMargin(0,3)); UtilityTournaments->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleTournaments);
     ProfileUtilityAdminEntry = AccountAction(TEXT("ADMİN")); ProfileUtilityContent->AddChildToVerticalBox(ProfileUtilityAdminEntry)->SetPadding(FMargin(0,3)); ProfileUtilityAdminEntry->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminEntry);
     auto* UtilityPasswordSettings = AccountAction(TEXT("PAROLU DƏYİŞ")); ProfileUtilityContent->AddChildToVerticalBox(UtilityPasswordSettings)->SetPadding(FMargin(0,3)); UtilityPasswordSettings->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandlePasswordSettings);
+    RenameForm = WidgetTree->ConstructWidget<UVerticalBox>();
+    ProfileUtilityContent->AddChildToVerticalBox(RenameForm)->SetPadding(FMargin(0,2));
+    // The field's hint names it; a separate heading did not fit on 720p phones.
+    RenameName = WidgetTree->ConstructWidget<UEditableTextBox>();
+    auto RenameFont = FieldFont; RenameFont.Size = 19; StyleAccountInput(RenameName,RenameFont);
+    RenameName->SetHintText(DominoText::Text(TEXT("New display name")));
+    auto* RenameBox = WidgetTree->ConstructWidget<USizeBox>(); RenameBox->SetHeightOverride(48); RenameBox->AddChild(RenameName);
+    RenameForm->AddChildToVerticalBox(RenameBox);
+    RenameSave = Button(TEXT("Save")); RenameForm->AddChildToVerticalBox(RenameSave)->SetPadding(FMargin(0,4));
+    RenameSave->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleRenameSave);
     auto* UtilityLogout = AccountAction(TEXT("HESABDAN ÇIX")); ProfileUtilityContent->AddChildToVerticalBox(UtilityLogout)->SetPadding(FMargin(0,3)); UtilityLogout->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleLogout);
-    auto* UtilityDelete = AccountAction(TEXT("HESABI SİL")); ProfileUtilityContent->AddChildToVerticalBox(UtilityDelete)->SetPadding(FMargin(0,12,0,3)); UtilityDelete->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleDeleteSettings);
+    auto* UtilityDelete = AccountAction(TEXT("HESABI SİL")); ProfileUtilityContent->AddChildToVerticalBox(UtilityDelete)->SetPadding(FMargin(0,4,0,3)); UtilityDelete->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleDeleteSettings);
     DominoUi::StyleButton(UtilityDelete,DominoUi::EButtonKind::Danger);
     UtilityColumns=WidgetTree->ConstructWidget<UWrapBox>();UtilityColumns->SetExplicitWrapSize(true);
     auto* Summary=WidgetTree->ConstructWidget<UVerticalBox>();auto* UtilityActions=WidgetTree->ConstructWidget<UVerticalBox>();
@@ -466,11 +481,25 @@ void UDominonlineAccountWidget::Build()
     ProfileUtilityContent->AddChildToVerticalBox(UtilityColumns);
     UtilityColumns->AddChildToWrapBox(UtilitySummaryColumn)->SetPadding(FMargin(4));UtilityColumns->AddChildToWrapBox(UtilityActionsColumn)->SetPadding(FMargin(4));
     AdminPlaceholders = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(AdminPlaceholders);
-    // Presentation placeholders only; privileged operations must later reauthorize on the backend.
-    auto* AdminTournaments=Button(TEXT("TURNİRLƏRİ İDARƏ ET"));AdminPlaceholders->AddChildToVerticalBox(AdminTournaments)->SetPadding(FMargin(0,5));
-    AdminTournaments->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminTournaments);
-    for (const auto* Title : {TEXT("Oyunçular  ·  Tezliklə"),TEXT("Mükafatlar  ·  Tezliklə"),TEXT("İqtisadiyyat  ·  Tezliklə"),TEXT("Resurslar  ·  Tezliklə"),TEXT("Moderasiya  ·  Tezliklə"),TEXT("Kosmetika  ·  Tezliklə")})
-        AdminPlaceholders->AddChildToVerticalBox(Label(Title,19,Ivory))->SetPadding(FMargin(0,3));
+    // Admin / GM sections (Docs/ADMIN_GM_PLAN.md). Each opens the full admin panel; the server's
+    // require_admin() re-checks every call, so these buttons are convenience, not security.
+    {
+        auto* AdminGrid=WidgetTree->ConstructWidget<UWrapBox>();AdminGrid->SetExplicitWrapSize(true);AdminGrid->SetWrapSize(572.f);
+        AdminPlaceholders->AddChildToVerticalBox(AdminGrid);
+        auto AdminSection=[this,Button,AdminGrid](const TCHAR* Caption,bool bPrimary)
+        {
+            auto* Entry=Button(Caption); if(bPrimary) StyleAccountPrimary(Entry);
+            auto* Box=WidgetTree->ConstructWidget<USizeBox>();Box->SetWidthOverride(280.f);Box->SetMinDesiredHeight(64.f);Box->SetContent(Entry);
+            AdminGrid->AddChildToWrapBox(Box)->SetPadding(FMargin(3.f));
+            return Entry;
+        };
+        AdminSection(TEXT("PANEL · RƏQƏMLƏR"),true)->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminDashboard);
+        AdminSection(TEXT("OYUNÇULAR · GM"),true)->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminPlayers);
+        AdminSection(TEXT("ELANLAR"),false)->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminAnnouncements);
+        AdminSection(TEXT("ŞİKAYƏTLƏR"),false)->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminReports);
+        AdminSection(TEXT("AYARLAR · KUBOK"),false)->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminSettings);
+        AdminSection(TEXT("TURNİRLƏRİ İDARƏ ET"),false)->OnClicked.AddDynamic(this,&UDominonlineAccountWidget::HandleAdminTournaments);
+    }
     PasswordForm = WidgetTree->ConstructWidget<UVerticalBox>(); UtilityContent->AddChildToVerticalBox(PasswordForm);
     auto PasswordField = [this,Label,Button,FieldFont,&PasswordButtons,&PasswordButtonLabels](const TCHAR* Title)
     {
@@ -539,10 +568,12 @@ void UDominonlineAccountWidget::Refresh()
     PasswordForm->SetVisibility(bPasswordScreen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     ProfileUtilityContent->SetVisibility(bProfileScreen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     PasswordForm->SetIsEnabled(!bBusy); PasswordSubmit->SetIsEnabled(bReady && !bBusy);
+    RenameForm->SetVisibility(bReady && !bOfflineGuest ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    RenameForm->SetIsEnabled(!bBusy && Account && !Account->IsRefreshingProfileSilently());
     DeleteForm->SetVisibility(bDeleteScreen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     DeleteSubmit->SetIsEnabled(bReady && !bBusy);
     UtilityTitle->SetText(DominoText::Text(bAdminScreen ? TEXT("Admin") : bProfileScreen ? TEXT("Hesab") : bDeleteScreen ? TEXT("Hesabı sil") : TEXT("Parolu dəyiş")));
-    UtilityMessage->SetText(DominoText::Text(bAdminScreen ? TEXT("İdarəetmə bölmələri hazırlanır.")
+    UtilityMessage->SetText(DominoText::Text(bAdminScreen ? TEXT("Hər əməliyyat serverdə yenidən yoxlanır və audit jurnalına yazılır.")
         : Account ? Account->GetUserMessage() : FString()));
     Gate->SetVisibility(bReady || bOfflineGuest ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     if(Gate->GetVisibility()==ESlateVisibility::Visible&&PreviousAuthVisibility!=ESlateVisibility::Visible)DominoUiMotion::EnterPanel(AuthDesignFrame);
@@ -562,8 +593,8 @@ void UDominonlineAccountWidget::Refresh()
     Form->SetVisibility(bOtp ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     Tabs->SetVisibility(bOtp ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     Submit->SetVisibility(bOtp ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-    GoogleSignIn->SetVisibility(!bOtp && !bRegister ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-    GoogleSeparator->SetVisibility(!bOtp && !bRegister ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    GoogleSignIn->SetVisibility(!bOtp && !bRegister && !bRecoverScreen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    GoogleSeparator->SetVisibility(!bOtp && !bRegister && !bRecoverScreen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     GuestSignIn->SetVisibility(!bOtp ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     OtpForm->SetVisibility(bOtp ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     OtpCode->SetIsEnabled(!bBusy); OtpBack->SetIsEnabled(true);
@@ -589,8 +620,11 @@ void UDominonlineAccountWidget::Refresh()
     GuestSignIn->SetIsEnabled(Account != nullptr);
     UsernameRow->SetVisibility(bRegister ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     DisplayNameRow->SetVisibility(bRegister ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    PasswordRow->SetVisibility(bRecoverScreen ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    ForgotPassword->SetVisibility(!bRegister && !bOtp && !bRecoverScreen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    ForgotPassword->SetIsEnabled(!bBusy);
     ConfirmationRow->SetVisibility(bRegister ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-    SubmitLabel->SetText(DominoText::Text(bRegister ? TEXT("HESAB YARAT") : TEXT("DAXİL OL")));
+    SubmitLabel->SetText(DominoText::Text(bRecoverScreen ? TEXT("Send reset email") : bRegister ? TEXT("HESAB YARAT") : TEXT("DAXİL OL")));
     GoogleSignInLabel->SetText(DominoText::Text(Account && (Account->GetAuthState()==EDominonlineAuthState::StartingGoogleSignIn
         || Account->GetAuthState()==EDominonlineAuthState::ExchangingGoogleCode) ? TEXT("Google girişi tamamlanır…") : TEXT("Google ilə davam et")));
     Retry->SetVisibility(Account && Account->GetAuthState() == EDominonlineAuthState::AuthError && Account->HasSession() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -607,7 +641,7 @@ void UDominonlineAccountWidget::Refresh()
     Status->SetColorAndOpacity(Account && Account->GetAuthState() == EDominonlineAuthState::AuthError
         ? DominoPresentationStyle::DangerText : DominoPresentationStyle::Muted);
     Status->SetVisibility(Status->GetText().IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
-    for(UWidget* Action:{static_cast<UWidget*>(GuestSignIn.Get()),static_cast<UWidget*>(GuestFeedback.Get()),static_cast<UWidget*>(Submit.Get()),static_cast<UWidget*>(GoogleSeparator.Get()),static_cast<UWidget*>(GoogleSignIn.Get()),static_cast<UWidget*>(Status.Get()),static_cast<UWidget*>(Retry.Get()),static_cast<UWidget*>(Cancel.Get())})
+    for(UWidget* Action:{static_cast<UWidget*>(GuestSignIn.Get()),static_cast<UWidget*>(GuestFeedback.Get()),static_cast<UWidget*>(Submit.Get()),static_cast<UWidget*>(ForgotPassword.Get()),static_cast<UWidget*>(GoogleSeparator.Get()),static_cast<UWidget*>(GoogleSignIn.Get()),static_cast<UWidget*>(Status.Get()),static_cast<UWidget*>(Retry.Get()),static_cast<UWidget*>(Cancel.Get())})
         if(auto* Wrapper=Cast<USizeBox>(Action->GetParent()))Wrapper->SetVisibility(Action->GetVisibility());
     UtilityMessage->SetVisibility(UtilityMessage->GetText().IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
     if (bReady)
@@ -647,14 +681,15 @@ void UDominonlineAccountWidget::HandleState(EDominonlineAuthState NewState)
     if (NewState == EDominonlineAuthState::Authenticated) OtpCode->SetText(FText::GetEmpty());
     Refresh();
 }
-void UDominonlineAccountWidget::ShowLogin() { if (!Account || !Account->IsBusy()) { bGuestAttempted = false; if (Account) Account->CancelEmailConfirmation(); bRegister = false; Password->SetText(FText::GetEmpty()); Confirmation->SetText(FText::GetEmpty()); ResetPasswordVisibility(); Refresh(); } }
-void UDominonlineAccountWidget::ShowRegister() { if (!Account || !Account->IsBusy()) { bGuestAttempted = false; if (Account) Account->CancelEmailConfirmation(); bRegister = true; Password->SetText(FText::GetEmpty()); Confirmation->SetText(FText::GetEmpty()); ResetPasswordVisibility(); Refresh(); } }
+void UDominonlineAccountWidget::ShowLogin() { if (!Account || !Account->IsBusy()) { bGuestAttempted = false; if (Account) Account->CancelEmailConfirmation(); bRegister = false; bRecoverScreen = false; Password->SetText(FText::GetEmpty()); Confirmation->SetText(FText::GetEmpty()); ResetPasswordVisibility(); Refresh(); } }
+void UDominonlineAccountWidget::ShowRegister() { if (!Account || !Account->IsBusy()) { bGuestAttempted = false; if (Account) Account->CancelEmailConfirmation(); bRegister = true; bRecoverScreen = false; Password->SetText(FText::GetEmpty()); Confirmation->SetText(FText::GetEmpty()); ResetPasswordVisibility(); Refresh(); } }
 void UDominonlineAccountWidget::HandleSubmit()
 {
     if (!Account || Account->IsBusy()) return;
     bGuestAttempted = false;
     FString Pass = Password->GetText().ToString(), Confirm = Confirmation->GetText().ToString();
-    if (bRegister) Account->Register(Username->GetText().ToString(), DisplayName->GetText().ToString(), Email->GetText().ToString().TrimStartAndEnd(), Pass, Confirm);
+    if (bRecoverScreen) Account->RecoverPassword(Email->GetText().ToString());
+    else if (bRegister) Account->Register(Username->GetText().ToString(), DisplayName->GetText().ToString(), Email->GetText().ToString().TrimStartAndEnd(), Pass, Confirm);
     else Account->Login(Email->GetText().ToString().TrimStartAndEnd(), Pass);
     Password->SetText(FText::GetEmpty()); Confirmation->SetText(FText::GetEmpty()); ResetPasswordVisibility();
     if (!Pass.IsEmpty()) FMemory::Memzero(Pass.GetCharArray().GetData(),Pass.GetCharArray().Num()*sizeof(TCHAR));
@@ -714,6 +749,16 @@ void UDominonlineAccountWidget::SetMenuSummaryVisible(bool bVisible)
     bMenuSummaryVisible=bVisible; Refresh();
 }
 void UDominonlineAccountWidget::HandleAdminTournaments(){if(Account&&Account->CanOpenAdminPanel())GetGameInstance()->GetSubsystem<UDominonlineTournamentSubsystem>()->Show(true);}
+void UDominonlineAccountWidget::OpenAdminSection(uint8 Section)
+{
+    if(!Account||!Account->CanOpenAdminPanel()||!GetGameInstance())return;
+    if(auto* Admin=GetGameInstance()->GetSubsystem<UDominoAdminSubsystem>())Admin->Show(static_cast<UDominoAdminSubsystem::ESection>(Section));
+}
+void UDominonlineAccountWidget::HandleAdminDashboard(){OpenAdminSection(static_cast<uint8>(UDominoAdminSubsystem::ESection::Dashboard));}
+void UDominonlineAccountWidget::HandleAdminPlayers(){OpenAdminSection(static_cast<uint8>(UDominoAdminSubsystem::ESection::Players));}
+void UDominonlineAccountWidget::HandleAdminAnnouncements(){OpenAdminSection(static_cast<uint8>(UDominoAdminSubsystem::ESection::Announcements));}
+void UDominonlineAccountWidget::HandleAdminReports(){OpenAdminSection(static_cast<uint8>(UDominoAdminSubsystem::ESection::Reports));}
+void UDominonlineAccountWidget::HandleAdminSettings(){OpenAdminSection(static_cast<uint8>(UDominoAdminSubsystem::ESection::Settings));}
 void UDominonlineAccountWidget::HandleAdminEntry()
 {
     if (!Account || !Account->CanOpenAdminPanel()) return;
@@ -753,7 +798,7 @@ void UDominonlineAccountWidget::HandleUtilityBack()
 void UDominonlineAccountWidget::HandleProfileMenu()
 {
     if (!Account || !Account->IsReady()) return;
-    HandleUtilityBack(); bProfileScreen = true; Refresh();
+    HandleUtilityBack(); bProfileScreen = true; RenameName->SetText(FText::FromString(Account->GetProfile().DisplayName)); Refresh();
     if (UtilityBackAction) UtilityBackAction->SetKeyboardFocus();
 }
 void UDominonlineAccountWidget::HandleProfileSettings()
@@ -934,10 +979,10 @@ void UDominonlineAccountWidget::UpdateResponsiveLayout(FVector2D LayoutSize)
 }
 void UDominonlineAccountWidget::ScrollFocusedInputIntoView()
 {
-    for (auto* Input : {Username.Get(),DisplayName.Get(),Email.Get(),Password.Get(),Confirmation.Get(),OtpCode.Get(),NewPassword.Get(),NewConfirmation.Get()})
+    for (auto* Input : {Username.Get(),DisplayName.Get(),Email.Get(),Password.Get(),Confirmation.Get(),OtpCode.Get(),NewPassword.Get(),NewConfirmation.Get(),RenameName.Get()})
         if (Input && (Input->HasKeyboardFocus() || Input->HasFocusedDescendants()))
         {
-            auto* Scroll = (Input==NewPassword || Input==NewConfirmation) ? UtilityScroll.Get() : AuthScroll.Get();
+            auto* Scroll = (Input==NewPassword || Input==NewConfirmation || Input==RenameName) ? UtilityScroll.Get() : AuthScroll.Get();
             Scroll->ScrollWidgetIntoView(Input,false,EDescendantScrollDestination::Center,16.f); return;
         }
 }
@@ -971,3 +1016,15 @@ bool UDominonlineAccountWidget::IsOtpScreenVisibleForTest() const { return OtpFo
 void UDominonlineAccountWidget::FillOtpForTest(const FString& Code) { OtpCode->SetText(FText::FromString(Code)); }
 void UDominonlineAccountWidget::ApplyKeyboardForTest(const FPlatformRect& Rect,bool bVisible) { if (bVisible) HandleKeyboardShown(Rect); else HandleKeyboardHidden(); }
 #endif
+
+void UDominonlineAccountWidget::HandleRenameSave()
+{
+    if (Account) Account->RenameDisplayName(RenameName->GetText().ToString());
+}
+void UDominonlineAccountWidget::HandleForgotPassword()
+{
+    if (!Account || Account->IsBusy()) return;
+    bRegister = false; bRecoverScreen = true;
+    Password->SetText(FText::GetEmpty()); Confirmation->SetText(FText::GetEmpty());
+    ResetPasswordVisibility(); Refresh(); Email->SetKeyboardFocus();
+}

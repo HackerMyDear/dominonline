@@ -376,6 +376,12 @@ bool FAccountProtocolTest::RunTest(const FString&)
     TestTrue(TEXT("Pending signup has no session"), Session.RefreshToken.IsEmpty());
     FDominonlinePlayerProfile Profile;
     TestTrue(TEXT("Own profile parsed"), ParseProfile(ProfileJson(), FixtureId, Profile));
+    TestEqual(TEXT("Profile without a player ID keeps 0"), Profile.PlayerNumber, int64(0));
+    TestTrue(TEXT("Profile with player ID parsed"), ParseProfile(ProfileJson().Replace(TEXT("\"coins\":0"), TEXT("\"coins\":0,\"player_number\":48213907")), FixtureId, Profile)
+        && Profile.PlayerNumber == 48213907);
+    TestTrue(TEXT("Invalid player ID never blocks sign-in"), ParseProfile(ProfileJson().Replace(TEXT("\"coins\":0"), TEXT("\"coins\":0,\"player_number\":\"x\"")), FixtureId, Profile)
+        && Profile.PlayerNumber == 0);
+    TestTrue(TEXT("Profile request asks for the player ID"), DominonlineAccountServices::Endpoint(EDominonlineAccountRequest::Profile, FixtureId).Contains(TEXT("player_number")));
     TestFalse(TEXT("Other identity rejected"), ParseProfile(ProfileJson(),TEXT("22222222-2222-4222-8222-222222222222"),Profile));
     TestFalse(TEXT("Empty profile does not fake readiness"), ParseProfile(TEXT("[]"),FixtureId,Profile));
     TestFalse(TEXT("Multiple profiles rejected"), ParseProfile(TEXT("[{},{}]"),FixtureId,Profile));
@@ -749,4 +755,125 @@ bool FAccountProtectedStoreTest::RunTest(const FString&)
     return true;
 }
 #endif
+#endif
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountRenameProtocolTest, "Dominonline.Account.Unit.RenameProtocol",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountRenameProtocolTest::RunTest(const FString&)
+{
+    using namespace DominonlineAccountProtocol;
+    TestTrue(TEXT("Trimmed Unicode name accepted"), ValidDisplayName(TEXT("  Əli Şükür  ")));
+    TestFalse(TEXT("Empty name rejected"), ValidDisplayName(TEXT("   ")));
+    TestFalse(TEXT("Control rejected before trimming"), ValidDisplayName(TEXT("\tName")));
+    TestTrue(TEXT("64 characters accepted"), ValidDisplayName(FString::ChrN(64, TCHAR(0x0259))));
+    TestFalse(TEXT("65 characters rejected"), ValidDisplayName(FString::ChrN(65, 'a')));
+    FString Astral; for (int32 I=0; I<33; ++I) { Astral.AppendChar(TCHAR(0xD83D)); Astral.AppendChar(TCHAR(0xDE00)); }
+    TestFalse(TEXT("UI cannot create a name the profile parser would reject"), ValidDisplayName(Astral));
+    TestTrue(TEXT("Rename reply validated"), ParseDisplayNameUpdate(TEXT("{\"display_name\":\"Əli\"}"), TEXT("Əli")));
+    TestFalse(TEXT("Wrong reply rejected"), ParseDisplayNameUpdate(TEXT("{\"display_name\":\"Other\"}"), TEXT("Əli")));
+    TestFalse(TEXT("Error reply rejected"), ParseDisplayNameUpdate(TEXT("{\"error\":\"name_invalid\"}"), TEXT("Əli")));
+    TSharedPtr<FJsonObject> Body;
+    TestTrue(TEXT("Rename body is JSON"), FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(RenameBody(TEXT("  A\"B  "))), Body));
+    if (!Body.IsValid()) return false;
+    TestEqual(TEXT("Rename trims and escapes quotes"), Body->GetStringField(TEXT("new_name")), FString(TEXT("A\"B")));
+    TestEqual(TEXT("Rename sends one field"), Body->Values.Num(), 1);
+    Body.Reset();
+    TestTrue(TEXT("Recovery body is JSON"), FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(RecoverBody(TEXT(" player@example.invalid "))), Body));
+    if (!Body.IsValid()) return false;
+    TestEqual(TEXT("Recovery trims email"), Body->GetStringField(TEXT("email")), FString(TEXT("player@example.invalid")));
+    TestEqual(TEXT("Recovery sends one field"), Body->Values.Num(), 1);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountRenameFlowTest, "Dominonline.Account.Unit.RenameFlow",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountRenameFlowTest::RunTest(const FString&)
+{
+    FFixture F; F.Ready();
+    F.Account->RenameDisplayName(TEXT("  New Name  "));
+    if (!TestEqual(TEXT("Rename pending"), F.Http->Pending.Num(), 1)) return false;
+    TestEqual(TEXT("Rename request"), F.Http->Pending[0].Kind, EDominonlineAccountRequest::ProfileRename);
+    TestTrue(TEXT("Mutation blocks duplicates"), F.Account->IsBusy());
+    F.Http->Reply(200, TEXT("{\"error\":\"name_rate_limited\"}"));
+    TestTrue(TEXT("RPC error retains ready profile"), F.Account->IsReady() && !F.Account->IsBusy());
+    TestEqual(TEXT("Failed rename retains name"), F.Account->GetProfile().DisplayName, FString(TEXT("Player")));
+    F.Account->RenameDisplayName(TEXT("New Name"));
+    F.Http->Reply(200, TEXT("{\"display_name\":\"New Name\"}"));
+    if (!TestEqual(TEXT("Profile reload pending"), F.Http->Pending.Num(), 1)) return false;
+    TestEqual(TEXT("Rename refreshes profile"), F.Http->Pending[0].Kind, EDominonlineAccountRequest::Profile);
+    // Replace only the display name (FString::Replace ignores case and would also hit "player_one").
+    F.Http->Reply(200, ProfileJson().Replace(TEXT("\"display_name\":\"Player\""), TEXT("\"display_name\":\"New Name\""))); F.Verify();
+    TestEqual(TEXT("Refresh publishes renamed profile"), F.Account->GetProfile().DisplayName, FString(TEXT("New Name")));
+    F.Account->RenameDisplayName(TEXT("Another"));
+    F.Account->Logout();
+    F.Http->Reply(200, TEXT("{\"display_name\":\"Another\"}"));
+    TestEqual(TEXT("Late rename cannot restore logged-out session"), F.Account->GetAuthState(), EDominonlineAuthState::Unauthenticated);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountRecoverFlowTest, "Dominonline.Account.Unit.RecoverFlow",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountRecoverFlowTest::RunTest(const FString&)
+{
+    FFixture F;
+    F.Account->RecoverPassword(TEXT("invalid"));
+    TestEqual(TEXT("Invalid email sends nothing"), F.Http->Pending.Num(), 0);
+    F.Account->RecoverPassword(TEXT("player@example.invalid"));
+    if (!TestEqual(TEXT("Recovery pending"), F.Http->Pending.Num(), 1)) return false;
+    TestEqual(TEXT("Recovery endpoint"), F.Http->Pending[0].Kind, EDominonlineAccountRequest::PasswordRecover);
+    F.Http->Reply(200, TEXT("{}"));
+    const FString Message = F.Account->GetUserMessage();
+    F.Account->RecoverPassword(TEXT("unknown@example.invalid"));
+    F.Http->Reply(400, TEXT("{\"error_code\":\"user_not_found\"}"));
+    TestEqual(TEXT("Email existence never disclosed"), F.Account->GetUserMessage(), Message);
+    TestFalse(TEXT("Recovery leaves busy state"), F.Account->IsBusy());
+    return true;
+}
+#endif
+
+#if WITH_DEV_AUTOMATION_TESTS
+namespace
+{
+    class FAccountCredentialCapture : public FMockTransport
+    {
+    public:
+        FString Access;
+        TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Send(EDominonlineAccountRequest Kind, const FString& Body,
+            const FString& Token, const FString& Id, FDominonlineHttpCompletion Completion) override
+        {
+            Access = Token;
+            return FMockTransport::Send(Kind, Body, Token, Id, MoveTemp(Completion));
+        }
+    };
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAccountMutationCredentialsTest, "Dominonline.Account.Unit.MutationCredentials",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FAccountMutationCredentialsTest::RunTest(const FString&)
+{
+    FFixture F;
+    auto Http = MakeShared<FAccountCredentialCapture>();
+    F.Http = Http; F.Account->InstallTestServices(Http, F.Store); F.Ready();
+    const int32 Sent = Http->Sent;
+    F.Account->RenameDisplayName(TEXT("\tInvalid"));
+    TestEqual(TEXT("Invalid rename never sent"), Http->Sent, Sent);
+    F.Account->RenameDisplayName(TEXT("New Name"));
+    TestEqual(TEXT("Rename uses current bearer"), Http->Access, FString(TEXT("header.payload.signature")));
+    F.Account->Logout(); Http->Pending.Empty();
+    F.Account->RecoverPassword(TEXT("player@example.invalid"));
+    TestTrue(TEXT("Recovery sends no bearer"), Http->Access.IsEmpty());
+    if (!TestEqual(TEXT("One recovery request"), Http->Pending.Num(), 1)) return false;
+    TestTrue(TEXT("Recovery sends no user ID"), Http->Pending[0].Id.IsEmpty());
+    TestEqual(TEXT("Recovery endpoint"), DominonlineAccountServices::Endpoint(EDominonlineAccountRequest::PasswordRecover, FString()), FString(TEXT("/auth/v1/recover")));
+    TestEqual(TEXT("Rename endpoint"), DominonlineAccountServices::Endpoint(EDominonlineAccountRequest::ProfileRename, FixtureId), FString(TEXT("/rest/v1/rpc/set_my_display_name")));
+    F.Account->Logout();
+    Http->Reply(200, TEXT("{}"));
+    TestTrue(TEXT("Cancelled recovery cannot post a message"), F.Account->GetUserMessage().IsEmpty());
+    F.Account->SignInAsGuest();
+    const int32 BeforeGuestRename = Http->Sent;
+    F.Account->RenameDisplayName(TEXT("Guest Name"));
+    TestEqual(TEXT("Offline guest cannot rename"), Http->Sent, BeforeGuestRename);
+    return true;
+}
 #endif

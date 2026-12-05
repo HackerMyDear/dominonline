@@ -74,6 +74,8 @@ async function main() {
     }
     const migration = path.join(__dirname, '..', 'migrations', '20261104160000_daily_rewards_achievements.sql');
     await db.exec(fs.readFileSync(migration, 'utf8').replace(/notify pgrst, 'reload schema';/, ''));
+    const graceMigration = path.join(__dirname, '..', 'migrations', '20261201110000_daily_streak_grace.sql');
+    await db.exec(fs.readFileSync(graceMigration, 'utf8'));
 
     await identity(null, 'anon');
     for (const [name, args] of [['get_my_daily_status', []], ['claim_daily_reward', []], ['claim_daily_task', ['win_match']],
@@ -104,6 +106,7 @@ async function main() {
     let receipt = await rpc('claim_daily_reward');
     assert.equal(receipt.claimed, true);
     assert.equal(Number(receipt.coins), 20);
+    assert.equal(Object.hasOwn(receipt, 'grace_used'), false);
     assert.equal(await coins(alice), 20);
     await identity(alice);
     receipt = await rpc('claim_daily_reward');
@@ -125,12 +128,66 @@ async function main() {
     await privileged(`insert into dominonline_private.daily_reward_claims(user_id, reward_day, streak_day, coins)
       values ($1, dominonline_private.baku_today() - 2, 6, 80)`, [carol]);
     await identity(carol);
-    assert.equal((await rpc('claim_daily_reward')).streak_day, 1);
+    assert.equal((await rpc('get_my_daily_status')).streak_day, 7);
+    receipt = await rpc('claim_daily_reward');
+    assert.equal(receipt.streak_day, 7);
+    assert.equal(receipt.grace_used, true);
+    assert.equal(Number(receipt.coins), 150);
+    assert.equal((await privileged(`select grace from dominonline_private.daily_reward_claims
+      where user_id=$1 and reward_day=dominonline_private.baku_today()`, [carol])).rows[0].grace, true);
+    const afterGrace = await coins(carol);
+    await identity(carol);
+    receipt = await rpc('claim_daily_reward');
+    assert.equal(receipt.already_claimed, true);
+    assert.equal(receipt.streak_day, 7);
+    assert.equal(Object.hasOwn(receipt, 'grace_used'), false);
+    assert.equal(await coins(carol), afterGrace);
+    await identity(carol);
+    status = await rpc('get_my_daily_status');
+    assert.equal(status.claimed_today, true);
+    assert.equal(status.streak_day, 7);
+    pass('one missed day uses grace, preserves day 7 and pays only once');
+
     await privileged(`insert into dominonline_private.daily_reward_claims(user_id, reward_day, streak_day, coins)
       values ($1, dominonline_private.baku_today() - 1, 7, 150)`, [dave]);
     await identity(dave);
     assert.equal((await rpc('claim_daily_reward')).streak_day, 1);
-    pass('a missed day restarts the streak and day 7 wraps to day 1');
+    pass('day 7 wraps to day 1 on consecutive days');
+
+    // A grace exactly seven days old has left the rolling cooldown window.
+    const scenarios = [
+      { name: 'a second miss with grace 2 days ago resets', gap: 2, graceAge: 2, day: 1, grace: false },
+      { name: 'an older grace still blocks a second miss within seven days', gap: 2, graceAge: 6, day: 1, grace: false },
+      { name: 'two missed days reset even when grace is unused', gap: 3, graceAge: null, day: 1, grace: false },
+      { name: 'grace becomes reusable after exactly seven days', gap: 2, graceAge: 7, day: 5, grace: true },
+      { name: 'grace remains reusable after more than seven days', gap: 2, graceAge: 8, day: 5, grace: true },
+      { name: 'grace also wraps day 7 to day 1', gap: 2, graceAge: null, previousDay: 7, day: 1, grace: true },
+      { name: 'a recent grace does not block consecutive claims', gap: 1, graceAge: 3, day: 5, grace: false },
+    ];
+    for (const [index, scenario] of scenarios.entries()) {
+      const uid = `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`;
+      await privileged('insert into auth.users(id) values($1)', [uid]);
+      await privileged('insert into public.profiles(id) values($1)', [uid]);
+      if (scenario.graceAge !== null && scenario.graceAge !== scenario.gap) {
+        await privileged(`insert into dominonline_private.daily_reward_claims(user_id, reward_day, streak_day, coins, grace)
+          values ($1, dominonline_private.baku_today() - $2::integer, 3, 40, true)`, [uid, scenario.graceAge]);
+      }
+      await privileged(`insert into dominonline_private.daily_reward_claims(user_id, reward_day, streak_day, coins, grace)
+        values ($1, dominonline_private.baku_today() - $2::integer, $3, 50, $4)`,
+        [uid, scenario.gap, scenario.previousDay || 4, scenario.graceAge === scenario.gap]);
+      await identity(uid);
+      status = await rpc('get_my_daily_status');
+      assert.equal(status.streak_day, scenario.day, scenario.name + ': predicted day');
+      receipt = await rpc('claim_daily_reward');
+      assert.equal(receipt.streak_day, scenario.day, scenario.name + ': claimed day');
+      assert.equal(receipt.grace_used === true, scenario.grace, scenario.name + ': receipt grace');
+      if (!scenario.grace) assert.equal(Object.hasOwn(receipt, 'grace_used'), false);
+      assert.equal(Number(receipt.coins), scenario.day === 5 ? 60 : 20);
+      const stored = (await privileged(`select grace from dominonline_private.daily_reward_claims
+        where user_id=$1 and reward_day=dominonline_private.baku_today()`, [uid])).rows[0];
+      assert.equal(stored.grace, scenario.grace, scenario.name + ': stored grace');
+      pass(scenario.name);
+    }
 
     await identity(alice);
     status = await rpc('get_my_daily_status');

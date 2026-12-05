@@ -29,8 +29,14 @@ namespace DominoTableProps
 	DOMINONLINE_API FString MeshPathForKey(const FString& ItemKey, EDominoTablePropSlot Slot);
 	/** Prop transform relative to the V2 presentation root (table centre on the floor). */
 	DOMINONLINE_API FTransform Placement(EDominoTableSeat Seat, EDominoTablePropSlot Slot);
-	/** Equipped drink/snack/hookah from an inventory snapshot; unknown keys are dropped. */
-	DOMINONLINE_API FDominoTablePropLoadout FromInventory(const FDominonlineInventorySnapshot& Snapshot);
+	/**
+	 * Equipped drink/snack/hookah from an inventory snapshot; unknown keys are dropped.
+	 * Seasonal items map to their metadata.base_mesh key, which is what the match servers accept. With
+	 * bOwnSeasonArt (local presentation only) an item that has its own seasonal mesh keeps its own key instead.
+	 */
+	DOMINONLINE_API FDominoTablePropLoadout FromInventory(const FDominonlineInventorySnapshot& Snapshot, bool bOwnSeasonArt = false);
+	/** Seasonal items with their own table mesh (e.g. snack_new_year_shekerbura). Never sent over the network. */
+	DOMINONLINE_API bool HasOwnSeasonArt(const FString& ItemKey, EDominoTablePropSlot Slot);
 	/** Stable, varied loadout for a bot seat. Same seed+seat always returns the same props. */
 	DOMINONLINE_API FDominoTablePropLoadout ForBot(int32 Seat, uint32 Seed);
 	DOMINONLINE_API const TArray<FString>& KeysForSlot(EDominoTablePropSlot Slot);

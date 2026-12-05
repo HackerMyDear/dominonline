@@ -135,6 +135,12 @@ export function socialEvent(m: Match, user: string, social: SocialMessage, now: 
   if (!player) fail("not_member");
   if (player!.seat === null) fail("not_seated");
   if (now >= m.expiresAt) fail("match_expired");
+  if (social.type === "rematch_offer") {
+    // Only a finished match can offer the next table, and never to itself.
+    if (m.status !== "completed") fail("invalid_phase");
+    if (social.roomId === m.id) fail("invalid_target");
+    return { v: 1, type: "social", matchId: m.id, seat: player!.seat!, social };
+  }
   if (m.status === "completed" || m.status === "abandoned") fail("invalid_phase");
   if (social.type === "table_gift") {
     if (!["playing", "round_completed", "extension_vote"].includes(m.status)) fail("invalid_phase");

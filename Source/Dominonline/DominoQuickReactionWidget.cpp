@@ -109,7 +109,7 @@ void UDominoQuickReactionWidget::Build()
     GiftPanel->SetPadding(FMargin(Space16, Space12));
     auto* GiftSlot = Root->AddChildToCanvas(GiftPanel); GiftSlot->SetZOrder(12);
     auto* Gifts = WidgetTree->ConstructWidget<UVerticalBox>(); GiftPanel->SetContent(Gifts);
-    const TCHAR* GiftLabels[] = {TEXT("Send tea (20 coins)"), TEXT("Lemon tea (30 coins)"), TEXT("Turkish coffee (40 coins)"), TEXT("Retry pending gift"), TEXT("Close")};
+    const TCHAR* GiftLabels[] = {TEXT("Tea (1 free a day, then 20 coins)"), TEXT("Lemon tea (30 coins)"), TEXT("Turkish coffee (40 coins)"), TEXT("Retry pending gift"), TEXT("Close")};
     for (int32 I = 0; I < 5; ++I)
     {
         auto* GiftButton = MakeButton(GiftLabels[I], I < 3 ? 5 : I == 3 ? 6 : 7, I);

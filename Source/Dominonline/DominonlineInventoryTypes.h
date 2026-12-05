@@ -44,6 +44,10 @@ struct DOMINONLINE_API FDominonlineCosmeticItem
  UPROPERTY(BlueprintReadOnly) bool bLockedByLevel=false;
  UPROPERTY(BlueprintReadOnly) FString Metadata;
  UPROPERTY(BlueprintReadOnly) FDominonlineNameStyle NameStyle;
+ // Seasons (20261202300000_novruz_season.sql): metadata.season marks seasonal items; the pass sells only in its window.
+ UPROPERTY(BlueprintReadOnly) FString SeasonKey;
+ UPROPERTY(BlueprintReadOnly) bool bSeasonPass=false;
+ UPROPERTY(BlueprintReadOnly) bool bSeasonSaleOpen=true;
 };
 USTRUCT(BlueprintType)
 struct DOMINONLINE_API FDominonlineOwnedCosmetic
@@ -92,6 +96,8 @@ namespace DominonlineInventoryProtocol
 {
  DOMINONLINE_API bool ValidKey(const FString& Value,int32 Max=64);
  DOMINONLINE_API FDominonlineNameStyle ParseNameStyle(const FString& Metadata);
+ /** Reads metadata.season / season_pass / sale_from / sale_to; the sale window is judged against ServerTime. */
+ DOMINONLINE_API void ParseSeason(const FString& Metadata,const FDateTime& ServerTime,FDominonlineCosmeticItem& Item);
  DOMINONLINE_API bool ParseSnapshot(const FString& Json,const FString& OwnUser,FDominonlineInventorySnapshot& Out);
  DOMINONLINE_API bool ParsePurchase(const FString& Json,const FString& OwnUser,const FString& Key,const FString& Request,FDominonlinePurchaseResult& Out);
  DOMINONLINE_API FString Body(const FString& Key,const FString& Category=FString(),const FString& Request=FString());

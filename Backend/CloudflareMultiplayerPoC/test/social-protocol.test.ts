@@ -28,3 +28,11 @@ test("table gifts parse only whitelisted drinks, target seats and receipt UUIDs"
     { itemKey: "drink_cola" }, { itemKey: "drink_lemon_tea", price: 0 }])
     assert.throws(() => parse({ v: 1, type: "social", social: { ...social, ...extra } }), /malformed_message/);
 });
+
+test("rematch offers carry only a lowercase 32-hex room id", () => {
+  const social = { type: "rematch_offer", roomId: "0123456789abcdef0123456789abcdef" };
+  assert.deepEqual(parse({ v: 1, type: "social", social }), social);
+  for (const bad of [{ roomId: "0123456789ABCDEF0123456789ABCDEF" }, { roomId: "abc" }, { roomId: 1 },
+    { roomId: "0123456789abcdef0123456789abcdef", seat: 1 }])
+    assert.throws(() => parse({ v: 1, type: "social", social: { ...social, ...bad } }), /malformed_message/);
+});

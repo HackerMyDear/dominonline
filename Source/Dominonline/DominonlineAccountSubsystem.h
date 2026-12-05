@@ -42,6 +42,8 @@ public:
     UFUNCTION(BlueprintCallable) void FetchOwnProfile();
     UFUNCTION(BlueprintCallable) void RefreshOwnProfileSilently();
     UFUNCTION(BlueprintCallable) void RetryConnection();
+    UFUNCTION(BlueprintCallable) void RenameDisplayName(const FString& NewName);
+    UFUNCTION(BlueprintCallable) void RecoverPassword(const FString& Email);
     UFUNCTION(BlueprintCallable) void ChangePassword(const FString& NewPassword, const FString& Confirmation);
     /** Permanently deletes the signed-in account and all of its server data (Google Play deletion policy). */
     UFUNCTION(BlueprintCallable) void DeleteAccount();
@@ -80,6 +82,14 @@ public:
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendFriendRoomRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
     /** Push notification device registration and preferences (Wave 4, Contract B). */
     TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendPushRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    /** Məhəllə klubları: home, list, create, join, leave, kick (DominoClubsSubsystem). */
+    TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendClubRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    /** Admin / GM RPCs (Docs/ADMIN_GM_PLAN.md). Only a verified admin may send; the server re-checks require_admin(). */
+    TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendAdminRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    /** Global announcements (anonymous allowed) and the signed-in player's personal inbox. */
+    TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> SendNewsRequest(EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion);
+    /** True while automation fixtures replaced the network; background pollers stay quiet then. */
+    bool UsesTestServices() const { return bTestServices; }
     FSimpleMulticastDelegate OnBeforeLogout;
     bool HasGuestFriendSession() const;
     void EnsureGuestFriendSession(TFunction<void(bool)> Completion);
@@ -116,6 +126,8 @@ private:
     bool bHasProfile = false;
     bool bRoleVerified = false;
     bool bHasProgression = false;
+    bool bRenamingDisplayName = false;
+    bool bRecoveringPassword = false;
     bool bChangingPassword = false;
     bool bDeletingAccount = false;
     bool bSessionPersisted = false;
@@ -126,6 +138,7 @@ private:
     bool bSilentProfileRefreshInFlight = false;
     bool bSilentProfileRefreshQueued = false;
     bool bConfigured = false;
+    bool bTestServices = false;
     int32 MinimumPasswordLength = 8;
     int32 RefreshAttempts = 0;
     int32 TransientRefreshRetryCount = 0;

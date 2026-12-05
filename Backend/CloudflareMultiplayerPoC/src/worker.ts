@@ -24,6 +24,7 @@ import {
 } from "./pilot/policy";
 import { sendPushBatch, type PushEnv } from "./push/PushSender";
 import { quickPlayRequest, type QuickPlayEnv } from "./quickplay/QuickPlayQueue";
+import { tableInviteId, tableInvitePage } from "./invite/TableInvite";
 export { QuickPlayQueue } from "./quickplay/QuickPlayQueue";
 export { MatchDurableObject } from "./match/MatchDurableObject";
 export { PilotGuard } from "./pilot/PilotGuard";
@@ -67,6 +68,9 @@ export default {
       const brand = country === "AZ" || colo === "GYD" ? "az" : "global";
       return json({ ok: true, protocol: 1, brand, country, colo });
     }
+    // Shared table links ("Dəvət linki"): public page that opens the app at that table.
+    const invitedTable = tableInviteId(url.pathname);
+    if (invitedTable) return tableInvitePage(invitedTable, request.method);
     // Google's signed rewarded-ad callback carries its proof in the query string.
     if (url.pathname === "/ads/admob-ssv") return handleAdMobSsv(request, env);
     // Optional venue paks: public, read-only, served from R2 (VENUE_R2_PLAN.md).
@@ -78,7 +82,8 @@ export default {
     const tournament = parts[0] === "tournament-sessions";
     const quickPlay = parts[0] === "quickplay" && env.QUICKPLAY === "on";
     const quickPlayReceivedAt = quickPlay ? Date.now() : 0;
-    if (parts[0] !== "matches" && !tournament && !quickPlay) return json({ error: "not_found" }, 404);
+    const myActiveMatch = parts[0] === "my-active-match";
+    if (parts[0] !== "matches" && !tournament && !quickPlay && !myActiveMatch) return json({ error: "not_found" }, 404);
     try {
       policy(env);
       if (url.search && !(quickPlay && url.pathname === "/quickplay/status" &&
@@ -103,14 +108,96 @@ export default {
       }
       authorize(env, auth.userId);
       await guard(env, { op: "http", user: auth.userId });
-      const admission = tournament ||
+      const admission = tournament || myActiveMatch ||
         (quickPlay && url.pathname === "/quickplay/join" && request.method === "POST") ||
         (parts[0] === "matches" && (request.method === "POST" || parts[2] === "ws"));
       const access = admission ? await playerAccess(env, auth.userId) : null;
       if (access?.banned) return json({ error: "player_banned" }, 403);
       const anonymous = auth.anonymous === true || access?.anonymous === true;
-      if (anonymous && (tournament || quickPlay || (parts.length === 1 && request.method === "GET"))) return json({ error: "guest_friend_room_only" }, 403);
+      if (anonymous && (tournament || quickPlay || (parts[0] === "matches" && parts.length === 1 && request.method === "GET"))) return json({ error: "guest_friend_room_only" }, 403);
       if (quickPlay) return await quickPlayRequest(request, env, auth, quickPlayReceivedAt);
+      if (myActiveMatch) {
+        if (parts.length === 1 && request.method === "GET") {
+          const active = await guard(env, { op: "my_active_match", user: auth.userId });
+          const activeId = typeof active.matchId === "string" ? active.matchId : null;
+          if (!activeId) return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+          const probe = await env.MATCHES.getByName(activeId).fetch("https://internal/active-status", {
+            headers: {
+              "x-user": auth.userId,
+              "x-match": activeId,
+              "x-exp": String(auth.expiresAt),
+              ...(anonymous ? { "x-player-anonymous": "1" } : {}),
+            },
+          });
+          if (probe.status === 404 || probe.status === 403) {
+            await probe.body?.cancel();
+            await guard(env, { op: "clear_active_match", user: auth.userId, matchId: activeId });
+            return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+          }
+          if (!probe.ok) throw new PilotError("pilot_unavailable", 503);
+          const statusBody = await probe.json() as {
+            active: boolean;
+            matchId?: string;
+            mode?: "online" | "quickplay" | "friends_vs_bots";
+            status?: string;
+            seat?: number | null;
+          };
+          if (!statusBody.active || !statusBody.matchId) {
+            await guard(env, { op: "clear_active_match", user: auth.userId, matchId: activeId });
+            return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+          }
+          return json({
+            v: 1,
+            type: "active_match",
+            matchId: statusBody.matchId,
+            mode: statusBody.mode,
+            status: statusBody.status,
+            seat: statusBody.seat ?? null,
+          });
+        }
+        if (parts.length === 2 && parts[1] === "leave" && request.method === "POST") {
+          const raw = await readLimited(request);
+          let requestedMatchId: string | undefined;
+          if (raw.trim()) {
+            let parsed: unknown;
+            try {
+              parsed = JSON.parse(raw);
+            } catch {
+              throw Error("malformed_message");
+            }
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+              throw Error("malformed_message");
+            const obj = parsed as Record<string, unknown>;
+            const keys = Object.keys(obj);
+            if (keys.some((k) => k !== "matchId")) throw Error("malformed_message");
+            if (obj.matchId !== undefined) {
+              if (typeof obj.matchId !== "string" || !/^[0-9a-f]{32}$/.test(obj.matchId))
+                throw Error("malformed_message");
+              requestedMatchId = obj.matchId;
+            }
+          }
+          const cleared = await guard(env, {
+            op: "clear_active_match",
+            user: auth.userId,
+            ...(requestedMatchId ? { matchId: requestedMatchId } : {}),
+          });
+          const clearedId = typeof cleared.matchId === "string" ? cleared.matchId : null;
+          if (clearedId) {
+            const left = await env.MATCHES.getByName(clearedId).fetch("https://internal/active-leave", {
+              method: "POST",
+              headers: {
+                "x-user": auth.userId,
+                "x-match": clearedId,
+                "x-exp": String(auth.expiresAt),
+                ...(anonymous ? { "x-player-anonymous": "1" } : {}),
+              },
+            });
+            await left.body?.cancel();
+          }
+          return json({ v: 1, type: "active_match_left", cleared: clearedId !== null });
+        }
+        return json({ error: "not_found" }, 404);
+      }
       if (!tournament && request.method === "GET" && parts.length === 1) {
         const listing = await guard(env, { op: "list", user: auth.userId });
         const rooms = [];
@@ -166,9 +253,11 @@ export default {
           "x-display-name": encodeURIComponent(auth.displayName??""),
         };
       if (anonymous) headers["x-player-anonymous"] = "1";
+      if (request.headers.get("x-domino-spectate") === "1") headers["x-domino-spectate"] = "1";
       if (request.headers.get("x-domino-expected-mode") === "friends_vs_bots")
         headers["x-domino-expected-mode"] = "friends_vs_bots";
       if (request.headers.get("x-domino-room-modes") === "1") headers["x-domino-room-modes"] = "1";
+      if (request.headers.get("x-domino-fair-play") === "1") headers["x-domino-fair-play"] = "1";
       if (tournament) headers["x-tournament-session"] = parts[1];
       if (request.headers.get(tablePropsHeader) === "1") headers[tablePropsHeader] = "1";
       let body: string | undefined;
@@ -205,7 +294,7 @@ export default {
         op: "access",
         user: auth.userId,
         matchId: id,
-        touch: request.method === "POST" || endpoint === "ws",
+        touch: endpoint !== "ws" && headers["x-domino-spectate"] !== "1" && request.method === "POST",
       });
       if (
         endpoint === "ws" &&
@@ -243,6 +332,7 @@ export default {
         ].includes(code)
       )
         return json({ error: code }, 503);
+      if (code === "spectators_full") return json({ error: code }, 429);
       if (code === "message_too_large") return json({ error: code }, 413);
       if (code === "malformed_message") return json({ error: code }, 400);
       if (["unauthenticated", "invalid_token"].includes(code))

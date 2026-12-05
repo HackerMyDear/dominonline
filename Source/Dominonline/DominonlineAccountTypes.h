@@ -26,6 +26,8 @@ struct DOMINONLINE_API FDominonlinePlayerProfile
     UPROPERTY(BlueprintReadOnly) int32 Level = 1;
     UPROPERTY(BlueprintReadOnly) int64 XP = 0;
     UPROPERTY(BlueprintReadOnly) int64 Coins = 0;
+    /** Random unique 8-digit player ID used to add friends; 0 when the server has not sent one. */
+    UPROPERTY(BlueprintReadOnly) int64 PlayerNumber = 0;
 };
 
 USTRUCT(BlueprintType)
@@ -84,4 +86,12 @@ namespace DominonlineAccountProtocol
         const FString& ExpectedState, FString& AuthorizationCode, bool& bCancelled, bool& bProviderError);
     DOMINONLINE_API FString GoogleCodeExchangeBody(const FString& AuthorizationCode, const FString& Verifier);
     DOMINONLINE_API FString SafeGoogleExchangeError(int32 Status, const FString& Json);
+}
+
+namespace DominonlineAccountProtocol
+{
+    DOMINONLINE_API bool ValidDisplayName(const FString& Name);
+    DOMINONLINE_API FString RenameBody(const FString& Name);
+    DOMINONLINE_API FString RecoverBody(const FString& Email);
+    DOMINONLINE_API bool ParseDisplayNameUpdate(const FString& Json, const FString& ExpectedName);
 }

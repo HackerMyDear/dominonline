@@ -629,8 +629,12 @@ void ADominoBoardVisualizer::Tick(float DeltaTime)
 			if (bHistoryObserved && bKeepFinalBoard && History.Num() > LastPlayedHistory.Num())
 			{
 				int32 Newest = INDEX_NONE;
-				for (const auto& Tile : History) Newest = FMath::Max(Newest,Tile.PlacementSequence);
+				bool bNewestDouble = false;
+				for (const auto& Tile : History)
+					if (Tile.PlacementSequence > Newest) { Newest = Tile.PlacementSequence; bNewestDouble = Tile.LeftPip == Tile.RightPip && Tile.LeftPip >= 0; }
 				PendingPlacementSounds.Add(Newest);
+				// A double ("qoşa") is slammed onto the felt like at a real tea-house table.
+				if (bNewestDouble && Newest > 0) SlamSequence = Newest;
 				// The server resolves the hand in the same update as its last tile.
 				if (GS && !GS->bHandActive && GS->LastHandResult.Summary.bValid && History.Num() == GS->LastHandResult.FinalBoard.Num()
 					&& GS->LastHandResult.Summary.Reason == EDominoHandEndReason::NormalFinish) SlamSequence = Newest;

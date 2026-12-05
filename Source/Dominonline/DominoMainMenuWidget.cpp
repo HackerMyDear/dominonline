@@ -24,10 +24,14 @@
 #include "DominoComputerLevels.h"
 #include "DominoMatchOptions.h"
 #include "DominoSeasonalEvents.h"
+#include "DominoSeason.h"
+#include "DominonlineTournamentSubsystem.h"
 #include "DominoTileFaceWidget.h"
 #include "Internationalization/Internationalization.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominonlineAccountWidget.h"
+#include "DominoNewsSubsystem.h"
+#include "DominoNewsCardWidget.h"
 #include "DominonlineFriendRoomSubsystem.h"
 #include "DominonlineSocialSubsystem.h"
 #include "DominonlineDailySubsystem.h"
@@ -166,6 +170,8 @@ void UDominoMainMenuWidget::NativeConstruct()
 	}
 	FriendRoomSubsystem = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineFriendRoomSubsystem>() : nullptr;
 	if (FriendRoomSubsystem) FriendRoomSubsystem->OnChanged.AddUniqueDynamic(this, &UDominoMainMenuWidget::HandleFriendRoomsChanged);
+	FriendsVsBotsSocial = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineSocialSubsystem>() : nullptr;
+	if (FriendsVsBotsSocial) FriendsVsBotsSocial->OnChanged.AddUniqueDynamic(this, &ThisClass::RefreshFriendsVsBotsControls);
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		if (UDominoQuickPlaySubsystem* QP = GI->GetSubsystem<UDominoQuickPlaySubsystem>())
@@ -230,6 +236,8 @@ void UDominoMainMenuWidget::NativeDestruct()
 		}
 	if (FriendRoomSubsystem) FriendRoomSubsystem->OnChanged.RemoveDynamic(this, &UDominoMainMenuWidget::HandleFriendRoomsChanged);
 	FriendRoomSubsystem = nullptr;
+	if (FriendsVsBotsSocial) FriendsVsBotsSocial->OnChanged.RemoveDynamic(this, &ThisClass::RefreshFriendsVsBotsControls);
+	FriendsVsBotsSocial = nullptr;
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		if (QuickPlayStateHandle.IsValid())
@@ -260,6 +268,7 @@ void UDominoMainMenuWidget::RefreshBrandLogo(UTexture2D* OverrideTexture)
 }
 void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
 {
+	RefreshFriendsVsBotsControls();
 	const bool bWasVisible = MainMenuSurface && MainMenuSurface->GetVisibility() == ESlateVisibility::Visible;
 	const bool bReady = AccountSubsystem && AccountSubsystem->IsReady();
 	const bool bOfflineGuest = AccountSubsystem && AccountSubsystem->IsOfflineGuest();
@@ -283,10 +292,18 @@ void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
 		OwningDominoController->GetViewRig()->StartMenuIntro();
 	if (!bReady) ClearRoomPasswords();
 	if (bReady) HandleProfileRefreshed();
+	if (bReady)
+		if (auto* GI = GetGameInstance())
+			if (auto* Tournaments = GI->GetSubsystem<UDominonlineTournamentSubsystem>()) Tournaments->RefreshWeeklyCup();
 	RefreshFriendRoomControls();
 	RefreshQuickPlayControls();
 	RefreshPushSettingsControls();
 	if (bReady || bOfflineGuest) MaybeAutoOpenTutorial();
+	if (bHasDeferredPush && (bReady || bOfflineGuest || FPlatformTime::Seconds() > DeferredPushUntil))
+	{
+		bHasDeferredPush = false;
+		if (bReady && FPlatformTime::Seconds() <= DeferredPushUntil) OpenPushTarget(DeferredPushKind, DeferredPushTarget);
+	}
 }
 void UDominoMainMenuWidget::HandleProfileRefreshed()
 {
@@ -807,6 +824,12 @@ void UDominoMainMenuWidget::ShowPanel(const FString& Title, const FString& Body)
 		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (FriendsVsBotsControls) FriendsVsBotsControls->SetVisibility(
 		Title == TEXT("Dostla botlara qarşı") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (Title == TEXT("Dostla botlara qarşı"))
+	{
+		bFriendsVsBotsCodeExpanded = false;
+		RefreshFriendsVsBotsControls();
+		if (FriendsVsBotsSocial && FriendsVsBotsSocial->IsAvailable()) FriendsVsBotsSocial->RefreshFriends();
+	}
 	if (QuickPlayControls) QuickPlayControls->SetVisibility(
 		Title == TEXT("QUICK PLAY") ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (PushPrimerControls) PushPrimerControls->SetVisibility(
@@ -945,7 +968,7 @@ void UDominoMainMenuWidget::ShowComputerLevels()
 	bOpenedFromPlayModes = LastPanelName == TEXT("PLAY MODES");
 	ShowPanel(TEXT("COMPUTER LEVELS"), FString());
 	RefreshComputerLevels();
-	const int32 Focus = DominoComputerLevels::LoadUnlocked(GGameUserSettingsIni);
+	const int32 Focus = DominoComputerLevels::LoadSelected(GGameUserSettingsIni);
 	if (ComputerLevelButtons.IsValidIndex(Focus - 1)) ComputerLevelButtons[Focus - 1]->SetKeyboardFocus();
 }
 
@@ -1080,12 +1103,13 @@ void UDominoMainMenuWidget::RefreshComputerLevels()
 		DominoMatchOptions::LoadBlitz(GGameUserSettingsIni) ? TEXT("Blitz: on, 8 s turns") : TEXT("Blitz: off")));
 	const int32 Unlocked = DominoComputerLevels::LoadUnlocked(GGameUserSettingsIni);
 	const int32 Beaten = DominoComputerLevels::LoadBeaten(GGameUserSettingsIni);
+	const int32 Selected = DominoComputerLevels::LoadSelected(GGameUserSettingsIni);
 	for (int32 Index = 0; Index < ComputerLevelButtons.Num(); ++Index)
 	{
 		const int32 Level = Index + 1;
 		const bool bLocked = Level > Unlocked, bBeaten = Level <= Beaten;
-		// The newest open level is the gold call to action.
-		const bool bChallenge = Level == Unlocked && !bBeaten;
+		// Every level is open; the last chosen one is the gold call to action.
+		const bool bChallenge = Level == Selected;
 		UButton* Card = ComputerLevelButtons[Index];
 		Button(Card, bChallenge);
 		// Two lines of text share a short row, so the shared button inset is trimmed.
@@ -1103,11 +1127,14 @@ void UDominoMainMenuWidget::RefreshComputerLevels()
 		Paint(TEXT("Name"), Body);
 		Paint(TEXT("Hint"), bChallenge ? OnGold : Muted);
 		if (auto* Hint = Cast<UTextBlock>(GetWidgetFromName(*FString::Printf(TEXT("ComputerLevelHint%d"), Level))))
-			Hint->SetText(FText::FromString(FString::Printf(TEXT("%s  \u00B7  %s  \u00B7  %s"), *DominoText::String(DominoComputerLevels::Name(Level)),
-				*DominoText::String(DominoComputerLevels::Opponents(Level)), *DominoText::String(DominoComputerLevels::Description(Level)))));
-		Paint(TEXT("Status"), bChallenge ? OnGold : (bBeaten ? Secondary : Muted));
+			Hint->SetText(FText::FromString(FString::Printf(TEXT("%s  \u00B7  %s%s"), *DominoText::String(DominoComputerLevels::Name(Level)),
+				*DominoText::String(DominoComputerLevels::Opponents(Level)),
+				bBeaten ? *(FString(TEXT("  \u00B7  ")) + DominoText::String(TEXT("BEATEN"))) : TEXT(""))));
+		Paint(TEXT("Status"), bChallenge ? OnGold : AntiqueGold);
+		// The right column shows what a win on this level pays (server table computer_level_rewards).
 		if (auto* Status = Cast<UTextBlock>(GetWidgetFromName(*FString::Printf(TEXT("ComputerLevelStatus%d"), Level))))
-			Status->SetText(DominoText::Text(bLocked ? TEXT("LOCKED") : (bBeaten ? TEXT("BEATEN") : TEXT("NEW CHALLENGE"))));
+			Status->SetText(FText::FromString(DominoText::Format(TEXT("+%d coins \u00B7 +%d XP"),
+				DominoComputerLevels::WinCoins(Level), DominoComputerLevels::WinXp(Level))));
 		if (auto* Lock = GetWidgetFromName(*FString::Printf(TEXT("ComputerLevelLock%d"), Level)))
 			Lock->SetVisibility(bLocked ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
@@ -1436,6 +1463,8 @@ void UDominoMainMenuWidget::HandleBackClicked()
 	if (LastPanelName == TEXT("Dostla botlara qarşı") && bFriendsVsBotsConnecting)
 	{
 		bFriendsVsBotsConnecting = false;
+		if (FriendsVsBotsSocial) FriendsVsBotsSocial->CancelQueuedMatchInvite();
+		RefreshFriendsVsBotsControls();
 		if (auto* GI = GetGameInstance())
 			if (auto* T = GI->GetSubsystem<UDominoTransportSubsystem>()) T->DisconnectTransport();
 	}
@@ -1552,9 +1581,27 @@ void UDominoMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
             if (T->WasFriendsVsBotsCreateUnavailable()) ApplyOnlineModeStatus(true, 404);
             T->DisconnectTransport();
             bFriendsVsBotsConnecting = false;
+            if (FriendsVsBotsSocial) FriendsVsBotsSocial->CancelQueuedMatchInvite();
+            RefreshFriendsVsBotsControls();
             if (PanelBodyText) PanelBodyText->SetText(Status);
         }
     }
+    // Quick Play hides Cancel once a match is found; if the room connection then fails for
+    // good, say so and free the transport instead of showing "Connecting..." forever.
+    if (auto* GI = GetGameInstance())
+        if (auto* QuickPlay = GI->GetSubsystem<UDominoQuickPlaySubsystem>(); QuickPlay && QuickPlay->GetState() == EDominoQuickPlayState::Matched)
+            if (auto* T = GI->GetSubsystem<UDominoTransportSubsystem>(); T
+                // AuthenticationExpired is left to the transport's own session-refresh recovery.
+                && T->GetTransportState() == EDominoTransportState::ConnectionFailed && !T->CanRetryOnlineConnection())
+            {
+                const FText Why = T->GetTransportStatusText();
+                T->DisconnectTransport();
+                QuickPlay->FailMatchedJoin(Why.ToString());
+            }
+	if (SeasonRibbonButton && FPlatformTime::Seconds() >= NextSeasonRibbonRefresh) RefreshSeasonRibbon();
+	// Admin announcements and the personal inbox refresh only while the menu is on screen (throttled inside).
+	if (CafeNewsCard && MainMenuSurface && MainMenuSurface->GetVisibility() != ESlateVisibility::Collapsed)
+		if (auto* GI = GetGameInstance()) if (auto* News = GI->GetSubsystem<UDominoNewsSubsystem>()) News->Poll();
 	if (const UDominonlineDailySubsystem* Daily = GetDaily(); Daily && Daily->GetRevision() != DailyRevisionSeen)
 	{
 		DailyRevisionSeen = Daily->GetRevision();
@@ -1784,6 +1831,9 @@ void UDominoMainMenuWidget::MaybeAutoOpenTutorial()
     if (TutorialOverlay && DominoTutorial::ShouldAutoOpenOnFirstLaunch(GGameUserSettingsIni))
     {
         TutorialOverlay->OpenTutorial(GGameUserSettingsIni);
+        // Opens by itself only on the very first launch, even if it is closed early;
+        // the menu's tutorial button still reopens it on request.
+        DominoTutorial::MarkCompleted(GGameUserSettingsIni);
     }
 }
 
@@ -1862,28 +1912,138 @@ void UDominoMainMenuWidget::ApplyOnlineModeStatus(bool bFriends, int32 HttpStatu
             if (auto* QP = GI->GetSubsystem<UDominoQuickPlaySubsystem>()) QP->ApplyAvailabilityStatus(HttpStatus);
     }
     RefreshQuickPlayControls();
+    if (bFriends) RefreshFriendsVsBotsControls();
 }
 
 void UDominoMainMenuWidget::BuildFriendsVsBotsControls(UVerticalBox* Parent)
 {
     FriendsVsBotsControls = WidgetTree->ConstructWidget<UVerticalBox>();
     Parent->AddChildToVerticalBox(FriendsVsBotsControls);
-    FriendsVsBotsCode = WidgetTree->ConstructWidget<UEditableTextBox>();
+    FriendsVsBotsRows = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("FriendsVsBotsRows"));
+    FriendsVsBotsControls->AddChildToVerticalBox(FriendsVsBotsRows);
+    FriendsVsBotsEmpty = WidgetTree->ConstructWidget<UVerticalBox>();
+    FriendsVsBotsControls->AddChildToVerticalBox(FriendsVsBotsEmpty);
+    auto* EmptyCaption = WidgetTree->ConstructWidget<UTextBlock>();
+    DominoUi::Type(EmptyCaption, DominoPresentationStyle::ETypeRole::Body, false, DominoPresentationStyle::Muted);
+    EmptyCaption->SetAutoWrapText(true);
+    EmptyCaption->SetText(FText::AsCultureInvariant(TEXT("Hələ dostun yoxdur — Dostlar bölməsindən dost əlavə et.")));
+    FriendsVsBotsEmpty->AddChildToVerticalBox(EmptyCaption)->SetPadding(FMargin(0, 6));
+    auto* Friends = DominoUi::MakeButton(*WidgetTree, DominoUi::EButtonKind::Secondary,
+        DominoText::Text(TEXT("Dostlar")), false, TEXT("FriendsVsBotsAddFriends"));
+    Friends->OnClicked.AddDynamic(this, &ThisClass::HandleShowFriendsVsBotsFriends);
+    FriendsVsBotsEmpty->AddChildToVerticalBox(Friends);
+    FriendsVsBotsCreate = DominoUi::MakeButton(*WidgetTree, DominoUi::EButtonKind::Secondary,
+        DominoText::Text(TEXT("Otaq aç")), false, TEXT("FriendsVsBotsCreate"));
+    FriendsVsBotsCreate->OnClicked.AddDynamic(this, &ThisClass::HandleCreateFriendsVsBots);
+    FriendsVsBotsControls->AddChildToVerticalBox(FriendsVsBotsCreate)->SetPadding(FMargin(0, 6));
+    FriendsVsBotsGuestHint = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("FriendsVsBotsGuestHint"));
+    DominoUi::Type(FriendsVsBotsGuestHint, DominoPresentationStyle::ETypeRole::Body, false, DominoPresentationStyle::Muted);
+    FriendsVsBotsGuestHint->SetAutoWrapText(true);
+    FriendsVsBotsGuestHint->SetText(FText::AsCultureInvariant(TEXT("Dostlarla kodsuz oynamaq üçün hesaba daxil ol.")));
+    FriendsVsBotsControls->AddChildToVerticalBox(FriendsVsBotsGuestHint)->SetPadding(FMargin(0, 6));
+    FriendsVsBotsCodeToggle = DominoUi::MakeButton(*WidgetTree, DominoUi::EButtonKind::Ghost,
+        DominoText::Text(TEXT("Kodla qoşul")), false, TEXT("FriendsVsBotsCodeToggle"));
+    FriendsVsBotsCodeToggle->OnClicked.AddDynamic(this, &ThisClass::HandleToggleFriendsVsBotsCode);
+    FriendsVsBotsControls->AddChildToVerticalBox(FriendsVsBotsCodeToggle)->SetPadding(FMargin(0, 2));
+    FriendsVsBotsCodeControls = WidgetTree->ConstructWidget<UVerticalBox>();
+    FriendsVsBotsControls->AddChildToVerticalBox(FriendsVsBotsCodeControls);
+    FriendsVsBotsCode = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("FriendsVsBotsCode"));
     FriendsVsBotsCode->SetHintText(DominoText::Text(TEXT("Dəvət kodu")));
-    FriendsVsBotsControls->AddChildToVerticalBox(FriendsVsBotsCode)->SetPadding(FMargin(0, 8));
-    auto AddButton = [&](const TCHAR* Caption)
-    {
-        auto* Button = WidgetTree->ConstructWidget<UButton>();
-        DominoPresentationStyle::Button(Button);
-        auto* Label = WidgetTree->ConstructWidget<UTextBlock>();
-        Label->SetText(DominoText::Text(Caption));
-        Button->SetContent(Label);
-        FriendsVsBotsControls->AddChildToVerticalBox(Button)->SetPadding(FMargin(0, 6));
-        return Button;
-    };
-    AddButton(TEXT("Dəvətlə qoşul"))->OnClicked.AddDynamic(this, &ThisClass::HandleJoinFriendsVsBots);
-    AddButton(TEXT("Otaq aç"))->OnClicked.AddDynamic(this, &ThisClass::HandleCreateFriendsVsBots);
+    DominoPresentationStyle::Input(FriendsVsBotsCode);
+    FriendsVsBotsCodeControls->AddChildToVerticalBox(FriendsVsBotsCode)->SetPadding(FMargin(0, 2, 0, 4));
+    FriendsVsBotsJoin = DominoUi::MakeButton(*WidgetTree, DominoUi::EButtonKind::Secondary,
+        DominoText::Text(TEXT("Dəvətlə qoşul")), false, TEXT("FriendsVsBotsJoin"));
+    FriendsVsBotsJoin->OnClicked.AddDynamic(this, &ThisClass::HandleJoinFriendsVsBots);
+    FriendsVsBotsCodeControls->AddChildToVerticalBox(FriendsVsBotsJoin)->SetPadding(FMargin(0, 2));
+    RefreshFriendsVsBotsControls();
     FriendsVsBotsControls->SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void UDominoMainMenuWidget::RefreshFriendsVsBotsControls()
+{
+    const TArray<FDominonlineSocialFriend> Empty;
+    UpdateFriendsVsBotsControls(FriendsVsBotsSocial && FriendsVsBotsSocial->IsAvailable(),
+        FriendsVsBotsSocial ? FriendsVsBotsSocial->GetFriends() : Empty);
+}
+
+void UDominoMainMenuWidget::UpdateFriendsVsBotsControls(bool bAvailable, const TArray<FDominonlineSocialFriend>& Friends)
+{
+    if (!FriendsVsBotsRows) return;
+    FriendsVsBotsRows->ClearChildren();
+    FriendsVsBotsRows->SetVisibility(bAvailable ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    FriendsVsBotsGuestHint->SetVisibility(bAvailable ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    FriendsVsBotsCodeToggle->SetVisibility(bAvailable ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    FriendsVsBotsCodeControls->SetVisibility(!bAvailable || bFriendsVsBotsCodeExpanded ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    const bool bCanStart = !bFriendsVsBotsConnecting && !bFriendsVsBotsDisabled;
+    FriendsVsBotsCreate->SetIsEnabled(bCanStart);
+    FriendsVsBotsJoin->SetIsEnabled(bCanStart);
+    FriendsVsBotsCode->SetIsEnabled(bCanStart);
+    TArray<FDominonlineSocialFriend> Accepted;
+    if (bAvailable) for (const auto& Friend : Friends)
+        if (Friend.Status == TEXT("accepted")) Accepted.Add(Friend);
+    Accepted.StableSort([](const auto& A, const auto& B) { return A.bOnline && !B.bOnline; });
+    FriendsVsBotsEmpty->SetVisibility(bAvailable && Accepted.IsEmpty() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    for (int32 Index = 0; Index < FMath::Min(6, Accepted.Num()); ++Index)
+    {
+        const auto& Friend = Accepted[Index];
+        auto* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+        FriendsVsBotsRows->AddChildToVerticalBox(Row)->SetPadding(FMargin(0, 4));
+        auto* Label = WidgetTree->ConstructWidget<UTextBlock>();
+        DominoUi::Type(Label, DominoPresentationStyle::ETypeRole::Body, false, DominoPresentationStyle::Ivory);
+        Label->SetAutoWrapText(true);
+        Label->SetText(FText::AsCultureInvariant(Friend.DisplayName));
+        auto* NameSlot = Row->AddChildToHorizontalBox(Label);
+        NameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        NameSlot->SetVerticalAlignment(VAlign_Center);
+        NameSlot->SetPadding(FMargin(0, 0, 8, 0));
+        if (Friend.bOnline)
+            Row->AddChildToHorizontalBox(DominoUi::MakeChip(*WidgetTree, DominoText::Text(TEXT("onlayn")),
+                DominoUi::EChipTone::Felt))->SetVerticalAlignment(VAlign_Center);
+        auto* Play = WidgetTree->ConstructWidget<UDominoFriendRoomButton>();
+        Play->InitializeRoom(Friend.FriendId);
+        Play->OnRoomChosen.AddDynamic(this, &ThisClass::HandlePlayFriendsVsBots);
+        DominoUi::StyleButton(Play, DominoUi::EButtonKind::Primary);
+        auto* Caption = WidgetTree->ConstructWidget<UTextBlock>();
+        // Dark text on the gold primary button, like every other primary action.
+        DominoUi::Type(Caption, DominoPresentationStyle::ETypeRole::Body, false, DominoPresentationStyle::OnGold);
+        Caption->SetText(DominoText::Text(TEXT("Oyna")));
+        Play->SetContent(Caption);
+        Play->SetIsEnabled(bCanStart);
+        Row->AddChildToHorizontalBox(DominoUi::TouchTarget(*WidgetTree, Play))->SetPadding(FMargin(8, 0, 0, 0));
+    }
+    if (Accepted.Num() > 6)
+    {
+        // Only the first six (online first) fit here; anyone else is invited from the lobby.
+        auto* More = WidgetTree->ConstructWidget<UTextBlock>();
+        DominoUi::Type(More, DominoPresentationStyle::ETypeRole::Body, false, DominoPresentationStyle::Muted);
+        More->SetAutoWrapText(true);
+        More->SetText(FText::FromString(DominoText::Format(TEXT("%d more friends: open a room, then tap \"Invite a friend\"."), Accepted.Num() - 6)));
+        FriendsVsBotsRows->AddChildToVerticalBox(More)->SetPadding(FMargin(0, 4));
+    }
+}
+
+void UDominoMainMenuWidget::HandlePlayFriendsVsBots(const FString& FriendId)
+{
+    auto* Social = FriendsVsBotsSocial.Get();
+    if (!Social || !Social->IsAvailable() || bFriendsVsBotsConnecting || bFriendsVsBotsDisabled) return;
+    if (!Social->GetFriends().ContainsByPredicate([&](const auto& Friend)
+        { return Friend.Status == TEXT("accepted") && Friend.FriendId == FriendId; })) return;
+    // Starting updates the rows, so copy the button-owned payload before it is removed.
+    const FString Invitee = FriendId;
+    StartFriendsVsBots(true);
+    if (bFriendsVsBotsConnecting) Social->QueueMatchInvite(Invitee);
+}
+
+void UDominoMainMenuWidget::HandleShowFriendsVsBotsFriends()
+{
+    if (FriendsVsBotsSocial && FriendsVsBotsSocial->IsAvailable()) FriendsVsBotsSocial->ShowFriends();
+}
+
+void UDominoMainMenuWidget::HandleToggleFriendsVsBotsCode()
+{
+    bFriendsVsBotsCodeExpanded = !bFriendsVsBotsCodeExpanded;
+    if (FriendsVsBotsCodeControls) FriendsVsBotsCodeControls->SetVisibility(
+        bFriendsVsBotsCodeExpanded ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }
 
 void UDominoMainMenuWidget::HandleFriendsVsBotsClicked()
@@ -1904,6 +2064,7 @@ void UDominoMainMenuWidget::StartFriendsVsBots(bool bCreate)
         return;
     }
     bFriendsVsBotsConnecting = true;
+    RefreshFriendsVsBotsControls();
     SetNetworkPanelMessage(TEXT("Otağa bağlanılır…"));
     TWeakObjectPtr<UDominoMainMenuWidget> Weak(this);
     auto Start = [Weak, Code, bCreate](bool bOk)
@@ -1911,6 +2072,8 @@ void UDominoMainMenuWidget::StartFriendsVsBots(bool bCreate)
         if (!Weak.IsValid() || !Weak->bFriendsVsBotsConnecting || Weak->LastPanelName != TEXT("Dostla botlara qarşı")) return;
         if (bOk && Weak->AccountSubsystem && Weak->AccountSubsystem->BeginFriendsVsBots(Code, bCreate)) return;
         Weak->bFriendsVsBotsConnecting = false;
+        if (Weak->FriendsVsBotsSocial) Weak->FriendsVsBotsSocial->CancelQueuedMatchInvite();
+        Weak->RefreshFriendsVsBotsControls();
         Weak->SetNetworkPanelMessage(TEXT("Otağa bağlanmaq mümkün olmadı. Yenidən cəhd et."));
     };
     if (AccountSubsystem->IsOfflineGuest()) AccountSubsystem->EnsureGuestFriendSession(MoveTemp(Start));
@@ -2073,8 +2236,33 @@ void UDominoMainMenuWidget::HandlePushDeepLink(const FDominoPushDeepLink& Link)
     {
         return;
     }
-    switch (Link.Kind)
+    // On a cold start the saved session is still being restored: opening now would show the
+    // guest wall and lose the link. Wait for the account instead (HandleAccountState).
+    if (AccountSubsystem && !AccountSubsystem->IsReady() && !AccountSubsystem->IsOfflineGuest())
     {
+        bHasDeferredPush = true;
+        DeferredPushKind = uint8(Link.Kind);
+        DeferredPushTarget = Link.TargetId;
+        DeferredPushUntil = FPlatformTime::Seconds() + 30.0;
+        return;
+    }
+    OpenPushTarget(uint8(Link.Kind), Link.TargetId);
+}
+
+void UDominoMainMenuWidget::OpenPushTarget(uint8 Kind, const FString& TargetId)
+{
+    switch (EDominoPushTargetKind(Kind))
+    {
+    case EDominoPushTargetKind::Table:
+    {
+        // A shared table link sits the player straight at that room.
+        if (AccountSubsystem && AccountSubsystem->IsOfflineGuest()) { ShowPanel(TEXT("ONLAYN OYUN"), DominoGuestFeature::Message()); break; }
+        auto* T = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
+        if (!T || !AccountSubsystem || !AccountSubsystem->IsReady() ||
+            !AccountSubsystem->BeginCloudflareOnline(T->GetConfiguredOnlineBaseUrl(), TargetId, false))
+            ShowPanel(TEXT("ONLAYN OYUN"), TEXT("Could not join the shared table. It may be full or closed."));
+        break;
+    }
     case EDominoPushTargetKind::Tournament:
         HandleTournamentsClicked();
         break;
@@ -2082,11 +2270,56 @@ void UDominoMainMenuWidget::HandlePushDeepLink(const FDominoPushDeepLink& Link)
         HandleDailyClicked();
         break;
     case EDominoPushTargetKind::Room:
-        // friend_invite targets carry a 6-char friend-room code, not a public match id,
-        // and joining needs the invite grant. Open the social widget, where the invite is listed.
-        HandleMyFriendsClicked();
+        // Invites (friend rooms and friends-vs-bots) are accepted from the invite banner on the
+        // home screen. The friends sheet would cover that banner, so close it instead; the
+        // social ticker re-fetches invites as soon as the app is in the foreground.
+        if (auto* Social = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominonlineSocialSubsystem>() : nullptr)
+            Social->HideFriends();
         break;
     default:
         break;
     }
+}
+
+void UDominoMainMenuWidget::RefreshSeasonRibbon()
+{
+	NextSeasonRibbonRefresh = FPlatformTime::Seconds() + 1.;
+	if (!SeasonalGreeting || !SeasonRibbonButton) return;
+	FText Line;
+	SeasonRibbonTarget = 0;
+	UGameInstance* GI = GetGameInstance();
+	const UDominoSeasonSubsystem* Season = GI ? GI->GetSubsystem<UDominoSeasonSubsystem>() : nullptr;
+	const UDominonlineTournamentSubsystem* Tournaments = GI ? GI->GetSubsystem<UDominonlineTournamentSubsystem>() : nullptr;
+	if (Season && Season->GetStatus().bHasSeason)
+	{
+		const FDominoSeasonStatus& S = Season->GetStatus();
+		const FDateTime Now = DominoSeason::ServerNow(S);
+		Line = DominoSeason::CountdownBanner(S, Now);
+		if (Line.IsEmpty() && S.bEarning && !S.Title.IsEmpty())
+		{
+			const int32 Days = DominoSeason::DaysLeft(S, Now);
+			FString Text = S.Title;
+			if (Days >= 0) Text += TEXT(" · ") + DominoText::Format(TEXT("%d days left"), Days);
+			if (DominoSeason::ClaimableCount(S) > 0) Text += TEXT(" · ") + DominoText::String(TEXT("Reward ready"));
+			Line = FText::FromString(Text);
+		}
+		if (!Line.IsEmpty()) SeasonRibbonTarget = 1;
+	}
+	if (Line.IsEmpty() && Tournaments && Tournaments->ShouldHighlightWeeklyCup())
+	{
+		Line = FText::FromString(Tournaments->GetWeeklyCupHeadline());
+		if (!Line.IsEmpty()) SeasonRibbonTarget = 2;
+	}
+	if (Line.IsEmpty())
+		if (const FDominoSeasonalEvent* Event = DominoSeasonalEvents::ActiveToday()) Line = DominoText::Text(Event->Greeting);
+	SeasonalGreeting->SetText(Line);
+	SeasonRibbonButton->SetVisibility(Line.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+}
+
+void UDominoMainMenuWidget::HandleSeasonRibbonClicked()
+{
+	UGameInstance* GI = GetGameInstance();
+	if (!GI) return;
+	if (SeasonRibbonTarget == 1) { if (auto* Season = GI->GetSubsystem<UDominoSeasonSubsystem>()) Season->ShowSeason(); }
+	else if (SeasonRibbonTarget == 2) { if (auto* Tournaments = GI->GetSubsystem<UDominonlineTournamentSubsystem>()) Tournaments->Show(); }
 }

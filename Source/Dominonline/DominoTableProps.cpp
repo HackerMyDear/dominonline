@@ -1,4 +1,5 @@
 #include "DominoTableProps.h"
+#include "DominoSeason.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "DominoTablePresentation.h"
@@ -28,7 +29,18 @@ namespace
 		{TEXT("prop_hookah_gold"), EDominoTablePropSlot::Hookah, TEXT("SM_TP_Hookah_Gold")},
 		{TEXT("prop_hookah_royal"), EDominoTablePropSlot::Hookah, TEXT("SM_TP_Hookah_Royal")},
 	};
-	const TCHAR* DefaultDrinkPath = TEXT("/Game/Art/V2/ReferencePolish/Meshes/SM_Ref_ArmuduTea.SM_Ref_ArmuduTea");
+	// Seasonal snacks/drinks with their own art. The Worker's TableProps.ts lists the same keys, so every seat sees
+	// them; older clients drop the unknown key and show no snack there.
+	const FPropEntry SeasonArtEntries[] = {
+		{TEXT("snack_new_year_shekerbura"), EDominoTablePropSlot::Snack,
+			TEXT("/Game/Art/V2/Seasonal/NewYear/Meshes/SM_NY_Shekerbura.SM_NY_Shekerbura")},
+	};
+	const FPropEntry* FindSeasonArt(const FString& Key)
+	{
+		for (const FPropEntry& Entry : SeasonArtEntries) if (Key.Equals(Entry.Key, ESearchCase::CaseSensitive)) return &Entry;
+		return nullptr;
+	}
+	const TCHAR* DefaultDrinkPath =TEXT("/Game/Art/V2/ReferencePolish/Meshes/SM_Ref_ArmuduTea.SM_Ref_ArmuduTea");
 	constexpr float TableTopZ = 76.f;
 
 	const FPropEntry* Find(const FString& Key)
@@ -54,7 +66,9 @@ FString& FDominoTablePropLoadout::Get(EDominoTablePropSlot Slot)
 
 bool DominoTableProps::SlotForKey(const FString& ItemKey, EDominoTablePropSlot& OutSlot)
 {
+	// Seasonal items with their own art (shekerbura) are wire keys too: the Worker accepts them since 2026-12-02.
 	const FPropEntry* Entry = Find(ItemKey);
+	if (!Entry) Entry = FindSeasonArt(ItemKey);
 	if (Entry) OutSlot = Entry->Slot;
 	return Entry != nullptr;
 }
@@ -63,6 +77,7 @@ FString DominoTableProps::MeshPathForKey(const FString& ItemKey, EDominoTablePro
 {
 	const FPropEntry* Entry = Find(ItemKey);
 	if (Entry && Entry->Slot == Slot) return FString::Printf(TEXT("/Game/Art/V2/TableProps/Meshes/%s.%s"), Entry->Mesh, Entry->Mesh);
+	if (HasOwnSeasonArt(ItemKey, Slot)) return FindSeasonArt(ItemKey)->Mesh;
 	return Slot == EDominoTablePropSlot::Drink ? FString(DefaultDrinkPath) : FString();
 }
 
@@ -106,7 +121,13 @@ FTransform DominoTableProps::Placement(EDominoTableSeat Seat, EDominoTablePropSl
 	return FTransform(FRotator(0.f, Yaw, 0.f), FVector(P.X, P.Y, Z));
 }
 
-FDominoTablePropLoadout DominoTableProps::FromInventory(const FDominonlineInventorySnapshot& Snapshot)
+bool DominoTableProps::HasOwnSeasonArt(const FString& ItemKey, EDominoTablePropSlot Slot)
+{
+	const FPropEntry* Entry = FindSeasonArt(ItemKey);
+	return Entry && Entry->Slot == Slot;
+}
+
+FDominoTablePropLoadout DominoTableProps::FromInventory(const FDominonlineInventorySnapshot& Snapshot, bool bOwnSeasonArt)
 {
 	FDominoTablePropLoadout Out;
 	for (const FDominonlineEquippedCosmetics& Equipped : Snapshot.Equipped)
@@ -116,6 +137,10 @@ FDominoTablePropLoadout DominoTableProps::FromInventory(const FDominonlineInvent
 			EDominoTablePropSlot Slot;
 			if (SlotForKey(Item.ItemKey, Slot) && Equipped.Category.Equals(CategoryFor(Slot), ESearchCase::CaseSensitive))
 				Out.Get(Slot) = Item.ItemKey;
+			// Seasonal drinks and snacks (Novruz, Yeni il) draw with an existing prop mesh until their own art lands.
+			else if (FString BaseKey; DominoSeason::BaseTablePropKey(Item, BaseKey) && SlotForKey(BaseKey, Slot)
+				&& Equipped.Category.Equals(CategoryFor(Slot), ESearchCase::CaseSensitive))
+				Out.Get(Slot) = bOwnSeasonArt && HasOwnSeasonArt(Item.ItemKey, Slot) ? Item.ItemKey : BaseKey;
 		}
 	return Out;
 }

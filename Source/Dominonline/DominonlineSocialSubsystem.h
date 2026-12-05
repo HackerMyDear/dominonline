@@ -33,14 +33,37 @@ public:
 	bool IsBusy() const { return bSocialBusy; }
 	bool CanInvite() const;
 	const TArray<FDominonlineSocialFriend>& GetFriends() const { return Friends; }
+	const TMap<FString, FDominonlineFriendRivalry>& GetFriendRivalries() const { return FriendRivalries; }
+	const TMap<FString, FDominonlineBringFriendReward>& GetBringFriendRewards() const { return BringFriendRewards; }
+	void ClaimBringFriendReward(const FString& FriendUserId);
+	const TArray<FDominonlineBlockedPlayer>& GetBlockedPlayers() const { return BlockedPlayers; }
 	const TArray<FDominonlineSocialInvite>& GetInvites() const { return Invites; }
 	const FString& GetMessage() const { return SocialMessage; }
-	void RefreshFriends();
+	/** Shows a short status line on the friends sheet. */
+	void ShowMessage(const FString& Message) { Notify(Message); }
+	/** Reloads the list; DoneMessage stays visible afterwards (e.g. "request sent"). */
+	void RefreshFriends(const FString& DoneMessage = FString());
+	void FetchBlocked(const FString& DoneMessage = FString());
 	void AddFriend(const FString& DisplayName);
 	void RespondFriend(const FString& Id, bool Accept);
 	void RemoveFriend(const FString& Id);
+	void BlockPlayer(const FString& TargetUserId);
+	void UnblockPlayer(const FString& TargetUserId);
+	void ReportPlayer(const FString& TargetUserId, const FString& Reason, const FString& Details = FString());
 	void InviteFriend(const FString& FriendUserId);
 	void AcceptInvite(const FString& Id);
+	/** True while the local player owns a friends-vs-bots lobby that still waits for its second player. */
+	bool CanInviteToMatch() const;
+	/** One-tap "play with this friend": remembers the friend and invites them as soon as the
+	 *  caller's friends-vs-bots room exists (the caller starts the room). Expires after 60 s. */
+	void QueueMatchInvite(const FString& FriendUserId);
+	bool HasQueuedMatchInvite() const { return !QueuedMatchInviteFriend.IsEmpty(); }
+	/** Drop a queued one-tap invite (Back, failed room creation) so it can never reach a later room. */
+	void CancelQueuedMatchInvite() { QueuedMatchInviteFriend.Empty(); QueuedMatchInviteDeadline = 0; }
+	/** A friends-vs-bots invite can only be taken from the main menu; room invites also from a lobby. */
+	bool CanJoinInviteNow(const FDominonlineSocialInvite& Invite) const;
+	/** Short-lived banner status (accept failures), empty when none. */
+	FString GetInviteStatus() const;
 	UPROPERTY(BlueprintAssignable) FDominonlineSocialChanged OnChanged;
 	bool SendReaction(uint8 Id);
 	void ReceiveReaction(int32 Seat, uint8 Id);
@@ -84,6 +107,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<class UDominonlineSocialWidget> FriendsSheet;
 	UPROPERTY(Transient) TObjectPtr<class UDominonlineSocialInviteWidget> InviteBanner;
 	TArray<FDominonlineSocialFriend> Friends;
+	TMap<FString, FDominonlineFriendRivalry> FriendRivalries;
+	TMap<FString, FDominonlineBringFriendReward> BringFriendRewards;
+	TArray<FDominonlineBlockedPlayer> BlockedPlayers;
 	TArray<FDominonlineSocialInvite> Invites;
 	FString SocialOwner, SocialMessage;
 	uint64 SocialGeneration = 0;
@@ -91,6 +117,13 @@ private:
 	FDelegateHandle BackgroundHandle, ForegroundHandle;
 	double NextPresence = 0, NextInvites = 0;
 	bool bSocialBusy = false, bPresenceBusy = false, bInvitesBusy = false, bAppActive = true;
+	FString QueuedMatchInviteFriend;
+	double QueuedMatchInviteDeadline = 0;
+	bool bMatchInviteJoinPending = false;
+	FString InviteStatus;
+	double InviteStatusUntil = 0;
+	void SetInviteStatus(const FString& Status);
+	void SendMatchInvite(const FString& FriendUserId, const FString& MatchId);
 	bool Pulse(float DeltaSeconds);
 	void HandleSocialFrame(const TSharedPtr<class FJsonObject>& Frame);
 	void ResetMatchScope();

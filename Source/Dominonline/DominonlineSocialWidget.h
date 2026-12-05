@@ -24,6 +24,7 @@ class DOMINONLINE_API UDominonlineSocialActionButton : public UButton
     GENERATED_BODY()
 public:
     void Configure(UUserWidget* InOwner, const FString& InAction, const FString& InPayload = FString());
+    const FString& GetPayload() const { return Payload; }
 private:
  friend struct FDominoNoScrollAccessor;
     UPROPERTY(Transient) TObjectPtr<UUserWidget> ActionOwner;
@@ -56,6 +57,7 @@ private:
  UPROPERTY(Transient) TObjectPtr<UButton> PageNext;
  UPROPERTY(Transient) TObjectPtr<UTextBlock> PageLabel;
  int32 PageIndex=0, PageItems=0;
+    int32 ItemsPerPage() const;
  UFUNCTION() void PreviousPage();
  UFUNCTION() void NextPage();
     FDominoMenuLayerGuard MenuLayerGuard;
@@ -69,14 +71,28 @@ private:
     UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> AddButton;
     UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> FriendsTab;
     UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> RequestsTab;
+    UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> BlockedTab;
+    UPROPERTY(Transient) TObjectPtr<UBorder> SafetyOverlay;
+    UPROPERTY(Transient) TObjectPtr<UVerticalBox> SafetyBody;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> Status;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> BringFriendHint;
+    int64 MyPlayerNumber() const;
+    /** "Sənin ID-n: 1234 5678" + copy button; collapsed until the profile has a number. */
+    UPROPERTY(Transient) TObjectPtr<UWidget> MyIdRow;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> MyIdText;
+    FString SafetyTargetUserId;
+    FString SafetyTargetName;
     int32 AnimatedTab=-1;
     bool bRequests = false;
+    bool bBlocked = false;
+    bool bReportReasonStep = false;
     bool bPortrait = false;
     bool bLastCanInvite = false;
     FIntPoint LastViewport = FIntPoint::ZeroValue;
     void Build();
     void UpdateResponsiveLayout(FIntPoint Viewport);
+    void RefreshSafetyOverlay();
+    void CloseSafetyOverlay();
     void Close();
     UFUNCTION() void Refresh();
     UFUNCTION() void NameChanged(const FText& Text);

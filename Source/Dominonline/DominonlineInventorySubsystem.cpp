@@ -1,6 +1,8 @@
 #include "DominonlineInventorySubsystem.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominonlineInventoryWidget.h"
+#include "DominoSeason.h"
+#include "DominoSeasonalEvents.h"
 #include "Engine/GameInstance.h"
 #include "Interfaces/IHttpRequest.h"
 void UDominonlineInventorySubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -28,7 +30,7 @@ const FDominonlineCosmeticItem* UDominonlineInventorySubsystem::FindItem(const F
 {return Snapshot.Catalog.FindByPredicate([&](const auto& I){return I.ItemKey.Equals(Key,ESearchCase::CaseSensitive);});}
 bool UDominonlineInventorySubsystem::CanPurchase(const FString& Key) const
 {
- const auto* I=FindItem(Key);if(!CanRequest()||!I||I->bLockedByLevel||!I->bCoinPurchasable||!I->bHasCoinPrice||I->bAdminGrantOnly
+ const auto* I=FindItem(Key);if(!CanRequest()||!I||I->bLockedByLevel||!I->bCoinPurchasable||!I->bHasCoinPrice||I->bAdminGrantOnly||(I->bSeasonPass&&!I->bSeasonSaleOpen)
   ||(I->bTournamentExclusive && !I->bTournamentCoinPurchase)||HasPendingPurchase())return false;
  if(I->bOwned && !I->bStackable)return false;
  if(I->bStackable && I->MaxOwned>0)for(const auto& V:Snapshot.Owned)if(V.ItemId.Equals(I->ItemId,ESearchCase::IgnoreCase)&&V.Quantity>=I->MaxOwned)return false;
@@ -50,8 +52,20 @@ void UDominonlineInventorySubsystem::Read(EDominonlineAccountRequest Kind,const 
   if(!Response.bConnected||Response.Status<200||Response.Status>=300){Self->SetState(EDominonlineInventoryState::Error,DominonlineInventoryProtocol::SafeError(Response.Status,Response.Json));return;}
   FDominonlineInventorySnapshot Parsed;if(!DominonlineInventoryProtocol::ParseSnapshot(Response.Json,Own,Parsed))
   {Self->SetState(EDominonlineInventoryState::Error,TEXT("İnventar cavabı təsdiqlənmədi."));return;}
-  Self->Snapshot=MoveTemp(Parsed);Self->SetState(EDominonlineInventoryState::Ready);
+  Self->Snapshot=MoveTemp(Parsed);Self->PublishSeasonCloths();Self->SetState(EDominonlineInventoryState::Ready);
  });
+}
+void UDominonlineInventorySubsystem::PublishSeasonCloths() const
+{
+ // Owned season cloths join the menu's table-cloth cycle; everything else about them stays server-owned.
+ TArray<DominoTableCloth::FOwnedCloth> Cloths;
+ for(const auto& I:Snapshot.Catalog)
+ {
+  FLinearColor Tint;
+  if(I.bOwned && I.Category.Equals(TEXT("table_cloth"),ESearchCase::CaseSensitive) && DominoSeason::TintFor(I,Tint))
+   Cloths.Add({I.ItemKey,I.DisplayName,Tint});
+ }
+ DominoTableCloth::SetOwnedCosmetics(Cloths);
 }
 void UDominonlineInventorySubsystem::RefreshInventory()
 {if(CanRequest()&&!HasPendingPurchase())Read(EDominonlineAccountRequest::CosmeticsSnapshot,TEXT("{}"));}
@@ -102,7 +116,7 @@ void UDominonlineInventorySubsystem::Retry()
 void UDominonlineInventorySubsystem::HandleAccountState(EDominonlineAuthState AuthState)
 {
  if(!Account||!Account->HasSession()||AuthState==EDominonlineAuthState::Unauthenticated)
- {Cancel();Snapshot={};Receipt={};PendingKey.Empty();PendingReference.Empty();HideCosmetics();SetState(EDominonlineInventoryState::Idle);}
+ {Cancel();Snapshot={};Receipt={};PendingKey.Empty();PendingReference.Empty();PublishSeasonCloths();HideCosmetics();SetState(EDominonlineInventoryState::Idle);}
  else if(Account->IsReady())RefreshInventory();
  else if(IsBusy()){Cancel();SetState(EDominonlineInventoryState::Error,TEXT("Sessiya yoxlanılır. İnventarı yenidən açın."));}
 }

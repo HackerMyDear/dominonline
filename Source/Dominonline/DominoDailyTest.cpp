@@ -32,6 +32,31 @@ bool FDominoDailyProtocolTest::RunTest(const FString&)
     TestFalse(TEXT("A claim error fails"), DominonlineDailyProtocol::ParseClaim(TEXT(R"({"error":"daily_task_not_today"})"), Coins, bReplay, Error));
     TestEqual(TEXT("The error code is kept"), Error, FString(TEXT("daily_task_not_today")));
 
+    bool bGraceUsed = false;
+    TestTrue(TEXT("A grace claim parses"), DominonlineDailyProtocol::ParseClaim(
+        TEXT(R"({"claimed":true,"streak_day":7,"coins":150,"coin_balance":150,"grace_used":true})"), Coins, bReplay, Error, &bGraceUsed));
+    TestTrue(TEXT("Grace use is read from the receipt"), bGraceUsed);
+    TestEqual(TEXT("Grace claim keeps its reward"), Coins, int64(150));
+    TestFalse(TEXT("A grace claim is not a replay"), bReplay);
+    TestTrue(TEXT("A receipt without grace still parses"), DominonlineDailyProtocol::ParseClaim(
+        TEXT(R"({"claimed":true,"coins":20})"), Coins, bReplay, Error, &bGraceUsed));
+    TestFalse(TEXT("Missing grace resets a previous true output"), bGraceUsed);
+    bGraceUsed = true;
+    TestTrue(TEXT("Explicit false grace parses"), DominonlineDailyProtocol::ParseClaim(
+        TEXT(R"({"claimed":true,"coins":20,"grace_used":false})"), Coins, bReplay, Error, &bGraceUsed));
+    TestFalse(TEXT("Explicit false grace is preserved"), bGraceUsed);
+    bGraceUsed = true;
+    TestTrue(TEXT("A replay without grace parses"), DominonlineDailyProtocol::ParseClaim(
+        TEXT(R"({"already_claimed":true,"streak_day":7,"coins":150})"), Coins, bReplay, Error, &bGraceUsed));
+    TestFalse(TEXT("A replay does not reuse a previous grace output"), bGraceUsed);
+    bGraceUsed = true;
+    TestFalse(TEXT("Malformed JSON is rejected with grace output"), DominonlineDailyProtocol::ParseClaim(
+        TEXT("invalid"), Coins, bReplay, Error, &bGraceUsed));
+    TestFalse(TEXT("A failed parse clears grace output"), bGraceUsed);
+    TestTrue(TEXT("The grace line is translated"), DominoText::HasTranslation(TEXT("You missed a day, but your streak was kept!")));
+    TestTrue(TEXT("The complete two-line grace receipt is translated"), DominoText::HasTranslation(
+        TEXT("Daily bonus collected!\nYou missed a day, but your streak was kept!")));
+
     const FString AchOnlineMsg = DominonlineDailyProtocol::FormatClaimError(
         TEXT(R"({"error":"achievement_not_earned","matches":0,"matches_needed":10,"wins":0,"wins_needed":0,"online_only":true})"));
     TestTrue(TEXT("Online-only achievement error mentions online matç and counts"),

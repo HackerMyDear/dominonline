@@ -8,11 +8,13 @@ import {
 } from "../pilot/policy";
 import { readLimited } from "../protocol/validation";
 import { serviceRpc } from "../supabase/ServiceRpc";
+import { tierOf, tiersCompatible, type ReliabilityTier } from "./ReliabilityTier";
 import type { Env } from "../worker";
 
 export type QuickPlayEnv = {
   QUICKPLAY?: string;
   QUICKPLAY_QUEUE?: DurableObjectNamespace;
+  FAIR_PLAY_QUICKPLAY?: string;
 };
 
 export type QuickPlayPlayer = { userId: string; displayName: string };
@@ -27,6 +29,8 @@ type JoinAck = {
 type Ticket = QuickPlayPlayer & {
   id: string;
   rating: number;
+  /** "Ədalətli stol" reliability tier; absent means "normal". */
+  tier?: ReliabilityTier;
   joinedAt: number;
   expiresAt: number;
   presenceUntil?: number;
@@ -46,6 +50,7 @@ type QueueState = {
 };
 
 const MATCH_AFTER = 15_000;
+
 const PRESENCE_TTL = 15_000;
 export const QUICKPLAY_JOIN_TTL = 20_000;
 const presenceUntil = (t: Ticket) => t.presenceUntil ?? t.joinedAt + PRESENCE_TTL;
@@ -102,6 +107,7 @@ export async function quickPlayRequest(
   if (!env.QUICKPLAY_QUEUE)
     return json({ error: "quickplay_unavailable" }, 503);
   let rating: number | undefined;
+  let tier: ReliabilityTier | undefined;
   if (join) {
     // Slow profile I/O must not hold the queue's serialized matching or alarm.
     try {
@@ -125,12 +131,20 @@ export async function quickPlayRequest(
     } catch {
       return json({ error: "quickplay_unavailable" }, 503);
     }
+    if (env.FAIR_PLAY_QUICKPLAY === "on") {
+      // Optional and fail-open: an outage only loses the preference, never the queue.
+      try {
+        const response = await serviceRpc(env, "get_quickplay_reliability", { p_user: auth.userId });
+        const body = (await response.json()) as { tier?: unknown };
+        if (body?.tier === "good" || body?.tier === "low") tier = body.tier;
+      } catch { /* normal tier */ }
+    }
   }
   return env.QUICKPLAY_QUEUE.getByName("quickplay-v1", {
     locationHint: "eeur",
   }).fetch("https://internal" + url.pathname, {
     method: "POST",
-    body: JSON.stringify({ auth, ticketId, rating, receivedAt }),
+    body: JSON.stringify({ auth, ticketId, rating, receivedAt, ...(tier ? { tier } : {}) }),
   });
 }
 
@@ -208,6 +222,7 @@ export class QuickPlayQueue extends DurableObject<Env> {
           op: "reserve_quickplay",
           user: owner,
           matchId: assignment.roomId,
+          users: selected.map((t) => t.userId),
         });
       } catch (error) {
         if (!(error instanceof PilotError)) throw error;
@@ -273,11 +288,13 @@ export class QuickPlayQueue extends DurableObject<Env> {
           (t) =>
             t !== anchor &&
             !t.result &&
+            tiersCompatible(t, anchor, now) &&
             Math.abs(t.rating - anchor.rating) <=
               Math.min(windowFor(t, now), windowFor(anchor, now)),
         );
         opponents.sort(
           (a, b) =>
+            Number(tierOf(b) === tierOf(anchor)) - Number(tierOf(a) === tierOf(anchor)) ||
             Math.abs(a.rating - anchor.rating) -
             Math.abs(b.rating - anchor.rating),
         );
@@ -285,6 +302,7 @@ export class QuickPlayQueue extends DurableObject<Env> {
           if (
             selected.every(
               (ticket) =>
+                tiersCompatible(candidate, ticket, now) &&
                 Math.abs(candidate.rating - ticket.rating) <=
                 Math.min(windowFor(candidate, now), windowFor(ticket, now)),
             )
@@ -308,10 +326,11 @@ export class QuickPlayQueue extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     if (this.env.QUICKPLAY !== "on") return json({ error: "not_found" }, 404);
     const path = new URL(request.url).pathname;
-    const { auth, ticketId, rating, receivedAt } = (await request.json()) as {
+    const { auth, ticketId, rating, receivedAt, tier } = (await request.json()) as {
       auth: Auth;
       ticketId?: string;
       rating?: number;
+      tier?: ReliabilityTier;
       receivedAt: number;
     };
     return this.serial(async () => {
@@ -385,6 +404,7 @@ export class QuickPlayQueue extends DurableObject<Env> {
                 .slice(0, 32),
               id: crypto.randomUUID(),
               rating,
+              ...(tier === "good" || tier === "low" ? { tier } : {}),
               joinedAt: this.now(),
               expiresAt: auth.expiresAt,
               presenceUntil: this.now() + PRESENCE_TTL,

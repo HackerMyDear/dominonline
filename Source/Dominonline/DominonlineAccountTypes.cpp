@@ -142,6 +142,9 @@ bool DominonlineAccountProtocol::ParseProfile(const FString& Json, const FString
         || Parsed.DisplayName.TrimStartAndEnd().IsEmpty() || Parsed.DisplayName.Len() > 64
         || !Integer(*Obj, TEXT("level"), Level) || Level < 1 || Level > MAX_int32
         || !Integer(*Obj, TEXT("xp"), Parsed.XP) || !Integer(*Obj, TEXT("coins"), Parsed.Coins)) return false;
+    int64 Number = 0; // Optional: the player ID is display-only, so a missing value must not fail sign-in.
+    if ((*Obj)->HasField(TEXT("player_number")) && Integer(*Obj, TEXT("player_number"), Number) && Number >= 10000000 && Number <= 99999999)
+        Parsed.PlayerNumber = Number;
     Parsed.Level = static_cast<int32>(Level); Parsed.UserId = Parsed.UserId.ToLower(); Profile = MoveTemp(Parsed);
     return true;
 }
@@ -393,4 +396,26 @@ FString DominonlineAccountProtocol::SafeGoogleExchangeError(int32 Status, const 
     if (Code == TEXT("flow_state_expired") || Code == TEXT("bad_code_verifier") || Code == TEXT("invalid_grant"))
         return TEXT("Google giriş sorğusunun vaxtı bitib. Yenidən cəhd edin.");
     return TEXT("Google hesabına qoşulmaq mümkün olmadı.");
+}
+
+bool DominonlineAccountProtocol::ValidDisplayName(const FString& Name)
+{
+    for (TCHAR Char : Name) if (FChar::IsControl(Char)) return false;
+    const FString Clean = Name.TrimStartAndEnd();
+    // Keep UI input compatible with the existing profile parser's FString limit.
+    return Clean.Len() >= 1 && Clean.Len() <= 64;
+}
+FString DominonlineAccountProtocol::RenameBody(const FString& Name)
+{
+    auto Obj = MakeShared<FJsonObject>(); Obj->SetStringField(TEXT("new_name"), Name.TrimStartAndEnd()); return Write(Obj);
+}
+FString DominonlineAccountProtocol::RecoverBody(const FString& Email)
+{
+    auto Obj = MakeShared<FJsonObject>(); Obj->SetStringField(TEXT("email"), Email.TrimStartAndEnd()); return Write(Obj);
+}
+bool DominonlineAccountProtocol::ParseDisplayNameUpdate(const FString& Json, const FString& ExpectedName)
+{
+    TSharedPtr<FJsonObject> Root; FString Name;
+    return Object(Json, Root) && !Root->HasField(TEXT("error")) && Root->TryGetStringField(TEXT("display_name"), Name)
+        && ValidDisplayName(Name) && Name == ExpectedName.TrimStartAndEnd();
 }

@@ -1,4 +1,5 @@
 #include "DominoMainMenuWidget.h"
+#include "DominoNewsCardWidget.h"
 #include "DominoBranding.h"
 #include "DominonlineAccountWidget.h"
 #include "DominoText.h"
@@ -110,9 +111,21 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     Brand->AddChildToVerticalBox(CafeWordmark);
     Brand->AddChildToVerticalBox(Label(TEXT("AZƏRBAYCAN DOMİNOSU"),20,Muted));
     SeasonalGreeting=Label(TEXT(""),16,LoungeGold);
-    Brand->AddChildToVerticalBox(SeasonalGreeting);
-    if(const FDominoSeasonalEvent* Event=DominoSeasonalEvents::ActiveToday()) SeasonalGreeting->SetText(DominoText::Text(Event->Greeting));
-    else SeasonalGreeting->SetVisibility(ESlateVisibility::Collapsed);
+    SeasonalGreeting->SetAutoWrapText(false);
+    SeasonRibbonButton=WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("SeasonRibbon"));
+    {
+        FButtonStyle Style; Style.SetNormal(FSlateNoResource());
+        Style.SetHovered(FSlateRoundedBoxBrush(FLinearColor(1.f,1.f,1.f,.06f),10.f));
+        Style.SetPressed(FSlateRoundedBoxBrush(FLinearColor(1.f,1.f,1.f,.10f),10.f));
+        Style.SetNormalPadding(FMargin(0)); Style.SetPressedPadding(FMargin(0));
+        SeasonRibbonButton->SetStyle(Style);
+    }
+    SeasonRibbonButton->SetContent(SeasonalGreeting);
+    if(auto* RibbonSlot=Cast<UButtonSlot>(SeasonalGreeting->Slot)){RibbonSlot->SetPadding(FMargin(0));RibbonSlot->SetHorizontalAlignment(HAlign_Left);}
+    SeasonRibbonButton->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleSeasonRibbonClicked);
+    Brand->AddChildToVerticalBox(SeasonRibbonButton)->SetHorizontalAlignment(HAlign_Left);
+    NextSeasonRibbonRefresh=0.;
+    RefreshSeasonRibbon();
     auto* GuestSettings = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("HeaderSettings"));
     LoungeButton(GuestSettings);
     {
@@ -130,6 +143,10 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     GuestSettingsSize->SetHeightOverride(96);
     GuestSettingsSize->SetContent(GuestSettings);
     Header->AddChildToHorizontalBox(GuestSettingsSize)->SetPadding(FMargin(3, 0, 240, 0));
+
+    // Admin announcement + inbox card. It collapses with no content, leaving the layout unchanged.
+    CafeNewsCard=CreateWidget<UDominoNewsCardWidget>(this,UDominoNewsCardWidget::StaticClass());
+    if(CafeNewsCard){CafeNewsCard->SetVisibility(ESlateVisibility::Collapsed);Place(CafeNewsCard,{24,340},{386,190});}
 
     CafeActionsBorder=WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(),TEXT("CafeActions"));
     CafeActionsBorder->SetBrushColor(FLinearColor::Transparent); CafeActionsBorder->SetPadding(FMargin(0));
@@ -386,7 +403,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     // Computer ladder: one row per level; RefreshComputerLevels paints locks and progress.
     ComputerLevelControls = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ComputerLevelControls"));
     ScrollContent->AddChildToVerticalBox(ComputerLevelControls)->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
-    ComputerLevelControls->AddChildToVerticalBox(Label(TEXT("Tea-house road: each win takes you to the next venue. Your partner plays at level 4 or higher."), 14, Muted))
+    ComputerLevelControls->AddChildToVerticalBox(Label(TEXT("Every level is open: harder tables pay more coins and XP. Your partner plays at level 4 or higher."), 14, Muted))
         ->SetPadding(FMargin(4.f, 0.f, 4.f, 6.f));
     // Match options apply to the next computer match; RefreshComputerLevels paints the captions.
     UHorizontalBox* MatchOptionRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ComputerMatchOptions"));
@@ -681,8 +698,10 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     const FVector2D ProfileDesign = DominoMobilePresentation::DesignSize(Viewport);
     const float ProfileBottom = AccountWidget ? AccountWidget->GetProfileBottomInDesign(ProfileDesign) : 0.f;
     const bool bAccountModalOpen = IsAccountModalBlocking();
+    const bool bNewsContent = CafeNewsCard && CafeNewsCard->HasContent(DominoMobilePresentation::IsPortrait(Viewport));
     if (Viewport == LastLayoutViewport && FMath::IsNearlyEqual(ProfileBottom, LastProfileBottom, 2.f)
-        && bAccountModalOpen == bLastAccountModalOpen) return;
+        && bAccountModalOpen == bLastAccountModalOpen && bNewsContent == bLastNewsVisible) return;
+    bLastNewsVisible = bNewsContent;
     LastLayoutViewport = Viewport;
     LastProfileBottom = ProfileBottom;
     bLastAccountModalOpen = bAccountModalOpen;
@@ -710,7 +729,13 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     Place(CafeLogoBorder,{24,8},{Design.X-48,104});
     // Landscape: the 2x2 mode grid (232 high) sits above the six destinations.
     Place(CafePrimaryBorder,{430,122},{826,232});
-    const float HomeTop=bPortrait?FMath::Max(350.f,ProfileBottom+20.f):370.f;
+    // Portrait: the news card takes a slim strip above the destinations only while it has content.
+    constexpr float PortraitNewsHeight=124.f;
+    const float NewsTop=bPortrait?FMath::Max(338.f,ProfileBottom+12.f):FMath::Max(340.f,ProfileBottom+16.f);
+    const float HomeTop=bPortrait?FMath::Max(350.f,ProfileBottom+20.f)+(bNewsContent?PortraitNewsHeight+8.f:0.f):370.f;
+    Place(CafeNewsCard,bPortrait?FVector2D(24,NewsTop):FVector2D(24,NewsTop),
+        bPortrait?FVector2D(672,PortraitNewsHeight):FVector2D(386,FMath::Max(150.f,FMath::Min(230.f,static_cast<float>(Design.Y)-NewsTop-24.f))));
+    if(CafeNewsCard)CafeNewsCard->SetCompact(bPortrait);
     Place(CafeActionsBorder,bPortrait?FVector2D(24,HomeTop):FVector2D(426,HomeTop),
         bPortrait?FVector2D(672,FMath::Max(220.f,static_cast<float>(Design.Y)-HomeTop-24.f))
             :FVector2D(834,FMath::Max(250.f,static_cast<float>(Design.Y)-HomeTop-16.f)));
@@ -750,6 +775,7 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     Place(CafeModalDimmer, FVector2D::ZeroVector, Design);
     if (CafeModalDimmer) CafeModalDimmer->SetVisibility(bShowingSubPanel ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (CafeLogoBorder) CafeLogoBorder->SetVisibility(bRoomKeyboard || bMenuModalOpen ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+    if (CafeNewsCard) CafeNewsCard->SetVisibility(bNewsContent && !bRoomKeyboard && !bMenuModalOpen ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
     if (CafePrimaryBorder) CafePrimaryBorder->SetVisibility(!bPortrait && !bRoomKeyboard && !bMenuModalOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (PanelTitleText) PanelTitleText->SetVisibility(bRoomKeyboard ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     if (PanelBackButton) PanelBackButton->SetVisibility(bRoomKeyboard ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);

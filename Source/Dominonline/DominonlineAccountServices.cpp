@@ -167,12 +167,33 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::RoomInviteSend: return TEXT("/rest/v1/rpc/send_room_invite");
     case EDominonlineAccountRequest::RoomInviteList: return TEXT("/rest/v1/rpc/list_my_invites");
     case EDominonlineAccountRequest::RoomInviteAccept: return TEXT("/rest/v1/rpc/accept_room_invite");
+    case EDominonlineAccountRequest::MatchInviteSend: return TEXT("/rest/v1/rpc/send_match_invite");
+    case EDominonlineAccountRequest::FriendRequestByNumber: return TEXT("/rest/v1/rpc/send_friend_request_by_number");
+    case EDominonlineAccountRequest::BlockPlayer: return TEXT("/rest/v1/rpc/block_player");
+    case EDominonlineAccountRequest::UnblockPlayer: return TEXT("/rest/v1/rpc/unblock_player");
+    case EDominonlineAccountRequest::ReportPlayer: return TEXT("/rest/v1/rpc/report_player");
+    case EDominonlineAccountRequest::BlockedList: return TEXT("/rest/v1/rpc/list_blocked_players");
+    case EDominonlineAccountRequest::FriendRivalries: return TEXT("/rest/v1/rpc/get_friend_rivalries");
+    case EDominonlineAccountRequest::BringFriendRewards: return TEXT("/rest/v1/rpc/get_bring_friend_rewards");
+    case EDominonlineAccountRequest::BringFriendClaim: return TEXT("/rest/v1/rpc/claim_bring_friend_reward");
+    case EDominonlineAccountRequest::PendingMatchRewards: return TEXT("/rest/v1/rpc/list_my_pending_match_rewards");
+    // Məhəllə klubları (20261202100000_neighbourhood_clubs.sql).
+    case EDominonlineAccountRequest::ClubHome: return TEXT("/rest/v1/rpc/get_club_home");
+    case EDominonlineAccountRequest::ClubList: return TEXT("/rest/v1/rpc/list_clubs");
+    case EDominonlineAccountRequest::ClubCreate: return TEXT("/rest/v1/rpc/create_club");
+    case EDominonlineAccountRequest::ClubJoin: return TEXT("/rest/v1/rpc/join_club");
+    case EDominonlineAccountRequest::ClubLeave: return TEXT("/rest/v1/rpc/leave_club");
+    case EDominonlineAccountRequest::ClubKick: return TEXT("/rest/v1/rpc/kick_club_member");
+    case EDominonlineAccountRequest::ProfileRename: return TEXT("/rest/v1/rpc/set_my_display_name");
+    case EDominonlineAccountRequest::PasswordRecover: return TEXT("/auth/v1/recover");
     case EDominonlineAccountRequest::TableGiftSend: return TEXT("/rest/v1/rpc/send_table_gift");
     case EDominonlineAccountRequest::DailyStatus: return TEXT("/rest/v1/rpc/get_my_daily_status");
     case EDominonlineAccountRequest::DailyClaim: return TEXT("/rest/v1/rpc/claim_daily_reward");
     case EDominonlineAccountRequest::DailyTaskClaim: return TEXT("/rest/v1/rpc/claim_daily_task");
     case EDominonlineAccountRequest::AchievementClaims: return TEXT("/rest/v1/rpc/get_my_achievement_claims");
     case EDominonlineAccountRequest::AchievementClaim: return TEXT("/rest/v1/rpc/claim_achievement");
+    case EDominonlineAccountRequest::SeasonStatus: return TEXT("/rest/v1/rpc/get_season_status");
+    case EDominonlineAccountRequest::SeasonClaim: return TEXT("/rest/v1/rpc/claim_season_rewards");
     case EDominonlineAccountRequest::RatingMine: return TEXT("/rest/v1/rpc/get_my_rating");
     // Rewarded ads (ADS_PLAN.md): the server picks every amount; SSV alone grants coins.
     case EDominonlineAccountRequest::AdStatus: return TEXT("/rest/v1/rpc/get_my_ad_status");
@@ -221,8 +242,33 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::TournamentRewardRetry: return TEXT("/rest/v1/rpc/retry_tournament_rewards");
     case EDominonlineAccountRequest::TournamentDispute: return TEXT("/rest/v1/rpc/report_tournament_dispute");
     case EDominonlineAccountRequest::TournamentFinalize: return TEXT("/rest/v1/rpc/finalize_tournament_rewards");
+    // Admin / GM (20261203100000_admin_gm_powers.sql); the server re-checks require_admin() on every call.
+    case EDominonlineAccountRequest::AdminDashboard: return TEXT("/rest/v1/rpc/admin_dashboard");
+    case EDominonlineAccountRequest::AdminFindPlayers: return TEXT("/rest/v1/rpc/admin_find_players");
+    case EDominonlineAccountRequest::AdminGetPlayer: return TEXT("/rest/v1/rpc/admin_get_player");
+    case EDominonlineAccountRequest::AdminListReports: return TEXT("/rest/v1/rpc/admin_list_reports");
+    case EDominonlineAccountRequest::AdminResolveReport: return TEXT("/rest/v1/rpc/admin_resolve_report");
+    case EDominonlineAccountRequest::AdminGameConfig: return TEXT("/rest/v1/rpc/admin_get_game_config");
+    case EDominonlineAccountRequest::AdminAdjustCoins: return TEXT("/rest/v1/rpc/admin_adjust_coins");
+    case EDominonlineAccountRequest::AdminAdjustXp: return TEXT("/rest/v1/rpc/admin_adjust_xp");
+    case EDominonlineAccountRequest::AdminGrantItem: return TEXT("/rest/v1/rpc/admin_grant_item");
+    case EDominonlineAccountRequest::AdminRevokeItem: return TEXT("/rest/v1/rpc/admin_revoke_item");
+    case EDominonlineAccountRequest::AdminUnlockAllMine: return TEXT("/rest/v1/rpc/admin_unlock_all_cosmetics");
+    case EDominonlineAccountRequest::AdminUnlockAllFor: return TEXT("/rest/v1/rpc/admin_unlock_all_cosmetics_for");
+    case EDominonlineAccountRequest::AdminRenamePlayer: return TEXT("/rest/v1/rpc/admin_rename_player");
+    case EDominonlineAccountRequest::AdminSendMessage: return TEXT("/rest/v1/rpc/admin_send_message");
+    case EDominonlineAccountRequest::AdminSetBan: return TEXT("/rest/v1/rpc/admin_set_player_ban");
+    case EDominonlineAccountRequest::AdminUpsertAnnouncement: return TEXT("/rest/v1/rpc/admin_upsert_announcement");
+    case EDominonlineAccountRequest::AdminEndAnnouncement: return TEXT("/rest/v1/rpc/admin_end_announcement");
+    case EDominonlineAccountRequest::AdminSetWeeklyCup: return TEXT("/rest/v1/rpc/admin_set_weekly_cup");
+    case EDominonlineAccountRequest::AdminListCosmetics: return TEXT("/rest/v1/rpc/admin_list_cosmetics");
+    case EDominonlineAccountRequest::AdminAuditLog: return TEXT("/rest/v1/rpc/admin_get_audit_log");
+    case EDominonlineAccountRequest::AdminListRecentMatches: return TEXT("/rest/v1/rpc/admin_list_recent_matches");
+    case EDominonlineAccountRequest::NewsAnnouncements: return TEXT("/rest/v1/rpc/get_announcements");
+    case EDominonlineAccountRequest::NewsMyMessages: return TEXT("/rest/v1/rpc/get_my_messages");
+    case EDominonlineAccountRequest::NewsMarkRead: return TEXT("/rest/v1/rpc/mark_my_messages_read");
     case EDominonlineAccountRequest::Profile:
-        return TEXT("/rest/v1/profiles?select=id,username,display_name,level,xp,coins&limit=1&id=eq.") + FGenericPlatformHttp::UrlEncode(AuthUserId);
+        return TEXT("/rest/v1/profiles?select=id,username,display_name,level,xp,coins,player_number&limit=1&id=eq.") + FGenericPlatformHttp::UrlEncode(AuthUserId);
     default: return FString();
     }
 }

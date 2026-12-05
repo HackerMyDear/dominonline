@@ -114,7 +114,7 @@ async function send(
   const validTarget =
     typeof target === "string" &&
     ((row.kind === "daily_reminder" && target === "daily") ||
-      (row.kind === "friend_invite" && /^room:.+$/.test(target)) ||
+      (row.kind === "friend_invite" && /^(room:.+|match:[0-9a-f]{32}|match_invite:[0-9a-f-]{36})$/.test(target)) ||
       (row.kind === "tournament_start" && /^tournament:.+$/.test(target)));
   if (
     !validTarget ||

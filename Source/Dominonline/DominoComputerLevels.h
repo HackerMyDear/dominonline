@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 
-/** Offline computer ladder: seven levels, each unlocked by winning a match on the one below. */
+/** Offline computer ladder: seven levels, all open from the start; each pays its own coins and XP. */
 namespace DominoComputerLevels
 {
     constexpr int32 Count = 7;
@@ -20,4 +20,9 @@ namespace DominoComputerLevels
     /** Tea-house road: the venue each level is played in, and the two opponents met there. */
     DOMINONLINE_API const TCHAR* Venue(int32 Level);
     DOMINONLINE_API const TCHAR* Opponents(int32 Level);
+    /** One opponent's name: Index 0 sits on the player's left, 1 on the right. */
+    DOMINONLINE_API FString OpponentName(int32 Level, int32 Index);
+    /** Mirror of the server table public.computer_level_rewards (coins and XP for a win). */
+    DOMINONLINE_API int32 WinCoins(int32 Level);
+    DOMINONLINE_API int32 WinXp(int32 Level);
 }

@@ -19,11 +19,21 @@ public:
 };
 
 enum class EDominonlineAccountRequest : uint8 { Signup, Login, Refresh, Profile, Logout, Role, Progression, ChangePassword, RewardLookup, RewardClaim, CosmeticsSnapshot, CosmeticsPurchase, CosmeticsEquip, CosmeticsUnequip, GiftLookup, GiftSend, GiftHistory, GiftRead, TournamentList, TournamentDetails, TournamentJoin, TournamentWithdraw, TournamentAdmin, TournamentFinalize, TournamentGenerate, TournamentRewardRetry, TournamentDispute, TournamentOperations, TournamentTeamCreate, TournamentTeamInvite, TournamentTeamRespond, TournamentTeamManage, TournamentTeamRegister, TournamentCheckIn, TournamentMatchReady, TournamentOperationsAdmin, TournamentTeamSearch, TournamentNotifications, TournamentNotificationRead, MatchRouting, MatchJoin, VerifySignup, ResendSignup, GoogleCodeExchange, GuestSignup, FriendRoomCreate, FriendRoomList, FriendRoomJoin, FriendRoomUpdate, FriendRoomClose, DeleteAccount,
-    FriendsList, FriendRequest, FriendRespond, FriendRemove, PresenceTouch, RoomInviteSend, RoomInviteList, RoomInviteAccept, TableGiftSend,
-    DailyStatus, DailyClaim, DailyTaskClaim, AchievementClaims, AchievementClaim, RatingMine,
+    FriendsList, FriendRequest, FriendRespond, FriendRemove, PresenceTouch, RoomInviteSend, RoomInviteList, RoomInviteAccept, MatchInviteSend, FriendRequestByNumber, BlockPlayer, UnblockPlayer, ReportPlayer, BlockedList, FriendRivalries, BringFriendRewards, BringFriendClaim, TableGiftSend,
+    DailyStatus, DailyClaim, DailyTaskClaim, AchievementClaims, AchievementClaim, PendingMatchRewards, SeasonStatus, SeasonClaim, RatingMine,
     AdStatus, AdBegin, AdResult,
     OfflineMatchBegin, OfflineMatchFinish,
-    PushRegisterDevice, PushUnregisterDevice, PushSetPrefs };
+    PushRegisterDevice, PushUnregisterDevice, PushSetPrefs,
+    ClubHome, ClubList, ClubCreate, ClubJoin, ClubLeave, ClubKick,
+    ProfileRename, PasswordRecover,
+    // Admin / GM powers (Docs/ADMIN_GM_PLAN.md). Keep AdminDashboard first and AdminListRecentMatches last:
+    // UDominonlineAccountSubsystem::SendAdminRequest allows exactly this range, and only for a verified admin.
+    AdminDashboard, AdminFindPlayers, AdminGetPlayer, AdminListReports, AdminResolveReport, AdminGameConfig,
+    AdminAdjustCoins, AdminAdjustXp, AdminGrantItem, AdminRevokeItem, AdminUnlockAllMine, AdminUnlockAllFor,
+    AdminRenamePlayer, AdminSendMessage, AdminSetBan, AdminUpsertAnnouncement, AdminEndAnnouncement,
+    AdminSetWeeklyCup, AdminListCosmetics, AdminAuditLog, AdminListRecentMatches,
+    // What every player sees of admin actions: global banner (also anon) and the personal inbox.
+    NewsAnnouncements, NewsMyMessages, NewsMarkRead };
 struct FDominonlineHttpResult { bool bConnected = false; int32 Status = 0; FString Json; int32 RetryAfterSeconds = 0; };
 using FDominonlineHttpCompletion = TFunction<void(const FDominonlineHttpResult&)>;
 

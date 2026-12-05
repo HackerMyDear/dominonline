@@ -86,15 +86,17 @@ const TCHAR* DominonlineDailyProtocol::LeagueName(const FString& League)
 	return TEXT("Bronze league");
 }
 
-bool DominonlineDailyProtocol::ParseClaim(const FString& Json, int64& OutCoins, bool& bOutAlreadyClaimed, FString& OutError)
+bool DominonlineDailyProtocol::ParseClaim(const FString& Json, int64& OutCoins, bool& bOutAlreadyClaimed, FString& OutError, bool* OutGraceUsed)
 {
 	OutCoins = 0; bOutAlreadyClaimed = false; OutError.Reset();
+	if (OutGraceUsed) *OutGraceUsed = false;
 	const TSharedPtr<FJsonObject> Object = ReadDailyObject(Json);
 	if (!Object) { OutError = TEXT("unreadable"); return false; }
 	if (Object->TryGetStringField(TEXT("error"), OutError)) return false;
 	Object->TryGetBoolField(TEXT("already_claimed"), bOutAlreadyClaimed);
 	bool bClaimed = false;
 	Object->TryGetBoolField(TEXT("claimed"), bClaimed);
+	if (OutGraceUsed && bClaimed) Object->TryGetBoolField(TEXT("grace_used"), *OutGraceUsed);
 	double Coins = 0.0;
 	Object->TryGetNumberField(TEXT("coins"), Coins);
 	OutCoins = FMath::Max<int64>(0, int64(Coins));
@@ -132,6 +134,13 @@ FString DominonlineDailyProtocol::FormatClaimError(const FString& Json)
 			return FString::Printf(TEXT("Bu mükafat üçün %d %s lazımdır (%d/%d)."), WinsNeeded, WinWord, Wins, WinsNeeded);
 		if (bNeedMatches)
 			return FString::Printf(TEXT("Bu mükafat üçün %d %s lazımdır (%d/%d)."), MatchesNeeded, MatchWord, Matches, MatchesNeeded);
+		// Streak badges count consecutive wins only (20261129170000_economy_hardening.sql).
+		int32 Streak = 0, StreakNeeded = 0;
+		Object->TryGetNumberField(TEXT("streak"), Streak);
+		Object->TryGetNumberField(TEXT("streak_needed"), StreakNeeded);
+		if (StreakNeeded > 0 && Streak < StreakNeeded)
+			return FString::Printf(TEXT("Bu mükafat üçün ardıcıl %d %s lazımdır (ən yaxşı seriya: %d)."),
+				StreakNeeded, WinWord, FMath::Max(0, Streak));
 		return bOnlineOnly
 			? TEXT("Bu mükafat üçün daha çox online matç lazımdır.")
 			: TEXT("Bu mükafatın şərti hələ tamamlanmayıb.");
@@ -206,12 +215,12 @@ void UDominonlineDailySubsystem::HandleAccountState(EDominonlineAuthState State)
 	Changed();
 }
 
-void UDominonlineDailySubsystem::Refresh()
+void UDominonlineDailySubsystem::Refresh(bool bPreserveMessage)
 {
 	if (IsBusy()) return;
 	if (!IsAvailable()) { Changed(TEXT("Sign in to collect the daily bonus.")); return; }
 	const TWeakObjectPtr<UDominonlineDailySubsystem> Weak(this);
-	Request = Account->SendDailyRequest(EDominonlineAccountRequest::DailyStatus, TEXT("{}"), [Weak](const FDominonlineHttpResult& Response)
+	Request = Account->SendDailyRequest(EDominonlineAccountRequest::DailyStatus, TEXT("{}"), [Weak, bPreserveMessage](const FDominonlineHttpResult& Response)
 	{
 		if (!Weak.IsValid()) return;
 		UDominonlineDailySubsystem* Self = Weak.Get();
@@ -226,7 +235,7 @@ void UDominonlineDailySubsystem::Refresh()
 		TArray<FString> Keys;
 		for (const FDominonlineDailyTask& Task : Self->Status.Tasks) Keys.Add(Task.Key);
 		DominoDailyTasks::RememberBaseline(Self->Status.Day, Keys, DominoPlayerStats::Load(GGameUserSettingsIni), GGameUserSettingsIni);
-		Self->Changed();
+		Self->Changed(bPreserveMessage ? Self->Message : FString());
 		Self->RefreshRating();
 	});
 }
@@ -252,24 +261,27 @@ void UDominonlineDailySubsystem::SendClaim(EDominonlineAccountRequest Kind, cons
 {
 	if (IsBusy() || !IsAvailable()) return;
 	const TWeakObjectPtr<UDominonlineDailySubsystem> Weak(this);
-	Request = Account->SendDailyRequest(Kind, Body, [Weak, SuccessMessage](const FDominonlineHttpResult& Response)
+	Request = Account->SendDailyRequest(Kind, Body, [Weak, Kind, SuccessMessage](const FDominonlineHttpResult& Response)
 	{
 		if (!Weak.IsValid()) return;
 		UDominonlineDailySubsystem* Self = Weak.Get();
 		Self->Request.Reset();
-		int64 Coins = 0; bool bReplay = false; FString Error;
+		int64 Coins = 0; bool bReplay = false; bool bGraceUsed = false; FString Error;
 		if (!Response.bConnected || Response.Status < 200 || Response.Status >= 300
-			|| !DominonlineDailyProtocol::ParseClaim(Response.Json, Coins, bReplay, Error))
+			|| !DominonlineDailyProtocol::ParseClaim(Response.Json, Coins, bReplay, Error, &bGraceUsed))
 		{
 			DominoTelemetry::RecordNonFatal(TEXT("daily_claim_failed"), Error.IsEmpty() ? FString::Printf(TEXT("http_%d"), Response.Status) : Error);
 			Self->Changed(Response.bConnected ? DominonlineDailyProtocol::FormatClaimError(Response.Json) : TEXT("The reward could not be collected. Try again."));
 			return;
 		}
 		if (!bReplay && Coins > 0) DominoTelemetry::LogCoinClaim(TEXT("daily"), Coins);
-		Self->Changed(bReplay ? TEXT("Already collected.") : SuccessMessage);
+		FString ClaimMessage = bReplay ? TEXT("Already collected.") : SuccessMessage;
+		if (Kind == EDominonlineAccountRequest::DailyClaim && !bReplay && bGraceUsed)
+			ClaimMessage += TEXT("\nYou missed a day, but your streak was kept!");
+		Self->Changed(ClaimMessage);
 		// Receipts can be replays; the profile refetch is the authoritative balance.
 		if (Self->Account) Self->Account->RefreshOwnProfileSilently();
-		Self->Refresh();
+		Self->Refresh(true);
 	});
 }
 

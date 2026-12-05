@@ -81,6 +81,8 @@ public:
 
 	bool StartQuickPlay();
 	void CancelQuickPlay();
+	/** The match was found but the room connection then failed for good: show the error instead of staying on "Connecting". */
+	void FailMatchedJoin(const FString& Message);
 	void ResetToIdle();
 
 	FDominoQuickPlayStateChanged OnStateChanged;

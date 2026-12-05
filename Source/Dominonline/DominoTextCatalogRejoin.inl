@@ -1,0 +1,6 @@
+﻿// Rejoin texts (2026-11-29 gap fixes). Format: {TEXT("English"),TEXT("Azərbaycanca")},
+{TEXT("You have an active match"),TEXT("Davam edən matçın var")},
+{TEXT("Return"),TEXT("Qayıt")},
+{TEXT("Dismiss"),TEXT("İmtina")},
+{TEXT("Returning to match…"),TEXT("Matça qayıdılır…")},
+{TEXT("Could not return to match."),TEXT("Matça qayıtmaq mümkün olmadı.")},

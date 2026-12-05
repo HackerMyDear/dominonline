@@ -71,7 +71,7 @@ async function main() {
   }
   await db.exec(tap);
   let passed = 0, failed = 0;
-  for (const suite of ['social_friends.sql', 'social_table_gifts.sql']) {
+  for (const suite of ['social_friends.sql', 'social_table_gifts.sql', 'fvb_invites.sql', 'player_number.sql', 'block_report.sql']) {
     const sql = fs.readFileSync(path.join(__dirname, suite), 'utf8').replace(/create extension if not exists pgtap[^;]*;/i, '');
     const results = await db.exec(sql);
     for (const result of results)

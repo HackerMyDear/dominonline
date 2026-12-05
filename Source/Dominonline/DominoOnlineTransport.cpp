@@ -124,8 +124,8 @@ bool UDominoTransportSubsystem::BeginOnlineRoom(const FString& Url,const FString
         !IsSafeBaseUrl(Url)||!DominoOnlineEndpoint::IsAllowedByCurrentBuild(Url)||
         (!bCreate&&!DominoTransportProtocol::IsValidMatchId(Id)))return false;
     StopActiveTransport();bOnlineFlow=true;bOnlineSessionAutoRecover=true;bOnlineLobbyLeaveRequested=false;bOnlineLobbyLeaveConfirmed=false;
-    bRetryRoomAdmission=true;bOnlineRoomCreate=bCreate;bFriendsVsBotsRoom=bFriendsVsBots;
-    LastNetworkErrorCode.Reset();OnlineRecoveryAttempts=0;RecoveryStarted=NextRecoveryAttempt=PendingStarted=0;
+    bRetryRoomAdmission=true;bOnlineRoomCreate=bCreate;bFriendsVsBotsRoom=bFriendsVsBots;bSpectating=false;
+    LastNetworkErrorCode.Reset();OnlineRecoveryAttempts=0;AuthRecoveryAttempts=0;NextAuthRecovery=0;RecoveryStarted=NextRecoveryAttempt=PendingStarted=0;
     Mode=EDominoTransportMode::CloudflareWebSocket;BaseUrl=Url;MatchId=Id;TournamentSessionId.Reset();AccessToken=Token;
     ConnectionOwner=GetOnlineCredentials()->UserId;
     DominoTelemetry::Log(bCreate ? TEXT("online_room_create") : TEXT("online_room_join"));
@@ -307,6 +307,16 @@ bool UDominoTransportSubsystem::StartOnlineRoomRequest()
             const bool Parsed=Response&&FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Response->GetContentAsString()),O)&&O;
             if(!Ok||!Parsed||Response->GetResponseCode()!=200)
             {
+                // A full or already running table: watch it instead of failing ("İzlə").
+                const FString JoinCode=Response?DominoTransportProtocol::ReadStructuredErrorCode(Response->GetContentAsString()):FString();
+                if(!bCreate&&!S->bFriendsVsBotsRoom&&!S->bSpectating&&S->Account&&S->Account->IsReady()&&!S->Account->IsOfflineGuest()&&
+                    (JoinCode==TEXT("match_full")||JoinCode==TEXT("invalid_phase")))
+                {
+                    S->bSpectating=true;S->bRetryRoomAdmission=false;
+                    const FString Token=S->GetOnlineCredentials()->AccessToken,Url=S->BaseUrl,Id=S->MatchId;S->State=EDominoTransportState::Disconnected;
+                    if(!S->BeginCloudflareConnection(Url,Id,Token)&&S->State!=EDominoTransportState::AuthenticationExpired)S->SetState(EDominoTransportState::ConnectionFailed);
+                    return;
+                }
                 S->RecordOnlineHttpFailure(Response?Response->GetResponseCode():0,
                     Response?Response->GetContentAsString():FString(),false,
                     Response?Response->GetHeader(TEXT("Retry-After")):FString());
@@ -339,7 +349,7 @@ bool UDominoTransportSubsystem::StartOnlineRoomRequest()
 bool UDominoTransportSubsystem::CanSubmitOnlineAction() const
 {
     const auto L=MatchViewModel.GetActionLifecycle();
-    return HasCurrentCloudOwner()&&Mode==EDominoTransportMode::CloudflareWebSocket&&WebSocket&&WebSocket->IsConnected()&&
+    return !bSpectating&&HasCurrentCloudOwner()&&Mode==EDominoTransportMode::CloudflareWebSocket&&WebSocket&&WebSocket->IsConnected()&&
         (State==EDominoTransportState::Connected||State==EDominoTransportState::MatchRecovered)&&
         MatchViewModel.GetView().bValid&&MatchViewModel.GetView().bPrivateHandSynchronized&&
         L!=EDominoRemoteActionLifecycle::PendingServer&&L!=EDominoRemoteActionLifecycle::Recovering&&
@@ -490,22 +500,27 @@ void UDominoTransportSubsystem::TickOnlineRecovery()
 {
     if(!bOnlineFlow||bShuttingDown||Mode!=EDominoTransportMode::CloudflareWebSocket)return;
     const double Now=FPlatformTime::Seconds();
-    if (bFriendsVsBotsRoom && Account && Account->IsOfflineGuest())
+#if WITH_DEV_AUTOMATION_TESTS
+    if (!bTestCloudSessionActive)
+#endif
     {
-        if (!Account->HasGuestFriendSession())
+        if (bFriendsVsBotsRoom && Account && Account->IsOfflineGuest())
         {
-            if (!Account->bGuestFriendRequestPending && Now >= OnlineRetryNotBefore)
+            if (!Account->HasGuestFriendSession())
             {
-                OnlineRetryNotBefore = Now + 5.;
-                Account->EnsureGuestFriendSession([](bool) {});
+                if (!Account->bGuestFriendRequestPending && Now >= OnlineRetryNotBefore)
+                {
+                    OnlineRetryNotBefore = Now + 5.;
+                    Account->EnsureGuestFriendSession([](bool) {});
+                }
+                return;
             }
-            return;
         }
-    }
-    else
-    {
-        if (!Account || !Account->HasSession()) { DisconnectTransport(); return; }
-        if (!Account->IsReady()) return;
+        else
+        {
+            if (!Account || !Account->HasSession()) { DisconnectTransport(); return; }
+            if (!Account->IsReady()) return;
+        }
     }
     if(!HasCurrentCloudOwner()){DisconnectTransport();return;}
     if(OnlineConnectionDeadline>0&&Now>=OnlineConnectionDeadline)
@@ -516,6 +531,13 @@ void UDominoTransportSubsystem::TickOnlineRecovery()
         else SetState(EDominoTransportState::ConnectionFailed);
         return;
     }
+    if(ForegroundProbeDeadline>0&&Now>=ForegroundProbeDeadline)
+    {
+        ForegroundProbeDeadline=0;
+        LastNetworkErrorCode=TEXT("connection_closed");
+        ReconnectOnline();
+        return;
+    }
     // A newly reconnected socket is waiting for its authenticated snapshot.
     // Do not replace it with another ticket while this bounded phase is active.
     if(OnlineConnectionDeadline>0&&State==EDominoTransportState::MatchRecoveryPending)return;
@@ -523,9 +545,32 @@ void UDominoTransportSubsystem::TickOnlineRecovery()
     if(Pending&&PendingStarted==0)PendingStarted=Now;
     if(!Pending)PendingStarted=0;
     if(Pending&&Now-PendingStarted>15){PendingStarted=0;ReconnectOnline();}
+    // The socket was bound to the JWT that was current when it connected. When that JWT
+    // expires mid-match (4001), the account has normally refreshed already: reconnect
+    // with the fresh token instead of stranding the player on "session expired".
+    if(State==EDominoTransportState::AuthenticationExpired&&!TicketRequest&&AuthRecoveryAttempts<3&&Now>=NextAuthRecovery)
+    {
+        const auto* Credentials=GetOnlineCredentials();
+        const int64 UnixNow=FDateTime::UtcNow().ToUnixTimestamp();
+        NextAuthRecovery=Now+10.;
+        if(Credentials&&Credentials->NeedsRefresh(UnixNow))
+        {
+            if(Account&&Account->IsReady()&&!Account->IsOfflineGuest())Account->RefreshSession();
+            return;
+        }
+        if(Credentials)
+        {
+            ++AuthRecoveryAttempts;
+            LastNetworkErrorCode.Reset();OnlineRecoveryAttempts=0;RecoveryStarted=0;
+            MatchViewModel.BeginRecovery();
+            ScheduleAutoRecovery(Now);
+            SetState(EDominoTransportState::MatchRecoveryPending);
+        }
+        return;
+    }
     if(State==EDominoTransportState::MatchRecovered||State==EDominoTransportState::Connected)
     {
-        RecoveryStarted=NextRecoveryAttempt=0;OnlineRecoveryAttempts=0;
+        RecoveryStarted=NextRecoveryAttempt=0;OnlineRecoveryAttempts=0;AuthRecoveryAttempts=0;
         if(MatchViewModel.GetActionLifecycle()==EDominoRemoteActionLifecycle::Recovering)
         {FString Error;RetryPendingRemoteActionAfterRecovery(Error);}
         return;
@@ -541,4 +586,97 @@ void UDominoTransportSubsystem::TickOnlineRecovery()
     ++OnlineRecoveryAttempts;NextRecoveryAttempt=FMath::Max(OnlineRetryNotBefore,Now+OnlineBackoffSeconds(OnlineRecoveryAttempts+1));
     if(bRetryRoomAdmission)StartOnlineRoomRequest();
     else BeginCloudflareConnection(BaseUrl,MatchId,GetOnlineCredentials()->AccessToken);
+}
+
+bool UDominoTransportSubsystem::RejoinActiveMatch(const FString& InMatchId, const FString& InMode)
+{
+    if (!IsInGameThread() || bShuttingDown || !Account || !Account->IsReady() || Account->IsOfflineGuest())
+        return false;
+    const FString Url = GetConfiguredOnlineBaseUrl();
+    if (Url.IsEmpty()) return false;
+    return BeginOnlineRoom(Url, InMatchId, Account->Session.AccessToken, false, InMode == TEXT("friends_vs_bots"));
+}
+
+TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> UDominoTransportSubsystem::SendAuthenticatedWorkerRequest(
+    const FString& Method,
+    const FString& Path,
+    const FString& Body,
+    TFunction<void(bool, int32, const FString&)> Completion)
+{
+    const FString Url = GetConfiguredOnlineBaseUrl();
+    if (!IsInGameThread() || bShuttingDown || !Account || !Account->IsReady() || Account->IsOfflineGuest() ||
+        Url.IsEmpty() || !Path.StartsWith(TEXT("/")))
+        return nullptr;
+
+    TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
+    Request->SetURL(Url + Path);
+    Request->SetVerb(Method);
+    Request->SetTimeout(10.f);
+    Request->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Account->Session.AccessToken);
+    Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
+    if (!Body.IsEmpty() || Method == TEXT("POST"))
+    {
+        Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+        Request->SetContentAsString(Body.IsEmpty() ? TEXT("{}") : Body);
+    }
+    if (Url.StartsWith(TEXT("http://127.0.0.1:"))) Request->SetHeader(TEXT("CF-Connecting-IP"), TEXT("127.0.0.1"));
+
+    const FString Owner = Account->GetProfile().UserId;
+    const TWeakObjectPtr<UDominoTransportSubsystem> WeakThis(this);
+    const TSharedRef<TFunction<void(bool, int32, const FString&)>> SharedCompletion =
+        MakeShared<TFunction<void(bool, int32, const FString&)>>(MoveTemp(Completion));
+    Request->OnProcessRequestComplete().BindLambda(
+        [WeakThis, Owner, SharedCompletion](FHttpRequestPtr Req, FHttpResponsePtr Response, bool bOk)
+        {
+            const bool bConnected = bOk && Response.IsValid();
+            const int32 StatusCode = bConnected ? Response->GetResponseCode() : 0;
+            const FString ResponseBody = bConnected ? Response->GetContentAsString() : FString();
+            AsyncTask(ENamedThreads::GameThread,
+                [WeakThis, Owner, Req, bConnected, StatusCode, ResponseBody, SharedCompletion]()
+                {
+                    if (Req.IsValid()) Req->SetHeader(TEXT("Authorization"), TEXT(""));
+                    UDominoTransportSubsystem* Self = WeakThis.Get();
+                    if (!Self || Self->bShuttingDown || !Self->Account || !Self->Account->IsReady() ||
+                        Self->Account->GetProfile().UserId != Owner)
+                        return;
+                    if (*SharedCompletion) (*SharedCompletion)(bConnected, StatusCode, ResponseBody);
+                });
+        });
+    if (!Request->ProcessRequest())
+    {
+        Request->OnProcessRequestComplete().Unbind();
+        Request->SetHeader(TEXT("Authorization"), TEXT(""));
+        return nullptr;
+    }
+    return Request;
+}
+
+void UDominoTransportSubsystem::NotifyIntentionalActiveMatchLeave(
+    const FString& InBaseUrl,
+    const FString& InMatchId,
+    const FString& InAccessToken)
+{
+    if (!IsInGameThread() || bShuttingDown || InAccessToken.IsEmpty() ||
+        !IsSafeBaseUrl(InBaseUrl) || !DominoOnlineEndpoint::IsAllowedByCurrentBuild(InBaseUrl) ||
+        !DominoTransportProtocol::IsValidMatchId(InMatchId))
+        return;
+
+    TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
+    Request->SetURL(InBaseUrl + TEXT("/my-active-match/leave"));
+    Request->SetVerb(TEXT("POST"));
+    Request->SetTimeout(10.f);
+    Request->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + InAccessToken);
+    Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+    Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
+    if (InBaseUrl.StartsWith(TEXT("http://127.0.0.1:"))) Request->SetHeader(TEXT("CF-Connecting-IP"), TEXT("127.0.0.1"));
+    Request->SetContentAsString(FString::Printf(TEXT("{\"matchId\":\"%s\"}"), *InMatchId));
+    Request->OnProcessRequestComplete().BindLambda([](FHttpRequestPtr Req, FHttpResponsePtr, bool)
+    {
+        if (Req.IsValid()) Req->SetHeader(TEXT("Authorization"), TEXT(""));
+    });
+    if (!Request->ProcessRequest())
+    {
+        Request->OnProcessRequestComplete().Unbind();
+        Request->SetHeader(TEXT("Authorization"), TEXT(""));
+    }
 }

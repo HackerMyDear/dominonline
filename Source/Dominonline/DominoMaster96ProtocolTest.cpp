@@ -174,4 +174,28 @@ bool FMaster96PublicRoundPrivacy::RunTest(const FString&)
 	TestTrue(TEXT("Redacted event never contains a resolved raw hand"), bEventContainsOnlyPublicSummaries);
 	return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMaster96RoomModePatchAccepted,
+	"Dominonline.Master9_6.Unit.RoomModePatchAccepted",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FMaster96RoomModePatchAccepted::RunTest(const FString&)
+{
+	// Friends-vs-bots start and Quick Play bot backfill broadcast bot_seats in an event patch.
+	auto Event = [](const TCHAR* PatchJson)
+	{
+		return FString::Printf(TEXT("{\"v\":1,\"type\":\"event\",\"matchId\":\"%s\",\"stateVersion\":7,\"moveId\":null,\"serverTime\":1,\"patch\":%s}"),
+			Master96MatchId, PatchJson);
+	};
+	TSharedPtr<FJsonObject> Message; FString Type, Error;
+	TestTrue(TEXT("bot_seats patch is accepted"), DominoTransportProtocol::ValidateInboundMessage(
+		Event(TEXT("{\"version\":7,\"status\":\"lobby_ready\",\"bot_seats\":[1,3]}")), Master96MatchId, Message, Type, Error));
+	TestEqual(TEXT("no protocol error"), Error, FString());
+	TestTrue(TEXT("mode patch is accepted"), DominoTransportProtocol::ValidateInboundMessage(
+		Event(TEXT("{\"version\":7,\"mode\":\"friends_vs_bots\"}")), Master96MatchId, Message, Type, Error));
+	TestFalse(TEXT("out-of-range bot seat is rejected"), DominoTransportProtocol::ValidateInboundMessage(
+		Event(TEXT("{\"version\":7,\"bot_seats\":[5]}")), Master96MatchId, Message, Type, Error));
+	TestFalse(TEXT("unknown field is still rejected"), DominoTransportProtocol::ValidateInboundMessage(
+		Event(TEXT("{\"version\":7,\"secret\":1}")), Master96MatchId, Message, Type, Error));
+	return true;
+}
 #endif

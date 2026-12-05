@@ -24,6 +24,16 @@ namespace
 	};
 
 	int32 DayOfYearKey(int32 Month, int32 Day) { return Month * 100 + Day; }
+
+	TArray<DominoTableCloth::FOwnedCloth>& OwnedCloths()
+	{
+		static TArray<DominoTableCloth::FOwnedCloth> Owned;
+		return Owned;
+	}
+	const DominoTableCloth::FOwnedCloth* FindOwned(const FString& Key)
+	{
+		return OwnedCloths().FindByPredicate([&](const DominoTableCloth::FOwnedCloth& C) { return C.Key.Equals(Key, ESearchCase::CaseSensitive); });
+	}
 }
 
 const FDominoSeasonalEvent* DominoSeasonalEvents::ActiveOn(int32 Month, int32 Day)
@@ -58,6 +68,7 @@ const TCHAR* DominoTableCloth::Name(const FString& Key, const FDominoSeasonalEve
 {
 	if (Key == TEXT("seasonal") && Event) return Event->ClothName;
 	for (const FClothSpec& Cloth : Cloths) if (Key == Cloth.Key) return Cloth.Name;
+	if (const FOwnedCloth* Owned = FindOwned(Key)) return *Owned->Name;
 	return Cloths[0].Name;
 }
 
@@ -71,6 +82,7 @@ bool DominoTableCloth::Color(const FString& Key, const FDominoSeasonalEvent* Eve
 	}
 	for (const FClothSpec& Cloth : Cloths)
 		if (Key == Cloth.Key && Cloth.Color.A > 0.f) { OutColor = Cloth.Color; return true; }
+	if (const FOwnedCloth* Owned = FindOwned(Key)) { OutColor = Owned->Color; return true; }
 	return false;
 }
 
@@ -79,6 +91,8 @@ FString DominoTableCloth::Load(const FString& Path)
 	FString Key = TEXT("classic");
 	if (GConfig && !Path.IsEmpty()) GConfig->GetString(ClothSection, TEXT("Cloth"), Key, Path);
 	for (const FClothSpec& Cloth : Cloths) if (Key == Cloth.Key) return Key;
+	// A season cloth stays chosen while it is owned; after sign-out it falls back to classic.
+	if (FindOwned(Key)) return Key;
 	return TEXT("classic");
 }
 
@@ -91,12 +105,41 @@ void DominoTableCloth::Save(const FString& Key, const FString& Path)
 
 FString DominoTableCloth::Next(const FString& Key, const FDominoSeasonalEvent* Event)
 {
-	int32 Index = 0;
-	for (int32 I = 0; I < Count(); ++I) if (Key == Cloths[I].Key) Index = I;
-	for (int32 Step = 1; Step <= Count(); ++Step)
+	// One ring: the base cloths, then the owned season cloths.
+	TArray<FString> Ring;
+	for (const FClothSpec& Cloth : Cloths)
+		if (FCString::Strcmp(Cloth.Key, TEXT("seasonal")) != 0 || Event) Ring.Add(Cloth.Key);
+	for (const FOwnedCloth& Owned : OwnedCloths()) Ring.Add(Owned.Key);
+	const int32 Index = Ring.IndexOfByKey(Key);
+	if (Index == INDEX_NONE)
 	{
-		const FString Candidate = Cloths[(Index + Step) % Count()].Key;
-		if (Candidate != TEXT("seasonal") || Event) return Candidate;
+		// Keep the original cycle position for a base key that is hidden now (the festive cloth off-season).
+		for (int32 I = 0; I < Count(); ++I)
+			if (Key == Cloths[I].Key)
+				for (int32 Step = 1; Step <= Count(); ++Step)
+				{
+					const FString Candidate = Cloths[(I + Step) % Count()].Key;
+					if (Ring.Contains(Candidate)) return Candidate;
+				}
+		return Ring.IsEmpty() ? FString(TEXT("classic")) : Ring[0];
 	}
-	return TEXT("classic");
+	return Ring[(Index + 1) % Ring.Num()];
+}
+
+void DominoTableCloth::SetOwnedCosmetics(const TArray<FOwnedCloth>& InCloths)
+{
+	TArray<FOwnedCloth>& Owned = OwnedCloths();
+	Owned.Reset();
+	for (const FOwnedCloth& Cloth : InCloths)
+	{
+		if (Cloth.Key.IsEmpty() || Cloth.Key.Len() > 64 || FindOwned(Cloth.Key)) continue;
+		bool bBase = false;
+		for (const FClothSpec& Base : Cloths) bBase |= Cloth.Key == Base.Key;
+		if (!bBase && Owned.Num() < 32) Owned.Add(Cloth);
+	}
+}
+
+int32 DominoTableCloth::OwnedCosmeticCount()
+{
+	return OwnedCloths().Num();
 }

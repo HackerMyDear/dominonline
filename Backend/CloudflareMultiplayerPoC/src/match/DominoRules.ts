@@ -119,6 +119,8 @@ export function wouldLock(
   const next = place(board, id, side, board.length),
     copy = hands.map((h) => [...h]);
   copy[seat].splice(copy[seat].indexOf(id), 1);
+  // Playing the last tile ends the hand as a normal win, never a lock.
+  if (copy[seat].length === 0) return false;
   return !copy.some((h) => hasMove(next, h));
 }
 export function allowedByTieGate(

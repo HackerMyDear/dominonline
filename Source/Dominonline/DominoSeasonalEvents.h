@@ -22,8 +22,16 @@ namespace DominoTableCloth
 	DOMINONLINE_API bool Color(const FString& Key, const FDominoSeasonalEvent* Event, FLinearColor& OutColor);
 	DOMINONLINE_API FString Load(const FString& Path);
 	DOMINONLINE_API void Save(const FString& Key, const FString& Path);
-	/** Next cloth in the cycle; the seasonal cloth is offered only while an event runs. */
+	/** Next cloth in the cycle; the seasonal cloth is offered only while an event runs. Owned season cloths follow the base list. */
 	DOMINONLINE_API FString Next(const FString& Key, const FDominoSeasonalEvent* Event);
+	/**
+	 * Season cloths the signed-in player owns (inventory category "table_cloth", e.g. the Novruz kəlağayı).
+	 * The inventory replaces the whole set after every snapshot and clears it on sign-out. Keys are catalog item keys;
+	 * Name() returns the catalog display name and Color() the item tint. Count()/KeyAt() keep listing only the base cloths.
+	 */
+	struct FOwnedCloth { FString Key; FString Name; FLinearColor Color; };
+	DOMINONLINE_API void SetOwnedCosmetics(const TArray<FOwnedCloth>& Cloths);
+	DOMINONLINE_API int32 OwnedCosmeticCount();
 }
 
 namespace DominoSeasonalEvents

@@ -251,10 +251,23 @@ if (file('google-services.json').exists()) {
     private void dominoCapturePushIntent(android.content.Intent intent, boolean dispatchImmediately) {
         if (intent == null) return;
         try {
-            android.os.Bundle extras = intent.getExtras();
-            if (extras == null) return;
-            String target = extras.getString("target", "");
-            String kind = extras.getString("kind", "");
+            String target = "";
+            String kind = "";
+            android.net.Uri data = intent.getData();
+            // A shared table link reuses the push deep-link pipeline as "table:<id>".
+            if (data != null && "dominonline".equals(data.getScheme()) && "table".equals(data.getHost())) {
+                String id = data.getLastPathSegment();
+                if (id != null && id.matches("^[0-9a-f]{32}$")) {
+                    target = "table:" + id;
+                    kind = "share";
+                }
+                intent.setData(null);
+            } else {
+                android.os.Bundle extras = intent.getExtras();
+                if (extras == null) return;
+                target = extras.getString("target", "");
+                kind = extras.getString("kind", "");
+            }
             if (target == null || target.isEmpty()) return;
             if (dispatchImmediately) {
                 try {
@@ -270,6 +283,20 @@ if (file('google-services.json').exists()) {
             intent.removeExtra("target");
             intent.removeExtra("kind");
         } catch (Throwable ignored) { }
+    }
+
+    // Opens the system share sheet (WhatsApp, Telegram, ...) with a table invite text.
+    public void AndroidThunkJava_DominonlineShareText(final String text) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            try {
+                android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(android.content.Intent.EXTRA_TEXT, text);
+                android.content.Intent chooser = android.content.Intent.createChooser(send, null);
+                chooser.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(chooser);
+            } catch (Throwable ignored) { }
+        }});
     }
 
     public boolean AndroidThunkJava_DominonlinePushHasPermission() {

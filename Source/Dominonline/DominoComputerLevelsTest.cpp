@@ -109,23 +109,26 @@ bool FDominoComputerLevelProgressTest::RunTest(const FString&)
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
     FFileHelper::SaveStringToFile(TEXT("[Dominonline.ComputerLevels]\n"), *Path);
     GConfig->LoadFile(Path);
-    TestEqual(TEXT("A new player starts with level 1 only"), DominoComputerLevels::LoadUnlocked(Path), 1);
-    TestFalse(TEXT("A locked level cannot be chosen"), DominoComputerLevels::Select(2, Path));
-    TestEqual(TEXT("A lost match unlocks nothing"), DominoComputerLevels::LoadUnlocked(Path), 1);
-    TestEqual(TEXT("Winning level 1 unlocks level 2"), DominoComputerLevels::RecordWin(1, Path), 2);
-    TestEqual(TEXT("Winning level 1 again unlocks nothing new"), DominoComputerLevels::RecordWin(1, Path), static_cast<int32>(INDEX_NONE));
-    TestEqual(TEXT("A win on a locked level is ignored"), DominoComputerLevels::RecordWin(4, Path), static_cast<int32>(INDEX_NONE));
-    TestTrue(TEXT("The unlocked level can be chosen"), DominoComputerLevels::Select(2, Path));
+    TestEqual(TEXT("A new player has every level open"), DominoComputerLevels::LoadUnlocked(Path), DominoComputerLevels::Count);
+    TestEqual(TEXT("A new player starts on level 1"), DominoComputerLevels::LoadSelected(Path), 1);
+    TestTrue(TEXT("The strongest level can be chosen straight away"), DominoComputerLevels::Select(DominoComputerLevels::Count, Path));
+    TestFalse(TEXT("A level outside the ladder cannot be chosen"), DominoComputerLevels::Select(DominoComputerLevels::Count + 1, Path));
+    TestEqual(TEXT("A win unlocks nothing: everything is already open"), DominoComputerLevels::RecordWin(3, Path), static_cast<int32>(INDEX_NONE));
+    TestEqual(TEXT("A win outside the ladder is ignored"), DominoComputerLevels::RecordWin(9, Path), static_cast<int32>(INDEX_NONE));
     GConfig->UnloadFile(Path); GConfig->LoadFile(Path);
-    TestEqual(TEXT("Progress survives a fresh config read"), DominoComputerLevels::LoadUnlocked(Path), 2);
-    TestEqual(TEXT("The chosen level survives a fresh config read"), DominoComputerLevels::LoadSelected(Path), 2);
-    TestEqual(TEXT("Level 1 is recorded as beaten"), DominoComputerLevels::LoadBeaten(Path), 1);
-    for (int32 Level = 2; Level < DominoComputerLevels::Count; ++Level) DominoComputerLevels::RecordWin(Level, Path);
-    TestEqual(TEXT("Climbing the ladder opens level 7"), DominoComputerLevels::LoadUnlocked(Path), DominoComputerLevels::Count);
-    TestEqual(TEXT("Beating level 7 unlocks nothing further"), DominoComputerLevels::RecordWin(DominoComputerLevels::Count, Path), static_cast<int32>(INDEX_NONE));
-    TestEqual(TEXT("Beating level 7 marks the whole ladder beaten"), DominoComputerLevels::LoadBeaten(Path), DominoComputerLevels::Count);
-    GConfig->SetInt(TEXT("Dominonline.ComputerLevels"), TEXT("Unlocked"), 99, Path);
-    TestEqual(TEXT("A tampered value stays within the ladder"), DominoComputerLevels::LoadUnlocked(Path), DominoComputerLevels::Count);
+    TestEqual(TEXT("The chosen level survives a fresh config read"), DominoComputerLevels::LoadSelected(Path), DominoComputerLevels::Count);
+    TestEqual(TEXT("The beaten level survives a fresh config read"), DominoComputerLevels::LoadBeaten(Path), 3);
+    GConfig->SetInt(TEXT("Dominonline.ComputerLevels"), TEXT("Unlocked"), 1, Path);
+    TestEqual(TEXT("An old save with only level 1 unlocked still sees every level"), DominoComputerLevels::LoadSelected(Path), DominoComputerLevels::Count);
+    TestEqual(TEXT("Weakest pair"), FString(DominoComputerLevels::Opponents(1)), FString(TEXT("Ceyhun & Abbas")));
+    TestEqual(TEXT("Strongest pair"), FString(DominoComputerLevels::Opponents(7)), FString(TEXT("Sənan & Aydın")));
+    TestEqual(TEXT("Left opponent"), DominoComputerLevels::OpponentName(7, 0), FString(TEXT("Sənan")));
+    TestEqual(TEXT("Right opponent"), DominoComputerLevels::OpponentName(7, 1), FString(TEXT("Aydın")));
+    for (int32 Level = 2; Level <= DominoComputerLevels::Count; ++Level)
+    {
+        TestTrue(TEXT("A harder level pays more coins"), DominoComputerLevels::WinCoins(Level) > DominoComputerLevels::WinCoins(Level - 1));
+        TestTrue(TEXT("A harder level pays more XP"), DominoComputerLevels::WinXp(Level) > DominoComputerLevels::WinXp(Level - 1));
+    }
     GConfig->UnloadFile(Path);
     TestFalse(TEXT("Tests never address the owner's real progress"), Path == GGameUserSettingsIni);
     return true;

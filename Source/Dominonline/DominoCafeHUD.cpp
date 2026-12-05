@@ -1,5 +1,6 @@
 #include "DominoPrototypeHUDWidget.h"
 #include "DominoText.h"
+#include "DominoShare.h"
 #include "HAL/PlatformTime.h"
 #include "DominoPresentationStyle.h"
 #include "DominoPlayerController.h"
@@ -15,6 +16,8 @@
 #include "DominoTransportSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "DominoQuickReactionWidget.h"
+#include "DominoMatchEndWidget.h"
+#include "Components/Button.h"
 #include "DominoComputerLevels.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/Image.h"
@@ -369,6 +372,16 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
         const TCHAR* Names[] = { TEXT("YOUR TURN"), TEXT("LEFT IS PLAYING"), TEXT("PARTNER IS PLAYING"), TEXT("RIGHT IS PLAYING") };
         TurnIndicatorTextBlock->SetText(DominoText::Text(Names[Relative]));
     }
+    const UDominoTransportSubsystem* WatchTransport = OwningDominoController && OwningDominoController->GetGameInstance()
+        ? OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
+    if (WatchTransport && WatchTransport->IsSpectating())
+    {
+        // "İzlə": the table is full or already playing, so this player only watches.
+        TurnIndicatorTextBlock->SetText(DominoText::Text(TEXT("WATCHING")));
+        TimerTextBlock->SetText(DominoText::Text(TEXT("When the match ends you can join the next table")));
+        Text(TurnIndicatorTextBlock, 15, Ivory);
+    }
+    else
     Text(TurnIndicatorTextBlock, 15, bLocalPlayerTurn ? AmberHighlight : Ivory);
     const FString BoardHint = State.GameplayPhase == EDominoGameplayPhase::WaitingForPlayers ? TEXT("Private room") : State.bMatchComplete ? TEXT("Final result") : State.PlayedTileCount > 0
         ? DominoText::Format(TEXT("Open ends  %d  /  %d"), State.LeftOpenPip, State.RightOpenPip)
@@ -408,8 +421,25 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
         if (UDominoPlayerBadge* Badge = SeatBadges.IsValidIndex(Seat) ? SeatBadges[Seat].Get() : nullptr)
         {
             const TCHAR* BadgeNames[] = { TEXT("You"), TEXT("Left"), TEXT("Partner"), TEXT("Right") };
-            const FString Detail = DominoText::Format(TEXT("%d tiles"), Count);
-            Badge->SetIdentity(DominoText::Text(BadgeNames[Relative]), FText::FromString(Detail));
+            // Online tables show who sits where: the player's name (or "Computer" for a bot seat),
+            // with the seat role kept in the detail line.
+            const FString SeatName = State.LobbySeatNames.IsValidIndex(Seat) ? State.LobbySeatNames[Seat].TrimStartAndEnd() : FString();
+            FText Title = DominoText::Text(BadgeNames[Relative]);
+            FString Detail = DominoText::Format(TEXT("%d tiles"), Count);
+            const bool bOnlineBot = bBot && State.bCloudflare;
+            if (Relative != 0 && (bOnlineBot || (!bBot && !SeatName.IsEmpty())))
+            {
+                Title = bOnlineBot ? DominoText::Text(TEXT("Computer")) : FText::AsCultureInvariant(SeatName);
+                Detail = DominoText::String(BadgeNames[Relative]) + TEXT(" · ") + Detail;
+            }
+            else if ((Relative == 1 || Relative == 3) && bBot && !State.bCloudflare && ComputerLevel >= 1
+                && OwningDominoController->GetNetMode() == NM_Standalone)
+            {
+                // Offline ladder: the two opponents carry the level's names (left first, then right).
+                Title = FText::AsCultureInvariant(DominoComputerLevels::OpponentName(ComputerLevel, Relative == 1 ? 0 : 1));
+                Detail = DominoText::String(BadgeNames[Relative]) + TEXT(" · ") + Detail;
+            }
+            Badge->SetIdentity(Title, FText::FromString(Detail));
             Badge->SetTeam(Seat % 2 == 0 ? EDominoBadgeTeam::TeamA : EDominoBadgeTeam::TeamB);
             // The active seat's ring counts down the move timer and turns red in the last five seconds.
             const float Duration = static_cast<float>(FMath::Max(1, State.CurrentTimerDurationSeconds));
@@ -563,6 +593,9 @@ void UDominoPrototypeHUDWidget::UpdateCoach(bool bPlaying)
         if (CoachStep == EDominoCoachStep::Finished) DominoOnboarding::MarkDone(GGameUserSettingsIni);
     }
     const bool bVisible = DominoOnboarding::IsVisible(CoachStep, Input);
+    // The coach belongs to the first game only: once a hint has been shown it is remembered,
+    // so later games never repeat it even if this one was left half-way.
+    if (bVisible && !DominoOnboarding::IsDone(GGameUserSettingsIni)) DominoOnboarding::MarkDone(GGameUserSettingsIni);
     if (bVisible)
     {
         const FText Message = DominoText::Text(DominoOnboarding::Message(CoachStep));
@@ -650,6 +683,14 @@ void UDominoPrototypeHUDWidget::HandleCopyRoomInviteCodeClicked()
             SetFeedbackText(TEXT("Dəvət kodu kopyalandı. Dostuna göndər."), true);
             return;
         }
+        // Normal online rooms share a link that opens the app at this table (WhatsApp, Telegram...).
+        const FString Link = T ? DominoShare::TableLink(T->GetConfiguredOnlineBaseUrl(), T->GetRemoteMatchView().MatchId) : FString();
+        if (!Link.IsEmpty() && !T->GetRemoteMatchView().bFriendsVsBots)
+        {
+            const FString Text = DominoText::Format(TEXT("Let's play dominoes! Join my table: %s"), *Link);
+            if (!DominoShare::ShareText(Text)) SetFeedbackText(TEXT("Invite link copied. Send it to your friends."), true);
+            return;
+        }
         FPlatformApplicationMisc::ClipboardCopy(*DominoText::String(TEXT("Join my room from Online > Refresh Rooms.")));
         SetFeedbackText(TEXT("Room invitation copied. Friends can join from the room list."),true);return;
     }
@@ -726,6 +767,20 @@ bool UDominoPrototypeHUDWidget::HandleBackRequest()
 {
     if (!bCafeLayout) return false;
     UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
+    // Android Back closes what is in front first, then acts like that screen's own way out.
+    if (!bSettingsVisible)
+    {
+        if (MatchEndPanel && MatchEndPanel->IsVisible())
+        {
+            if (auto* Menu = MatchEndPanel->FindFunction(TEXT("HandleMenu"))) { MatchEndPanel->ProcessEvent(Menu, nullptr); return true; }
+        }
+        if (const auto* Lobby = GetWidgetFromName(TEXT("SeatSelectionLobby")); Lobby && Lobby->IsVisible()
+            && LobbyLeaveButton && LobbyLeaveButton->IsVisible() && LobbyLeaveButton->GetIsEnabled())
+        {
+            HandleLeaveOnlineLobby();
+            return true;
+        }
+    }
     SetSettingsVisible(!bSettingsVisible);
     return true;
 }
@@ -887,6 +942,8 @@ void UDominoPrototypeHUDWidget::SetSettingsVisible(bool bVisible)
     if (bVisible && !bSettingsVisible)
         if (auto* Scroll = Cast<UScrollBox>(GetWidgetFromName(TEXT("SettingsScroll")))) Scroll->SetScrollOffset(0.f);
     bSettingsVisible = bVisible;
+    LeaveConfirmUntil = 0.0;
+    SetLeaveCaption(false);
     if (SettingsShade) SettingsShade->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (auto* Glass = GetWidgetFromName(TEXT("InGameGlassBlur")))
         Glass->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
@@ -977,7 +1034,31 @@ void UDominoPrototypeHUDWidget::HandleSettingsHapticsClicked()
 void UDominoPrototypeHUDWidget::HandleSettingsResumeClicked() { SetSettingsVisible(false); }
 void UDominoPrototypeHUDWidget::HandleLanguageAz(){DominoText::SetLanguage(TEXT("az"),GGameUserSettingsIni); RefreshFromReplicatedState(); RefreshGameMenuSettings();}
 void UDominoPrototypeHUDWidget::HandleLanguageEn(){DominoText::SetLanguage(TEXT("en"),GGameUserSettingsIni); RefreshFromReplicatedState(); RefreshGameMenuSettings();}
-void UDominoPrototypeHUDWidget::HandleSettingsMainMenuClicked() { if (OwningDominoController) OwningDominoController->ReturnToMainMenu(); }
+void UDominoPrototypeHUDWidget::SetLeaveCaption(bool bArmed)
+{
+    if (auto* Leave = Cast<UButton>(GetWidgetFromName(TEXT("SettingsReturnToMainMenu"))))
+        if (auto* Caption = Cast<UTextBlock>(Leave->GetContent()))
+            Caption->SetText(DominoText::Text(bArmed ? TEXT("TAP AGAIN TO LEAVE THE MATCH") : TEXT("ANA MENYUYA QAYIT")));
+}
+void UDominoPrototypeHUDWidget::HandleSettingsMainMenuClicked()
+{
+    if (!OwningDominoController) return;
+    // One stray tap must not drop a player out of a live online match (teammates are left
+    // with a bot and there is no way back in): ask for a second tap first.
+    const auto* State = OwningDominoController->GetPresentationState();
+    const bool bLiveOnline = OwningDominoController->IsCloudOnline() && State && !State->bMatchComplete
+        && State->GameplayPhase != EDominoGameplayPhase::WaitingForPlayers;
+    const double Now = FPlatformTime::Seconds();
+    if (bLiveOnline && Now > LeaveConfirmUntil)
+    {
+        LeaveConfirmUntil = Now + 4.0;
+        SetLeaveCaption(true);
+        return;
+    }
+    LeaveConfirmUntil = 0.0;
+    SetLeaveCaption(false);
+    OwningDominoController->ReturnToMainMenu();
+}
 
 bool UDominoPrototypeHUDWidget::IsCameraOrbitStartAllowed(const FVector2D& ScreenPosition, FIntPoint Viewport) const
 {

@@ -1,0 +1,124 @@
+{
+  "textures": {
+    "T_NY_SnowGlobe_D": [
+      1024,
+      1024
+    ],
+    "T_NY_SnowGlobe_N": [
+      1024,
+      1024
+    ],
+    "T_NY_SnowGlobe_MR": [
+      1024,
+      1024
+    ],
+    "T_NY_Shekerbura_D": [
+      512,
+      512
+    ],
+    "T_NY_Shekerbura_N": [
+      512,
+      512
+    ],
+    "T_NY_Shekerbura_MR": [
+      512,
+      512
+    ],
+    "T_NY_SnowFlakes": [
+      256,
+      256
+    ],
+    "T_NY_Frost": [
+      512,
+      512
+    ]
+  },
+  "SM_NY_SnowGlobe": {
+    "dimensions_cm": [
+      9.5,
+      10.11,
+      12.0
+    ],
+    "tris": 5032,
+    "slots": [
+      "M_NY_SnowGlobe",
+      "M_NY_Glass"
+    ],
+    "glass_faces": 1456,
+    "source": "Hyper3D Rodin v2 (owner account)",
+    "front": "-Y (house door)"
+  },
+  "SM_NY_Shekerbura": {
+    "dimensions_cm": [
+      15.6,
+      15.6,
+      3.74
+    ],
+    "tris": 4280,
+    "slots": [
+      "M_NY_Shekerbura",
+      "M_NY_Plate"
+    ],
+    "source": "Hyper3D Rodin v2 (owner account)"
+  },
+  "SM_NY_Yolka": {
+    "dimensions_cm": [
+      103.47,
+      103.47,
+      178.5
+    ],
+    "tris": 1036,
+    "slots": [
+      "M_TP_VertexColor"
+    ],
+    "source": "procedural (this script)"
+  },
+  "SM_NY_Gifts": {
+    "dimensions_cm": [
+      101.29,
+      47.15,
+      29.3
+    ],
+    "tris": 168,
+    "slots": [
+      "M_TP_VertexColor"
+    ],
+    "source": "procedural (this script)"
+  },
+  "SM_NY_Bulb": {
+    "dimensions_cm": [
+      1.97,
+      1.87,
+      2.7
+    ],
+    "tris": 40,
+    "slots": [
+      "M_TP_VertexColor"
+    ],
+    "source": "procedural"
+  },
+  "SM_NY_Wire": {
+    "dimensions_cm": [
+      100.0,
+      0.4,
+      0.4
+    ],
+    "tris": 12,
+    "slots": [
+      "M_TP_VertexColor"
+    ],
+    "source": "procedural"
+  },
+  "SM_NY_Card": {
+    "dimensions_cm": [
+      100.0,
+      0.0,
+      100.0
+    ],
+    "tris": 2,
+    "slots": [
+      "M_NY_Card"
+    ],
+    "source": "procedural"
+  }
+}

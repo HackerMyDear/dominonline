@@ -30,6 +30,12 @@ bool FDominoImmediateLockRules::WouldImmediatelyLock(
 	// Remove the played tile from the current player's hand copy.
 	HandsCopy[CurrentPlayer].RemoveAt(HandTileIndex);
 
+	// Playing the last tile ends the hand as a normal win, never a lock.
+	if (HandsCopy[CurrentPlayer].IsEmpty())
+	{
+		return false;
+	}
+
 	// A board is immediately locked when NO player has any legal move on it.
 	for (int32 PlayerIdx = 0; PlayerIdx < PlayerCount; ++PlayerIdx)
 	{

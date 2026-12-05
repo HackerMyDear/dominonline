@@ -124,6 +124,14 @@ private:
     UPROPERTY(Transient) TObjectPtr<UTextBlock> ConfirmationVisibilityLabel;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> NewPasswordVisibilityLabel;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> NewConfirmationVisibilityLabel;
+    UPROPERTY(Transient) TObjectPtr<UVerticalBox> RenameForm;
+    UPROPERTY(Transient) TObjectPtr<UEditableTextBox> RenameName;
+    UPROPERTY(Transient) TObjectPtr<UButton> RenameSave;
+    UPROPERTY(Transient) TObjectPtr<UButton> ForgotPassword;
+    UPROPERTY(Transient) TObjectPtr<UVerticalBox> PasswordRow;
+    bool bRecoverScreen = false;
+    UFUNCTION() void HandleRenameSave();
+    UFUNCTION() void HandleForgotPassword();
     bool bAdminScreen = false;
     bool bPasswordScreen = false;
     bool bDeleteScreen = false;
@@ -158,6 +166,12 @@ private:
     UFUNCTION() void HandleCosmetics();
     UFUNCTION() void HandleTournaments();
     UFUNCTION() void HandleAdminTournaments();
+    UFUNCTION() void HandleAdminDashboard();
+    UFUNCTION() void HandleAdminPlayers();
+    UFUNCTION() void HandleAdminAnnouncements();
+    UFUNCTION() void HandleAdminReports();
+    UFUNCTION() void HandleAdminSettings();
+    void OpenAdminSection(uint8 Section);
     UFUNCTION() void ShowLogin();
     UFUNCTION() void ShowRegister();
     UFUNCTION() void HandleSubmit();

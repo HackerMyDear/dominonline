@@ -83,7 +83,7 @@ insert into pu_enq values
  ('late',dominonline_private.enqueue_push((select id from pu_users where label='U2'),'friend_invite','T','B','room:ABCDEF','k:late',(select t from pu_time where label='late')+interval '10 minute','{}',(select t from pu_time where label='late'))),
  ('early',dominonline_private.enqueue_push((select id from pu_users where label='U2'),'tournament_start','T','B','tournament:z','k:early',(select t from pu_time where label='early')+interval '1 hour','{}',(select t from pu_time where label='early'))),
  ('nine',dominonline_private.enqueue_push((select id from pu_users where label='U2'),'tournament_start','T','B','tournament:w','k:nine',(select t from pu_time where label='nine')+interval '1 hour','{}',(select t from pu_time where label='nine')));
-select is((select r from pu_enq where label='late'),'quiet_hours','23:30 Baku is quiet');
+select is((select r from pu_enq where label='late'),'queued','friend invites are not held back at 23:30 Baku (20261129140000)');
 select is((select r from pu_enq where label='early'),'quiet_hours','08:59 Baku is quiet');
 select is((select r from pu_enq where label='nine'),'queued','09:00 Baku is not quiet');
 

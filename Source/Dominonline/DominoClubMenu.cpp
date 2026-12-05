@@ -1,5 +1,6 @@
 // Main menu club panels: the play record and achievement badges.
 #include "DominoMainMenuWidget.h"
+#include "DominoClubsSubsystem.h"
 #include "DominoAchievements.h"
 #include "DominoDailyTasks.h"
 #include "DominonlineDailySubsystem.h"
@@ -54,8 +55,29 @@ void UDominoMainMenuWidget::BuildClubControls(UVerticalBox* ScrollContent)
 	UBorder* StatsCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("StatsCard"));
 	GlassPanel(StatsCard, true); StatsCard->SetPadding(FMargin(16.f, 12.f));
 	AchievementControls->AddChildToVerticalBox(StatsCard)->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
+	// Stats on the left, the Məhəllə klubları entry on the right (no extra height for the no-scroll page).
+	UHorizontalBox* StatsRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("StatsRow"));
+	StatsCard->SetContent(StatsRow);
 	UVerticalBox* StatsBody = WidgetTree->ConstructWidget<UVerticalBox>();
-	StatsCard->SetContent(StatsBody);
+	StatsRow->AddChildToHorizontalBox(StatsBody)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	{
+		NeighbourhoodClubsButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("NeighbourhoodClubs"));
+		Button(NeighbourhoodClubsButton, true);
+		UVerticalBox* Face = WidgetTree->ConstructWidget<UVerticalBox>();
+		UTextBlock* Caption = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NeighbourhoodClubsLabel"));
+		Text(Caption, 19, OnGold); Caption->SetJustification(ETextJustify::Center); Caption->SetColorAndOpacity(FSlateColor::UseForeground());
+		Caption->SetText(DominoText::Text(TEXT("Neighbourhood clubs")));
+		UTextBlock* Hint = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NeighbourhoodClubsHint"));
+		Text(Hint, 14, OnGold); Hint->SetJustification(ETextJustify::Center); Hint->SetColorAndOpacity(FSlateColor::UseForeground());
+		Hint->SetText(DominoText::Text(TEXT("Weekly club war")));
+		Face->AddChildToVerticalBox(Caption); Face->AddChildToVerticalBox(Hint);
+		NeighbourhoodClubsButton->SetContent(Face);
+		USizeBox* ClubsSize = WidgetTree->ConstructWidget<USizeBox>(); ClubsSize->SetMinDesiredWidth(220.f); ClubsSize->SetMinDesiredHeight(72.f);
+		ClubsSize->SetContent(NeighbourhoodClubsButton);
+		UHorizontalBoxSlot* ClubsSlot = StatsRow->AddChildToHorizontalBox(ClubsSize);
+		ClubsSlot->SetVerticalAlignment(VAlign_Center); ClubsSlot->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
+		NeighbourhoodClubsButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleNeighbourhoodClubsClicked);
+	}
 	BrandText(Line(StatsBody, TEXT("StatsHeading"), 22, AntiqueGold), 22);
 	StatsSummaryText = Line(StatsBody, TEXT("StatsSummary"), 19, Ivory);
 
@@ -214,7 +236,18 @@ void UDominoMainMenuWidget::BuildClubControls(UVerticalBox* ScrollContent)
 	Text(ResetCaption, 18, Ivory); ResetCaption->SetJustification(ETextJustify::Center); ResetCaption->SetColorAndOpacity(FSlateColor::UseForeground());
 	Reset->SetContent(ResetCaption);
 	USizeBox* ResetSize = WidgetTree->ConstructWidget<USizeBox>(); ResetSize->SetMinDesiredHeight(56.f); ResetSize->SetContent(Reset);
-	DailyControls->AddChildToVerticalBox(ResetSize)->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+	// Ustanın stolu shares the reset row, so the no-scroll page gains no height.
+	UHorizontalBox* ResetRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PuzzleResetRow"));
+	DailyControls->AddChildToVerticalBox(ResetRow)->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+	ResetRow->AddChildToHorizontalBox(ResetSize)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	UButton* Usta = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("UstaEntry")); Button(Usta, true);
+	UTextBlock* UstaCaption = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("UstaEntryLabel"));
+	Text(UstaCaption, 18, OnGold); UstaCaption->SetJustification(ETextJustify::Center); UstaCaption->SetColorAndOpacity(FSlateColor::UseForeground());
+	UstaCaption->SetText(DominoText::Text(TEXT("MASTER'S TABLE"))); Usta->SetContent(UstaCaption);
+	USizeBox* UstaSize = WidgetTree->ConstructWidget<USizeBox>(); UstaSize->SetMinDesiredHeight(56.f); UstaSize->SetContent(Usta);
+	UHorizontalBoxSlot* UstaSlot = ResetRow->AddChildToHorizontalBox(UstaSize);
+	UstaSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); UstaSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+	Usta->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleUstaClicked);
 	Reset->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandlePuzzleResetClicked);
 	DailyControls->SetVisibility(ESlateVisibility::Collapsed);
 	BuildAdPrivacyControl(ScrollContent);
@@ -262,6 +295,21 @@ void UDominoMainMenuWidget::HandleAchievementsClicked()
 	// Signed-in players also learn which badge coins are still waiting.
 	if (UDominonlineDailySubsystem* Daily = GetDaily(); Daily && Daily->IsAvailable()) Daily->Refresh();
 	RefreshAchievementControls();
+}
+
+void UDominoMainMenuWidget::HandleNeighbourhoodClubsClicked()
+{
+	PlayClick();
+	UDominoClubsSubsystem* Clubs = GetGameInstance() ? GetGameInstance()->GetSubsystem<UDominoClubsSubsystem>() : nullptr;
+	if (!Clubs) return;
+	// Guests and offline players see why: clubs need a signed-in account.
+	if (!Clubs->IsAvailable())
+	{
+		ShowPanel(TEXT("ACHIEVEMENTS"), TEXT("Sign in with an account to join a club."));
+		RefreshAchievementControls();
+		return;
+	}
+	Clubs->ShowClubs();
 }
 
 UDominonlineDailySubsystem* UDominoMainMenuWidget::GetDaily() const

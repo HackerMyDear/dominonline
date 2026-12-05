@@ -22,3 +22,15 @@ bool UDominoTransportSubsystem::SendSocialGift(int32 Seat, const FString& Item, 
     if (Frame.IsEmpty()) return false;
     WebSocket->Send(Frame); return true;
 }
+
+bool UDominoTransportSubsystem::SendSocialRematch(const FString& RoomId)
+{
+    const auto& View = MatchViewModel.GetView();
+    if (Mode != EDominoTransportMode::CloudflareWebSocket || !TournamentSessionId.IsEmpty() ||
+        !WebSocket.IsValid() || !WebSocket->IsConnected() || !HasCurrentCloudOwner() ||
+        !View.bValid || View.LocalSeat < 0 || View.Status != TEXT("completed")) return false;
+    const FString Frame = DominoTransportProtocol::BuildSocialRematchMessage(RoomId);
+    if (Frame.IsEmpty() || RoomId == MatchId) return false;
+    WebSocket->Send(Frame);
+    return true;
+}

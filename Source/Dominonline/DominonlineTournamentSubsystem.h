@@ -5,6 +5,7 @@
 #include "DominonlineAccountServices.h"
 #include "DominonlineTournamentTypes.h"
 #include "DominonlineTournamentMatchTypes.h"
+#include "DominonlineTournamentWeeklyCup.h"
 #include "DominonlineTournamentSubsystem.generated.h"
 class UDominonlineAccountSubsystem;
 class UDominonlineTournamentWidget;
@@ -28,6 +29,17 @@ public:
  UFUNCTION(BlueprintCallable) void ReportDispute(const FString& MatchId,const FString& Reason);
  UFUNCTION(BlueprintCallable) void RequestAssignedMatchLaunch();
  UFUNCTION(BlueprintPure) FDominonlineTournamentGameContext GetNextMatchContext() const;
+ /** Həftəsonu Çay Kuboku: summary arrives with every FetchList (get_tournaments.weekly_cup). */
+ UFUNCTION(BlueprintCallable) void RefreshWeeklyCup(){FetchList(false,0);}
+ UFUNCTION(BlueprintCallable) void JoinWeeklyCup();
+ UFUNCTION(BlueprintCallable) void LeaveWeeklyCup();
+ UFUNCTION(BlueprintPure) bool CanJoinWeeklyCup() const;
+ UFUNCTION(BlueprintPure) bool CanLeaveWeeklyCup() const;
+ UFUNCTION(BlueprintPure) FDominonlineWeeklyCup GetWeeklyCup() const{return WeeklyCup;}
+ /** For the home screen banner: true when the cup is worth showing right now. */
+ UFUNCTION(BlueprintPure) bool ShouldHighlightWeeklyCup() const;
+ UFUNCTION(BlueprintPure) FString GetWeeklyCupHeadline() const;
+ UFUNCTION(BlueprintPure) FString GetWeeklyCupStateLine() const;
  UFUNCTION(BlueprintCallable) void Show(bool AdminView=false);
  UFUNCTION(BlueprintCallable) void Hide();
  UFUNCTION(BlueprintPure) bool IsBusy() const{return bBusy;}
@@ -50,6 +62,7 @@ public:
  UPROPERTY(BlueprintAssignable) FDominonlineTournamentLaunchRequested OnTournamentMatchLaunchRequested;
 #if WITH_DEV_AUTOMATION_TESTS
  void InstallAccountForTest(UDominonlineAccountSubsystem* InAccount);
+ void SetWeeklyCupForTest(const FDominonlineWeeklyCup& Cup){WeeklyCup=Cup;}
  const FDominonlineTournamentJoinIntent& IntentForTest() const{return Pending;}
 #endif
 private:
@@ -57,7 +70,7 @@ private:
  UPROPERTY(Transient) TObjectPtr<UDominonlineTournamentWidget> Presentation;
  TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> Request;
  TArray<FDominonlineTournament> Tournaments;TArray<FString> Formats,Modes,Refunds;
- FDominonlineTournamentDetails Details;FDominonlineTournamentRegistrationResult Receipt;FDominonlineTournamentJoinIntent Pending;
+ FDominonlineTournamentDetails Details;FDominonlineTournamentRegistrationResult Receipt;FDominonlineWeeklyCup WeeklyCup;FDominonlineTournamentJoinIntent Pending;
  FString Owner,SelectedId,Message;uint64 Generation=0;int32 Offset=0;bool bBusy=false,bMore=false,bAdminList=false,bIntentBlocked=false,bRefreshDetails=false;
  bool CanRequest() const;
  void Cancel();

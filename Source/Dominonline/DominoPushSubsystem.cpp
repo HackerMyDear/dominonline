@@ -3,6 +3,7 @@
 #include "DominoPushSubsystem.h"
 
 #include "Async/Async.h"
+#include "Containers/Ticker.h"
 #include "DominonlineAccountServices.h"
 #include "DominonlineAccountSubsystem.h"
 #include "DominoText.h"
@@ -201,13 +202,25 @@ FDominoPushDeepLink FDominoPushDeepLink::Parse(const FString& InKind, const FStr
 		return FDominoPushDeepLink{};
 	}
 
+	if (Prefix == TEXT("table"))
+	{
+		// Only a well-formed cloud room id; the join itself is authorized by the Worker.
+		if (Id.Len() != 32) return FDominoPushDeepLink{};
+		for (const TCHAR Ch : Id)
+			if (!((Ch >= TEXT('0') && Ch <= TEXT('9')) || (Ch >= TEXT('a') && Ch <= TEXT('f')))) return FDominoPushDeepLink{};
+		Out.Kind = EDominoPushTargetKind::Table;
+		Out.TargetId = Id;
+		return Out;
+	}
 	if (Prefix == TEXT("tournament"))
 	{
 		Out.Kind = EDominoPushTargetKind::Tournament;
 		Out.TargetId = Id;
 		return Out;
 	}
-	if (Prefix == TEXT("room"))
+	// "match_invite:<invite id>" (and the older "match:<id>") is a friends-vs-bots invite; it opens
+	// the same invite flow as a room invite.
+	if (Prefix == TEXT("room") || Prefix == TEXT("match") || Prefix == TEXT("match_invite"))
 	{
 		Out.Kind = EDominoPushTargetKind::Room;
 		Out.TargetId = Id;
@@ -522,7 +535,20 @@ void UDominoPushSubsystem::SyncTokenIfLoggedIn()
 	LastRegisteredToken = CurrentToken;
 	LastRegisteredUserId = UserId;
 	LastRegisteredLocale = Locale;
-	SendRpc(TEXT("register_push_device"), BuildRegisterDeviceBody(CurrentToken, Platform, Locale));
+	// A failed registration (network blip, token refresh) must not leave this phone without
+	// invites for the whole session: forget the attempt and try again in 30 seconds.
+	const TWeakObjectPtr<UDominoPushSubsystem> Weak(this);
+	const FString Attempted = CurrentToken;
+	SendRpc(TEXT("register_push_device"), BuildRegisterDeviceBody(CurrentToken, Platform, Locale), [Weak, Attempted](bool bOk)
+	{
+		if (bOk || !Weak.IsValid() || Weak->LastRegisteredToken != Attempted) return;
+		Weak->LastRegisteredToken.Empty();
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak](float)
+		{
+			if (Weak.IsValid()) Weak->SyncTokenIfLoggedIn();
+			return false;
+		}), 30.f);
+	});
 }
 
 void UDominoPushSubsystem::UnregisterCurrentToken()
@@ -538,12 +564,13 @@ void UDominoPushSubsystem::UnregisterCurrentToken()
 	SendRpc(TEXT("unregister_push_device"), BuildUnregisterDeviceBody(TokenToRemove));
 }
 
-void UDominoPushSubsystem::SendRpc(const FString& RpcName, const FString& JsonBody)
+void UDominoPushSubsystem::SendRpc(const FString& RpcName, const FString& JsonBody, TFunction<void(bool)> Done)
 {
 #if WITH_DEV_AUTOMATION_TESTS
 	if (TestRpcSender)
 	{
 		TestRpcSender(RpcName, JsonBody);
+		if (Done) Done(true);
 		return;
 	}
 #endif
@@ -551,6 +578,7 @@ void UDominoPushSubsystem::SendRpc(const FString& RpcName, const FString& JsonBo
 	UDominonlineAccountSubsystem* Account = GI ? GI->GetSubsystem<UDominonlineAccountSubsystem>() : nullptr;
 	if (!Account || !Account->IsReady())
 	{
+		if (Done) Done(false);
 		return;
 	}
 
@@ -564,7 +592,10 @@ void UDominoPushSubsystem::SendRpc(const FString& RpcName, const FString& JsonBo
 		Kind = EDominonlineAccountRequest::PushSetPrefs;
 	}
 
-	Account->SendPushRequest(Kind, JsonBody, [](const FDominonlineHttpResult&) {});
+	Account->SendPushRequest(Kind, JsonBody, [Done = MoveTemp(Done)](const FDominonlineHttpResult& Result)
+	{
+		if (Done) Done(Result.bConnected && Result.Status >= 200 && Result.Status < 300);
+	});
 }
 
 void UDominoPushSubsystem::HandleAuthStateChanged(EDominonlineAuthState NewState)

@@ -1,4 +1,5 @@
 #include "DominoTransportSubsystem.h"
+#include "DominoActiveMatchSubsystem.h"
 #include "DominoOnlineEndpoint.h"
 
 #include "DominoMockMatch.h"
@@ -142,16 +143,67 @@ void UDominoTransportSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		if (bOnlineFlow && !bShuttingDown) TickOnlineRecovery();
 		if (!bShuttingDown) TickTableProps();
+		// Keep idle lobbies alive (e.g. waiting for a friend to type the invite code).
+		if (!bShuttingDown && Mode == EDominoTransportMode::CloudflareWebSocket && WebSocket.IsValid() && WebSocket->IsConnected()
+			&& NextKeepAlivePing > 0.0 && FPlatformTime::Seconds() >= NextKeepAlivePing)
+		{
+			NextKeepAlivePing = FPlatformTime::Seconds() + 60.0;
+			WebSocket->Send(TEXT("ping"));
+		}
 		return true;
 	}), 0.25f);
 	AppForegroundHandle = FCoreDelegates::ApplicationHasEnteredForegroundDelegate.AddWeakLambda(this, [this]()
 	{
-		if (!bOnlineFlow || bShuttingDown) return;
-		if (State == EDominoTransportState::MatchRecoveryPending && !TicketRequest.IsValid() && OnlineConnectionDeadline <= 0.0)
-			NextRecoveryAttempt = FMath::Max(OnlineRetryNotBefore, FPlatformTime::Seconds());
-		TickOnlineRecovery();
+		HandleApplicationEnteredForeground();
 	});
 	SetState(EDominoTransportState::Disconnected);
+}
+
+void UDominoTransportSubsystem::HandleApplicationEnteredForeground()
+{
+	if (!IsInGameThread() || !bOnlineFlow || bShuttingDown) return;
+	const double Now = FPlatformTime::Seconds();
+	const FDominoRemoteMatchView& View = MatchViewModel.GetView();
+	const bool bTerminalMatch = View.bValid && (View.Status == TEXT("completed") || View.Status == TEXT("abandoned"));
+	if (!bTerminalMatch && Mode == EDominoTransportMode::CloudflareWebSocket &&
+		(State == EDominoTransportState::Connected || State == EDominoTransportState::MatchRecovered))
+	{
+#if WITH_DEV_AUTOMATION_TESTS
+		if (TestSocketSendHook)
+		{
+			if (ForegroundProbeDeadline <= 0.0)
+			{
+				NextKeepAlivePing = Now + 60.0;
+				ForegroundProbeDeadline = Now + ForegroundProbeTimeoutSeconds;
+				TestSocketSendHook(TEXT("ping"));
+				if (!bSnapshotRequested)
+				{
+					bSnapshotRequested = true;
+					TestSocketSendHook(DominoTransportProtocol::BuildGetSnapshotMessage());
+				}
+			}
+			return;
+		}
+#endif
+		if (!WebSocket.IsValid() || !WebSocket->IsConnected())
+		{
+			ForegroundProbeDeadline = 0.0;
+			LastNetworkErrorCode = TEXT("connection_closed");
+			ReconnectOnline();
+			return;
+		}
+		if (ForegroundProbeDeadline <= 0.0)
+		{
+			NextKeepAlivePing = Now + 60.0;
+			ForegroundProbeDeadline = Now + ForegroundProbeTimeoutSeconds;
+			WebSocket->Send(TEXT("ping"));
+			RequestFreshSnapshot();
+		}
+		return;
+	}
+	if (State == EDominoTransportState::MatchRecoveryPending && !TicketRequest.IsValid() && OnlineConnectionDeadline <= 0.0)
+		NextRecoveryAttempt = FMath::Max(OnlineRetryNotBefore, Now);
+	TickOnlineRecovery();
 }
 
 void UDominoTransportSubsystem::Deinitialize()
@@ -199,6 +251,9 @@ const FDominonlineSession* UDominoTransportSubsystem::GetOnlineCredentials() con
 
 bool UDominoTransportSubsystem::HasCurrentCloudOwner() const
 {
+#if WITH_DEV_AUTOMATION_TESTS
+    if (bTestCloudSessionActive) return !ConnectionOwner.IsEmpty();
+#endif
     const auto* Credentials = GetOnlineCredentials();
     return Credentials && !ConnectionOwner.IsEmpty() && Credentials->UserId == ConnectionOwner;
 }
@@ -330,6 +385,8 @@ void UDominoTransportSubsystem::StopActiveTransport()
 	LastCloudTablePropsSeat = INDEX_NONE;
 	OnlineConnectionDeadline=0;OnlineConnectionTimeoutCode.Reset();
 	OnlineRetryNotBefore=0;
+	ForegroundProbeDeadline=0;
+	bSnapshotRequested=false;
 	++ConnectionGeneration;
 	ClearSensitiveToken();
 	if (TicketRequest.IsValid())
@@ -391,8 +448,28 @@ void UDominoTransportSubsystem::CompleteOnlineLobbyLeave()
 void UDominoTransportSubsystem::DisconnectTransport()
 {
 	if (!IsInGameThread() || bShuttingDown) return;
+	const FDominoRemoteMatchView& ActiveView = MatchViewModel.GetView();
+	const bool bIntentionalActiveLeave = bOnlineFlow
+		&& Mode == EDominoTransportMode::CloudflareWebSocket
+		&& TournamentSessionId.IsEmpty()
+		&& !bSpectating
+		&& !bOnlineLobbyLeaveRequested
+		&& !bOnlineLobbyLeaveConfirmed
+		&& ActiveView.bValid
+		&& ActiveView.Status != TEXT("completed")
+		&& ActiveView.Status != TEXT("abandoned")
+		&& DominoTransportProtocol::IsValidMatchId(MatchId)
+		&& HasCurrentCloudOwner();
+	FString LeavingBaseUrl, LeavingMatchId, LeavingToken;
+	if (bIntentionalActiveLeave)
+	{
+		LeavingBaseUrl = BaseUrl;
+		LeavingMatchId = MatchId;
+		LeavingToken = GetOnlineCredentials()->AccessToken;
+	}
 	StopActiveTransport();
 	MatchViewModel.Clear();
+	bSpectating = false;
 	Mode = EDominoTransportMode::Udp;
 	ActionStatusKey.Reset();
 	BaseUrl.Reset();
@@ -411,6 +488,14 @@ void UDominoTransportSubsystem::DisconnectTransport()
 	bOnlineFlow=false;bOnlineSessionAutoRecover=false;bRetryRoomAdmission=false;bOnlineRoomCreate=false;bOnlineLobbyLeaveRequested=false;bOnlineLobbyLeaveConfirmed=false;
 	OnlineRecoveryAttempts=0;RecoveryStarted=NextRecoveryAttempt=PendingStarted=0;
 	SetState(EDominoTransportState::Disconnected);
+	if (bIntentionalActiveLeave)
+	{
+		if (UGameInstance* GI = GetGameInstance())
+			if (auto* ActiveMatch = GI->GetSubsystem<UDominoActiveMatchSubsystem>())
+				ActiveMatch->MarkMatchDismissed(LeavingMatchId);
+		NotifyIntentionalActiveMatchLeave(LeavingBaseUrl, LeavingMatchId, LeavingToken);
+		SecureClear(LeavingToken);
+	}
 }
 
 bool UDominoTransportSubsystem::IsSafeBaseUrl(const FString& Value)
@@ -503,6 +588,7 @@ bool UDominoTransportSubsystem::BeginCloudflareConnection(
 	TicketRequest->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + AccessToken);
 	TicketRequest->SetHeader(TEXT("Accept"), TEXT("application/json"));
 	TicketRequest->SetHeader(TEXT("X-Domino-Table-Props"), TEXT("1"));
+	if (bSpectating) TicketRequest->SetHeader(TEXT("X-Domino-Spectate"), TEXT("1"));
 	if (!TournamentSessionId.IsEmpty())
 	{
 		TicketRequest->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
@@ -604,12 +690,21 @@ void UDominoTransportSubsystem::HandleTicketResponse(uint64 Generation, FHttpReq
 	double ExpiresAt = 0.0;
 	double ProtocolVersion = 0.0;
 	FString Type;
+	// Judge the ticket lifetime against the server's clock (HTTP Date header), not the
+	// phone's: a device clock a few seconds slow used to reject every valid ticket.
+	double ClockNow = static_cast<double>(UnixMillis());
+	{
+		FDateTime ServerDate;
+		const FString DateHeader = Response->GetHeader(TEXT("Date"));
+		if (!DateHeader.IsEmpty() && FDateTime::ParseHttpDate(DateHeader, ServerDate))
+			ClockNow = static_cast<double>(ServerDate.ToUnixTimestamp()) * 1000.0;
+	}
 	if (!FJsonSerializer::Deserialize(Reader, TicketJson) || !TicketJson.IsValid() ||
 		!TicketJson->TryGetNumberField(TEXT("v"), ProtocolVersion) || ProtocolVersion != 1.0 ||
 		!TicketJson->TryGetStringField(TEXT("type"), Type) || Type != TEXT("ticket") ||
 		!TicketJson->TryGetStringField(TEXT("ticket"), Ticket) || !IsSafeTicket(Ticket) ||
 		!TicketJson->TryGetNumberField(TEXT("expiresAt"), ExpiresAt) ||
-		ExpiresAt <= static_cast<double>(UnixMillis()) || ExpiresAt > static_cast<double>(UnixMillis() + 65000))
+		ExpiresAt <= ClockNow - 2000.0 || ExpiresAt > ClockNow + 67000.0)
 	{
 		SecureClear(Ticket);
 		LastNetworkErrorCode=TEXT("ticket_response_invalid");
@@ -681,6 +776,7 @@ void UDominoTransportSubsystem::HandleWebSocketConnected()
 		WebSocket->Send(TEXT("{\"v\":1,\"type\":\"social_hello\"}"));
 	LastNetworkErrorCode.Reset();
 	bHasConnected = true;
+	NextKeepAlivePing = FPlatformTime::Seconds() + 60.0;
 	OnlineConnectionDeadline=FPlatformTime::Seconds()+15.;OnlineConnectionTimeoutCode=TEXT("snapshot_timeout");
 	SetState(bRecoveringExistingMatch ? EDominoTransportState::MatchRecoveryPending : EDominoTransportState::Connected);
 }
@@ -795,6 +891,7 @@ bool UDominoTransportSubsystem::ProcessInboundFrame(const FString& Message)
 		FailClosedOnlineProtocolViolation();
 		return false;
 	}
+	ForegroundProbeDeadline = 0.0;
 	if (Type == TEXT("pong")) return true;
 	if (Type == TEXT("social") || Type == TEXT("social_state"))
 	{

@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
 <link rel="apple-touch-icon" sizes="192x192" href="/assets/img/icon-192.png">
 <link rel="stylesheet" href="/assets/site.css?v=5">
-<link rel="stylesheet" href="/admin/admin.css?v=2">
+<link rel="stylesheet" href="/admin/admin.css?v=3">
 </head>
 <body>
 <main class="wrap admin-wrap">
@@ -17,121 +17,265 @@
 
   <div id="panel" hidden>
     <div class="page-head">
-      <div class="kicker">İdarəetmə</div>
+      <div class="kicker">İdarəetmə · Auditor və GM</div>
       <h1>Admin panel</h1>
-      <p class="lead">Burada etdiyin dəyişikliklər saytda dərhal görünür.</p>
+      <p class="lead">Burada etdiyin hər dəyişiklik serverdə yoxlanılır, jurnala yazılır və oyunda görünür.</p>
       <div class="ornament" aria-hidden="true"><span></span></div>
     </div>
 
-    <div class="tabs" role="tablist">
-      <button type="button" role="tab" data-tab="news" aria-selected="true">Xəbərlər</button>
-      <button type="button" role="tab" data-tab="faq">Sual-cavab</button>
-      <button type="button" role="tab" data-tab="settings">Elan və linklər</button>
-      <button type="button" role="tab" data-tab="feedback">Rəylər <span id="fb-count"></span></button>
+    <nav class="tabs admin-tabs" role="tablist" aria-label="Bölmələr">
+      <span class="tab-group">Oyun</span>
+      <button type="button" role="tab" data-tab="dash" aria-selected="true">İcmal</button>
       <button type="button" role="tab" data-tab="players">Oyunçular</button>
+      <button type="button" role="tab" data-tab="reports">Şikayətlər <span id="rp-count"></span></button>
+      <button type="button" role="tab" data-tab="matches">Matçlar</button>
+      <button type="button" role="tab" data-tab="shop">Mağaza</button>
+      <button type="button" role="tab" data-tab="ann">Oyun elanları</button>
+      <button type="button" role="tab" data-tab="config">Oyun ayarları</button>
       <button type="button" role="tab" data-tab="tournaments">Turnirlər</button>
       <button type="button" role="tab" data-tab="rewards">Mükafatlar</button>
       <button type="button" role="tab" data-tab="log">Jurnal</button>
-    </div>
+      <span class="tab-group">Sayt</span>
+      <button type="button" role="tab" data-tab="news">Xəbərlər</button>
+      <button type="button" role="tab" data-tab="faq">Sual-cavab</button>
+      <button type="button" role="tab" data-tab="settings">Elan və linklər</button>
+      <button type="button" role="tab" data-tab="feedback">Rəylər <span id="fb-count"></span></button>
+    </nav>
 
-    <!-- News -->
-    <section data-pane="news">
-      <section class="panel spaced">
-        <h3 id="news-title">Yeni xəbər</h3>
-        <form id="news-form">
-          <input type="hidden" id="news-id">
-          <label for="news-head">Başlıq</label>
-          <input id="news-head" type="text" maxlength="160" required>
-          <div class="row2">
-            <div><label for="news-date">Tarix</label><input id="news-date" type="date" required></div>
-            <div><label for="news-tag">Teq (Yenilik, Beta, Turnir…)</label><input id="news-tag" type="text" maxlength="24"></div>
-          </div>
-          <label for="news-slug">Link adı (latın hərfləri, rəqəm, tire)</label>
-          <input id="news-slug" type="text" maxlength="64" pattern="[a-z0-9][a-z0-9\-]*" required>
-          <label for="news-body">Mətn</label>
-          <textarea id="news-body" maxlength="8000" required></textarea>
-          <label class="check"><input type="checkbox" id="news-pub" checked> Saytda göstər</label>
-          <div class="btn-row spaced">
-            <button class="btn primary" type="submit">Yadda saxla</button>
-            <button class="btn" type="button" id="news-cancel" hidden>Ləğv et</button>
-          </div>
-        </form>
-        <p class="msg" id="news-msg" role="status"></p>
-      </section>
-      <ul class="admin-list" id="news-list"></ul>
-    </section>
-
-    <!-- FAQ -->
-    <section data-pane="faq" hidden>
-      <section class="panel spaced">
-        <h3 id="faq-title">Yeni sual</h3>
-        <form id="faq-form">
-          <input type="hidden" id="faq-id">
-          <label for="faq-q">Sual</label>
-          <input id="faq-q" type="text" maxlength="300" required>
-          <label for="faq-a">Cavab</label>
-          <textarea id="faq-a" maxlength="4000" required></textarea>
-          <label for="faq-order">Sıra (kiçik rəqəm yuxarıda)</label>
-          <input id="faq-order" type="number" value="100" step="1">
-          <label class="check"><input type="checkbox" id="faq-pub" checked> Saytda göstər</label>
-          <div class="btn-row spaced">
-            <button class="btn primary" type="submit">Yadda saxla</button>
-            <button class="btn" type="button" id="faq-cancel" hidden>Ləğv et</button>
-          </div>
-        </form>
-        <p class="msg" id="faq-msg" role="status"></p>
-      </section>
-      <ul class="admin-list" id="faq-list"></ul>
-    </section>
-
-    <!-- Settings -->
-    <section data-pane="settings" hidden>
-      <form id="set-form">
-        <section class="panel spaced">
-          <h3>Elan zolağı</h3>
-          <p class="hint">Bütün səhifələrin yuxarısında sarı zolaq. Boş qoysan gizlənir.</p>
-          <label for="set-bannerText">Elan mətni</label>
-          <input id="set-bannerText" type="text" maxlength="500" placeholder="Məs: Şənbə saat 20:00-da turnir!">
-          <label for="set-bannerUrl">Elan linki (istəyə görə)</label>
-          <input id="set-bannerUrl" type="url" maxlength="500" placeholder="https://…">
-        </section>
-        <section class="panel spaced">
-          <h3>Linklər</h3>
-          <p class="hint">Yalnız https:// linklər. Boş link saytda gizlənir.</p>
-          <label for="set-telegramUrl">Telegram kanalı</label><input id="set-telegramUrl" type="url" maxlength="500">
-          <label for="set-telegramChatUrl">Telegram oyunçu qrupu</label><input id="set-telegramChatUrl" type="url" maxlength="500">
-          <label for="set-playStoreUrl">Google Play</label><input id="set-playStoreUrl" type="url" maxlength="500">
-          <label for="set-instagramUrl">Instagram</label><input id="set-instagramUrl" type="url" maxlength="500">
-          <label for="set-tiktokUrl">TikTok</label><input id="set-tiktokUrl" type="url" maxlength="500">
-          <label for="set-youtubeUrl">YouTube</label><input id="set-youtubeUrl" type="url" maxlength="500">
-          <label for="set-contactEmail">Dəstək e-poçtu</label><input id="set-contactEmail" type="email" maxlength="500">
-          <button class="btn primary block" type="submit">Yadda saxla</button>
-          <p class="msg" id="set-msg" role="status"></p>
-        </section>
-      </form>
-    </section>
-
-    <!-- Feedback -->
-    <section data-pane="feedback" hidden>
-      <label class="check spaced"><input type="checkbox" id="fb-all"> Həll olunanları da göstər</label>
-      <ul class="admin-list" id="fb-list"></ul>
+    <!-- Dashboard -->
+    <section data-pane="dash">
+      <div class="pane-head">
+        <h2>İcmal</h2>
+        <button class="btn" type="button" id="dash-refresh">Yenilə</button>
+      </div>
+      <div class="tiles" id="dash-tiles"></div>
+      <p class="hint" id="dash-time"></p>
+      <p class="msg" id="dash-msg" role="status"></p>
     </section>
 
     <!-- Players -->
     <section data-pane="players" hidden>
       <section class="panel spaced">
         <h3>Oyunçu axtar</h3>
-        <form id="pl-form">
-          <label for="pl-q">İstifadəçi adı, ad və ya ID</label>
-          <input id="pl-q" type="search" minlength="2" maxlength="64" required>
-          <button class="btn primary block" type="submit">Axtar</button>
+        <form id="pl-form" class="inline-form">
+          <label for="pl-q" class="sr-only">İstifadəçi adı, ad və ya ID</label>
+          <input id="pl-q" type="search" minlength="2" maxlength="64" placeholder="İstifadəçi adı, ad və ya ID" required>
+          <button class="btn primary" type="submit">Axtar</button>
         </form>
-        <p class="hint">Blok oyunçunu bütün cihazlardan çıxarır; açıq sessiya ən çox 1 saat işləyir.</p>
         <p class="msg" id="pl-msg" role="status"></p>
       </section>
       <ul class="admin-list" id="pl-list"></ul>
+
+      <div id="card" hidden>
+        <section class="panel spaced player-head">
+          <div class="pane-head">
+            <div class="grow">
+              <h2 id="pc-name"></h2>
+              <p class="muted" id="pc-sub"></p>
+              <p class="badges" id="pc-badges"></p>
+            </div>
+            <div class="btn-row">
+              <button class="btn" type="button" id="pc-reload">Yenilə</button>
+              <button class="btn" type="button" id="pc-close">Bağla</button>
+            </div>
+          </div>
+          <div class="tiles small" id="pc-tiles"></div>
+          <p class="msg" id="pc-msg" role="status"></p>
+        </section>
+
+        <section class="panel walnut spaced">
+          <h3>GM əməliyyatları</h3>
+          <p class="hint">Hər dəyişiklik oyunçuya oyunda şəxsi mesaj kimi gedir və jurnala yazılır.</p>
+          <div class="gm-grid">
+            <form class="gm-box" id="gm-coins">
+              <h4>Coin</h4>
+              <label for="gm-coins-n">Miqdar (mənfi = götür)</label>
+              <input id="gm-coins-n" type="number" step="1" min="-1000000" max="1000000" required placeholder="500 və ya -200">
+              <label for="gm-coins-r">Səbəb</label>
+              <input id="gm-coins-r" type="text" minlength="3" maxlength="200" required>
+              <button class="btn primary block" type="submit">Coin tətbiq et</button>
+            </form>
+            <form class="gm-box" id="gm-xp">
+              <h4>XP</h4>
+              <label for="gm-xp-n">Miqdar (mənfi = götür)</label>
+              <input id="gm-xp-n" type="number" step="1" min="-1000000" max="1000000" required placeholder="1000">
+              <label for="gm-xp-r">Səbəb</label>
+              <input id="gm-xp-r" type="text" minlength="3" maxlength="200" required>
+              <button class="btn primary block" type="submit">XP tətbiq et</button>
+            </form>
+            <form class="gm-box" id="gm-item">
+              <h4>Əşya ver</h4>
+              <label for="gm-item-k">Əşya</label>
+              <select id="gm-item-k" required><option value="">Yüklənir…</option></select>
+              <label for="gm-item-r">Səbəb</label>
+              <input id="gm-item-r" type="text" minlength="3" maxlength="200" required>
+              <button class="btn primary block" type="submit">Əşyanı ver</button>
+              <button class="btn block" type="button" id="gm-unlock">Bütün əşyaları aç</button>
+            </form>
+            <form class="gm-box" id="gm-rename">
+              <h4>Adı dəyiş</h4>
+              <label for="gm-rename-n">Yeni görünən ad</label>
+              <input id="gm-rename-n" type="text" minlength="1" maxlength="64" required>
+              <label for="gm-rename-r">Səbəb</label>
+              <input id="gm-rename-r" type="text" minlength="3" maxlength="200" required>
+              <button class="btn primary block" type="submit">Adı dəyiş</button>
+            </form>
+            <form class="gm-box" id="gm-msg">
+              <h4>Şəxsi mesaj</h4>
+              <label for="gm-msg-t">Başlıq</label>
+              <input id="gm-msg-t" type="text" minlength="1" maxlength="80" required>
+              <label for="gm-msg-b">Mətn</label>
+              <textarea id="gm-msg-b" maxlength="500" rows="3"></textarea>
+              <button class="btn primary block" type="submit">Göndər</button>
+            </form>
+            <form class="gm-box danger-box" id="gm-ban">
+              <h4>Blok və rol</h4>
+              <div id="gm-ban-fields">
+                <label for="gm-ban-r">Blok səbəbi</label>
+                <input id="gm-ban-r" type="text" minlength="3" maxlength="200">
+                <label for="gm-ban-d">Neçə gün (boş = həmişəlik)</label>
+                <input id="gm-ban-d" type="number" min="1" max="3650" step="1" value="7">
+              </div>
+              <button class="btn danger block" type="submit" id="gm-ban-btn">Blokla</button>
+              <button class="btn block" type="button" id="gm-admin-btn">Admin et</button>
+              <button class="btn danger block" type="button" id="gm-club-btn" hidden>Klubunu sil</button>
+            </form>
+          </div>
+          <p class="msg" id="gm-out" role="status"></p>
+        </section>
+
+        <section class="panel spaced">
+          <h3>İnventar <span class="muted" id="pc-inv-n"></span></h3>
+          <ul class="admin-list compact" id="pc-inv"></ul>
+        </section>
+        <div class="two-col">
+          <section class="panel spaced">
+            <h3>Coin tarixçəsi</h3>
+            <ul class="admin-list compact" id="pc-coins"></ul>
+          </section>
+          <section class="panel spaced">
+            <h3>XP tarixçəsi</h3>
+            <ul class="admin-list compact" id="pc-xp"></ul>
+          </section>
+        </div>
+        <section class="panel spaced">
+          <h3>Son matçlar</h3>
+          <ul class="admin-list compact" id="pc-matches"></ul>
+        </section>
+        <div class="two-col">
+          <section class="panel spaced">
+            <h3>Ona olan şikayətlər <span class="muted" id="pc-rep-made"></span></h3>
+            <ul class="admin-list compact" id="pc-reports"></ul>
+          </section>
+          <section class="panel spaced">
+            <h3>Fair play qeydləri</h3>
+            <ul class="admin-list compact" id="pc-flags"></ul>
+          </section>
+        </div>
+      </div>
+
       <h3 class="spaced">Bloklananlar</h3>
       <ul class="admin-list" id="ban-list"></ul>
+    </section>
+
+    <!-- Reports + fair play flags -->
+    <section data-pane="reports" hidden>
+      <div class="pane-head">
+        <h2>Oyunçu şikayətləri</h2>
+        <button class="btn" type="button" id="rp-refresh">Yenilə</button>
+      </div>
+      <p class="msg" id="rp-msg" role="status"></p>
+      <ul class="admin-list" id="rp-list"></ul>
+
+      <div class="pane-head spaced">
+        <h2>Fair play qeydləri</h2>
+        <select id="fp-status" aria-label="Qeyd statusu">
+          <option value="open">Açıq</option>
+          <option value="confirmed">Təsdiqlənmiş</option>
+          <option value="dismissed">Rədd edilmiş</option>
+        </select>
+      </div>
+      <p class="msg" id="fp-msg" role="status"></p>
+      <ul class="admin-list" id="fp-list"></ul>
+    </section>
+
+    <!-- Recent matches -->
+    <section data-pane="matches" hidden>
+      <div class="pane-head">
+        <h2>Son online matçlar</h2>
+        <button class="btn" type="button" id="mt-refresh">Yenilə</button>
+      </div>
+      <p class="msg" id="mt-msg" role="status"></p>
+      <ul class="admin-list" id="mt-list"></ul>
+    </section>
+
+    <!-- Cosmetics / shop -->
+    <section data-pane="shop" hidden>
+      <div class="pane-head">
+        <h2>Mağaza və əşyalar</h2>
+        <div class="btn-row">
+          <button class="btn" type="button" id="sh-refresh">Yenilə</button>
+          <button class="btn" type="button" id="sh-unlock-me">Hamısını mənə aç</button>
+        </div>
+      </div>
+      <div class="row2">
+        <div><label for="sh-filter">Axtar</label><input id="sh-filter" type="search" placeholder="Ad və ya açar"></div>
+        <div><label for="sh-cat">Kateqoriya</label><select id="sh-cat"><option value="">Hamısı</option></select></div>
+      </div>
+      <p class="hint">Dəyişikliyi et və sətrin "Saxla" düyməsini bas. Qiymət 0–10 000 000, səviyyə 1–200.</p>
+      <p class="msg" id="sh-msg" role="status"></p>
+      <ul class="admin-list" id="sh-list"></ul>
+    </section>
+
+    <!-- In-game announcements -->
+    <section data-pane="ann" hidden>
+      <section class="panel spaced">
+        <h3 id="an-title">Yeni oyun elanı</h3>
+        <p class="hint">Oyunun ana menyusunda zolaq kimi görünür. Ən çox 60 gün.</p>
+        <form id="an-form">
+          <input type="hidden" id="an-id">
+          <label for="an-head">Başlıq</label>
+          <input id="an-head" type="text" minlength="1" maxlength="80" required>
+          <label for="an-body">Mətn</label>
+          <textarea id="an-body" maxlength="500" rows="3"></textarea>
+          <label for="an-style">Növ</label>
+          <select id="an-style">
+            <option value="info">Məlumat</option>
+            <option value="event">Tədbir</option>
+            <option value="warning">Xəbərdarlıq</option>
+            <option value="maintenance">Texniki iş</option>
+          </select>
+          <div class="row2">
+            <div><label for="an-start">Başlayır</label><input id="an-start" type="datetime-local" required></div>
+            <div><label for="an-end">Bitir</label><input id="an-end" type="datetime-local" required></div>
+          </div>
+          <div class="btn-row spaced">
+            <button class="btn primary" type="submit">Yadda saxla</button>
+            <button class="btn" type="button" id="an-cancel" hidden>Ləğv et</button>
+          </div>
+        </form>
+        <p class="msg" id="an-msg" role="status"></p>
+      </section>
+      <h3 class="spaced">Aktiv, planlaşdırılmış və son bitənlər</h3>
+      <ul class="admin-list" id="an-list"></ul>
+    </section>
+
+    <!-- Game config -->
+    <section data-pane="config" hidden>
+      <section class="panel spaced">
+        <h3>Həftəlik çay kuboku</h3>
+        <label class="check"><input type="checkbox" id="cf-cup"> Kubok açıqdır</label>
+        <p class="hint" id="cf-cup-info"></p>
+      </section>
+      <section class="panel spaced">
+        <h3>Fair play</h3>
+        <label class="check"><input type="checkbox" id="cf-fp"> Cəzalar tətbiq olunsun (söndürülsə yalnız qeyd edilir)</label>
+        <p class="hint" id="cf-fp-info"></p>
+      </section>
+      <h3 class="spaced">Mövsümlər</h3>
+      <p class="hint">Vaxtlar sənin cihazının saatı ilə göstərilir. Bonus günü: 1 = bazar ertəsi … 7 = bazar; boş = bonus yoxdur.</p>
+      <p class="msg" id="cf-msg" role="status"></p>
+      <ul class="admin-list" id="cf-seasons"></ul>
     </section>
 
     <!-- Tournaments -->
@@ -183,8 +327,95 @@
 
     <!-- Audit log -->
     <section data-pane="log" hidden>
+      <div class="pane-head">
+        <h2>Admin jurnalı</h2>
+        <button class="btn" type="button" id="log-refresh">Yenilə</button>
+      </div>
       <p class="msg" id="log-msg" role="status"></p>
-      <ul class="admin-list" id="log-list"></ul>
+      <ul class="admin-list compact" id="log-list"></ul>
+    </section>
+
+    <!-- News -->
+    <section data-pane="news" hidden>
+      <section class="panel spaced">
+        <h3 id="news-title">Yeni xəbər</h3>
+        <form id="news-form">
+          <input type="hidden" id="news-id">
+          <label for="news-head">Başlıq</label>
+          <input id="news-head" type="text" maxlength="160" required>
+          <div class="row2">
+            <div><label for="news-date">Tarix</label><input id="news-date" type="date" required></div>
+            <div><label for="news-tag">Teq (Yenilik, Beta, Turnir…)</label><input id="news-tag" type="text" maxlength="24"></div>
+          </div>
+          <label for="news-slug">Link adı (latın hərfləri, rəqəm, tire)</label>
+          <input id="news-slug" type="text" maxlength="64" pattern="[a-z0-9][a-z0-9\-]*" required>
+          <label for="news-body">Mətn</label>
+          <textarea id="news-body" maxlength="8000" required></textarea>
+          <label class="check"><input type="checkbox" id="news-pub" checked> Saytda göstər</label>
+          <div class="btn-row spaced">
+            <button class="btn primary" type="submit">Yadda saxla</button>
+            <button class="btn" type="button" id="news-cancel" hidden>Ləğv et</button>
+          </div>
+        </form>
+        <p class="msg" id="news-msg" role="status"></p>
+      </section>
+      <ul class="admin-list" id="news-list"></ul>
+    </section>
+
+    <!-- FAQ -->
+    <section data-pane="faq" hidden>
+      <section class="panel spaced">
+        <h3 id="faq-title">Yeni sual</h3>
+        <form id="faq-form">
+          <input type="hidden" id="faq-id">
+          <label for="faq-q">Sual</label>
+          <input id="faq-q" type="text" maxlength="300" required>
+          <label for="faq-a">Cavab</label>
+          <textarea id="faq-a" maxlength="4000" required></textarea>
+          <label for="faq-order">Sıra (kiçik rəqəm yuxarıda)</label>
+          <input id="faq-order" type="number" value="100" step="1">
+          <label class="check"><input type="checkbox" id="faq-pub" checked> Saytda göstər</label>
+          <div class="btn-row spaced">
+            <button class="btn primary" type="submit">Yadda saxla</button>
+            <button class="btn" type="button" id="faq-cancel" hidden>Ləğv et</button>
+          </div>
+        </form>
+        <p class="msg" id="faq-msg" role="status"></p>
+      </section>
+      <ul class="admin-list" id="faq-list"></ul>
+    </section>
+
+    <!-- Site settings -->
+    <section data-pane="settings" hidden>
+      <form id="set-form">
+        <section class="panel spaced">
+          <h3>Sayt elan zolağı</h3>
+          <p class="hint">Saytın bütün səhifələrinin yuxarısında sarı zolaq. Boş qoysan gizlənir. Oyundakı elanlar üçün "Oyun elanları" bölməsinə bax.</p>
+          <label for="set-bannerText">Elan mətni</label>
+          <input id="set-bannerText" type="text" maxlength="500" placeholder="Məs: Şənbə saat 20:00-da turnir!">
+          <label for="set-bannerUrl">Elan linki (istəyə görə)</label>
+          <input id="set-bannerUrl" type="url" maxlength="500" placeholder="https://…">
+        </section>
+        <section class="panel spaced">
+          <h3>Linklər</h3>
+          <p class="hint">Yalnız https:// linklər. Boş link saytda gizlənir.</p>
+          <label for="set-telegramUrl">Telegram kanalı</label><input id="set-telegramUrl" type="url" maxlength="500">
+          <label for="set-telegramChatUrl">Telegram oyunçu qrupu</label><input id="set-telegramChatUrl" type="url" maxlength="500">
+          <label for="set-playStoreUrl">Google Play</label><input id="set-playStoreUrl" type="url" maxlength="500">
+          <label for="set-instagramUrl">Instagram</label><input id="set-instagramUrl" type="url" maxlength="500">
+          <label for="set-tiktokUrl">TikTok</label><input id="set-tiktokUrl" type="url" maxlength="500">
+          <label for="set-youtubeUrl">YouTube</label><input id="set-youtubeUrl" type="url" maxlength="500">
+          <label for="set-contactEmail">Dəstək e-poçtu</label><input id="set-contactEmail" type="email" maxlength="500">
+          <button class="btn primary block" type="submit">Yadda saxla</button>
+          <p class="msg" id="set-msg" role="status"></p>
+        </section>
+      </form>
+    </section>
+
+    <!-- Feedback -->
+    <section data-pane="feedback" hidden>
+      <label class="check spaced"><input type="checkbox" id="fb-all"> Həll olunanları da göstər</label>
+      <ul class="admin-list" id="fb-list"></ul>
     </section>
   </div>
 </main>
@@ -192,6 +423,6 @@
         integrity="sha256-hZaWX+kY5lZgChtWjToWj1wNPSKmAIhrtvRKZVXbAec=" crossorigin="anonymous"></script>
 <script src="/assets/config.js?v=5"></script>
 <script src="/assets/site.js?v=5"></script>
-<script src="/admin/admin.js?v=2"></script>
+<script src="/admin/admin.js?v=3"></script>
 </body>
 </html>

@@ -1,0 +1,16 @@
+Review a new feature of the Dominonline domino game: "friends vs bots" invitations WITHOUT codes. A signed-in player invites an accepted friend from the friends list; the friend sees an in-app banner / push and joins with one tap. The invite only carries the Cloudflare match id (32 lowercase hex); the Cloudflare Worker still enforces room mode, capacity (2 humans) and expiry on join.
+
+RULES: Do NOT edit anything. Do NOT use the shell. Do NOT spawn subagents. Read files only with the file viewer:
+- supabase/migrations/20261129120000_fvb_friend_invites.sql   (NEW: send_match_invite, list_my_invites, accept_room_invite, push trigger)
+- supabase/migrations/20261105120000_social_friends.sql      (original room invite contract)
+- supabase/migrations/20261122140000_push_notifications.sql  (enqueue_push)
+- supabase/tests/fvb_invites.sql                             (NEW tests)
+- Source/Dominonline/DominonlineSocialFriends.cpp            (CanInviteToMatch, QueueMatchInvite, SendMatchInvite, InviteFriend, AcceptInvite, TickFriends)
+- Source/Dominonline/DominonlineSocialTypes.cpp / .h          (ParseInvites)
+- Source/Dominonline/DominonlineSocialSubsystem.h
+- Source/Dominonline/DominoOnlineTransport.cpp               (BeginFriendsVsBots, BeginOnlineRoom)
+- Backend/CloudflareMultiplayerPoC/src/match/MatchEngine.ts  (join_match for friends_vs_bots)
+
+Check: SQL correctness (PL/pgSQL name conflicts between the parameter match_id and the column, union/order by, constraints vs existing rows, RLS and grants, rate limit, idempotency, deadlocks); security (can a player abuse match invites, spam, or join a match they should not; can strangers or anonymous guests use it); whether old clients break when they receive the new invite kind; client logic bugs (state races, a queued invite sent to the wrong room, the main-menu requirement, error handling, an invite accepted while already in a room).
+
+OUTPUT: numbered findings, most severe first, each with severity (P0/P1/P2), file:line, a concrete failure scenario and a fix. Say "NO BLOCKERS" if there are none. Only report what you verified; mark doubts "UNSURE".

@@ -28,6 +28,7 @@ let calls: { rpc: string; body: any; headers: Headers }[] = [];
 let remote: any;
 let failRegister = 0;
 let failClaim = 0;
+let failWeeklyCup = 0;
 let failAck = 0;
 let failResult = false;
 let script: string;
@@ -82,6 +83,7 @@ beforeEach(async () => {
   calls = [];
   failRegister = 0;
   failClaim = 0;
+  failWeeklyCup = 0;
   failAck = 0;
   failResult = false;
   assignments = ["assigned", "assigned", "assigned", "assigned"];
@@ -128,6 +130,11 @@ beforeEach(async () => {
       calls.push({ rpc, body, headers: request.headers });
       if (rpc === "list_pending_tournament_sessions")
         return Response.json(rows);
+      if (rpc === "weekly_cup_tick") {
+        if (failWeeklyCup-- > 0)
+          return Response.json({ error: "temporary" }, { status: 503 });
+        return Response.json({ enabled: true, failures: [] });
+      }
       if (rpc === "tournament_tick")
         return Response.json({ sessions_opened: 1 });
       if (rpc === "claim_match_server") {
@@ -497,8 +504,9 @@ test("optional Worker tick fallback runs before listing; duplicate polling prese
   });
   await mf.dispatchFetch("https://worker/__test/tick");
   assert.deepEqual(
-    calls.slice(0, 3).map((c) => c.rpc),
+    calls.slice(0, 4).map((c) => c.rpc),
     [
+      "weekly_cup_tick",
       "tournament_tick",
       "list_pending_tournament_sessions",
       "claim_match_server",
@@ -510,6 +518,23 @@ test("optional Worker tick fallback runs before listing; duplicate polling prese
   assert.deepEqual(second.match, first.match);
   assert.equal(second.host.instance_id, first.host.instance_id);
   assert.equal(calls.filter((c) => c.rpc === "claim_match_server").length, 1);
+});
+test("a failing weekly cup tick never blocks the tournament tick or hosting", async () => {
+  await mf.setOptions({
+    ...runtimeOptions,
+    bindings: { ...runtimeBindings, TOURNAMENT_TICK_FALLBACK: "on" },
+  });
+  failWeeklyCup = 1;
+  await mf.dispatchFetch("https://worker/__test/tick");
+  assert.deepEqual(
+    calls.slice(0, 3).map((c) => c.rpc),
+    ["weekly_cup_tick", "tournament_tick", "list_pending_tournament_sessions"],
+  );
+  assert.equal(calls.filter((c) => c.rpc === "claim_match_server").length, 1);
+});
+test("without the fallback flag the Worker never calls the weekly cup tick (pg_cron owns it)", async () => {
+  await mf.dispatchFetch("https://worker/__test/tick");
+  assert.equal(calls.some((c) => c.rpc === "weekly_cup_tick"), false);
 });
 test("public tournament gateway accepts the SQL join shape and rejects bootstrap and ordinary-room aliases", async () => {
   await mf.dispatchFetch("https://worker/__test/tick");

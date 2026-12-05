@@ -69,6 +69,7 @@ export async function forwardFinalizations(
         error?: string;
         message?: string;
         unpaid_users?: unknown;
+        fair_play_withheld?: unknown;
       } | null;
       if (body?.error === "result_unknown_player" || (response.status === 400 && body?.message === "result_unknown_player")) {
         sql.exec("INSERT OR IGNORE INTO rejected_finalizations(id,reason) VALUES(?,?)", row.id, "result_unknown_player");
@@ -80,6 +81,14 @@ export async function forwardFinalizations(
         sql.exec("CREATE TABLE IF NOT EXISTS finalization_unpaid(id TEXT PRIMARY KEY, users TEXT NOT NULL)");
         sql.exec("INSERT OR IGNORE INTO finalization_unpaid(id,users) VALUES(?,?)",
           row.id, JSON.stringify(body.unpaid_users.filter((user) => typeof user === "string")));
+      }
+      const withheld = body.fair_play_withheld;
+      if (withheld && typeof withheld === "object" && !Array.isArray(withheld)) {
+        // userId -> reason ("afk" | "left" | "win_trading"); shown only to that user.
+        const clean = Object.fromEntries(Object.entries(withheld as Record<string, unknown>)
+          .filter(([user, reason]) => /^[0-9a-f-]{36}$/i.test(user) && typeof reason === "string" && /^[a-z_]{1,24}$/.test(reason)));
+        sql.exec("CREATE TABLE IF NOT EXISTS finalization_fair_play(id TEXT PRIMARY KEY, data TEXT NOT NULL)");
+        sql.exec("INSERT OR IGNORE INTO finalization_fair_play(id,data) VALUES(?,?)", row.id, JSON.stringify(clean));
       }
       sql.exec(
         "INSERT OR IGNORE INTO forwarded_finalizations(id, forwarded_at) VALUES(?,?)",

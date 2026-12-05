@@ -171,6 +171,18 @@ test("production entrypoint verifies a local ES256 JWT before membership and tic
     },
   );
   assert.equal(unauthorized.status, 403);
+  const spectatorResponse = await mf.dispatchFetch(`https://local/matches/${id}/ticket`, {
+    method: "POST", headers: { "CF-Connecting-IP": "127.0.0.1", Authorization: `Bearer ${t1}`, "X-Domino-Spectate": "1" },
+  });
+  assert.equal(spectatorResponse.status, 200);
+  const spectatorTicket = await spectatorResponse.json() as any;
+  assert.equal(spectatorTicket.spectator, true, "Worker forwards the spectate header without joining");
+  const spectated = await mf.dispatchFetch(`https://local/matches/${id}/ws`, {
+    headers: { "CF-Connecting-IP": "127.0.0.1", Authorization: `Bearer ${t1}`, Upgrade: "websocket", "X-WebSocket-Ticket": spectatorTicket.ticket },
+  });
+  assert.equal(spectated.status, 101, "spectator ticket carries permission without another spectate header");
+  spectated.webSocket!.accept();
+  spectated.webSocket!.close(1000);
   const ticket = (await (
     await mf.dispatchFetch(`https://local/matches/${id}/ticket`, {
       method: "POST",

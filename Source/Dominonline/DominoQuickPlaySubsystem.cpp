@@ -511,7 +511,7 @@ void UDominoQuickPlaySubsystem::HandleCancelResponse(uint64 Gen, const FDominoQu
 	if (ParseJsonObject(Response.Body, Body) && Body->TryGetStringField(TEXT("status"), Status)
 		&& Status == TEXT("already_matched"))
 	{
-		FailSearch(TEXT("Mat? art?q t?yin edilib."));
+		FailSearch(TEXT("Matç artıq təyin edilib."));
 		return;
 	}
 	ResetToIdle();
@@ -528,7 +528,7 @@ bool UDominoQuickPlaySubsystem::HandleUnauthorized(const FDominoQuickPlayHttpRes
 	auto* Account = GI ? GI->GetSubsystem<UDominonlineAccountSubsystem>() : nullptr;
 	if (bRefreshedRequest || !Account || !Account->HasSession())
 	{
-		FailSearch(TEXT("Sessiya ba?a ?at?b. Yenid?n daxil olun."));
+		FailSearch(TEXT("Sessiya başa çatıb. Yenidən daxil olun."));
 		return true;
 	}
 	bRefreshedRequest = true;
@@ -547,6 +547,12 @@ void UDominoQuickPlaySubsystem::FailSearch(const FString& Message)
 	RetryAfterRefresh.Unbind();
 	if (Transport) Transport->CancelAll();
 	SetState(EDominoQuickPlayState::Failed, Message);
+}
+
+void UDominoQuickPlaySubsystem::FailMatchedJoin(const FString& Message)
+{
+	if (State == EDominoQuickPlayState::Matched)
+		FailSearch(Message.IsEmpty() ? TEXT("Matça qoşulmaq mümkün olmadı.") : Message);
 }
 
 void UDominoQuickPlaySubsystem::CompleteMatchJoin(const FString& RoomId, const TArray<int32>& BotSeats)
@@ -576,7 +582,7 @@ void UDominoQuickPlaySubsystem::CompleteMatchJoin(const FString& RoomId, const T
 				return;
 		}
 	}
-	FailSearch(TEXT("Mat?a qo?ulmaq m?mk?n olmad?."));
+	FailSearch(TEXT("Matça qoşulmaq mümkün olmadı."));
 }
 
 void UDominoQuickPlaySubsystem::SetState(EDominoQuickPlayState NewState, const FString& NewMessage)
@@ -621,7 +627,7 @@ bool UDominoQuickPlaySubsystem::HandleTick(float DeltaTime)
 		}
 		else if (Now >= RefreshDeadline)
 		{
-			FailSearch(TEXT("Sessiya yenil?nm?di. Yenid?n daxil olun."));
+			FailSearch(TEXT("Sessiya yenilənmədi. Yenidən daxil olun."));
 			return false;
 		}
 		return IsSearchingOrJoining() || RetryAfterRefresh.IsBound();

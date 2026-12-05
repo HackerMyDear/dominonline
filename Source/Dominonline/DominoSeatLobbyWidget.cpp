@@ -5,6 +5,7 @@
 #include "DominoPlayerController.h"
 #include "DominoPlayerState.h"
 #include "DominoTransportSubsystem.h"
+#include "DominonlineSocialSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "HAL/PlatformTime.h"
 #include "Components/HorizontalBox.h"
@@ -123,7 +124,7 @@ void UDominoPrototypeHUDWidget::BuildSeatSelectionLobby(UCanvasPanel* Canvas)
     LobbyFillBotsButton->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleLobbyFillBotsClicked);
     LobbyFillBotsButton->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
     LobbyInviteButton = Action(SecondaryRow, DominoUi::EButtonKind::Secondary, TEXT("COPY INVITATION"), TEXT("LobbyInvite"));
-    LobbyInviteButton->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleCopyRoomInviteCodeClicked);
+    LobbyInviteButton->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleSeatLobbyInviteClicked);
     LobbyStandButton=Action(SecondaryRow, DominoUi::EButtonKind::Ghost, TEXT("STAND UP / LEAVE SEAT"), TEXT("LobbyStand"));
     LobbyStandButton->OnClicked.AddDynamic(this,&UDominoPrototypeHUDWidget::HandleStandUp);
     LobbyLeaveButton=Action(SecondaryRow, DominoUi::EButtonKind::Ghost, TEXT("LEAVE ONLINE ROOM"), TEXT("LobbyLeave"));
@@ -163,7 +164,10 @@ void UDominoPrototypeHUDWidget::UpdateSeatSelectionLobby()
     {
         LobbyLeaveButton->GetParent()->SetVisibility(DominoGameState->bCloudflare?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
         LobbyLeaveButton->SetVisibility(DominoGameState->bCloudflare?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
-        LobbyLeaveButton->SetIsEnabled(DominoGameState->bCloudflare&&DominoGameState->bInputSynchronized);
+        const auto* LeaveTransport=GetGameInstance()?GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>():nullptr;
+        const bool bRoomLost=LeaveTransport&&LeaveTransport->GetTransportState()==EDominoTransportState::ConnectionFailed
+            &&!LeaveTransport->CanRetryOnlineConnection();
+        LobbyLeaveButton->SetIsEnabled(DominoGameState->bCloudflare&&(DominoGameState->bInputSynchronized||bRoomLost));
     }
     int32 Seated=0,Ready=0;
     for(int32 Seat=0;Seat<4;++Seat)
@@ -205,7 +209,7 @@ void UDominoPrototypeHUDWidget::UpdateSeatSelectionLobby()
             FriendsVsBotsLobbyId = View->MatchId;
             FriendsVsBotsWaitStarted = FPlatformTime::Seconds();
         }
-        if (SeatLobbyConnectionHint) SeatLobbyConnectionHint->SetText(DominoText::Text(TEXT("Dostun dəvət kodu ilə qoşula bilər.")));
+        if (SeatLobbyConnectionHint) SeatLobbyConnectionHint->SetText(DominoText::Text(TEXT("Dostun dəvəti qəbul edən kimi burada görünəcək.")));
         SeatLobbyStatus->SetText(DominoText::Text(DominoText::Format(TEXT("Oyunçular %d/2"), DominoGameState->LobbyPlayerCount)));
         if (LobbyCountsText) LobbyCountsText->SetText(FText::FromString(DominoText::Format(TEXT("%d/2"), DominoGameState->LobbyPlayerCount)));
         if (ScorePanelTextBlock) ScorePanelTextBlock->SetText(DominoText::Text(TEXT("Dostla botlara qarşı")));
@@ -219,6 +223,10 @@ void UDominoPrototypeHUDWidget::UpdateSeatSelectionLobby()
             RoomInvitation = FPlatformTime::Seconds() - FriendsVsBotsWaitStarted >= 60.
                 ? DominoText::String(TEXT("Dost gəlmədi"))
                 : DominoText::String(TEXT("Dostunu dəvət et və qoşulmasını gözlə."));
+            // The automatic invite from "Oyna" reports here (sent, or why it failed).
+            if (const auto* InviteSocial = GI ? GI->GetSubsystem<UDominonlineSocialSubsystem>() : nullptr;
+                InviteSocial && !InviteSocial->GetMessage().IsEmpty())
+                RoomInvitation += TEXT("\n") + DominoText::String(InviteSocial->GetMessage());
         }
         else RoomInvitation = DominoText::String(TEXT("İki dost eyni komandada oynayır."));
     }
@@ -226,9 +234,12 @@ void UDominoPrototypeHUDWidget::UpdateSeatSelectionLobby()
         RoomInvitation = DominoText::String(TEXT("Your room is open. Friends can join from Online > Refresh Rooms."));
     if (LobbyInviteButton)
     {
-        LobbyInviteButton->SetIsEnabled(!bFriendsVsBots || bHost);
+        const auto* Social = GI ? GI->GetSubsystem<UDominonlineSocialSubsystem>() : nullptr;
+        // Friends-vs-bots seats two humans: once the friend is in, there is nobody left to invite.
+        LobbyInviteButton->SetIsEnabled(!bFriendsVsBots || (bHost && DominoGameState->LobbyPlayerCount < 2));
         Cast<UTextBlock>(LobbyInviteButton->GetContent())->SetText(
-            DominoText::Text(bFriendsVsBots ? TEXT("Dostu dəvət et") : TEXT("COPY INVITATION")));
+            DominoText::Text(bFriendsVsBots && bHost && Social && Social->IsAvailable()
+                ? TEXT("Dostu dəvət et") : bFriendsVsBots ? TEXT("COPY INVITATION") : TEXT("SHARE INVITE LINK")));
     }
     Cast<UTextBlock>(LobbyStartButton->GetContent())->SetText(
         DominoText::Text(bFriendsVsBots ? TEXT("Başla (botlarla)") : TEXT("START MATCH")));
@@ -242,8 +253,19 @@ void UDominoPrototypeHUDWidget::UpdateSeatSelectionLobby()
         // A disabled main action always says why.
         const TCHAR* Reason = bFriendsVsBots ? TEXT("") : !DominoGameState->bInputSynchronized ? TEXT("Connecting to the room…")
             : Local == INDEX_NONE ? TEXT("Choose a seat first.") : TEXT("");
-        LobbyReadyReason->SetText(DominoText::Text(Reason));
-        LobbyReadyReason->SetVisibility(*Reason ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        const auto* ReasonTransport=GetGameInstance()?GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>():nullptr;
+        if (ReasonTransport && ReasonTransport->GetTransportState()==EDominoTransportState::ConnectionFailed
+            && !ReasonTransport->CanRetryOnlineConnection() && !ReasonTransport->GetTransportStatusText().IsEmpty())
+        {
+            // Room closed under us: show why instead of "Connecting…" forever.
+            LobbyReadyReason->SetText(ReasonTransport->GetTransportStatusText());
+            LobbyReadyReason->SetVisibility(ESlateVisibility::HitTestInvisible);
+        }
+        else
+        {
+            LobbyReadyReason->SetText(DominoText::Text(Reason));
+            LobbyReadyReason->SetVisibility(*Reason ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        }
     }
     if (bFriendsVsBots)
     {
@@ -261,6 +283,22 @@ void UDominoPrototypeHUDWidget::UpdateSeatSelectionLobby()
         LobbyFillBotsButton->GetParent()->SetVisibility(bLanHost?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
         LobbyFillBotsButton->SetIsEnabled(bLanHost&&DominoGameState->bInputSynchronized&&DominoGameState->bCanStartVsComputer);
     }
+}
+
+void UDominoPrototypeHUDWidget::HandleSeatLobbyInviteClicked()
+{
+    auto* GI = OwningDominoController ? OwningDominoController->GetGameInstance() : nullptr;
+    const auto* Transport = GI ? GI->GetSubsystem<UDominoTransportSubsystem>() : nullptr;
+    if (DominoGameState && DominoGameState->bCloudflare && Transport && Transport->GetRemoteMatchView().bFriendsVsBots)
+    {
+        if (!Transport->GetRemoteMatchView().bLocalOwner) return;
+        if (auto* Social = GI->GetSubsystem<UDominonlineSocialSubsystem>(); Social && Social->IsAvailable())
+        {
+            Social->ShowFriends();
+            return;
+        }
+    }
+    HandleCopyRoomInviteCodeClicked();
 }
 void UDominoPrototypeHUDWidget::HandleSeat0(){if(OwningDominoController)OwningDominoController->ServerRequestLobbySeat(0);}
 void UDominoPrototypeHUDWidget::HandleSeat1(){if(OwningDominoController)OwningDominoController->ServerRequestLobbySeat(1);}

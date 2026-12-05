@@ -50,7 +50,7 @@ namespace DominonlineDailyProtocol
 	DOMINONLINE_API const TCHAR* LeagueName(const FString& League);
 	DOMINONLINE_API bool ParseStatus(const FString& Json, FDominonlineDailyStatus& Out);
 	/** Reads a claim receipt; true for a new claim or a replay of one already made. */
-	DOMINONLINE_API bool ParseClaim(const FString& Json, int64& OutCoins, bool& bOutAlreadyClaimed, FString& OutError);
+	DOMINONLINE_API bool ParseClaim(const FString& Json, int64& OutCoins, bool& bOutAlreadyClaimed, FString& OutError, bool* OutGraceUsed = nullptr);
 	/** Formats a safe user-facing message for a failed claim response (achievement_not_earned, daily_task_not_earned, etc.). */
 	DOMINONLINE_API FString FormatClaimError(const FString& Json);
 }
@@ -63,7 +63,7 @@ class DOMINONLINE_API UDominonlineDailySubsystem : public UGameInstanceSubsystem
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
-	void Refresh();
+	void Refresh(bool bPreserveMessage = false);
 	void ClaimDailyReward();
 	void ClaimTask(const FString& Key);
 	void ClaimAchievement(const FString& Key);

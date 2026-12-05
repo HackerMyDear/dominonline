@@ -658,6 +658,14 @@ bool DominoTransportProtocol::ValidateInboundMessage(
 		// Unreal reads numeric strings as numbers; social ids must be JSON numbers.
 		if (SocialType == TEXT("reaction") && HasOnlyKeys(Social, {TEXT("type"), TEXT("reactionId")}) &&
 			Social->HasTypedField<EJson::Number>(TEXT("reactionId")) && ReadInteger(Social, TEXT("reactionId"), Id) && Id < 8) return true;
+		FString RoomId;
+		if (SocialType == TEXT("rematch_offer"))
+		{
+			if (!HasOnlyKeys(Social, {TEXT("type"), TEXT("roomId")}) || !Social->TryGetStringField(TEXT("roomId"), RoomId) ||
+				!IsValidMatchId(RoomId) || RoomId == ExpectedMatchId)
+			{ OutError = TEXT("invalid_social"); return false; }
+			return true;
+		}
 		FString Item, Receipt; int64 ToSeat = 0;
 		if (SocialType != TEXT("table_gift") || !HasOnlyKeys(Social, {TEXT("type"), TEXT("eventId"), TEXT("toSeat"), TEXT("itemKey")}) ||
 			!Social->HasTypedField<EJson::Number>(TEXT("toSeat")) || !ReadInteger(Social, TEXT("toSeat"), ToSeat) || ToSeat > 3 || ToSeat == Seat ||
@@ -721,7 +729,9 @@ bool DominoTransportProtocol::ValidateInboundMessage(
 		TEXT("version"), TEXT("status"), TEXT("ownerSeat"), TEXT("players"), TEXT("board"), TEXT("ends"), TEXT("handCounts"),
 		TEXT("turn"), TEXT("deadline"), TEXT("requiredDouble"), TEXT("opening"), TEXT("setScores"), TEXT("matchWins"),
 		TEXT("target"), TEXT("round"), TEXT("lastRound"), TEXT("continued"), TEXT("winner"), TEXT("completedAt"),
-		TEXT("vote"), TEXT("voteDeadline"), TEXT("placement")};
+		TEXT("vote"), TEXT("voteDeadline"), TEXT("placement"), TEXT("mode"), TEXT("bot_seats")};
+	// Keep in sync with ValidatePatch: the server sends mode/bot_seats to room-mode clients
+	// when friends-vs-bots or Quick Play seats bots.
 	for (const auto& Pair : Patch->Values)
 	{
 		bool bAllowed = false;
@@ -748,6 +758,12 @@ FString DominoTransportProtocol::BuildSocialReactionMessage(uint8 Id)
 	return DominoQuickReaction::IsValidId(Id)
 		? FString::Printf(TEXT("{\"v\":1,\"type\":\"social\",\"social\":{\"type\":\"reaction\",\"reactionId\":%u}}"), Id)
 		: FString();
+}
+
+FString DominoTransportProtocol::BuildSocialRematchMessage(const FString& RoomId)
+{
+	if (!IsValidMatchId(RoomId)) return FString();
+	return FString::Printf(TEXT("{\"v\":1,\"type\":\"social\",\"social\":{\"type\":\"rematch_offer\",\"roomId\":\"%s\"}}"), *RoomId);
 }
 
 FString DominoTransportProtocol::BuildSocialGiftMessage(int32 Seat, const FString& Item, const FString& Receipt)

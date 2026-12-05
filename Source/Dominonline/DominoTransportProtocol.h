@@ -30,6 +30,8 @@ namespace DominoTransportProtocol
 	/** Ephemeral social channel; never wrapped as a gameplay action. */
 	DOMINONLINE_API FString BuildSocialReactionMessage(uint8 ReactionId);
 	DOMINONLINE_API FString BuildSocialGiftMessage(int32 ToSeat, const FString& ItemKey, const FString& ReceiptId);
+	/** Offers the players of a finished table a fresh room (32 lowercase hex id). */
+	DOMINONLINE_API FString BuildSocialRematchMessage(const FString& RoomId);
 	DOMINONLINE_API bool ValidateInboundMessage(
 		const FString& JsonOrPong,
 		const FString& ExpectedMatchId,

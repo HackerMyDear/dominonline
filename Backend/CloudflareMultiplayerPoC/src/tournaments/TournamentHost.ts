@@ -262,6 +262,12 @@ export async function tournamentScheduler(
 ) {
   if (!tournamentEnabled(env)) return;
   if (env.TOURNAMENT_TICK_FALLBACK === "on") {
+    // Həftəsonu Çay Kuboku first, so a cup that starts this minute is allocated by the same tick.
+    try {
+      await rpc(env, "weekly_cup_tick", {});
+    } catch {
+      console.error("WEEKLY_CUP_TICK_FAILED");
+    }
     try {
       await rpc(env, "tournament_tick", {});
     } catch {

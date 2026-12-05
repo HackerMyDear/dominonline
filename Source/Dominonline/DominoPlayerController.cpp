@@ -47,6 +47,7 @@
 #endif
 #include "DominoShufflePresentation.h"
 #include "DominoTableProps.h"
+#include "DominoSeasonCafeDecor.h"
 #include "DominonlineInventorySubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/BlueprintPlatformLibrary.h"
@@ -160,6 +161,9 @@ void ADominoPlayerController::BeginPlay()
 				TablePropPresenter->SetActorTransform(CafeEnvironmentV2->GetActorTransform());
 				TablePropPresenter->SetPresentationHidden(true);
 			}
+			// Seasonal cafe decor (Yeni il): follows UDominoSeasonSubsystem on its own, presentation only.
+			if (auto* Decor = GetWorld()->SpawnActor<ADominoSeasonCafeDecor>(FVector::ZeroVector, FRotator::ZeroRotator))
+				Decor->SetActorTransform(CafeEnvironmentV2->GetActorTransform());
 			TablePropBotSeed = (uint32)FMath::Rand();
 			// Local cosmetic venue; the classic café stays the default and gameplay never reads it.
 			if (IsLocalController()) DominoVenues::Apply(CafeEnvironmentV2, DominoVenues::GetSelected());
@@ -918,7 +922,7 @@ void ADominoPlayerController::UpdateTablePropPresentation(int32 LocalSeat, const
 	FDominoTablePropLoadout LocalLoadout;
 	if (const UGameInstance* GameInstance = GetGameInstance())
 		if (const UDominonlineInventorySubsystem* Inventory = GameInstance->GetSubsystem<UDominonlineInventorySubsystem>())
-			LocalLoadout = DominoTableProps::FromInventory(Inventory->GetSnapshot());
+			LocalLoadout = DominoTableProps::FromInventory(Inventory->GetSnapshot(), /*bOwnSeasonArt*/ true);
 	TArray<UStaticMeshComponent*> EnvironmentMeshes;
 	CafeEnvironmentV2->GetComponents(EnvironmentMeshes);
 	for (UStaticMeshComponent* Mesh : EnvironmentMeshes)
@@ -1241,6 +1245,13 @@ void ADominoPlayerController::RequestLeaveCloudLobbyFromHUD()
 {
 	auto* Transport=GetGameInstance()?GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>():nullptr;
 	FString Error;
+	// The room is already gone (host left, room expired, session replaced): there is
+	// nothing to leave on the server, so go straight back to the menu.
+	if(Transport&&Transport->GetTransportState()==EDominoTransportState::ConnectionFailed&&!Transport->CanRetryOnlineConnection())
+	{
+		ReturnToMainMenu();
+		return;
+	}
 	if(!IsCloudOnline()||!Transport||!Transport->RequestOnlineLobbyLeave(Error))
 	{
 		ClientReceiveDominoActionFeedback(TEXT("Could not leave online room. Try again."),false);
@@ -1262,7 +1273,7 @@ void ADominoPlayerController::RequestStartVsComputerFromHUD(int32 InitialMatchTa
 		DominoTelemetry::Log(TEXT("match_start:computer"));
 		DominoTelemetry::LogMatchStart(TEXT("computer"));
 		if (auto* Rewards = GetGameInstance()->GetSubsystem<UDominonlineRewardSubsystem>())
-			Rewards->BeginOfflineMatch();
+			Rewards->BeginOfflineMatch(ActiveComputerLevel);
 	}
 	if (PrototypeHUDWidget)
 		PrototypeHUDWidget->SetFeedbackText(DominoText::Format(TEXT("%s: today you play %s."), DominoText::String(DominoComputerLevels::Venue(ActiveComputerLevel)),

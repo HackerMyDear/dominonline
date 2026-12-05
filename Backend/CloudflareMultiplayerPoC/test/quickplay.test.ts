@@ -94,7 +94,7 @@ async function fixture(
   onProfile?: () => Promise<void>,
   friendsFlag = "off",
   playerAccess?: (user: string) => { banned: boolean; anonymous?: boolean },
-
+  reliability?: (user: string) => string | null,
 ) {
   const mf = new Miniflare({
     modules: true,
@@ -108,6 +108,7 @@ async function fixture(
       QUICKPLAY: flag,
       FRIENDS_VS_BOTS: friendsFlag,
       REJECT_ROSTER_USER: rejectRosterUser,
+      FAIR_PLAY_QUICKPLAY: reliability ? "on" : "off",
     },
     durableObjects: {
       MATCHES: { className: "TestMatch", useSQLite: true },
@@ -124,6 +125,12 @@ async function fixture(
         const verdict = playerAccess?.(p_user);
         return Response.json({ banned: verdict?.banned ?? false, banned_until: null,
           anonymous: verdict?.anonymous ?? false, exists: true });
+      }
+      if (url.pathname === "/rest/v1/rpc/get_quickplay_reliability") {
+        assert.ok(reliability, "reliability is only queried when FAIR_PLAY_QUICKPLAY is on");
+        const { p_user } = (await request.json()) as { p_user: string };
+        const tier = reliability!(p_user);
+        return tier === null ? new Response("down", { status: 500 }) : Response.json({ tier });
       }
       assert.equal(url.pathname, "/rest/v1/rpc/get_quickplay_profile");
       assert.equal(request.method, "POST");
@@ -543,4 +550,57 @@ test("M1 denies new admissions and a renewed socket access check closes a banned
   assert.ok(checks.includes(users[0] + ":banned"), JSON.stringify(checks));
   assert.equal(openSockets, 0);
   ws.close();
+});
+
+test("fair play: remaining players see who left, only on opted-in sockets", async (t) => {
+  const f = await fixture();
+  t.after(() => f.mf.dispose());
+  const tickets = await Promise.all(users.map((_, i) => f.join(i)));
+  const found = await Promise.all(tickets.map((ticket, i) => f.status(i, ticket.ticket_id)));
+  const room = "/matches/" + found[0].room_id;
+  const messages: any[][] = [[], [], [], []];
+  const connect = async (i: number, fairPlay: boolean) => {
+    const ticket = (await (await f.request(i, room + "/ticket", {})).json()) as any;
+    const response = await f.request(i, room + "/ws", undefined, ticket.ticket,
+      fairPlay ? { "x-domino-fair-play": "1" } : {});
+    assert.equal(response.status, 101);
+    const ws = response.webSocket!;
+    ws.accept();
+    ws.addEventListener("message", (e) => messages[i].push(JSON.parse(String(e.data))));
+    return ws;
+  };
+  const sockets = [];
+  for (let i = 0; i < 4; i++) sockets.push(await connect(i, i < 2));
+  const seats = await Promise.all(users.map(async (_, i) =>
+    ((await (await f.request(i, room + "/snapshot")).json()) as any).payload.seat as number));
+  const presence = (i: number) => messages[i].filter(m => m.type === "seat_presence");
+  const waitFor = async (check: () => boolean) => {
+    for (let k = 0; k < 100 && !check(); k++) await new Promise(r => setTimeout(r, 20));
+    assert.ok(check());
+  };
+  sockets[1].close();
+  await waitFor(() => presence(0).some(m => m.seats.some((s: any) => s.seat === seats[1] && s.away)));
+  const gone = presence(0).at(-1);
+  assert.deepEqual(Object.keys(gone).sort(), ["matchId", "seats", "type", "v"]);
+  assert.equal(gone.seats.length, 4);
+  assert.ok(gone.seats.every((s: any) => typeof s.notResponding === "boolean" && typeof s.awaySeconds === "number"));
+  assert.ok(gone.seats.filter((s: any) => s.seat !== seats[1]).every((s: any) => !s.away));
+  sockets[1] = await connect(1, true);
+  await waitFor(() => presence(0).at(-1)?.seats.every((s: any) => !s.away));
+  // A legacy client fails closed on unknown message types, so it never receives one.
+  assert.equal(presence(2).length + presence(3).length, 0);
+  sockets.forEach((socket) => socket.close());
+});
+
+test("fair play: quick play keeps low-reliability players apart for ten seconds and fails open", async (t) => {
+  const tiers = ["good", "good", "low", null];
+  const f = await fixture(undefined, "on", -1, "", undefined, "off", undefined, (user) => tiers[users.indexOf(user)]);
+  t.after(() => f.mf.dispose());
+  const tickets = await Promise.all(users.map((_, i) => f.join(i)));
+  assert.ok(tickets.every((ticket) => ticket.status === "searching"));
+  await f.advance(5000);
+  assert.equal((await f.status(2, tickets[2].ticket_id)).status, "searching");
+  await f.advance(5000);
+  const found = await Promise.all(tickets.map((ticket, i) => f.status(i, ticket.ticket_id)));
+  assert.ok(found.every((r) => r.status === "matched" && r.room_id === found[0].room_id && r.bot_seats.length === 0));
 });

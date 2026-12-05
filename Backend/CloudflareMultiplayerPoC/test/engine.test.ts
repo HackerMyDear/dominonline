@@ -73,6 +73,20 @@ test("table gift presentation requires a different seated member of an active ma
   assert.throws(() => eventFor({ ...m, status: "waiting" }, users[0], social, clock), /invalid_phase/);
   assert.deepEqual(m, before);
 });
+test("rematch offers are only accepted from a seated member of a completed match", () => {
+  const m = started();
+  const social = { type: "rematch_offer", roomId: "a".repeat(32) } as const;
+  assert.throws(() => eventFor(m, users[0], social, clock), /invalid_phase/);
+  const done = { ...m, status: "completed" as const };
+  assert.deepEqual(eventFor(done, users[0], social, clock), {
+    v: 1, type: "social", matchId: m.id, seat: 0, social,
+  });
+  assert.throws(() => eventFor(done, users[0], { ...social, roomId: m.id }, clock), /invalid_target/);
+  assert.throws(() => eventFor({ ...done, status: "abandoned" as const }, users[0], social, clock), /invalid_phase/);
+  assert.throws(() => eventFor(done, "9".repeat(8) + "-0000-4000-8000-000000000000", social, clock), /not_member/);
+  // Reactions and gifts stay closed after the match ends.
+  assert.throws(() => eventFor(done, users[0], { type: "reaction", reactionId: 1 }, clock), /invalid_phase/);
+});
 test("table props are sanitized, public, and tied to the authenticated member", () => {
   let m = createMatch("1".repeat(32), users[0], clock);
   const props = parseAction(JSON.parse(JSON.stringify({
@@ -306,6 +320,19 @@ test("tie carry immediate-lock gate distinguishes board sides", () => {
     [tile(5, 6)],
   ];
   assert.equal(allowedByTieGate(b, hands, 0, tile(1, 2), "left", 12), false);
+  assert.equal(allowedByTieGate(b, hands, 0, tile(1, 2), "right", 12), true);
+});
+test("tie carry gate never blocks playing the last tile (normal win, not a lock)", () => {
+  let b = place([], tile(1, 4), "left", 0);
+  b = place(b, tile(2, 4), "right", 1);
+  const hands = [
+    [tile(1, 2)],
+    [tile(0, 0)],
+    [tile(0, 5)],
+    [tile(1, 6)],
+  ];
+  // Left leaves ends [2,2] where nobody else can move; it still empties seat 0's hand.
+  assert.equal(allowedByTieGate(b, hands, 0, tile(1, 2), "left", 12), true);
   assert.equal(allowedByTieGate(b, hands, 0, tile(1, 2), "right", 12), true);
 });
 test("later-hand first-response deadlock redeals without advancing round", () => {

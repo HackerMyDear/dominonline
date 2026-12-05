@@ -1,5 +1,6 @@
 #include "DominonlineAccountSubsystem.h"
 #include "DominoTelemetry.h"
+#include "DominoText.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Engine/GameInstance.h"
 #include "HAL/PlatformTime.h"
@@ -86,7 +87,7 @@ TStatId UDominonlineAccountSubsystem::GetStatId() const { RETURN_QUICK_DECLARE_C
 UWorld* UDominonlineAccountSubsystem::GetTickableGameObjectWorld() const { return GetWorld(); }
 bool UDominonlineAccountSubsystem::IsBusy() const
 {
-    return bChangingPassword || bDeletingAccount || State == EDominonlineAuthState::Registering || State == EDominonlineAuthState::LoggingIn
+    return bRenamingDisplayName || bRecoveringPassword || bChangingPassword || bDeletingAccount || State == EDominonlineAuthState::Registering || State == EDominonlineAuthState::LoggingIn
         || State == EDominonlineAuthState::Authenticated || State == EDominonlineAuthState::LoadingProfile
         || State == EDominonlineAuthState::RefreshingSession || State == EDominonlineAuthState::VerifyingEmail
         || State == EDominonlineAuthState::ResendingEmail || State == EDominonlineAuthState::StartingGoogleSignIn
@@ -102,6 +103,7 @@ void UDominonlineAccountSubsystem::SetState(EDominonlineAuthState NewState, cons
 void UDominonlineAccountSubsystem::CancelRequest()
 {
     ++Generation;
+    bRenamingDisplayName = false; bRecoveringPassword = false;
     bSilentProfileRefreshInFlight = false;
     bSilentProfileRefreshQueued = false;
     for (auto* Slot : {&ActiveRequest, &SilentProfileRequest})
@@ -135,7 +137,8 @@ void UDominonlineAccountSubsystem::Send(EDominonlineAccountRequest Kind, const F
     const uint64 RequestGeneration = Generation;
     const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
     const auto Completed = MakeShared<bool>(false);
-    auto Request = Transport->Send(Kind, Body, Session.AccessToken, Session.UserId,
+    auto Request = Transport->Send(Kind, Body, Kind == EDominonlineAccountRequest::PasswordRecover ? FString() : Session.AccessToken,
+        Kind == EDominonlineAccountRequest::PasswordRecover ? FString() : Session.UserId,
         [Weak, RequestGeneration, bSilent, Completed, Completion = MoveTemp(Completion)](const FDominonlineHttpResult& Result)
     {
         *Completed = true;
@@ -756,6 +759,7 @@ void UDominonlineAccountSubsystem::InstallTestServices(TSharedRef<IDominonlineAc
     CancelRequest(); ClearPendingGoogleFlow(false); Session.Clear(); ClearBackendPresentation(); bChangingPassword = false; bSessionPersisted = false;
     PendingConfirmationEmail.Empty(); NextSignupResendTime = 0.;
     bSignupVerifiedThisSession = false; bGoogleAuthenticatedThisSession = false;
+    bTestServices = true;
     Transport = InTransport; Store = InStore; bConfigured = true; MinimumPasswordLength = 8; RefreshAttempts = 0; ClearTransientRefreshRetry();
     SetState(EDominonlineAuthState::Unauthenticated);
 }
@@ -822,6 +826,49 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendA
     return Transport->Send(Kind,Body,Session.AccessToken,Session.UserId,
         [Weak,Stamp,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& Result)
         { if(Weak.IsValid() && Weak->Generation==Stamp) Completion(Result); });
+}
+
+TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendClubRequest(
+    EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
+{
+    const bool bAllowed=Kind>=EDominonlineAccountRequest::ClubHome && Kind<=EDominonlineAccountRequest::ClubKick;
+    if (!bAllowed || !IsReady() || IsBusy() || !Transport.IsValid() || Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
+    { Completion({false,0,FString()}); return nullptr; }
+    const uint64 Stamp=Generation; const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
+    return Transport->Send(Kind,Body,Session.AccessToken,Session.UserId,
+        [Weak,Stamp,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& Result)
+        { if(Weak.IsValid() && Weak->Generation==Stamp) Completion(Result); });
+}
+
+TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendAdminRequest(
+    EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
+{
+    // A hidden button is never the security: the server's require_admin() is. This gate only
+    // keeps a player build from sending admin traffic at all.
+    const bool bAllowed=Kind>=EDominonlineAccountRequest::AdminDashboard && Kind<=EDominonlineAccountRequest::AdminListRecentMatches;
+    if (!bAllowed || !CanOpenAdminPanel() || !Transport.IsValid() || Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
+    { if (Completion) Completion({false,0,FString()}); return nullptr; }
+    const uint64 Stamp=Generation; const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
+    return Transport->Send(Kind,Body,Session.AccessToken,Session.UserId,
+        [Weak,Stamp,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& Result)
+        { if(Completion && Weak.IsValid() && Weak->Generation==Stamp) Completion(Result); });
+}
+
+TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendNewsRequest(
+    EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
+{
+    const bool bPublic=Kind==EDominonlineAccountRequest::NewsAnnouncements;
+    const bool bPersonal=Kind==EDominonlineAccountRequest::NewsMyMessages || Kind==EDominonlineAccountRequest::NewsMarkRead;
+    const bool bSignedIn=IsReady() && !Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp());
+    if ((!bPublic && !bPersonal) || (bPersonal && !bSignedIn) || !Transport.IsValid() || (bPublic && !bConfigured))
+    { if (Completion) Completion({false,0,FString()}); return nullptr; }
+    // Announcements are granted to anon: a guest or signed-out player sends only the publishable key.
+    const FString Token=bSignedIn ? Session.AccessToken : FString();
+    const FString UserId=bSignedIn ? Session.UserId : FString();
+    const uint64 Stamp=Generation; const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
+    return Transport->Send(Kind,Body,Token,UserId,
+        [Weak,Stamp,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& Result)
+        { if(Completion && Weak.IsValid() && Weak->Generation==Stamp) Completion(Result); });
 }
 
 TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendPushRequest(
@@ -897,4 +944,51 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendF
     return Transport->Send(Kind, Body, Credentials.AccessToken, Credentials.UserId,
         [Weak,Stamp,Completion=MoveTemp(Completion)](const FDominonlineHttpResult& Result)
         { if (Weak.IsValid() && Weak->Generation == Stamp) Completion(Result); });
+}
+
+void UDominonlineAccountSubsystem::RenameDisplayName(const FString& NewName)
+{
+    if (IsBusy() || bSilentProfileRefreshInFlight) return;
+    if (!IsReady() || IsOfflineGuest()) return;
+    if (!DominonlineAccountProtocol::ValidDisplayName(NewName))
+    { SetState(State, DominoText::String(TEXT("Use 1–64 characters without control characters."))); return; }
+    if (Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
+    { RefreshAttempts = 0; BeginRefresh(); return; }
+    bRenamingDisplayName = true;
+    SetState(State, DominoText::String(TEXT("Saving display name…")));
+    Send(EDominonlineAccountRequest::ProfileRename, DominonlineAccountProtocol::RenameBody(NewName),
+        [this, ExpectedName = NewName.TrimStartAndEnd()](const FDominonlineHttpResult& Result)
+    {
+        bRenamingDisplayName = false;
+        if (Result.Status == 401 || Result.Status == 403)
+        { ClearLocalSession(); SetState(EDominonlineAuthState::AuthError, DominoText::String(TEXT("Sign in again to change your display name."))); return; }
+        TSharedPtr<FJsonObject> Root; FString Error;
+        if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Result.Json), Root) && Root.IsValid()) Root->TryGetStringField(TEXT("error"), Error);
+        if (Error == TEXT("name_rate_limited"))
+        { SetState(State, DominoText::String(TEXT("You can change your name only 3 times in 24 hours."))); return; }
+        if (Error == TEXT("auth_required"))
+        { SetState(State, DominoText::String(TEXT("Sign in again to change your display name."))); return; }
+        if (Error == TEXT("name_invalid"))
+        { SetState(State, DominoText::String(TEXT("Use 1–64 characters without control characters."))); return; }
+        if (!Result.bConnected || Result.Status < 200 || Result.Status >= 300
+            || !DominonlineAccountProtocol::ParseDisplayNameUpdate(Result.Json, ExpectedName))
+        { SetState(State, DominoText::String(TEXT("Could not save your name. Please try again."))); return; }
+        SetState(State, DominoText::String(TEXT("Display name saved.")));
+        RefreshOwnProfileSilently();
+    });
+}
+void UDominonlineAccountSubsystem::RecoverPassword(const FString& Email)
+{
+    if (IsBusy() || IsReady() || IsOfflineGuest() || !CheckConfiguration()) return;
+    if (!DominonlineAccountProtocol::ValidEmail(Email.TrimStartAndEnd()))
+    { SetState(State, DominoText::String(TEXT("Enter a valid email address."))); return; }
+    CancelRequest();
+    bRecoveringPassword = true;
+    SetState(EDominonlineAuthState::Unauthenticated);
+    Send(EDominonlineAccountRequest::PasswordRecover, DominonlineAccountProtocol::RecoverBody(Email), [this](const FDominonlineHttpResult&)
+    {
+        bRecoveringPassword = false;
+        // Never expose whether this email has an account, including provider error responses.
+        SetState(EDominonlineAuthState::Unauthenticated, DominoText::String(TEXT("Check your email to reset your password.")));
+    });
 }

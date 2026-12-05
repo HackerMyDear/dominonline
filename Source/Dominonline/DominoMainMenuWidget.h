@@ -27,7 +27,10 @@ class UImage;
 class UTexture2D;
 class UDominonlineAccountSubsystem;
 class UDominonlineAccountWidget;
+class UDominoNewsCardWidget;
 class UDominonlineFriendRoomSubsystem;
+class UDominonlineSocialSubsystem;
+struct FDominonlineSocialFriend;
 struct FPlatformRect;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDominoFriendRoomChosen, const FString&, Code);
@@ -42,6 +45,7 @@ public:
 	UPROPERTY(Transient)
 	FDominoFriendRoomChosen OnRoomChosen;
 private:
+	friend struct FDominoFvbInviteUiTestAccessor;
 	FString RoomCode;
 	UFUNCTION() void HandleChosen();
 };
@@ -218,6 +222,12 @@ private:
 	FName BrowsedVenue;
 	FDelegateHandle VenueContentChangedHandle;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SeasonalGreeting;
+	/** Header ribbon around SeasonalGreeting: season countdown / weekly cup / season days left; tap opens it. */
+	UPROPERTY(Transient) TObjectPtr<UButton> SeasonRibbonButton;
+	double NextSeasonRibbonRefresh = 0.;
+	int32 SeasonRibbonTarget = 0; // 0 none, 1 season, 2 weekly cup
+	void RefreshSeasonRibbon();
+	UFUNCTION() void HandleSeasonRibbonClicked();
 	UFUNCTION() void HandleTableClothClicked();
 	UFUNCTION() void HandleVenueClicked();
 	UFUNCTION() void HandleVenueActionClicked();
@@ -298,6 +308,11 @@ private:
 	class UDominonlineDailySubsystem* GetDaily() const;
 	UFUNCTION() void HandleAchievementsClicked();
 	UFUNCTION() void HandleDailyClicked();
+	/** Məhəllə klubları entry in the club hub (DominoClubMenu.cpp -> UDominoClubsSubsystem). */
+	UFUNCTION() void HandleNeighbourhoodClubsClicked();
+	UPROPERTY(Transient) TObjectPtr<UButton> NeighbourhoodClubsButton;
+	/** Ustanın stolu entry beside the daily puzzle (DominoClubMenu.cpp -> DominoUstaEntry.cpp). */
+	UFUNCTION() void HandleUstaClicked();
 	UFUNCTION() void HandleDailyClaimClicked();
 	UFUNCTION() void HandleDailyTaskChosen(const FString& Key);
 	UFUNCTION() void HandleAchievementClaimChosen(const FString& Key);
@@ -311,6 +326,9 @@ private:
 	int32 MenuKeyboardLeft = 0, MenuKeyboardTop = 0, MenuKeyboardRight = 0, MenuKeyboardBottom = 0;
 	bool bCafeLayout = false;
 	float LastProfileBottom = -1.f;
+	bool bLastNewsVisible = false;
+	/** Admin announcements + personal inbox card (DominoNewsCardWidget, Docs/ADMIN_GM_PLAN.md). */
+	UPROPERTY(Transient) TObjectPtr<UDominoNewsCardWidget> CafeNewsCard;
 	bool bLastAccountModalOpen = false;
 	bool bActionLayoutInitialized = false;
 	bool bActionLayoutPortrait = false;
@@ -425,10 +443,25 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> FriendsVsBotsActionCaption;
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> FriendsVsBotsControls;
 	UPROPERTY(Transient) TObjectPtr<UEditableTextBox> FriendsVsBotsCode;
+	UPROPERTY(Transient) TObjectPtr<UDominonlineSocialSubsystem> FriendsVsBotsSocial;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> FriendsVsBotsRows;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> FriendsVsBotsEmpty;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> FriendsVsBotsCodeControls;
+	UPROPERTY(Transient) TObjectPtr<UButton> FriendsVsBotsCodeToggle;
+	UPROPERTY(Transient) TObjectPtr<UButton> FriendsVsBotsCreate;
+	UPROPERTY(Transient) TObjectPtr<UButton> FriendsVsBotsJoin;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> FriendsVsBotsGuestHint;
+	bool bFriendsVsBotsCodeExpanded = false;
 	bool bQuickPlayDisabled = false;
 	bool bFriendsVsBotsDisabled = false;
 	bool bFriendsVsBotsConnecting = false;
 	void BuildFriendsVsBotsControls(UVerticalBox* Parent);
+	void UpdateFriendsVsBotsControls(bool bAvailable, const TArray<FDominonlineSocialFriend>& Friends);
+	UFUNCTION() void RefreshFriendsVsBotsControls();
+	UFUNCTION() void HandlePlayFriendsVsBots(const FString& FriendId);
+	UFUNCTION() void HandleShowFriendsVsBotsFriends();
+	UFUNCTION() void HandleToggleFriendsVsBotsCode();
+	friend struct FDominoFvbInviteUiTestAccessor;
 	void ProbeOnlineModes();
 	void ApplyOnlineModeStatus(bool bFriends, int32 HttpStatus);
 	void StartFriendsVsBots(bool bCreate);
@@ -467,6 +500,13 @@ private:
 	void RefreshPushSettingsControls();
 	void HandlePushPermissionPrimerRequested();
 	void HandlePushDeepLink(const struct FDominoPushDeepLink& Link);
+	/** Opens the screen a notification points at (EDominoPushTargetKind as uint8). */
+	void OpenPushTarget(uint8 Kind, const FString& TargetId = FString());
+	/** A notification tapped on a cold start waits (up to 30 s) for the saved sign-in to finish. */
+	bool bHasDeferredPush = false;
+	uint8 DeferredPushKind = 0;
+	FString DeferredPushTarget;
+	double DeferredPushUntil = 0.0;
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDominoMobilePresentationTestAccessor;
 	friend struct FDominoFriendRoomVisualTestAccessor;

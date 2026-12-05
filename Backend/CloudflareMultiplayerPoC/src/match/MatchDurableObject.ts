@@ -24,6 +24,10 @@ import {
 import { parseEnvelope } from "../protocol/validation";
 import { parseSocialEnvelope, parseSocialHello, socialHeader, type SocialMessage } from "../protocol/validation";
 import { readLimited } from "../protocol/validation";
+import {
+  FAIR_PLAY_HEADER, noteAway, noteBack, noteDeadline, noteManual, noteTransition,
+  presenceMessage, stripFairPlay, withFairPlay,
+} from "./FairPlayTracker";
 import type { Env } from "../worker";
 import { QUICKPLAY_JOIN_TTL, type QuickPlayPlayer } from "../quickplay/QuickPlayQueue";
 import { playerAccess, PLAYER_ACCESS_TTL } from "../auth/PlayerAccess";
@@ -58,6 +62,8 @@ type Attachment = {
   roomModes?: boolean;
   accessCheckAt?: number;
   social?: boolean;
+  spectator?: boolean;
+  fairPlay?: boolean;
 };
 type FinalizationRetry = { attempts: number; firstFailure: number; nextAt: number };
 const FINALIZATION_RETRY_KEY = "finalization_retry";
@@ -249,6 +255,9 @@ export class MatchDurableObject extends DurableObject<Env> {
       this.ctx.storage.sql.exec(
         "ALTER TABLE tickets ADD COLUMN auth_expires INTEGER NOT NULL DEFAULT 0",
       );
+    if (!this.ctx.storage.sql.exec("PRAGMA table_info(tickets)").toArray()
+      .some((r: any) => r.name === "spectator"))
+      this.ctx.storage.sql.exec("ALTER TABLE tickets ADD COLUMN spectator INTEGER NOT NULL DEFAULT 0");
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS events (version INTEGER PRIMARY KEY, payload TEXT NOT NULL)",
     );
@@ -257,6 +266,9 @@ export class MatchDurableObject extends DurableObject<Env> {
     );
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS social_gifts (target_user TEXT PRIMARY KEY, item_key TEXT NOT NULL)",
+    );
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS social_rematch (user TEXT PRIMARY KEY, room TEXT NOT NULL)",
     );
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS social_gift_events (event_id TEXT PRIMARY KEY, sender TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL)",
@@ -391,8 +403,38 @@ export class MatchDurableObject extends DurableObject<Env> {
         } catch { console.error("TOURNAMENT_DISCONNECT_RETRY"); }
       }
     }
+    if (a && !a.spectator) {
+      const latest = this.schemaExists()
+        ? this.ctx.storage.sql.exec("SELECT session FROM sessions WHERE user=?", a.user).toArray()[0] as { session: string } | undefined
+        : undefined;
+      const m = latest?.session === a.session ? this.read() : null;
+      if (m && noteAway(this.ctx.storage.sql, m, a.user, this.now())) this.broadcastPresence(m, ws);
+    }
     if (a?.lease)
-      await guard(this.env, { op: "disconnect", user: a.user, lease: a.lease });
+      await guard(this.env, { op: "disconnect", user: a.user, lease: a.lease, touch: !a.spectator });
+  }
+  /** Opted-in clients learn why their own reward was withheld (never other players'). */
+  private fairPlayNotice(id: string, user: string): { fairPlayNotice?: string } {
+    const sql = this.ctx.storage.sql;
+    if (!sql.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='finalization_fair_play'").toArray().length) return {};
+    const row = sql.exec("SELECT data FROM finalization_fair_play WHERE id=?", id).toArray()[0] as { data?: string } | undefined;
+    if (typeof row?.data !== "string") return {};
+    const reason = (JSON.parse(row.data) as Record<string, unknown>)[user];
+    return typeof reason === "string" ? { fairPlayNotice: reason } : {};
+  }
+  private sendPresence(ws: WebSocket, m: Match) {
+    const a = ws.deserializeAttachment() as Attachment | null;
+    if (!a?.fairPlay || a.expiresAt <= this.now() || ws.readyState !== WebSocket.OPEN) return;
+    if (!["dealing", "playing", "round_completed", "starting_next_round", "extension_vote"].includes(m.status)) return;
+    const latest = this.ctx.storage.sql.exec("SELECT session FROM sessions WHERE user=?", a.user).toArray()[0] as { session: string } | undefined;
+    if (latest?.session !== a.session) return;
+    if (!this.member(m, a.user) && !a.spectator) return;
+    this.send(ws, presenceMessage(this.ctx.storage.sql, m, this.now()));
+  }
+  /** "Ədalətli stol": tell opted-in sockets who left or stopped responding. */
+  private broadcastPresence(m: Match, skip?: WebSocket) {
+    if (!pilotActive(this.env)) return;
+    for (const ws of this.ctx.getWebSockets()) if (ws !== skip) this.sendPresence(ws, m);
   }
   private async finish(m: Match) {
     if (!pilotActive(this.env)) return;
@@ -473,8 +515,23 @@ export class MatchDurableObject extends DurableObject<Env> {
       await this.schedule(m);
   }
 
+  private member(m: Match, user: string) {
+    return m.players.some(p => p.userId === user && !m.botSeats?.includes(p.seat!));
+  }
+  private watching(m: Match, a: Attachment) {
+    return a.spectator === true && !this.member(m, a.user);
+  }
+  private spectatorCount(m: Match) {
+    return this.ctx.getWebSockets().filter(ws => {
+      const a = ws.deserializeAttachment() as Attachment | null;
+      return ws.readyState === WebSocket.OPEN && a && this.watching(m, a);
+    }).length;
+  }
+  private spectatorPhase(m: Match) {
+    return m.expiresAt > this.now() && ["waiting", "lobby_ready", "playing", "round_completed", "extension_vote", "completed"].includes(m.status);
+  }
   private ensureMember(m: Match, user: string) {
-    if (!m.players.some(p => p.userId === user && !m.botSeats?.includes(p.seat!)))
+    if (!this.member(m, user))
       throw Error("not_member");
   }
   private send(ws: WebSocket, value: unknown) {
@@ -487,14 +544,15 @@ export class MatchDurableObject extends DurableObject<Env> {
   private socialSocket(ws: WebSocket, m: Match): Attachment | null {
     const a = ws.deserializeAttachment() as Attachment | null;
     if (!a?.social || a.expiresAt <= this.now() || !permitted(this.env, a.user) ||
-        !m.players.some(p => p.userId === a.user)) return null;
+        (!this.member(m, a.user) && !a.spectator)) return null;
     const latest = this.ctx.storage.sql.exec(
       "SELECT session FROM sessions WHERE user=?", a.user,
     ).toArray()[0] as { session: string } | undefined;
     return latest?.session === a.session ? a : null;
   }
   private sendSocialState(ws: WebSocket, m: Match) {
-    if (!this.socialSocket(ws, m)) return;
+    const a = this.socialSocket(ws, m);
+    if (!a || this.watching(m, a)) return;
     const active = socialRosterActive(m, this.now());
     const gifts = new Map((this.ctx.storage.sql.exec("SELECT target_user,item_key FROM social_gifts")
       .toArray() as { target_user: string; item_key: string }[]).map(g => [g.target_user, g.item_key]));
@@ -504,6 +562,16 @@ export class MatchDurableObject extends DurableObject<Env> {
         seat: p.seat, userId: p.userId, giftedDrinkKey: active ? gifts.get(p.userId) ?? "" : "",
       })),
     });
+  }
+  private sendRematchOffers(ws: WebSocket, m: Match) {
+    const a = this.socialSocket(ws, m);
+    if (!a || !this.watching(m, a) || m.status !== "completed") return;
+    // A shared-link arrival may subscribe after the offer was broadcast.
+    for (const row of this.ctx.storage.sql.exec("SELECT user,room FROM social_rematch").toArray()) {
+      if (!this.member(m, row.user as string)) continue;
+      this.send(ws, socialEvent(m, row.user as string,
+        { type: "rematch_offer", roomId: row.room as string }, this.now()));
+    }
   }
   private broadcastSocialState(m: Match) {
     for (const ws of this.ctx.getWebSockets()) this.sendSocialState(ws, m);
@@ -556,7 +624,17 @@ export class MatchDurableObject extends DurableObject<Env> {
     }
     const now = this.now();
     const event = socialEvent(m, user, social, now);
-    if (social.type === "reaction") {
+    if (social.type === "rematch_offer") {
+      // One offer per player per finished table; a retry of the same room is echoed.
+      const prior = this.ctx.storage.sql.exec(
+        "SELECT room FROM social_rematch WHERE user=?", user,
+      ).toArray()[0] as { room: string } | undefined;
+      if (prior) {
+        if (prior.room === social.roomId && this.socialSocket(source, m)) this.send(source, event);
+        return;
+      }
+      this.ctx.storage.sql.exec("INSERT INTO social_rematch(user,room) VALUES(?,?)", user, social.roomId);
+    } else if (social.type === "reaction") {
       const row = this.ctx.storage.sql.exec(
         "SELECT reactions FROM social_rate WHERE seat=?", event.seat,
       ).toArray()[0] as { reactions: string } | undefined;
@@ -594,7 +672,8 @@ export class MatchDurableObject extends DurableObject<Env> {
       );
     }
     for (const target of this.ctx.getWebSockets()) {
-      if (this.socialSocket(target, m)) this.send(target, event);
+      const a = this.socialSocket(target, m);
+      if (a && (!this.watching(m, a) || social.type === "rematch_offer")) this.send(target, event);
     }
     if (social.type === "table_gift") this.broadcastSocialState(m);
   }
@@ -636,9 +715,13 @@ export class MatchDurableObject extends DurableObject<Env> {
         .exec("SELECT session FROM sessions WHERE user=?", a.user)
         .toArray()[0] as { session: string } | undefined;
       if (latest?.session !== a.session) continue;
-      if (!after.players.some((p) => p.userId === a.user)) {
+      if (!this.member(after, a.user) && !a.spectator) {
         ws.close(4003, "not_member");
         continue;
+      }
+      if (a.spectator && this.member(after, a.user)) {
+        a.spectator = false;
+        ws.serializeAttachment(a);
       }
       if (!gameplayChanged && !a.tableProps) continue;
       if (event) {
@@ -656,7 +739,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           matchId: after.id,
           stateVersion: after.version,
           serverTime: Date.now(),
-          payload: privateState(after, a.user, a.tableProps === true, a.roomModes === true),
+          payload: privateState(after, this.watching(after, a) ? "" : a.user, a.tableProps === true, a.roomModes === true),
         });
     }
   }
@@ -764,6 +847,7 @@ export class MatchDurableObject extends DurableObject<Env> {
       after!: Match,
       duplicate = false,
       membershipResume = false,
+      presenceChanged = false,
       result!: Record<string, unknown>;
     await this.ctx.storage.transaction(async () => {
       authorize(this.env, user);
@@ -831,8 +915,14 @@ export class MatchDurableObject extends DurableObject<Env> {
       // seat via the normal ticket/snapshot path, including an active match.
       // It creates a bounded canonical receipt without another game revision.
       membershipResume=joinCurrentRevision&&envelope.action.type==="join_match"&&
-        before.expiresAt>now&&before.status!=="abandoned"&&before.players.some(p=>p.userId===user);
+        before.expiresAt>now&&before.status!=="abandoned"&&
+        before.players.some(p=>p.userId===user&&!before.botSeats?.includes(p.seat!));
       after = membershipResume?before:apply(before, user, envelope.action, now);
+      if (!membershipResume && after.version !== before.version) {
+        noteTransition(this.ctx.storage.sql, after, now);
+        if (["play_tile", "pass_turn"].includes(envelope.action.type) && noteManual(this.ctx.storage.sql, before, user))
+          presenceChanged = true;
+      }
       if(!membershipResume&&envelope.action.type==="join_match"&&displayName){const player=after.players.find(p=>p.userId===user);if(player)player.displayName=displayName;}
       result = {
         v: 1,
@@ -880,7 +970,7 @@ export class MatchDurableObject extends DurableObject<Env> {
         this.ctx.storage.sql.exec(
           "INSERT OR IGNORE INTO finalizations(id,payload) VALUES(?,?)",
           after.finalizationId,
-          JSON.stringify(final),
+          JSON.stringify(withFairPlay(final!, this.ctx.storage.sql, after, now)),
         );
       }
       await this.schedule(after);
@@ -888,6 +978,11 @@ export class MatchDurableObject extends DurableObject<Env> {
     if (!duplicate&&!membershipResume && after !== before) {
       this.broadcast(before, after, envelope.moveId);
       this.updateSocialRoster();
+      if (presenceChanged) this.broadcastPresence(after);
+      if (!tournament && envelope.action.type === "join_match")
+        await guard(this.env, { op: "member_join", user, matchId: after.id });
+      if (!tournament && envelope.action.type === "leave_match" && after.status !== "abandoned")
+        await guard(this.env, { op: "member_leave", user, matchId: after.id });
       if (before.version !== after.version) await this.finish(after);
     }
     return { ...result, duplicate };
@@ -969,10 +1064,14 @@ export class MatchDurableObject extends DurableObject<Env> {
     });
     this.broadcast(match, started, null);
     if (started.status === "abandoned") await this.finish(started);
+    else if (missing.length) {
+      for (const absent of missing)
+        await guard(this.env, { op: "member_leave", user: absent.userId, matchId: started.id });
+    }
   }
 
   async fetch(request: Request): Promise<Response> {
-    let pendingConnection: { user: string; lease: string } | null = null;
+    let pendingConnection: { user: string; lease: string; touch: boolean } | null = null;
     let pendingSocket: WebSocket | null = null;
     const url = new URL(request.url),
       user = request.headers.get("x-user") ?? "",
@@ -981,6 +1080,7 @@ export class MatchDurableObject extends DurableObject<Env> {
     const tableProps = request.headers.get(tablePropsHeader) === "1";
     const social = request.headers.get(socialHeader) === "1";
     const roomModes = request.headers.get("x-domino-room-modes") === "1";
+    const fairPlayClient = request.headers.get(FAIR_PLAY_HEADER) === "1";
     try {
       if (url.pathname === "/quickplay-bootstrap" && request.method === "POST")
         return await this.bootstrapQuickPlay(request);
@@ -1071,18 +1171,15 @@ export class MatchDurableObject extends DurableObject<Env> {
         const ticket = request.headers.get("X-WebSocket-Ticket") ?? "",
           digest = await hash(ticket);
         return await this.ctx.blockConcurrencyWhile(async () => {
-          const waiting = this.read();
-          if (waiting?.quickPlayJoinBy && this.now() >= waiting.quickPlayJoinBy)
-            await this.startQuickPlay(waiting, this.now());
           const auth = await this.ctx.storage.transaction(async () => {
             authorize(this.env, user);
             const row = this.ctx.storage.sql
               .exec(
-                "SELECT user,expires,auth_expires FROM tickets WHERE hash=?",
+                "SELECT user,expires,auth_expires,spectator FROM tickets WHERE hash=?",
                 digest,
               )
               .toArray()[0] as
-              | { user: string; expires: number; auth_expires: number }
+              | { user: string; expires: number; auth_expires: number; spectator: number }
               | undefined;
             if (row && row.user === user)
               this.ctx.storage.sql.exec(
@@ -1100,11 +1197,17 @@ export class MatchDurableObject extends DurableObject<Env> {
           if (!auth) return error("invalid_ticket", 401);
           const m = this.read();
           if (!m || m.status === "abandoned") return error("not_found", 404);
-          if (!m.players.some(p => p.userId === auth.user && !m.botSeats?.includes(p.seat!)))
-            return error("not_member", 403);
+          const spectator = auth.spectator === 1 && !this.member(m, auth.user);
+          if (spectator) {
+            if (tournament || request.headers.get("x-player-anonymous") === "1") return error("not_member", 403);
+            if (!this.spectatorPhase(m)) return error("not_found", 404);
+            if (this.spectatorCount(m) >= 6) return error("spectators_full", 429);
+          } else this.ensureMember(m, auth.user);
           let connection;
           try { connection = await guard(this.env, {
             op: "connect",
+            touch: !spectator,
+            completed: m.status === "completed",
             user: auth.user,
             matchId: m.id,
             expiresAt: Math.min(auth.auth_expires, expiresAt, m.expiresAt),
@@ -1115,7 +1218,7 @@ export class MatchDurableObject extends DurableObject<Env> {
               return response({ v: 1, type: "error", error: e.code, serverTime: this.now() }, e.status);
             throw e;
           }
-          pendingConnection = { user: auth.user, lease: connection.lease };
+          pendingConnection = { user: auth.user, lease: connection.lease, touch: !spectator };
           if (tournament) {
             try {
               await this.tournamentOperation(host => connectTournament(this.ctx.storage, this.env, host, user, this.now()));
@@ -1158,8 +1261,10 @@ export class MatchDurableObject extends DurableObject<Env> {
             roomModes,
             accessCheckAt: wsNow + PLAYER_ACCESS_TTL,
             social,
+            spectator,
+            fairPlay: fairPlayClient,
           } satisfies Attachment);
-          this.touchActivity(m, wsNow);
+          if (!spectator) this.touchActivity(m, wsNow);
           await this.schedule(m);
           this.send(server, {
             v: 1,
@@ -1167,10 +1272,13 @@ export class MatchDurableObject extends DurableObject<Env> {
             matchId: m.id,
             stateVersion: m.version,
             serverTime: wsNow,
-            payload: privateState(m, auth.user, tableProps, roomModes),
+            payload: privateState(m, spectator ? "" : auth.user, tableProps, roomModes),
           });
-          if (m.botSeats) await this.startQuickPlay(m, wsNow);
-          if (social) this.ctx.waitUntil(this.refreshSocialRoster().then(() => {
+          if (!spectator && noteBack(this.ctx.storage.sql, m, auth.user, wsNow)) this.broadcastPresence(m);
+          else if (fairPlayClient) this.sendPresence(server, m);
+          if (spectator && social) this.sendRematchOffers(server, m);
+          if (!spectator && m.botSeats) await this.startQuickPlay(m, wsNow);
+          if (social && !spectator) this.ctx.waitUntil(this.refreshSocialRoster().then(() => {
             const current = this.read();
             if (current) this.sendSocialState(server, current);
           }));
@@ -1195,6 +1303,68 @@ export class MatchDurableObject extends DurableObject<Env> {
           !["completed", "abandoned"].includes(m.status) && (resume ||
           ["waiting", "lobby_ready"].includes(m.status) && m.players.length < 4),
           players: m?.players.length ?? 0, resume });
+      }
+      if (url.pathname === "/active-status" && request.method === "GET") {
+        // Private Worker binding only; confirms caller holds a live human seat.
+        let current = m;
+        if (current?.quickPlayJoinBy && this.now() >= current.quickPlayJoinBy) {
+          await this.startQuickPlay(current, this.now());
+          current = this.read();
+        }
+        if (!current) return response({ active: false });
+        const match = current;
+        const statusNow = this.now();
+        const inactive = this.inactiveDeadline();
+        const activeWatchdog = inactive === 0 || inactive > statusNow;
+        const member = match.players.find(
+          (p) => p.userId === user && (p.seat === null || !match.botSeats?.includes(p.seat)),
+        );
+        const active = !!member && match.expiresAt > statusNow && activeWatchdog &&
+          !["completed", "abandoned"].includes(match.status) &&
+          (!match.mode || this.env.FRIENDS_VS_BOTS === "on");
+        if (!active) return response({ active: false });
+        const mode = match.mode === "friends_vs_bots"
+          ? "friends_vs_bots"
+          : match.botSeats !== undefined
+            ? "quickplay"
+            : "online";
+        return response({
+          active: true,
+          matchId: match.id,
+          mode,
+          status: match.status,
+          seat: member.seat,
+        });
+      }
+      if (url.pathname === "/active-leave" && request.method === "POST") {
+        // Private Worker binding only; leaves an unstarted lobby and closes any open socket.
+        const current = m;
+        if (!current) return response({ ok: true });
+        const isMember = current.players.some(
+          (p) => p.userId === user && (p.seat === null || !current.botSeats?.includes(p.seat)),
+        );
+        if (isMember && !current.botSeats && (current.status === "waiting" || current.status === "lobby_ready")) {
+          try {
+            await this.mutate(
+              user,
+              {
+                moveId: "active-leave-" + crypto.randomUUID(),
+                expectedVersion: current.version,
+                action: { type: "leave_match" },
+              },
+              expiresAt,
+            );
+          } catch {
+            /* Match may have started or finished concurrently; close any open socket below. */
+          }
+        }
+        for (const ws of this.ctx.getWebSockets()) {
+          const a = ws.deserializeAttachment() as Attachment | null;
+          if (a?.user === user) {
+            try { ws.close(1000, "left_match"); } catch { /* already closed */ }
+          }
+        }
+        return response({ ok: true });
       }
       if (!m) return error("not_found", 404);
       if (url.pathname === "/join" && request.method === "POST") {
@@ -1234,7 +1404,8 @@ export class MatchDurableObject extends DurableObject<Env> {
           serverTime: Date.now(),
           rewardPersistence: "blocked",
           ...(unpaid !== undefined ? { unpaid } : {}),
-          payload: JSON.parse(row.payload),
+          ...(fairPlayClient ? this.fairPlayNotice(m.finalizationId, user) : {}),
+          payload: stripFairPlay(JSON.parse(row.payload)),
         });
       }
       if (url.pathname === "/snapshot" && request.method === "GET") {
@@ -1249,7 +1420,13 @@ export class MatchDurableObject extends DurableObject<Env> {
         });
       }
       if (url.pathname === "/ticket" && request.method === "POST") {
-        this.ensureMember(m, user);
+        const spectator = request.headers.get("x-domino-spectate") === "1" && !this.member(m, user);
+        if (spectator) {
+          if (tournament) return error("not_member", 403);
+          if (request.headers.get("x-player-anonymous") === "1") return error("guest_friend_room_only", 403);
+          if (!this.spectatorPhase(m)) return error("not_found", 404);
+          if (this.spectatorCount(m) >= 6) return error("spectators_full", 429);
+        } else this.ensureMember(m, user);
         const ticketNow = this.now();
         const token = randomToken(),
           digest = await hash(token),
@@ -1264,17 +1441,19 @@ export class MatchDurableObject extends DurableObject<Env> {
           user,
         );
         this.ctx.storage.sql.exec(
-          "INSERT INTO tickets(hash,user,expires,auth_expires) VALUES(?,?,?,?)",
+          "INSERT INTO tickets(hash,user,expires,auth_expires,spectator) VALUES(?,?,?,?,?)",
           digest,
           user,
           expires,
           authExpires,
+          spectator ? 1 : 0,
         );
-        this.touchActivity(m, ticketNow);
+        if (!spectator) this.touchActivity(m, ticketNow);
         await this.schedule(m);
         return response({
           v: 1,
           type: "ticket",
+          ...(spectator ? { spectator: true } : {}),
           ticket: token,
           expiresAt: expires,
           ...(tableProps ? { tableProps: true } : {}),
@@ -1303,6 +1482,7 @@ export class MatchDurableObject extends DurableObject<Env> {
       const failedConnection = pendingConnection as {
         user: string;
         lease: string;
+        touch: boolean;
       } | null;
       const failedSocket = pendingSocket as WebSocket | null;
       if (failedConnection) {
@@ -1321,6 +1501,7 @@ export class MatchDurableObject extends DurableObject<Env> {
       const code = e instanceof Error ? e.message : "internal_error";
       const safe = [
         "not_member",
+        "spectators_full",
         "tournament_unavailable",
         "tournament_join_denied",
         "tournament_join_required",
@@ -1369,7 +1550,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           ? 403
           : ["pilot_disabled", "pilot_config_invalid", "tournament_unavailable"].includes(safe)
             ? 503
-            : safe === "resource_limit"
+            : ["resource_limit", "spectators_full"].includes(safe)
               ? 429
               : safe === "internal_error"
                 ? 500
@@ -1442,11 +1623,13 @@ export class MatchDurableObject extends DurableObject<Env> {
       }
       // Social and invalid JSON keep their lease-only admission. All other
       // messages validate the lease and charge gameplay in one Guard call.
+      const spectator = this.watching(this.read()!, a);
       const leaseOnly = malformed || data?.type === "social_hello" || data?.type === "social";
       await guard(this.env, {
         op: leaseOnly ? "lease_check" : "admit_gameplay",
         user: a.user,
         lease: a.lease,
+        touch: !spectator,
       });
       if (malformed) throw Error("malformed_message");
       // Admission yields: recheck before serving even a read-only snapshot.
@@ -1458,10 +1641,23 @@ export class MatchDurableObject extends DurableObject<Env> {
       if (a.expiresAt <= this.now()) return ws.close(4001, "auth_expired");
       if (!permitted(this.env, a.user))
         return ws.close(4003, "pilot_forbidden");
+      const current = this.read()!;
+      const watching = this.watching(current, a);
+      if (a.spectator && !watching) {
+        a.spectator = false;
+        ws.serializeAttachment(a);
+      }
+      if (watching && message !== "ping" &&
+          !(data?.v === 1 && data.type === "get_snapshot") && data?.type !== "social_hello")
+        throw Error("not_member");
       if (data?.type === "social_hello") {
         parseSocialHello(data);
-        this.ensureMember(this.read()!, a.user);
+        if (!watching) this.ensureMember(this.read()!, a.user);
         ws.serializeAttachment({ ...ws.deserializeAttachment(), social: true });
+        if (watching) {
+          this.sendRematchOffers(ws, this.read()!);
+          return;
+        }
         await this.refreshSocialRoster();
         const current = this.read();
         if (current) this.sendSocialState(ws, current);
@@ -1477,7 +1673,7 @@ export class MatchDurableObject extends DurableObject<Env> {
       }
       if (message === "ping") {
         const currentMatch = this.read();
-        if (currentMatch) {
+        if (currentMatch && !watching) {
           this.touchActivity(currentMatch, this.now());
           await this.schedule(currentMatch);
         }
@@ -1487,18 +1683,21 @@ export class MatchDurableObject extends DurableObject<Env> {
       if (data?.v === 1 && data.type === "get_snapshot") {
         const m = this.read();
         if (!m) return ws.close(4004, "not_found");
-        this.ensureMember(m, a.user);
-        this.touchActivity(m, this.now());
-        await this.schedule(m);
+        if (!watching) {
+          this.ensureMember(m, a.user);
+          this.touchActivity(m, this.now());
+          await this.schedule(m);
+        }
         this.send(ws, {
           v: 1,
           type: "snapshot",
           matchId: m.id,
           stateVersion: m.version,
           serverTime: this.now(),
-          payload: privateState(m, a.user, a.tableProps === true, a.roomModes === true),
+          payload: privateState(m, watching ? "" : a.user, a.tableProps === true, a.roomModes === true),
         });
-        if (a.social) {
+        if (a.social && watching) this.sendRematchOffers(ws, m);
+        if (a.social && !watching) {
           await this.refreshSocialRoster();
           const current = this.read();
           if (current) this.sendSocialState(ws, current);
@@ -1526,6 +1725,7 @@ export class MatchDurableObject extends DurableObject<Env> {
       const code = e instanceof Error ? e.message : "malformed_message";
       const safe = [
         "not_member",
+        "spectators_full",
         "tournament_roster_fixed",
         "social_self_denied",
         "pilot_forbidden",
@@ -1648,7 +1848,8 @@ export class MatchDurableObject extends DurableObject<Env> {
       await this.retryFinalizations(currentMatch);
     let before: Match | null = null,
       after: Match | null = null,
-      terminatedByInactivity = false;
+      terminatedByInactivity = false,
+      presenceChanged = false;
     await this.ctx.blockConcurrencyWhile(async () => {
       if (!pilotActive(this.env)) {
         await this.pause();
@@ -1700,6 +1901,8 @@ export class MatchDurableObject extends DurableObject<Env> {
           };
         } else {
           after = onDeadline(current, now);
+          if (noteDeadline(this.ctx.storage.sql, current, after, now)) presenceChanged = true;
+          if (after) noteTransition(this.ctx.storage.sql, after, now);
         }
         if (after) {
           const nextInact =
@@ -1725,7 +1928,7 @@ export class MatchDurableObject extends DurableObject<Env> {
             this.ctx.storage.sql.exec(
               "INSERT OR IGNORE INTO finalizations(id,payload) VALUES(?,?)",
               after.finalizationId,
-              JSON.stringify(finalResult(after)),
+              JSON.stringify(withFairPlay(finalResult(after)!, this.ctx.storage.sql, after, now)),
             );
           }
         }
@@ -1750,6 +1953,7 @@ export class MatchDurableObject extends DurableObject<Env> {
     });
     if (before && after) {
       this.broadcast(before, after, null);
+      if (presenceChanged) this.broadcastPresence(after);
       if (terminatedByInactivity) {
         for (const ws of this.ctx.getWebSockets()) {
           ws.close(4004, "inactivity_timeout");

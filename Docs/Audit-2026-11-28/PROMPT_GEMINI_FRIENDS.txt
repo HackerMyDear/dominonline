@@ -1,0 +1,23 @@
+You are auditing the ONLINE "Dostlar" (friends) mode of the Dominonline domino game: friend rooms (room code create/join/leave/start), friends list & invites, guest (anonymous) players in friend rooms, and "friends vs bots" mode. The user reports there is a bug in the online friends mode. Find concrete bugs.
+
+RULES: Do NOT edit anything. Do NOT use the shell/terminal. Do NOT spawn subagents. Read files only with the file viewer. Read these files (and follow references inside them if needed):
+- Source/Dominonline/DominonlineFriendRoomSubsystem.h
+- Source/Dominonline/DominonlineFriendRoomSubsystem.cpp
+- Source/Dominonline/DominonlineSocialFriends.cpp
+- Source/Dominonline/DominoSeatLobbyWidget.cpp
+- Source/Dominonline/DominoTransportSubsystem.cpp
+- Source/Dominonline/DominoOnlineTransport.cpp
+- Backend/CloudflareMultiplayerPoC/src/worker.ts
+- Backend/CloudflareMultiplayerPoC/src/match/MatchDurableObject.ts
+- Backend/CloudflareMultiplayerPoC/src/match/SocialRoster.ts
+- Backend/CloudflareMultiplayerPoC/src/protocol/validation.ts
+- supabase/migrations/20261013140000_player_hosted_friend_rooms.sql
+- supabase/migrations/20261105120000_social_friends.sql
+- supabase/migrations/20261122150000_friends_vs_bots_daily_limit.sql
+- supabase/migrations/20261123110000_ban_and_guest_access.sql
+- supabase/migrations/20261123120000_online_result_m2.sql
+Note: later migrations may replace functions defined in earlier ones; judge by the LATEST definition.
+
+Look especially for: client/server contract mismatches (field names, RPC argument names, status strings, room code format/case), wrong state transitions (host leaves, room full, start with too few players, rejoin after disconnect), seat/team assignment errors, guest permission errors, friends-vs-bots seat filling, rewards wrongly granted/denied in friend rooms, race conditions, and UI that shows a wrong state.
+
+OUTPUT: a numbered list of findings, most severe first. For each: severity (P0/P1/P2), file:line, the exact code involved, a concrete failure scenario (steps -> wrong result), and a suggested fix. Only report things you verified in the code; mark anything uncertain as "UNSURE". End with a one-paragraph summary in Azerbaijani.

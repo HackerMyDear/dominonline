@@ -1,7 +1,8 @@
 import type { Action } from "../match/MatchEngine";
 import { validTile } from "../match/DominoRules";
 export type SocialMessage = { type: "reaction"; reactionId: number } |
-  { type: "table_gift"; eventId: string; toSeat: number; itemKey: string };
+  { type: "table_gift"; eventId: string; toSeat: number; itemKey: string } |
+  { type: "rematch_offer"; roomId: string };
 export const tableGiftKeys = new Set(["drink_classic_tea", "drink_lemon_tea", "drink_turkish_coffee"]);
 export const socialHeader = "X-Domino-Social";
 export function parseSocialHello(value: unknown): void {
@@ -22,6 +23,13 @@ export function parseSocialEnvelope(value: unknown): SocialMessage {
   const social = e.social as Record<string, unknown> | null;
   if (!social || typeof social !== "object" || Array.isArray(social))
     throw Error("malformed_message");
+  if (social.type === "rematch_offer") {
+    // A finished table invites its players to a fresh room the sender created.
+    if (Object.keys(social).some(k => !["type", "roomId"].includes(k)) ||
+        typeof social.roomId !== "string" || !/^[0-9a-f]{32}$/.test(social.roomId))
+      throw Error("malformed_message");
+    return { type: "rematch_offer", roomId: social.roomId };
+  }
   if (social.type === "table_gift") {
     if (Object.keys(social).some(k => !["type", "eventId", "toSeat", "itemKey"].includes(k)) ||
         typeof social.eventId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(social.eventId) ||

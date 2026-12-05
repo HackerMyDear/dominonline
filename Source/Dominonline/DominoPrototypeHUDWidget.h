@@ -324,6 +324,9 @@ private:
 	void UpdateTurnFeedback(float Remaining, bool bPlaying);
 	bool bPortraitLayout = false;
 	bool bSettingsVisible = false;
+	/** "Leave match" in an online match needs a second tap within this time (FPlatformTime seconds). */
+	double LeaveConfirmUntil = 0.0;
+	void SetLeaveCaption(bool bArmed);
 	FString SettingsLanguage;
 	FDelegateHandle RemoteMatchViewChangedHandle;
 
@@ -466,6 +469,7 @@ private:
 	UFUNCTION()
 	void HandleMenuClicked();
 	UFUNCTION() void HandleCopyRoomInviteCodeClicked();
+	UFUNCTION() void HandleSeatLobbyInviteClicked();
 	UFUNCTION()
 	void HandleSoundToggleClicked();
 	UFUNCTION() void HandleSettingsAmbienceClicked();

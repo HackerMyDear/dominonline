@@ -494,6 +494,51 @@ void UDominonlineTournamentWidget::Refresh()
         HeaderAction(DominoText::String(TEXT("SİYAHINI YENİLƏ")),TEXT("reload"));
         if (bAdmin)
             HeaderAction(DominoText::String(TEXT("YENİ TURNİR YARAT")), TEXT("create"), !Tournaments->GetFormats().IsEmpty());
+        // Həftəsonu Çay Kuboku: one compact highlight above the tabs (headline, own state, one action).
+        bool bCupBanner=false;
+        if (!bAdmin)
+            if (const auto *Cup = DominonlineWeeklyCupProtocol::Featured(Tournaments->GetWeeklyCup()))
+            {
+                bCupBanner=true;
+                const FDateTime Now = FDateTime::UtcNow();
+                auto *Banner = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Panel);
+                Banner->SetPadding(FMargin(14, 8));
+                Rows->AddChildToVerticalBox(Banner)->SetPadding(FMargin(0, 4, 0, 6));
+                auto *Line = WidgetTree->ConstructWidget<UHorizontalBox>();
+                Banner->SetContent(Line);
+                auto *Texts = WidgetTree->ConstructWidget<UVerticalBox>();
+                auto *TextSlot = Line->AddChildToHorizontalBox(Texts);
+                TextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+                TextSlot->SetVerticalAlignment(VAlign_Center);
+                auto AddLine = [&](const FString &S, int32 Size, const FLinearColor &Color) {
+                    auto *L = Label(WidgetTree, FString(), Size);
+                    L->SetText(FText::AsCultureInvariant(S));
+                    L->SetColorAndOpacity(Color);
+                    DominoUi::SingleLine(L);
+                    Texts->AddChildToVerticalBox(L)->SetPadding(FMargin(0, 2));
+                };
+                AddLine(DominonlineWeeklyCupProtocol::Headline(Tournaments->GetWeeklyCup(), Now), 22, Gold);
+                const FString Left = Cup->Status == TEXT("registration_open") ? DominonlineWeeklyCupProtocol::Countdown(Cup->StartAt, Now) : FString();
+                const FString State = DominonlineWeeklyCupProtocol::StateLine(*Cup, Now);
+                AddLine(Left.IsEmpty() ? State : State + TEXT("  ·  ") + Left, 16, Ivory);
+                const bool CanJoinCup = Tournaments->CanJoinWeeklyCup();
+                auto *CupAction = WidgetTree->ConstructWidget<UDominonlineTournamentActionButton>();
+                CupAction->Configure(this, CanJoinCup ? TEXT("weekly_join") : TEXT("details"), Cup->TournamentId);
+                DominoUi::StyleButton(CupAction, CanJoinCup ? DominoUi::EButtonKind::Primary : DominoUi::EButtonKind::Secondary);
+                DominoUiMotion::AttachPress(CupAction);
+                auto CupStyle = CupAction->GetStyle();
+                CupStyle.SetNormalPadding(FMargin(18, 10)).SetPressedPadding(FMargin(18, 10));
+                CupAction->SetStyle(CupStyle);
+                auto *CupCaption = Label(WidgetTree, CanJoinCup ? TEXT("JOIN THE TEA CUP") : TEXT("OPEN THE CUP"), 18);
+                CupCaption->SetJustification(ETextJustify::Center);
+                CupCaption->SetColorAndOpacity(FSlateColor::UseForeground());
+                DominoUi::SingleLine(CupCaption);
+                CupAction->SetContent(CupCaption);
+                CupAction->SetIsEnabled(!Busy);
+                auto *ActionSlot = Line->AddChildToHorizontalBox(DominoUi::TouchTarget(*WidgetTree, CupAction));
+                ActionSlot->SetVerticalAlignment(VAlign_Center);
+                ActionSlot->SetPadding(FMargin(10, 0, 0, 0));
+            }
         const TArray<FString> Names = {TEXT("YAXINLAŞAN"), TEXT("QEYDİYYAT AÇIQ"), TEXT("DAVAM EDİR"),
                                        TEXT("TAMAMLANMIŞ")};
         const TArray<FString> Filters = {TEXT("upcoming"), TEXT("registration_open"), TEXT("in_progress"),
@@ -532,7 +577,7 @@ void UDominonlineTournamentWidget::Refresh()
         PageItems=0;
         auto Matches=[this](const auto& T){return Filter.IsEmpty()||(Filter==TEXT("upcoming")?(T.Status==TEXT("registration_closed")||T.Status==TEXT("registration_open")):T.Status==Filter);};
         for(const auto& T:Tournaments->GetList())if(Matches(T))++PageItems;
-        const int32 PerPage=2;DominoUi::UpdatePager(Pager,PagePrev,PageLabel,PageNext,PageIndex,PageItems,PerPage);
+        const int32 PerPage=(bPortraitLayout&&bCupBanner)?1:2;DominoUi::UpdatePager(Pager,PagePrev,PageLabel,PageNext,PageIndex,PageItems,PerPage);
         auto* CardGrid=WidgetTree->ConstructWidget<UHorizontalBox>();if(!bPortraitLayout)Rows->AddChildToVerticalBox(CardGrid);
         int32 VisibleTournaments = 0;
         for (const auto &T : Tournaments->GetList())
@@ -771,10 +816,14 @@ void UDominonlineTournamentWidget::Details()
         Text(DominoText::String(TEXT("VERİLƏN MÜKAFAT · ")) + R.Summary(), 24);
     if (!bAdmin)
     {
-        if (T.TeamMode == TEXT("solo_1v1") && !D.bRegistered)
-            Button(TEXT("TURNİRƏ QOŞUL"), TEXT("join"), FString(), Tournaments->CanJoin());
-        else if (T.TeamMode == TEXT("solo_1v1") && T.bAllowWithdrawal && T.Status == TEXT("registration_open") &&
-                 D.OwnRegistration.Status != TEXT("withdrawn"))
+        // A weekly tea cup takes solo entries (the server pairs them), so it behaves like a solo tournament here.
+        const bool WeeklyCup = DominonlineWeeklyCupProtocol::IsWeeklyCupKey(T.Key);
+        if (WeeklyCup)
+            Text(DominoText::String(TEXT("Free entry. Come alone, we will find your partner.")), 18);
+        if ((T.TeamMode == TEXT("solo_1v1") || WeeklyCup) && !D.bRegistered)
+            Button(WeeklyCup ? TEXT("JOIN THE TEA CUP") : TEXT("TURNİRƏ QOŞUL"), TEXT("join"), FString(), Tournaments->CanJoin());
+        else if ((T.TeamMode == TEXT("solo_1v1") || (WeeklyCup && D.OwnRegistration.TeamId.IsEmpty())) && T.bAllowWithdrawal &&
+                 T.Status == TEXT("registration_open") && D.OwnRegistration.Status != TEXT("withdrawn"))
             Button(TEXT("QEYDİYYATDAN ÇIX"), TEXT("withdraw_confirm"));
     }
     if (bAdmin)
@@ -1043,6 +1092,12 @@ void UDominonlineTournamentWidget::Act(const FString &Action, const FString &Val
     }
     if (OperationsAction(Action, Val))
     {
+        Refresh();
+        return;
+    }
+    if (Action == TEXT("weekly_join"))
+    {
+        Tournaments->JoinWeeklyCup();
         Refresh();
         return;
     }

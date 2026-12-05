@@ -1,0 +1,3 @@
+﻿Implemented within the assigned files. SQL tests: **21 passed, 0 failed**. UTF-8 and diff checks passed. No Unreal builds ran.
+
+Details, Unreal test steps, and the existing Unicode parser limitation are in [RESULT_CODEX.md](Docs/Gaps-Fix-2026-11-29/RESULT_CODEX.md).

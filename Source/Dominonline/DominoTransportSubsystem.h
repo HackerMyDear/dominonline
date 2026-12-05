@@ -92,6 +92,15 @@ public:
 	/** Native integration seam for a future authenticated client. No production request is made by this subsystem automatically. */
 	bool BeginCloudflareConnection(const FString& HttpsBaseUrl, const FString& MatchId, const FString& AccessToken);
 	bool BeginOnlineRoom(const FString& HttpsBaseUrl, const FString& InMatchId, const FString& Token, bool bCreate, bool bFriendsVsBots = false);
+	/** Rejoins a previously active online/Quick Play/FvB match using the current authenticated session. */
+	bool RejoinActiveMatch(const FString& InMatchId, const FString& InMode);
+	/** Sends a narrow authenticated JSON request to the configured Worker origin without exposing the token. */
+	TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> SendAuthenticatedWorkerRequest(
+		const FString& Method,
+		const FString& Path,
+		const FString& Body,
+		TFunction<void(bool /*bConnected*/, int32 /*StatusCode*/, const FString& /*Body*/)> Completion);
+	static constexpr double ForegroundProbeTimeoutSeconds = 5.0;
 	/** Connects to a Worker-hosted 2x2 tournament session via /tournament-sessions/<sessionId>/{join,ticket,ws}. */
 	bool BeginTournamentSession(const FString& HttpsBaseUrl, const FString& InSessionId, const FString& JoinToken, const FString& EncryptionToken);
 	bool IsTournamentSession() const { return !TournamentSessionId.IsEmpty(); }
@@ -102,6 +111,10 @@ public:
 	bool CanSubmitOnlineAction() const;
 	bool SendSocialReaction(uint8 ReactionId);
 	bool SendSocialGift(int32 ToSeat, const FString& Item, const FString& ReceiptId);
+	/** Sends a rematch offer on the still-open socket of a completed match. */
+	bool SendSocialRematch(const FString& RoomId);
+	/** True while this client watches a table as a spectator (no seat, no hand). */
+	bool IsSpectating() const { return bSpectating && Mode == EDominoTransportMode::CloudflareWebSocket; }
 	/** Sends a real backend-v1 leave_match only before a Cloudflare match starts. */
 	bool WasFriendsVsBotsCreateUnavailable() const;
 	void RequestFriendsVsBotsRewardStatus(TFunction<void(bool)> Completion);
@@ -151,6 +164,9 @@ private:
     friend struct FDominonlineMaster6Accessor;
     friend struct FDominoMaster105TransportAccessor;
     friend struct FDominoAutonomousPerfectionAccessor;
+    friend struct FDominoActiveMatchTestAccessor;
+    bool bTestCloudSessionActive = false;
+    TFunction<void(const FString&)> TestSocketSendHook;
 #endif
 	EDominoTransportMode Mode = EDominoTransportMode::Udp;
 	EDominoTransportState State = EDominoTransportState::Disconnected;
@@ -179,7 +195,16 @@ private:
 	bool bFriendsVsBotsRoom = false;
 	bool bFvbFriendLogged = false, bFvbStartLogged = false, bFvbEndLogged = false;
 	bool bOnlineRoomCreate = false;
+	/** "İzlə": watching a full or running table without a seat (server spectator ticket). */
+	bool bSpectating = false;
 	double OnlineConnectionDeadline = 0;
+	/** Next keepalive "ping": the Worker abandons rooms after 3 minutes without client traffic. */
+	double NextKeepAlivePing = 0;
+	/** Foreground liveness probe deadline; reconnects if no server message arrives in time. */
+	double ForegroundProbeDeadline = 0;
+	/** Reconnect after the Worker closes a socket whose JWT expired, once the account holds a fresh token. */
+	int32 AuthRecoveryAttempts = 0;
+	double NextAuthRecovery = 0;
 	double OnlineRetryNotBefore = 0;
 	FString OnlineConnectionTimeoutCode;
 	bool bOnlineLobbyLeaveRequested = false;
@@ -211,6 +236,8 @@ private:
 	void HandleWebSocketConnectionError(const FString& Error);
 	void HandleWebSocketClosed(int32 StatusCode, const FString& Reason, bool bWasClean);
 	void HandleWebSocketMessage(const FString& Message);
+	void HandleApplicationEnteredForeground();
+	void NotifyIntentionalActiveMatchLeave(const FString& InBaseUrl, const FString& InMatchId, const FString& InAccessToken);
 	void RequestFreshSnapshot();
 	bool ProcessInboundFrame(const FString& Message);
 	void PublishMockFrame(const FString& Message);

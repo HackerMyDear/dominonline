@@ -16,6 +16,8 @@ enum class EDominoPushTargetKind : uint8
 	Tournament,
 	Room,
 	Daily,
+	/** Shared table link: TargetId is the 32-hex cloud room id. */
+	Table,
 };
 
 struct DOMINONLINE_API FDominoPushDeepLink
@@ -142,7 +144,8 @@ private:
 	void SaveLocalState() const;
 	void SyncTokenIfLoggedIn();
 	void UnregisterCurrentToken();
-	void SendRpc(const FString& RpcName, const FString& JsonBody);
+	/** Done(true) on a 2xx reply; Done(false) on any failure or when nothing could be sent. */
+	void SendRpc(const FString& RpcName, const FString& JsonBody, TFunction<void(bool)> Done = nullptr);
 	bool IsAccountLoggedIn(FString& OutUserId) const;
 	UFUNCTION() void HandleAuthStateChanged(EDominonlineAuthState NewState);
 	void HandleBeforeLogout();

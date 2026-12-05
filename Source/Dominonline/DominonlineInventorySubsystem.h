@@ -55,5 +55,6 @@ private:
  void SetState(EDominonlineInventoryState Value,const FString& Text=FString());
  bool CanRequest() const;
  void Read(EDominonlineAccountRequest Kind,const FString& Body);
+ void PublishSeasonCloths() const;
  UFUNCTION() void HandleAccountState(EDominonlineAuthState AuthState);
 };

@@ -1,0 +1,25 @@
+You are auditing "Dominonline", an Azerbaijani domino game (Unreal Engine 5.8 C++ client, Cloudflare Worker + Durable Objects backend, Supabase Postgres). It is in Google Play CLOSED TESTING with real testers. Goal: find what is MISSING or BROKEN before a wider release. Work read-only: read files with the file viewer only (no shell, no edits).
+
+Project root: D:\Games\Unreal Projects\Dominonline
+- Client: Source/Dominonline/*.cpp|*.h
+- Worker: Backend/CloudflareMultiplayerPoC/src (worker.ts, match/*, push/*, quickplay/*)
+- Database: supabase/migrations/*.sql (newest last), tests in supabase/tests
+- Earlier audit, DO NOT re-report its items: Docs/Audit-2026-11-28/SUMMARY.md and Docs/FvB-Invite-2026-11-29/SUMMARY.md
+
+New today (review these closely):
+1. Code-free friends-vs-bots invites: supabase/migrations/20261129120000_fvb_friend_invites.sql, Source/Dominonline/DominonlineSocialFriends.cpp, DominonlineSocialWidget.cpp, DominoMainMenuWidget.cpp (FriendsVsBots*), DominoSeatLobbyWidget.cpp, DominoPushSubsystem.cpp, Backend/.../src/push/PushSender.ts
+2. Player ID numbers for adding friends: supabase/migrations/20261129130000_player_number.sql, DominonlineAccountTypes.cpp (ParseProfile), DominonlineAccountServices.cpp, DominonlineSocialFriends.cpp (AddFriend), DominonlineSocialWidget.cpp
+
+Then audit the whole game for GAPS a player would notice, in this order:
+A. Online flows end to end: sign-in/guest, Quick Play, friends-vs-bots, friend rooms, reconnect after app background/phone lock, leaving mid-match, results and coin/XP rewards. Anything that can strand the player, lose coins/XP, or show a wrong state.
+B. Friends/social: adding, accepting, removing, invites, presence, notifications (push target parsing and deep links), abuse limits.
+C. Missing features players expect in a closed test (e.g. report/block a player, rename, account deletion path, error messages still in English, no feedback after an action, no empty states).
+D. Security: anything a modified client could exploit (economy, invites, IDs, match results).
+E. Android release readiness: permissions, back button, crashes on null pointers, text that does not fit, Azerbaijani letters.
+
+Output a Markdown report with these sections:
+## Critical (blocks testers / loses data / security)
+## Important
+## Missing features
+## Minor
+For each finding: one-line title, file:line evidence, why it matters for a player, and a concrete fix. Only report what you verified in the code; mark guesses as "unverified". Keep it under 2500 words. Write the report in English.

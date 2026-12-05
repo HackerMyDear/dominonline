@@ -229,12 +229,15 @@ void UDominonlineInventoryWidget::Refresh()
    auto* L=InventoryLabel(WidgetTree,Caption,18);L->SetJustification(ETextJustify::Center);L->SetColorAndOpacity(FSlateColor::UseForeground());B->SetContent(L);if(Kind==3){auto* GiftIcon=WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>();GiftIcon->Configure(EDominoPresentationGlyph::Plus,24.f,DominoPresentationStyle::TextMain);GiftIcon->SetVisibility(ESlateVisibility::HitTestInvisible);B->SetContent(GiftIcon);B->SetToolTipText(DominoText::Text(TEXT("Hədiyyə")));DominoUi::StyleButton(B,DominoUi::EButtonKind::Ghost);}B->SetIsEnabled(!Busy&&Enabled);
    auto* ActionSlot=Actions->AddChildToHorizontalBox(DominoUi::TouchTarget(*WidgetTree,B));ActionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));ActionSlot->SetPadding(FMargin(4,0));
   };
-  const bool CoinAllowed=I.bCoinPurchasable&&I.bHasCoinPrice&&!I.bAdminGrantOnly&&(!I.bTournamentExclusive||I.bTournamentCoinPurchase)&&!I.bLockedByLevel;
+  const bool CoinAllowed=I.bCoinPurchasable&&I.bHasCoinPrice&&!I.bAdminGrantOnly&&(!I.bTournamentExclusive||I.bTournamentCoinPurchase)&&!I.bLockedByLevel&&(!I.bSeasonPass||I.bSeasonSaleOpen);
+  // Season rewards are earned on the season track, never sold; say so instead of a dead price.
+  if(!I.SeasonKey.IsEmpty()&&!I.bSeasonPass&&!I.bOwned){Ownership->SetText(DominoText::Text(TEXT("Season reward · earned by playing")));Ownership->SetColorAndOpacity(DominoPresentationStyle::TextDim);}
+  if(I.bSeasonPass&&!I.bSeasonSaleOpen&&!I.bOwned){Ownership->SetText(DominoText::Text(TEXT("Sold only during the season")));Ownership->SetColorAndOpacity(DominoPresentationStyle::TextDim);}
   const bool EnoughCoins=Account&&Account->GetProfile().Coins>=I.CoinPrice;
   if(CoinAllowed&&EnoughCoins&&(!I.bOwned||I.bStackable))Action(TEXT("Al"),0,Inventory->CanPurchase(I.ItemKey)&&!(Gifts&&Gifts->HasPendingGift()));
   if(CoinAllowed&&EnoughCoins&&I.bGiftable)Action(TEXT("HƏDİYYƏ"),3,!Inventory->HasPendingPurchase()&&Gifts&&Gifts->CanGift(I.ItemKey));
   if(CoinAllowed&&!EnoughCoins){Ownership->SetText(DominoText::Text(TEXT("Coin balansı kifayət etmir")));Ownership->SetColorAndOpacity(DominoPresentationStyle::DangerText);}
-  if(I.bOwned&&!I.bLockedByLevel&&I.ItemKey!=TEXT("name_standard"))Action(I.bEquipped?TEXT("Çıxar"):TEXT("Seç"),I.bEquipped?2:1,!Inventory->HasPendingPurchase()&&(I.bEquipped||Inventory->CanEquip(I.ItemKey)));
+  if(I.bOwned&&!I.bLockedByLevel&&I.ItemKey!=TEXT("name_standard")&&!I.bSeasonPass)Action(I.bEquipped?TEXT("Çıxar"):TEXT("Seç"),I.bEquipped?2:1,!Inventory->HasPendingPurchase()&&(I.bEquipped||Inventory->CanEquip(I.ItemKey)));
  }
  if(VisibleItems>0&&(AnimatedView!=View||AnimatedFilter!=Filter)){DominoUiMotion::Stagger(RevealedCards);AnimatedView=View;AnimatedFilter=Filter;}
  if(VisibleItems==0)Cards->AddChildToWrapBox(InventoryLabel(WidgetTree,Busy?TEXT("Yüklənir…"):TEXT("Bu bölmədə hələ əşya yoxdur."),20));

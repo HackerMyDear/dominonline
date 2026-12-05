@@ -33,6 +33,8 @@ const FDominoPresentationPlayer* ADominoPlayerController::GetPresentationPlayer(
     {
         const auto* T=GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
         PresentationPlayer.FromWorker(T->GetRemoteMatchView());
+        // A spectator watches from seat 0's chair with no hand and no input ("İzlə").
+        if(T->IsSpectating()){PresentationPlayer.SeatIndex=0;PresentationPlayer.DominoTeamIndex=0;PresentationPlayer.PrivateHand.Reset();}
     }
     else if(const auto* P=GetPlayerState<ADominoPlayerState>())PresentationPlayer.FromUdp(*P);
     else return nullptr;

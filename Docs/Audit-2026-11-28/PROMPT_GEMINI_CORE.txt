@@ -1,0 +1,18 @@
+You are auditing the Dominonline domino game, which is now in Google Play CLOSED TESTING. Goal: find real bugs in the core online gameplay so it is release quality. Focus: server match engine rules (dealing, turn order, legal moves, passing, locked/"balıq" hands, scoring, carry, set/match end, extension vote, timers and auto-moves), Durable Object lifecycle (create/join/leave, reconnect/resume, parking, alarms, abandoned/expired matches), quick play, result forwarding and rewards, and the Unreal client transport (WebSocket reconnect, state version handling, stale messages, UI phase shown to the player).
+
+RULES: Do NOT edit anything. Do NOT use the shell/terminal. Do NOT spawn subagents. Read files only with the file viewer. Read:
+- Backend/CloudflareMultiplayerPoC/src/match/MatchEngine.ts
+- Backend/CloudflareMultiplayerPoC/src/match/DominoRules.ts
+- Backend/CloudflareMultiplayerPoC/src/match/Initial13.ts
+- Backend/CloudflareMultiplayerPoC/src/match/MatchDurableObject.ts
+- Backend/CloudflareMultiplayerPoC/src/quickplay/QuickPlayQueue.ts
+- Backend/CloudflareMultiplayerPoC/src/results/ResultForwarder.ts
+- Backend/CloudflareMultiplayerPoC/src/results/TrustedResult.ts
+- Backend/CloudflareMultiplayerPoC/src/worker.ts
+- Source/Dominonline/DominoTransportSubsystem.cpp
+- Source/Dominonline/DominoOnlineTransport.cpp
+- Source/Dominonline/DominoMatchViewModel.cpp
+- Source/Dominonline/DominoPresentationState.cpp
+- supabase/migrations/20261123120000_online_result_m2.sql
+
+OUTPUT: numbered findings, most severe first. Each: severity (P0/P1/P2), file:line, the code involved, a concrete failure scenario (steps -> wrong result), suggested fix. Only report what you verified in code; mark doubtful ones "UNSURE". End with a one-paragraph summary in Azerbaijani.

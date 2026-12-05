@@ -20,7 +20,9 @@ namespace
 
 int32 DominoComputerLevels::LoadUnlocked(const FString& Path)
 {
-    return FMath::Clamp(ReadInt(TEXT("Unlocked"), 1, Path), 1, Count);
+    // Every level is open (decided 2026-11-29); the stored value only matters to old saves.
+    (void)Path;
+    return Count;
 }
 
 int32 DominoComputerLevels::LoadSelected(const FString& Path)
@@ -42,12 +44,10 @@ bool DominoComputerLevels::Select(int32 Level, const FString& Path)
 
 int32 DominoComputerLevels::RecordWin(int32 Level, const FString& Path)
 {
-    const int32 Unlocked = LoadUnlocked(Path);
-    if (Level < 1 || Level > Unlocked) return INDEX_NONE;
+    if (Level < 1 || Level > Count) return INDEX_NONE;
     WriteInt(TEXT("Beaten"), FMath::Max(LoadBeaten(Path), Level), Path);
-    if (Level != Unlocked || Level >= Count) return INDEX_NONE;
-    WriteInt(TEXT("Unlocked"), Level + 1, Path);
-    return Level + 1;
+    // Nothing is left to unlock: every level is open.
+    return INDEX_NONE;
 }
 
 const TCHAR* DominoComputerLevels::Name(int32 Level)
@@ -77,8 +77,28 @@ const TCHAR* DominoComputerLevels::Venue(int32 Level)
 
 const TCHAR* DominoComputerLevels::Opponents(int32 Level)
 {
+    // Names chosen by the game's owner, weakest pair first.
     static const TCHAR* Pairs[Count] = {
-        TEXT("Rashid and Kamal"), TEXT("Elchin and Vugar"), TEXT("Tofig and Arif"), TEXT("Agha and Mubariz"),
-        TEXT("Gulu and Zakir"), TEXT("Ilgar and Namig"), TEXT("Master Sadig and Master Hamid")};
+        TEXT("Ceyhun & Abbas"), TEXT("Əli & Ceyhun"), TEXT("Ülvi & İlqar"), TEXT("Ceyhun & Orxan"),
+        TEXT("Eşqin & Dadaş"), TEXT("Kənan & Elvin"), TEXT("Sənan & Aydın")};
     return Pairs[FMath::Clamp(Level, 1, Count) - 1];
+}
+
+FString DominoComputerLevels::OpponentName(int32 Level, int32 Index)
+{
+    FString First, Second;
+    if (!FString(Opponents(Level)).Split(TEXT(" & "), &First, &Second)) return Opponents(Level);
+    return Index == 0 ? First : Second;
+}
+
+int32 DominoComputerLevels::WinCoins(int32 Level)
+{
+    static const int32 Coins[Count] = {10, 12, 14, 16, 18, 21, 25};
+    return Coins[FMath::Clamp(Level, 1, Count) - 1];
+}
+
+int32 DominoComputerLevels::WinXp(int32 Level)
+{
+    static const int32 Xp[Count] = {5, 6, 7, 8, 10, 12, 15};
+    return Xp[FMath::Clamp(Level, 1, Count) - 1];
 }

@@ -1,6 +1,10 @@
 // Wave 4 localization entries: G13 (Tutorial), G14 (Quick Play), G15 (Push).
 // Format: {TEXT("<English>"), TEXT("<Azerbaijani>")},
 
+// --- Daily streak grace ---
+{TEXT("You missed a day, but your streak was kept!"), TEXT("Bir gün buraxdın, amma seriyan qorundu!")},
+{TEXT("Daily bonus collected!\nYou missed a day, but your streak was kept!"), TEXT("Gündəlik bonus alındı!\nBir gün buraxdın, amma seriyan qorundu!")},
+
 // --- G13: Tutorial ---
 {TEXT("INTERACTIVE TUTORIAL"), TEXT("İNTERAKTİV TƏLİM")},
 {TEXT("Start interactive tutorial"), TEXT("İnteraktiv təlimi başlat")},

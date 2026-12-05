@@ -48,6 +48,20 @@ FDominonlineNameStyle DominonlineInventoryProtocol::ParseNameStyle(const FString
  if(Obj->TryGetStringField(TEXT("frame_key"),Value) && Value.Equals(TEXT("brass"),ESearchCase::CaseSensitive))Style.FrameKey=Value;
  return Style;
 }
+void DominonlineInventoryProtocol::ParseSeason(const FString& Metadata,const FDateTime& ServerTime,FDominonlineCosmeticItem& Item)
+{
+ Item.SeasonKey.Empty();Item.bSeasonPass=false;Item.bSeasonSaleOpen=true;
+ TSharedPtr<FJsonObject> Obj;if(Metadata.Len()>16384 || !InventoryObject(Metadata,Obj))return;
+ FString Season;if(Obj->TryGetStringField(TEXT("season"),Season) && ValidKey(Season,48))Item.SeasonKey=Season;
+ // StoreNumbersAsStrings keeps booleans as booleans.
+ bool bPass=false;Obj->TryGetBoolField(TEXT("season_pass"),bPass);Item.bSeasonPass=bPass && !Item.SeasonKey.IsEmpty();
+ if(!Item.bSeasonPass)return;
+ FString FromText,ToText;FDateTime From,To;
+ // A pass without a readable window never sells from the client; the server guard decides anyway.
+ if(!Obj->TryGetStringField(TEXT("sale_from"),FromText)||!Obj->TryGetStringField(TEXT("sale_to"),ToText)
+  ||!FDateTime::ParseIso8601(*FromText,From)||!FDateTime::ParseIso8601(*ToText,To)){Item.bSeasonSaleOpen=false;return;}
+ Item.bSeasonSaleOpen=ServerTime>=From && ServerTime<=To;
+}
 FString DominonlineInventoryProtocol::Body(const FString& Key,const FString& Category,const FString& Request)
 {
  auto Obj=MakeShared<FJsonObject>();if(!Key.IsEmpty())Obj->SetStringField(TEXT("cosmetic_key"),Key);
@@ -94,6 +108,7 @@ bool DominonlineInventoryProtocol::ParseSnapshot(const FString& Json,const FStri
   if(!I.bStackable && I.MaxOwned!=1)return false;
   const TSharedPtr<FJsonObject>* Metadata;if(!Item->TryGetObjectField(TEXT("metadata"),Metadata))return false;
   I.Metadata=InventoryWrite(Metadata->ToSharedRef());if(I.Metadata.Len()>16384)return false;I.NameStyle=ParseNameStyle(I.Metadata);
+  ParseSeason(I.Metadata,ServerTime,I);
   ItemIds.Add(I.ItemId.ToLower());ItemKeys.Add(I.ItemKey);Parsed.Catalog.Add(I);
  }
  TSet<FString> OwnedIds,InventoryIds;

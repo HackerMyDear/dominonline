@@ -23,7 +23,7 @@ if(-not $Execute){$preview|ConvertTo-Json -Depth 4;return}
 if(Get-Process -Name UnrealEditor,UnrealEditor-Cmd,cl,UnrealBuildTool,dotnet -ErrorAction SilentlyContinue){throw 'Unreal or a build is running; beta packaging was not started.'}
 $signing=@(Get-ChildItem -LiteralPath (Join-Path $root 'Config') -Filter '*.ini' -Recurse | Select-String -Pattern '^\s*(KeyStore|KeyAlias|KeyStorePassword|KeyPassword)\s*=\s*\S+')
 if($signing.Count){throw 'Nonempty project signing configuration detected; refusing to write signing data to generated files.'}
-if($version -ne '1.0.0-beta.1' -or $storeVersion -notmatch '^\d+$'){throw 'Unexpected version settings; beta packaging stopped.'}
+if($version -notmatch '^1\.0\.\d+(-beta\.\d+)?$' -or $storeVersion -notmatch '^\d+$'){throw 'Unexpected version settings; beta packaging stopped.'}
 # Use the local SDK relocation already used by the project's Android build.
 if((-not $env:ANDROID_HOME -or -not (Test-Path -LiteralPath $env:ANDROID_HOME)) -and (Test-Path -LiteralPath 'D:\Game\Android\Sdk')){
     $env:ANDROID_HOME='D:\Game\Android\Sdk';$env:ANDROID_SDK_ROOT=$env:ANDROID_HOME

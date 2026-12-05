@@ -32,8 +32,8 @@ select is(public.send_table_gift((select id from stg_session),(select id from st
 select is(public.send_table_gift(gen_random_uuid(),(select id from stg_users where label='B'),'drink_classic_tea',gen_random_uuid())->>'error','social_match_unavailable','unknown/listen/Cloudflare match fails closed without trusted roster');
 select is(public.send_table_gift((select id from stg_session),(select id from stg_users where label='B'),'drink_cola',gen_random_uuid())->>'error','social_gift_item_invalid','only three temporary drink options');
 insert into stg_results values('first',public.send_table_gift((select id from stg_session),(select id from stg_users where label='B'),'drink_classic_tea','98888888-8888-4888-8888-888888888888'));
-select is((select result->>'coin_cost' from stg_results where label='first'),'20','classic tea costs exactly20');
-select is((select result->>'coin_balance' from stg_results where label='first'),'980','server debits own balance');
+select is((select result->>'coin_cost' from stg_results where label='first'),'0','first classic tea of the Baku day is free');
+select is((select result->>'coin_balance' from stg_results where label='first'),'1000','free daily tea debits nothing');
 select is((select result->>'duplicate' from stg_results where label='first'),'false','initial receipt is new');
 insert into stg_results values('retry',public.send_table_gift((select id from stg_session),(select id from stg_users where label='B'),'drink_classic_tea','98888888-8888-4888-8888-888888888888'));
 select is((select result->>'id' from stg_results where label='retry'),(select result->>'id' from stg_results where label='first'),'identical retry reuses receipt event UUID');
@@ -44,9 +44,11 @@ insert into stg_results values('lemon',public.send_table_gift((select id from st
 insert into stg_results values('coffee',public.send_table_gift((select id from stg_session),(select id from stg_users where label='B'),'drink_turkish_coffee',gen_random_uuid()));
 select is((select result->>'coin_cost' from stg_results where label='lemon'),'30','lemon tea costs exactly30');
 select is((select result->>'coin_cost' from stg_results where label='coffee'),'40','coffee costs exactly40');
+insert into stg_results values('tea2',public.send_table_gift((select id from stg_session),(select id from stg_users where label='B'),'drink_classic_tea',gen_random_uuid()));
+select is((select result->>'coin_cost' from stg_results where label='tea2'),'20','second classic tea of the day costs exactly20');
 reset role;
-select is((select coins::integer from public.profiles where id=(select id from stg_users where label='A')),910,'three gifts total90 coins');
-select is((select count(*)::integer from public.coin_transactions where user_id=(select id from stg_users where label='A') and reference_id like 'table_gift:%'),3,'three gifts produce exactly three ledger rows');
+select is((select coins::integer from public.profiles where id=(select id from stg_users where label='A')),910,'free tea plus three paid gifts total90 coins');
+select is((select count(*)::integer from public.coin_transactions where user_id=(select id from stg_users where label='A') and reference_id like 'table_gift:%'),3,'only the three paid gifts produce ledger rows');
 select is((select coins::integer from public.profiles where id=(select id from stg_users where label='B')),1000,'recipient balance unchanged');
 update public.match_session_players set assignment_status='disconnected' where user_id=(select id from stg_users where label='B');
 set local role authenticated;
@@ -92,7 +94,7 @@ select set_config('request.jwt.claim.sub',(select id::text from stg_users where 
 select set_config('request.jwt.claims',(select jsonb_build_object('sub',id,'role','authenticated','is_anonymous',false)::text from stg_users where label='C'),true);
 set local role authenticated;
 insert into stg_results values('cf',public.send_table_gift('99999999-9999-4999-8999-999999999999',(select id from stg_users where label='D'),'drink_classic_tea','9aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'));
-select is((select result->>'coin_cost' from stg_results where label='cf'),'20','fresh trusted Cloudflare roster authorizes same-match paid gift');
+select is((select result->>'coin_cost' from stg_results where label='cf'),'0','fresh trusted Cloudflare roster authorizes same-match gift (sender''s free daily tea)');
 reset role;
 update dominonline_private.social_match_rosters set expires_at=clock_timestamp()-interval '1 second' where match_id='99999999-9999-4999-8999-999999999999';
 set local role authenticated;
