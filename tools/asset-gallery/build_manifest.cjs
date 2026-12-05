@@ -14,6 +14,21 @@ const out = [];
       ext: ext.slice(1), mb: +(fs.statSync(p).size / 1048576).toFixed(1), rejected: /^rejected_/.test(e.name) });
   }
 })(path.join(root, 'ArtSource'));
+// Character skin + face images live in separate PNGs that Unreal materials apply; find the matching one.
+const findPng = (dir, re) => { try { const f = fs.readdirSync(path.join(root, dir)).find(n => re.test(n)); return f && dir + '/' + f; } catch { return null; } };
+for (const m of out) {
+  const role = (m.name.match(/(Elder|Mature|Young)/) || [])[1];
+  if (!role || m.ext !== 'fbx' || /^A_/.test(m.name)) continue;
+  const re = new RegExp('^T_.*' + role + '_Skin\.png$');
+  m.skin = findPng(path.dirname(m.path), re)
+    || findPng('ArtSource/Blender/Exports/Characters/VisualGapClosure', re)
+    || findPng('ArtSource/Blender/Exports/Characters/ReferencePolish', re)
+    || findPng('ArtSource/Blender/Exports/Characters/FinalP0Closure2', re);
+}
+for (const m of out) {
+  const c = 'tools/asset-gallery/cache/' + m.path.replace(/[\/:]/g, '_') + '.glb';
+  if (fs.existsSync(path.join(root, c))) m.preview = c;
+}
 out.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
 fs.writeFileSync(path.join(__dirname, 'manifest.json'), JSON.stringify(out));
 console.log(out.length + ' models');

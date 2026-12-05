@@ -86,6 +86,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 1.2;
 let current = null, mixer = null, clips = [], clipIdx = -1, wire = false, token = 0;
 const clock = new THREE.Clock();
+window.__gallery = { camera, controls, get current() { return current; } };
 
 function resize() { const r = main.getBoundingClientRect(); renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -121,11 +122,27 @@ async function show(item, btn) {
   const url = '../../' + item.path.split('/').map(encodeURIComponent).join('/');
   try {
     let obj;
-    if (item.ext === 'glb' || item.ext === 'gltf') { const g = await new GLTFLoader().loadAsync(url); obj = g.scene; clips = g.animations; }
+    if (item.preview) { const g = await new GLTFLoader().loadAsync('../../' + item.preview.split('/').map(encodeURIComponent).join('/')); obj = g.scene; }
+    else if (item.ext === 'glb' || item.ext === 'gltf') { const g = await new GLTFLoader().loadAsync(url); obj = g.scene; clips = g.animations; }
     else if (item.ext === 'fbx') { obj = await new FBXLoader().loadAsync(url); clips = obj.animations || []; }
     else { obj = await new OBJLoader().loadAsync(url); }
     if (my !== token) return;
     current = obj; scene.add(obj);
+    // Vertex colours carry hair / cap / shirt colours; the skin PNG carries the face.
+    const skinTex = item.skin ? await new THREE.TextureLoader().loadAsync('../../' + item.skin.split('/').map(encodeURIComponent).join('/')).catch(() => null) : null;
+    if (my !== token) return;
+    if (skinTex) { skinTex.colorSpace = THREE.SRGBColorSpace; skinTex.flipY = true; }
+    if (item.ext === 'fbx' && !item.preview) obj.traverse(o => { if (!o.isMesh) return;
+      const mats = [].concat(o.material).map(m => {
+        if (!m) return m;
+        const isSkin = /skin/i.test(m.name);
+        const n = new THREE.MeshStandardMaterial({ name:m.name, color:0xffffff, roughness:0.75, metalness:0, skinning:true });
+        if (isSkin && skinTex) { const t = skinTex.clone(); t.channel = o.geometry.attributes.uv1 ? 1 : 0; t.needsUpdate = true; n.map = t; }
+        else if (o.geometry.attributes.color) n.vertexColors = true;
+        else if (m.map) n.map = m.map; else n.color.copy(m.color || new THREE.Color(0xb8a68c));
+        return n; });
+      o.material = Array.isArray(o.material) ? mats : mats[0]; });
+    if (item.skin) d.textContent += (item.preview ? ' · rəngli önizləmə' : '') + ' · dəri: ' + item.skin.split('/').slice(-2).join('/');
     let tris = 0; obj.traverse(o => { if (o.isMesh) { const g = o.geometry; tris += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
       [].concat(o.material).forEach(m => { if (m && !m.map && m.color && m.color.getHex() === 0) m.color.set(0xb8a68c); }); } });
     const size = frame(obj);
