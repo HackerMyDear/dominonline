@@ -12,3 +12,4 @@ foreach ($m in $todo) {
     & $blender -b --factory-startup --python (Join-Path $PSScriptRoot 'fbx_to_preview_glb.py') -- (Join-Path $root $m.path) $out (Join-Path $root $m.skin) 2>&1 | Select-String 'PREVIEW_OK' | ForEach-Object { "[$i/$($todo.Count)] $($m.path)" }
 }
 & node (Join-Path $PSScriptRoot 'build_manifest.cjs')
+& python -I (Join-Path $PSScriptRoot 'find_used.py')

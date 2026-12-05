@@ -23,6 +23,12 @@
   button.item.active { background:#3a2e1f; color:#fff; }
   button.item small { color:var(--muted); white-space:nowrap; }
   .tag { color:var(--bad); font-size:11px; margin-left:4px; }
+  .tag.use { color:#7fcf7a; border:1px solid #4c8a48; border-radius:4px; padding:0 4px; }
+  .tag.ue { color:#d9a441; border:1px solid #7a6030; border-radius:4px; padding:0 4px; }
+  .filters { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .filters button { flex:1; background:#100d0a; color:var(--muted); border:1px solid var(--line); border-radius:8px; padding:6px 4px; cursor:pointer; font:inherit; font-size:12px; }
+  .filters button.on { color:var(--accent); border-color:var(--accent); }
+  .legend { color:var(--muted); font-size:11px; margin-top:6px; }
   main { flex:1; position:relative; }
   canvas { display:block; width:100%; height:100%; }
   #info { position:absolute; left:16px; top:14px; right:16px; pointer-events:none; text-shadow:0 1px 3px #000; }
@@ -40,7 +46,11 @@
   <header>
     <h1>Dominonline · 3D modellər</h1>
     <input id="q" placeholder="Axtar: domino, yolka, Elder…">
+    <div class="filters" id="filters">
+      <button data-f="all" class="on">Hamısı</button><button data-f="used">Oyunda</button><button data-f="unused">Oyunda deyil</button>
+    </div>
     <div class="count" id="count"></div>
+    <div class="legend"><span class="tag use">OYUNDA</span> oyunda istifadə olunur · <span class="tag ue">UE</span> Unreal-a gətirilib, amma istifadə olunmur · nişansız: köhnə sınaq / mənbə</div>
   </header>
   <div id="list"></div>
 </aside>
@@ -117,7 +127,7 @@ async function show(item, btn) {
   if (current) { scene.remove(current); current = null; } mixer = null; clips = []; clipIdx = -1;
   $('status').textContent = 'Yüklənir… (' + item.mb + ' MB)';
   $('info').innerHTML = ''; const b = document.createElement('b'); b.textContent = item.name; const d = document.createElement('div');
-  d.textContent = item.group + ' · ' + item.ext.toUpperCase() + ' · ' + item.mb + ' MB' + (item.rejected ? ' · RƏDD EDİLMİŞ VARİANT' : '');
+  d.textContent = item.group + ' · ' + item.ext.toUpperCase() + ' · ' + item.mb + ' MB' + (item.rejected ? ' · RƏDD EDİLMİŞ VARİANT' : '') + (item.used ? ' · OYUNDA: ' + item.ue[0] : item.imported ? ' · Unreal-da var, istifadə olunmur: ' + item.ue[0] : ' · oyunda yoxdur');
   $('info').append(b, d);
   const url = '../../' + item.path.split('/').map(encodeURIComponent).join('/');
   try {
@@ -163,25 +173,30 @@ $('bTurn').onclick = () => { if (!current) return; current.position.set(0,0,0); 
 $('bBg').onclick = () => { bgi = (bgi + 1) % bgs.length; scene.background.set(bgs[bgi]); };
 
 const items = await (await fetch('manifest.json')).json();
+let mode = 'all';
 function render(filter) {
   const q = filter.trim().toLowerCase(); const list = $('list'); list.replaceChildren();
-  const groups = new Map(); let n = 0;
-  for (const it of items) { if (q && !(it.name + ' ' + it.group).toLowerCase().includes(q)) continue; n++;
+  const groups = new Map(); let n = 0, used = 0;
+  for (const it of items) { if (q && !(it.name + ' ' + it.group).toLowerCase().includes(q)) continue;
+    if (mode === 'used' && !it.used) continue; if (mode === 'unused' && it.used) continue; n++; if (it.used) used++;
     if (!groups.has(it.group)) groups.set(it.group, []); groups.get(it.group).push(it); }
   for (const [g, arr] of groups) {
-    const det = document.createElement('details'); det.open = !!q || /NewYear|TableProps|Domino\/PackRev1|FinalMax$/.test(g);
+    const det = document.createElement('details'); det.open = !!q || mode === 'used' || /NewYear|TableProps|Domino\/PackRev1|FinalMax$/.test(g);
     const s = document.createElement('summary'); s.textContent = g + ' '; const c = document.createElement('span'); c.textContent = '(' + arr.length + ')'; s.append(c); det.append(s);
     for (const it of arr) {
       const bt = document.createElement('button'); bt.className = 'item';
       const l = document.createElement('span'); l.textContent = it.name.replace(/\.(glb|gltf|fbx|obj)$/i, '');
       if (it.rejected) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'rədd'; l.append(t); }
+      if (it.used || it.imported) { const t = document.createElement('span'); t.className = 'tag ' + (it.used ? 'use' : 'ue'); t.textContent = it.used ? 'OYUNDA' : 'UE'; l.append(t); }
       const r = document.createElement('small'); r.textContent = it.ext + ' · ' + it.mb + ' MB';
       bt.append(l, r); bt.onclick = () => show(it, bt); det.append(bt);
     }
     list.append(det);
   }
-  $('count').textContent = n + ' model · ' + groups.size + ' qovluq';
+  $('count').textContent = n + ' model · ' + groups.size + ' qovluq · ' + used + ' oyunda';
 }
+document.querySelectorAll('#filters button').forEach(b => b.onclick = () => {
+  mode = b.dataset.f; document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x === b)); render($('q').value); });
 $('q').oninput = e => render(e.target.value);
 render('');
 const first = items.find(i => /snow_globe\.glb$/.test(i.path)); if (first) show(first);
