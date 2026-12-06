@@ -3,17 +3,17 @@
 
 namespace
 {
-    const TCHAR* Section = TEXT("Dominonline.ComputerLevels");
+    const TCHAR* ComputerLevelsSection = TEXT("Dominonline.ComputerLevels");
     int32 ReadInt(const TCHAR* Key, int32 Fallback, const FString& Path)
     {
         int32 Value = Fallback;
-        if (GConfig && !Path.IsEmpty()) GConfig->GetInt(Section, Key, Value, Path);
+        if (GConfig && !Path.IsEmpty()) GConfig->GetInt(ComputerLevelsSection, Key, Value, Path);
         return Value;
     }
     void WriteInt(const TCHAR* Key, int32 Value, const FString& Path)
     {
         if (!GConfig || Path.IsEmpty()) return;
-        GConfig->SetInt(Section, Key, Value, Path);
+        GConfig->SetInt(ComputerLevelsSection, Key, Value, Path);
         GConfig->Flush(false, Path);
     }
 }

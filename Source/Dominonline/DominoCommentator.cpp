@@ -8,11 +8,11 @@ namespace
 {
 	struct FCommentLine { EDominoCommentEvent Event; const TCHAR* English; const TCHAR* Azerbaijani; };
 	using E = EDominoCommentEvent;
-	const FCommentLine Lines[] =
+	const FCommentLine CommentatorLines[] =
 	{
 #include "DominoCommentatorLines.inl"
 	};
-	const TCHAR* Section = TEXT("/Script/Dominonline.Commentator");
+	const TCHAR* CommentatorSection = TEXT("/Script/Dominonline.Commentator");
 }
 
 bool FDominoCommentator::IsMajor(EDominoCommentEvent Event)
@@ -30,7 +30,7 @@ bool FDominoCommentator::IsMajor(EDominoCommentEvent Event)
 int32 FDominoCommentator::LineCount(EDominoCommentEvent Event)
 {
 	int32 N = 0;
-	for (const FCommentLine& L : Lines) N += L.Event == Event;
+	for (const FCommentLine& L : CommentatorLines) N += L.Event == Event;
 	return N;
 }
 
@@ -40,7 +40,7 @@ FString FDominoCommentator::LineFor(EDominoCommentEvent Event, uint32 Seed)
 	if (N == 0) return FString();
 	int32 Pick = int32(Seed % uint32(N));
 	const bool bAz = DominoText::GetLanguage() == TEXT("az");
-	for (const FCommentLine& L : Lines)
+	for (const FCommentLine& L : CommentatorLines)
 		if (L.Event == Event && Pick-- == 0) return bAz ? L.Azerbaijani : L.English;
 	return FString();
 }
@@ -48,14 +48,14 @@ FString FDominoCommentator::LineFor(EDominoCommentEvent Event, uint32 Seed)
 bool FDominoCommentator::IsEnabled()
 {
 	bool bEnabled = true;
-	if (GConfig) GConfig->GetBool(Section, TEXT("bEnabled"), bEnabled, GGameUserSettingsIni);
+	if (GConfig) GConfig->GetBool(CommentatorSection, TEXT("bEnabled"), bEnabled, GGameUserSettingsIni);
 	return bEnabled;
 }
 
 void FDominoCommentator::SetEnabled(bool bEnabled)
 {
 	if (!GConfig) return;
-	GConfig->SetBool(Section, TEXT("bEnabled"), bEnabled, GGameUserSettingsIni);
+	GConfig->SetBool(CommentatorSection, TEXT("bEnabled"), bEnabled, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
