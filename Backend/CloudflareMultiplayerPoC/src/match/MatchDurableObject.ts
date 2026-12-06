@@ -60,6 +60,8 @@ type Attachment = {
   lease: string;
   tableProps?: boolean;
   roomModes?: boolean;
+  /** Client sent x-domino-room-modes: 2 and understands chaos fields. */
+  chaosAware?: boolean;
   accessCheckAt?: number;
   social?: boolean;
   spectator?: boolean;
@@ -726,9 +728,13 @@ export class MatchDurableObject extends DurableObject<Env> {
       if (!gameplayChanged && !a.tableProps) continue;
       if (event) {
         const outgoing = a.tableProps ? event : legacyEvent!;
-        if (a.roomModes) this.send(ws, outgoing);
+        if (a.roomModes && a.chaosAware) this.send(ws, outgoing);
+        else if (a.roomModes) {
+          const { chaos: _chaos, chaosRule: _rule, ...patch } = outgoing.patch;
+          this.send(ws, { ...outgoing, patch });
+        }
         else {
-          const { mode: _mode, bot_seats: _bots, ...patch } = outgoing.patch;
+          const { mode: _mode, bot_seats: _bots, chaos: _chaos, chaosRule: _rule, ...patch } = outgoing.patch;
           this.send(ws, { ...outgoing, patch });
         }
       }
@@ -739,7 +745,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           matchId: after.id,
           stateVersion: after.version,
           serverTime: Date.now(),
-          payload: privateState(after, this.watching(after, a) ? "" : a.user, a.tableProps === true, a.roomModes === true),
+          payload: privateState(after, this.watching(after, a) ? "" : a.user, a.tableProps === true, a.chaosAware ? "chaos" : a.roomModes === true),
         });
     }
   }
@@ -1079,7 +1085,10 @@ export class MatchDurableObject extends DurableObject<Env> {
       expiresAt = Number(request.headers.get("x-exp"));
     const tableProps = request.headers.get(tablePropsHeader) === "1";
     const social = request.headers.get(socialHeader) === "1";
-    const roomModes = request.headers.get("x-domino-room-modes") === "1";
+    const modesHeader = request.headers.get("x-domino-room-modes");
+    const roomModes = modesHeader === "1" || modesHeader === "2";
+    const chaosAware = modesHeader === "2";
+    const modeLevel = chaosAware ? "chaos" as const : roomModes;
     const fairPlayClient = request.headers.get(FAIR_PLAY_HEADER) === "1";
     try {
       if (url.pathname === "/quickplay-bootstrap" && request.method === "POST")
@@ -1147,7 +1156,7 @@ export class MatchDurableObject extends DurableObject<Env> {
             m.mode = "friends_vs_bots";
             m.players[0].seat = 0;
             m.players[0].ready = true;
-          }
+          } else if (request.headers.get("x-room-mode") === "chaos") m.chaos = true;
           const name=decodeURIComponent(request.headers.get("x-display-name")??"").replace(/[\p{C}]/gu," ").trim().slice(0,32);
           if(name)m.players[0].displayName=name;
           m.expiresAt = now + MATCH_TTL;
@@ -1259,6 +1268,7 @@ export class MatchDurableObject extends DurableObject<Env> {
             lease: connection.lease,
             tableProps,
             roomModes,
+            chaosAware,
             accessCheckAt: wsNow + PLAYER_ACCESS_TTL,
             social,
             spectator,
@@ -1272,7 +1282,7 @@ export class MatchDurableObject extends DurableObject<Env> {
             matchId: m.id,
             stateVersion: m.version,
             serverTime: wsNow,
-            payload: privateState(m, spectator ? "" : auth.user, tableProps, roomModes),
+            payload: privateState(m, spectator ? "" : auth.user, tableProps, modeLevel),
           });
           if (!spectator && noteBack(this.ctx.storage.sql, m, auth.user, wsNow)) this.broadcastPresence(m);
           else if (fairPlayClient) this.sendPresence(server, m);
@@ -1299,7 +1309,7 @@ export class MatchDurableObject extends DurableObject<Env> {
         const inactive = this.inactiveDeadline();
         const activeWatchdog = inactive === 0 || inactive > previewNow;
         const resume = !!m && m.players.some(p => p.userId === user);
-        return response({ joinable: !!m && !m.botSeats && !m.mode && m.expiresAt > previewNow && activeWatchdog &&
+        return response({ joinable: !!m && !m.botSeats && !m.mode && !m.chaos && m.expiresAt > previewNow && activeWatchdog &&
           !["completed", "abandoned"].includes(m.status) && (resume ||
           ["waiting", "lobby_ready"].includes(m.status) && m.players.length < 4),
           players: m?.players.length ?? 0, resume });
@@ -1416,7 +1426,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           matchId: m.id,
           stateVersion: m.version,
           serverTime: Date.now(),
-          payload: privateState(m, user, tableProps, roomModes),
+          payload: privateState(m, user, tableProps, modeLevel),
         });
       }
       if (url.pathname === "/ticket" && request.method === "POST") {
@@ -1694,7 +1704,7 @@ export class MatchDurableObject extends DurableObject<Env> {
           matchId: m.id,
           stateVersion: m.version,
           serverTime: this.now(),
-          payload: privateState(m, watching ? "" : a.user, a.tableProps === true, a.roomModes === true),
+          payload: privateState(m, watching ? "" : a.user, a.tableProps === true, a.chaosAware ? "chaos" : a.roomModes === true),
         });
         if (a.social && watching) this.sendRematchOffers(ws, m);
         if (a.social && !watching) {

@@ -219,8 +219,8 @@ export default {
       }
       if (!tournament && request.method === "POST" && parts.length === 1) {
         const mode = await validateCreateRequest(request);
-        if (mode && env.FRIENDS_VS_BOTS !== "on") return json({ error: "not_found" }, 404);
-        if (anonymous && !mode) return json({ error: "guest_friend_room_only" }, 403);
+        if (mode === "friends_vs_bots" && env.FRIENDS_VS_BOTS !== "on") return json({ error: "not_found" }, 404);
+        if (anonymous && mode !== "friends_vs_bots") return json({ error: "guest_friend_room_only" }, 403);
         const id = crypto.randomUUID().replaceAll("-", "");
         await guard(env, { op: "reserve", user: auth.userId, matchId: id });
         const r = await env.MATCHES.getByName(id).fetch(
@@ -256,7 +256,8 @@ export default {
       if (request.headers.get("x-domino-spectate") === "1") headers["x-domino-spectate"] = "1";
       if (request.headers.get("x-domino-expected-mode") === "friends_vs_bots")
         headers["x-domino-expected-mode"] = "friends_vs_bots";
-      if (request.headers.get("x-domino-room-modes") === "1") headers["x-domino-room-modes"] = "1";
+      const roomModes = request.headers.get("x-domino-room-modes");
+      if (roomModes === "1" || roomModes === "2") headers["x-domino-room-modes"] = roomModes;
       if (request.headers.get("x-domino-fair-play") === "1") headers["x-domino-fair-play"] = "1";
       if (tournament) headers["x-tournament-session"] = parts[1];
       if (request.headers.get(tablePropsHeader) === "1") headers[tablePropsHeader] = "1";

@@ -54,6 +54,11 @@ export async function forwardFinalizations(
   );
   let sent = 0;
   for (const row of rows.slice(0, 4)) {
+    // Chaos friend rooms are for fun: never rated, never rewarded.
+    if ((JSON.parse(row.payload) as { chaos?: unknown }).chaos === true) {
+      sql.exec("INSERT OR IGNORE INTO rejected_finalizations(id,reason) VALUES(?,?)", row.id, "chaos_unrated");
+      continue;
+    }
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 5000);
     try {

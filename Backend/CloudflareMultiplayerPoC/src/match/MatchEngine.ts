@@ -34,6 +34,9 @@ export type Match = {
   botSeats?: number[];
   quickPlayJoinBy?: number;
   mode?: "friends_vs_bots";
+  /** Chaos friend room: one random house rule per round, never rated. */
+  chaos?: true;
+  chaosRule?: ChaosRule | null;
   id: string;
   version: number;
   status: Status;
@@ -64,6 +67,17 @@ export type Match = {
   voteDeadline: number | null;
   expiresAt: number;
 };
+export const CHAOS_RULES = ["double_stakes", "blitz", "big_bonus"] as const;
+export type ChaosRule = (typeof CHAOS_RULES)[number];
+/** Blitz turns are short; a turn with no legal tile keeps the normal pass delay. */
+export const CHAOS_BLITZ_SECONDS = 7;
+export const CHAOS_BIG_BONUS = 25;
+/** Applies the round's chaos rule to a won round's award. */
+export function chaosAward(rule: ChaosRule | null | undefined, kind: "normal" | "locked" | "tie", award: number): number {
+  if (rule === "double_stakes") return award * 2;
+  if (rule === "big_bonus" && kind === "normal") return award + CHAOS_BIG_BONUS;
+  return award;
+}
 export type Action = {
   type:
     | "join_match"
@@ -166,7 +180,8 @@ const timer = (m: Match, now: number) => {
     m.deadline = now + 600 + secureRandom(1201);
     return;
   }
-  m.deadline = now + (legal ? (hand.length >= 4 ? 15 : 30) : 5) * 1000;
+  const seconds = legal ? (m.chaosRule === "blitz" ? CHAOS_BLITZ_SECONDS : hand.length >= 4 ? 15 : 30) : 5;
+  m.deadline = now + seconds * 1000;
 };
 function beginRound(m: Match, now: number, random: (max: number) => number) {
   if (m.nextSet) {
@@ -176,6 +191,11 @@ function beginRound(m: Match, now: number, random: (max: number) => number) {
   }
   m.status = "dealing";
   m.hands = deal(random);
+  if (m.chaos) {
+    // Never the same rule twice in a row.
+    const choices = CHAOS_RULES.filter((rule) => rule !== m.chaosRule);
+    m.chaosRule = choices[random(choices.length)];
+  }
   m.board = [];
   m.opening = true;
   m.round++;
@@ -226,7 +246,7 @@ function settle(m: Match, actor: number, now: number) {
     }
   }
   if (!kind) return;
-  const award = winner === null ? 0 : base + m.carry;
+  const award = winner === null ? 0 : m.chaos ? chaosAward(m.chaosRule, kind, base + m.carry) : base + m.carry;
   // Old persisted states predate GAME-003. Existing official scores keep it inactive.
   const gate=initial13Award(m.initial13??newInitial13(),winner,award,m.setScores);
   m.initial13=gate;
@@ -637,9 +657,12 @@ function publicLastRound(
   return projected;
 }
 
-export const publicState = (m: Match, includeTableProps = true, includeModes = false) => ({
+/** includeModes: true for room-mode clients; "chaos" for clients that also read chaos rooms. */
+export type ModeLevel = boolean | "chaos";
+export const publicState = (m: Match, includeTableProps = true, includeModes: ModeLevel = false) => ({
   ...(includeModes && m.mode ? { mode: m.mode } : {}),
   ...(includeModes && m.botSeats ? { bot_seats: m.botSeats } : {}),
+  ...(includeModes === "chaos" && m.chaos ? { chaos: true, chaosRule: m.chaosRule ?? null } : {}),
   id: m.id,
   version: m.version,
   status: m.status,
@@ -667,7 +690,7 @@ export const publicState = (m: Match, includeTableProps = true, includeModes = f
   vote: m.status === "extension_vote" ? m.vote : null,
   voteDeadline: m.voteDeadline,
 });
-export const privateState = (m: Match, user: string, includeTableProps = true, includeModes = false) => ({
+export const privateState = (m: Match, user: string, includeTableProps = true, includeModes: ModeLevel = false) => ({
   public: publicState(m, includeTableProps, includeModes),
   seat: m.players.find((p) => p.userId === user)?.seat ?? null,
   hand: (() => {
@@ -681,6 +704,7 @@ export const finalResult = (m: Match) =>
         matchId: m.id,
         ...(m.mode ? { mode: m.mode } : {}),
         ...(m.botSeats ? { bot_seats: m.botSeats } : {}),
+        ...(m.chaos ? { chaos: true } : {}),
         finalizationId: m.finalizationId,
         players: m.players.filter(p => !m.mode || !m.botSeats?.includes(p.seat!)).map((p) => ({
           userId: p.userId,
