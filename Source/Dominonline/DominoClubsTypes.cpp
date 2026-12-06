@@ -73,6 +73,73 @@ namespace
     }
 }
 
+bool DominoClubsProtocol::ParseMemories(const FString& Json, FDominoClubMemories& Out)
+{
+    const auto Root = Parse(Json);
+    if (!Root || Root->HasField(TEXT("error")) || !Root->HasField(TEXT("club"))) return false;
+    FDominoClubMemories M;
+    M.bValid = true;
+    const TSharedPtr<FJsonObject>* Club = nullptr;
+    if (!Root->TryGetObjectField(TEXT("club"), Club) || !Club) { Out = MoveTemp(M); return true; }
+    M.bHasClub = true;
+    M.ClubName = Str(*Club, TEXT("name"));
+    const TSharedPtr<FJsonObject>* Totals = nullptr;
+    if (Root->TryGetObjectField(TEXT("totals"), Totals) && Totals)
+    {
+        M.Matches = FMath::Max(0, Int(*Totals, TEXT("matches")));
+        M.Wins = FMath::Clamp(Int(*Totals, TEXT("wins")), 0, M.Matches);
+    }
+    const TSharedPtr<FJsonObject>* Plaque = nullptr;
+    if (Root->TryGetObjectField(TEXT("plaque"), Plaque) && Plaque)
+    {
+        M.PlaqueName = Str(*Plaque, TEXT("name")).Left(32);
+        M.PlaqueGames = FMath::Max(0, Int(*Plaque, TEXT("games")));
+        M.bHasPlaque = !M.PlaqueName.IsEmpty() && M.PlaqueGames > 0;
+    }
+    auto Names = [](const TSharedPtr<FJsonObject>& O, const TCHAR* Field, TArray<FString>& OutNames)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+        if (O->TryGetArrayField(Field, Values))
+            for (const auto& V : *Values)
+                if (FString Name; V && V->TryGetString(Name) && !Name.IsEmpty() && OutNames.Num() < 4) OutNames.Add(Name.Left(32));
+    };
+    const TArray<TSharedPtr<FJsonValue>>* Frames = nullptr;
+    if (Root->TryGetArrayField(TEXT("frames"), Frames))
+        for (const auto& V : *Frames)
+        {
+            const auto F = V ? V->AsObject() : nullptr;
+            if (!F || M.Frames.Num() >= 3) continue;
+            FDominoClubMemoryFrame Frame;
+            Frame.MatchId = Str(F, TEXT("match_id"));
+            Frame.AtMs = Int64(F, TEXT("at"));
+            Names(F, TEXT("winners"), Frame.Winners);
+            Names(F, TEXT("opponents"), Frame.Opponents);
+            if (!Frame.Winners.IsEmpty()) M.Frames.Add(MoveTemp(Frame));
+        }
+    const TArray<TSharedPtr<FJsonValue>>* Trophies = nullptr;
+    if (Root->TryGetArrayField(TEXT("trophies"), Trophies))
+        for (const auto& V : *Trophies)
+        {
+            const auto T = V ? V->AsObject() : nullptr;
+            if (!T || M.Trophies.Num() >= 8) continue;
+            FDominoClubMemoryTrophy Trophy;
+            Trophy.Kind = Str(T, TEXT("kind"));
+            Trophy.WeekStart = Str(T, TEXT("week_start"));
+            Trophy.Name = Str(T, TEXT("name")).Left(32);
+            Trophy.Points = FMath::Max(0, Int(T, TEXT("points")));
+            if (!TrophyLabel(Trophy.Kind).IsEmpty()) M.Trophies.Add(MoveTemp(Trophy));
+        }
+    Out = MoveTemp(M);
+    return true;
+}
+
+FString DominoClubsProtocol::ShortDate(const FString& IsoDate)
+{
+    TArray<FString> Parts;
+    if (IsoDate.ParseIntoArray(Parts, TEXT("-")) != 3 || Parts[0].Len() != 4) return IsoDate;
+    return Parts[2] + TEXT(".") + Parts[1] + TEXT(".") + Parts[0];
+}
+
 bool DominoClubsProtocol::ParseHome(const FString& Json, FDominoClubHome& Out)
 {
     const auto Root = Parse(Json);

@@ -1,0 +1,87 @@
+{
+  "source_reference": "ArtSource/DominoPlayer/DominoPlayer.fbx (SK_SuitedPlayer take, beats only)",
+  "pullback_cm": 30.0,
+  "sit_seconds": 3.2,
+  "play_b_seconds": 1.0,
+  "clips": [
+    {
+      "clip": "A_V2_SitDown_Young",
+      "frames": 97,
+      "grip": {
+        "x": 36.909728902666004,
+        "top": 73.92382025718689,
+        "front": 24.302045941352844
+      },
+      "min_body_height_beyond_table_edge_cm": 79.3128662109375,
+      "at": [
+        88,
+        [
+          2.5,
+          132.3,
+          39.1
+        ]
+      ],
+      "final_frame_idle0_error": 0.0,
+      "lowest_ankle_vs_rest_cm": -0.06386184692382812,
+      "lowest_ankle_frame": 88
+    },
+    {
+      "clip": "A_V2_SitDown_Mature",
+      "frames": 97,
+      "grip": {
+        "x": 36.909728902666004,
+        "top": 73.92382025718689,
+        "front": 24.302045941352844
+      },
+      "min_body_height_beyond_table_edge_cm": 79.3128662109375,
+      "at": [
+        88,
+        [
+          4.3,
+          132.3,
+          39.1
+        ]
+      ],
+      "final_frame_idle0_error": 0.0,
+      "lowest_ankle_vs_rest_cm": -0.06386184692382812,
+      "lowest_ankle_frame": 88
+    },
+    {
+      "clip": "A_V2_PlayDomino_B",
+      "frames": 31,
+      "min_arm_surface_cm": 76.95661926269531,
+      "release_hand_b": [
+        -5.938010215759277,
+        138.85873413085938,
+        43.62964630126953
+      ],
+      "release_hand_a": [
+        -8.185986518859863,
+        136.96080017089844,
+        41.59083557128906
+      ],
+      "release_gap_cm": 3.5794273571663267
+    },
+    {
+      "clip": "A_V2_SitDown_Elder",
+      "frames": 97,
+      "grip": {
+        "x": 36.909728902666004,
+        "top": 73.92382025718689,
+        "front": 24.302045941352844
+      },
+      "min_body_height_beyond_table_edge_cm": 79.31288146972656,
+      "at": [
+        88,
+        [
+          2.0,
+          132.3,
+          39.1
+        ]
+      ],
+      "final_frame_idle0_error": 0.0,
+      "lowest_ankle_vs_rest_cm": -0.06386184692382812,
+      "lowest_ankle_frame": 88
+    }
+  ]
+}

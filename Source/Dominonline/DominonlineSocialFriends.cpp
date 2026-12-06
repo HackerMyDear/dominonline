@@ -6,6 +6,7 @@
 #include "DominoTransportSubsystem.h"
 #include "DominoTransportProtocol.h"
 #include "DominoQuickPlaySubsystem.h"
+#include "DominoText.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
 #include "Interfaces/IHttpRequest.h"
@@ -42,7 +43,16 @@ namespace DominonlineSocialFriendsPrivate
         if (Code == TEXT("friend_room_playing")) return TEXT("The game in this room has already started.");
         if (Code == TEXT("social_friend_required")) return TEXT("This player is no longer in your friends list.");
         if (Code == TEXT("social_room_owner_required")) return TEXT("Open your own room first to send an invitation.");
-        if (Code == TEXT("social_auth_required")) return TEXT("Your session has expired. Please sign in again.");
+        if (Code == TEXT("social_auth_required") || Code == TEXT("table_auth_required")) return TEXT("Your session has expired. Please sign in again.");
+        // "Bizim stol" codes: supabase/migrations/20261206120000_friend_tables.sql.
+        if (Code == TEXT("table_name_invalid")) return TEXT("Table name: 3-24 letters or digits.");
+        if (Code == TEXT("table_limit")) return TEXT("You can sit at three tables at most.");
+        if (Code == TEXT("table_friend_limit")) return TEXT("This friend already sits at three tables.");
+        if (Code == TEXT("table_full")) return TEXT("The table is full: four seats.");
+        if (Code == TEXT("table_not_friend")) return TEXT("Only your friends can be seated.");
+        if (Code == TEXT("table_already_seated")) return TEXT("This friend is already at the table.");
+        if (Code == TEXT("table_owner_only")) return TEXT("Only the table owner can do this.");
+        if (Code == TEXT("table_not_found")) return TEXT("This table no longer exists.");
         if (Code == TEXT("social_match_invalid")) return TEXT("The room is not ready yet. Try inviting again shortly.");
         return TEXT("Could not complete the social request. Refresh and try again.");
     }
@@ -83,7 +93,7 @@ void UDominonlineSocialSubsystem::AccountChanged(EDominonlineAuthState)
     const FString Owner = IsAvailable() ? Account->GetProfile().UserId : FString();
     if (Owner != SocialOwner || !IsAvailable())
     {
-        CancelSocialRequests(); SocialOwner = Owner; Friends.Reset(); FriendRivalries.Reset(); BringFriendRewards.Reset(); BlockedPlayers.Reset(); Invites.Reset(); SocialMessage.Empty();
+        CancelSocialRequests(); SocialOwner = Owner; Friends.Reset(); FriendRivalries.Reset(); Newspaper.Reset(); bNewspaperLoaded = false; Tables.Reset(); bTablesLoaded = false; TableCallQueue.Reset(); BringFriendRewards.Reset(); BlockedPlayers.Reset(); Invites.Reset(); SocialMessage.Empty();
         QueuedMatchInviteFriend.Empty(); QueuedMatchInviteDeadline = 0; bMatchInviteJoinPending = false; InviteStatusUntil = 0;
         ResetMatchScope();
         HideFriends(); if (InviteBanner) InviteBanner->RemoveFromParent(); InviteBanner = nullptr;
@@ -211,6 +221,83 @@ void UDominonlineSocialSubsystem::FetchBlocked(const FString& DoneMessage)
         TArray<FDominonlineBlockedPlayer> Rows;
         if (!DominonlineSocialFriendsPrivate::Success(R) || !DominonlineSocialProtocol::ParseBlocked(R.Json, Rows)) { Notify(DominonlineSocialFriendsPrivate::Error(R)); return; }
         BlockedPlayers = MoveTemp(Rows); Notify(DoneMessage);
+    });
+}
+void UDominonlineSocialSubsystem::FetchNewspaper()
+{
+    SendSocial(EDominonlineAccountRequest::FriendNewspaper, MakeShared<FJsonObject>(), [this](const auto& R)
+    {
+        TArray<FDominonlineNewsItem> Items;
+        if (!DominonlineSocialFriendsPrivate::Success(R) || !DominonlineSocialProtocol::ParseFriendNewspaper(R.Json, Items)) { Notify(DominonlineSocialFriendsPrivate::Error(R)); return; }
+        Newspaper = MoveTemp(Items); bNewspaperLoaded = true; Notify(FString());
+    });
+}
+void UDominonlineSocialSubsystem::FetchTables(const FString& DoneMessage)
+{
+    SendSocial(EDominonlineAccountRequest::FriendTablesList, MakeShared<FJsonObject>(), [this, DoneMessage](const auto& R)
+    {
+        TArray<FDominonlineFriendTable> Rows;
+        if (!DominonlineSocialFriendsPrivate::Success(R) || !DominonlineSocialProtocol::ParseFriendTables(R.Json, Rows)) { Notify(DominonlineSocialFriendsPrivate::Error(R)); return; }
+        Tables = MoveTemp(Rows); bTablesLoaded = true; Notify(DoneMessage);
+    });
+}
+void UDominonlineSocialSubsystem::CreateTable(const FString& Name)
+{
+    const FString Clean = DominonlineSocialProtocol::CleanTableName(Name);
+    if (Clean.IsEmpty()) { Notify(TEXT("Table name: 3-24 letters or digits.")); return; }
+    auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("p_name"), Clean);
+    SendSocial(EDominonlineAccountRequest::FriendTableCreate, O, [this](const auto& R)
+    { if (!DominonlineSocialFriendsPrivate::Success(R)) Notify(DominonlineSocialFriendsPrivate::Error(R)); else FetchTables(TEXT("Your table is ready. Seat your friends.")); });
+}
+void UDominonlineSocialSubsystem::AddToTable(const FString& TableId, const FString& FriendUserId)
+{
+    if (!DominonlineSocialProtocol::ValidId(TableId) || !DominonlineSocialProtocol::ValidId(FriendUserId)) return;
+    auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("p_table_id"), TableId); O->SetStringField(TEXT("p_friend_id"), FriendUserId);
+    SendSocial(EDominonlineAccountRequest::FriendTableAdd, O, [this](const auto& R)
+    { if (!DominonlineSocialFriendsPrivate::Success(R)) Notify(DominonlineSocialFriendsPrivate::Error(R)); else FetchTables(TEXT("Friend seated at the table.")); });
+}
+void UDominonlineSocialSubsystem::LeaveTable(const FString& TableId)
+{
+    if (!DominonlineSocialProtocol::ValidId(TableId)) return;
+    auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("p_table_id"), TableId);
+    SendSocial(EDominonlineAccountRequest::FriendTableLeave, O, [this](const auto& R)
+    { if (!DominonlineSocialFriendsPrivate::Success(R)) Notify(DominonlineSocialFriendsPrivate::Error(R)); else FetchTables(TEXT("You left the table.")); });
+}
+void UDominonlineSocialSubsystem::RemoveFromTable(const FString& TableId, const FString& UserId)
+{
+    if (!DominonlineSocialProtocol::ValidId(TableId) || !DominonlineSocialProtocol::ValidId(UserId)) return;
+    auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("p_table_id"), TableId); O->SetStringField(TEXT("p_user_id"), UserId);
+    SendSocial(EDominonlineAccountRequest::FriendTableRemove, O, [this](const auto& R)
+    { if (!DominonlineSocialFriendsPrivate::Success(R)) Notify(DominonlineSocialFriendsPrivate::Error(R)); else FetchTables(); });
+}
+void UDominonlineSocialSubsystem::CallTable(const FString& TableId)
+{
+    if (!CanInvite()) { Notify(TEXT("Open a room first to invite")); return; }
+    const FDominonlineFriendTable* Table = Tables.FindByPredicate([&TableId](const auto& T) { return T.Id == TableId; });
+    if (!Table) return;
+    TableCallQueue.Reset(); TableCallSent = 0;
+    for (const auto& Member : Table->Members) if (!Member.bMe) TableCallQueue.Add(Member.UserId);
+    if (TableCallQueue.IsEmpty()) { Notify(TEXT("Seat a friend at the table first.")); return; }
+    SendNextTableCall();
+}
+void UDominonlineSocialSubsystem::SendNextTableCall()
+{
+    // One request at a time (SendSocial is serial): each completed invite sends the next.
+    if (TableCallQueue.IsEmpty() || !CanInvite())
+    {
+        if (TableCallSent > 0) Notify(DominoText::Format(TEXT("%d friends called to the table."), TableCallSent));
+        TableCallQueue.Reset(); return;
+    }
+    const FString FriendId = TableCallQueue[0]; TableCallQueue.RemoveAt(0);
+    auto O = MakeShared<FJsonObject>(); O->SetStringField(TEXT("friend_id"), FriendId);
+    const bool bMatch = CanInviteToMatch();
+    if (bMatch) O->SetStringField(TEXT("match_id"), GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>()->GetRemoteMatchView().MatchId);
+    else O->SetStringField(TEXT("room_code"), GetGameInstance()->GetSubsystem<UDominonlineFriendRoomSubsystem>()->GetHostedRoom().Code);
+    SendSocial(bMatch ? EDominonlineAccountRequest::MatchInviteSend : EDominonlineAccountRequest::RoomInviteSend, O, [this](const auto& R)
+    {
+        if (DominonlineSocialFriendsPrivate::Success(R)) ++TableCallSent;
+        // Friends who are not friends any more or already invited are skipped quietly.
+        SendNextTableCall();
     });
 }
 void UDominonlineSocialSubsystem::BlockPlayer(const FString& TargetUserId)

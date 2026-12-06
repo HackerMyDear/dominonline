@@ -35,7 +35,7 @@ void UDominoClubsSubsystem::AccountChanged(EDominonlineAuthState)
     if (NewOwner == Owner) return;
     Cancel();
     Owner = NewOwner;
-    Home = {}; List.Reset(); Message.Empty();
+    Home = {}; Memories = {}; List.Reset(); Message.Empty();
     if (Owner.IsEmpty()) HideClubs();
     OnChanged.Broadcast();
 }
@@ -108,6 +108,16 @@ void UDominoClubsSubsystem::Refresh()
     {
         if (R.bConnected && R.Status == 200) ApplyHome(R.Json);
         else Message = DominoClubsProtocol::ErrorMessage(FString());
+    });
+}
+
+void UDominoClubsSubsystem::LoadMemories()
+{
+    Send(EDominonlineAccountRequest::ClubMemories, TEXT("{}"), [this](const FDominonlineHttpResult& R)
+    {
+        FDominoClubMemories Parsed;
+        if (R.bConnected && R.Status == 200 && DominoClubsProtocol::ParseMemories(R.Json, Parsed)) Memories = MoveTemp(Parsed);
+        else Message = DominoClubsProtocol::ErrorMessage(DominoClubsProtocol::ErrorCode(R.Json));
     });
 }
 

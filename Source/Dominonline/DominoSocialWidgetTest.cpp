@@ -427,3 +427,87 @@ bool FDominoSocialFvbInviteBanner::RunTest(const FString&)
     return true;
 }
 #endif
+
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR && !UE_BUILD_SHIPPING
+// "Bizim stol" and the weekly newspaper: worst-case cards fit both orientations without scrolling.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoSocialWidgetTablesAndNewspaper,
+    "Dominonline.Social.Widget.TablesAndNewspaper",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoSocialWidgetTablesAndNewspaper::RunTest(const FString&)
+{
+    TStrongObjectPtr<UGameInstance> Instance(NewObject<UGameInstance>());
+    TStrongObjectPtr<UDominonlineSocialSubsystem> Social(NewObject<UDominonlineSocialSubsystem>(Instance.Get()));
+    auto& Friends = const_cast<TArray<FDominonlineSocialFriend>&>(Social->GetFriends());
+    TArray<FString> Ids;
+    for (int32 I = 0; I < 6; ++I)
+    {
+        Ids.Add(FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens).ToLower());
+        Friends.Add({Ids.Last(), Ids.Last(), FString::Printf(TEXT("Əhməd Şükürov Məmmədoğlu %d"), I), TEXT("accepted"), TEXT("accepted"), 5, true, 48213907});
+    }
+    TArray<FDominonlineFriendTable> Tables;
+    for (int32 T = 0; T < 3; ++T)
+    {
+        FDominonlineFriendTable Table; Table.Id = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens).ToLower();
+        Table.Name = TEXT("Şüvəlan Çayçıları Ocağı"); Table.bOwner = T == 0; Table.Matches = 1234; Table.LastPlayedMs = 1796400000000;
+        Table.Members.Add({TEXT("me"), TEXT("Rəşad Qəhrəmanlı"), T == 0, true, 600, 1234});
+        for (int32 M = 0; M < (T == 2 ? 3 : 1); ++M)
+            Table.Members.Add({Ids[M], Friends[M].DisplayName, false, false, 500 - M, 1200});
+        Tables.Add(Table);
+    }
+    Social->SetTablesForTest(Tables);
+    const FString Me = TEXT("11111111-1111-4111-8111-111111111111"), Friend = TEXT("22222222-2222-4222-8222-222222222222");
+    TArray<FDominonlineNewsItem> News;
+    for (const TCHAR* Kind : {TEXT("master_of_week"), TEXT("best_pair"), TEXT("revenge"), TEXT("streak"), TEXT("my_rivalry"), TEXT("most_active")})
+        News.Add({Kind, Friend, TEXT("Əhməd Şükürov Məmmədoğlu"), Me, TEXT("Rəşad Qəhrəmanlı Bəşiroğlu"), 1234, 999});
+    Social->SetNewspaperForTest(News);
+
+    TStrongObjectPtr<UDominonlineSocialWidget> Widget(NewObject<UDominonlineSocialWidget>());
+    FDominoSocialWidgetTestAccessor::Build(*Widget); Widget->Configure(Social.Get());
+    const auto Slate = Widget->TakeWidget();
+    FWidgetRenderer Renderer(true);
+    for (const FIntPoint Size : {FIntPoint(1280, 720), FIntPoint(720, 1280)})
+    {
+        FDominoSocialWidgetTestAccessor::Resize(*Widget, Size);
+        TStrongObjectPtr<UTextureRenderTarget2D> Target(FWidgetRenderer::CreateTargetFor(FVector2D(Size), TF_Bilinear, false));
+        auto Fits = [&](const TCHAR* What)
+        {
+            for (int32 Frame = 0; Frame < 4; ++Frame) { Renderer.DrawWidget(Target.Get(), Slate, FVector2D(Size), .1f); FlushRenderingCommands(); }
+            TestTrue(*FString::Printf(TEXT("%s %dx%d fits (%.2f)"), What, Size.X, Size.Y, FDominoSocialWidgetTestAccessor::Scroll(*Widget)->GetScrollOffsetOfEnd()),
+                FDominoSocialWidgetTestAccessor::Scroll(*Widget)->GetScrollOffsetOfEnd() < 1.f);
+        };
+        Widget->Act(TEXT("tables"));
+        Social->SetTablesForTest(Tables); FDominoSocialWidgetTestAccessor::FirstPage(*Widget);
+        Fits(TEXT("Tables page 1"));
+        TestNull(TEXT("no new table at the three-table limit"), FDominoSocialWidgetTestAccessor::Action(*Widget, TEXT("create_table")));
+        Social->SetTablesForTest({Tables[0], Tables[1]}); FDominoSocialWidgetTestAccessor::FirstPage(*Widget);
+        TestNotNull(TEXT("open-a-table field shown below the limit"), FDominoSocialWidgetTestAccessor::Action(*Widget, TEXT("create_table")));
+        Fits(TEXT("Tables with the open-a-table row"));
+        Social->SetTablesForTest(Tables); FDominoSocialWidgetTestAccessor::FirstPage(*Widget);
+        TestNotNull(TEXT("call action"), FDominoSocialWidgetTestAccessor::Action(*Widget, TEXT("call_table")));
+        auto SeatFor = [&](const FString& TableId) -> FString
+        {
+            for (auto* Button : FDominoSocialWidgetTestAccessor::Actions(*Widget, TEXT("seat")))
+                if (FDominoSocialWidgetTestAccessor::Payload(*Button).StartsWith(TableId + TEXT("|"))) return FDominoSocialWidgetTestAccessor::Payload(*Button);
+            return FString();
+        };
+        TestTrue(TEXT("seat offers a friend not at the table"), SeatFor(Tables[0].Id).EndsWith(Ids[1]));
+        Widget->Act(TEXT("seat_next"), Tables[0].Id);
+        TestTrue(TEXT("› offers the next friend"), SeatFor(Tables[0].Id).EndsWith(Ids[2]));
+        Widget->Act(TEXT("seat_next"), Tables[0].Id); Widget->Act(TEXT("seat_next"), Tables[0].Id);
+        Widget->Act(TEXT("seat_next"), Tables[0].Id); Widget->Act(TEXT("seat_next"), Tables[0].Id);
+        TestTrue(TEXT("› wraps around"), SeatFor(Tables[0].Id).EndsWith(Ids[1]));
+        TestTrue(TEXT("a full table offers no seat"), Size.Y > Size.X ? SeatFor(Tables[2].Id).IsEmpty() : true);
+        Widget->Act(TEXT("leave_table"), Tables[0].Id);
+        TestTrue(TEXT("first tap only asks"), Social->GetTables().Num() == 3);
+        Fits(TEXT("Tables leave confirm"));
+        while (FDominoSocialWidgetTestAccessor::HasNextPage(*Widget)) { FDominoSocialWidgetTestAccessor::NextPage(*Widget); Fits(TEXT("Tables next page")); }
+        Widget->Act(TEXT("newspaper"));
+        Social->SetNewspaperForTest(News); FDominoSocialWidgetTestAccessor::FirstPage(*Widget);
+        Fits(TEXT("Newspaper page 1"));
+        while (FDominoSocialWidgetTestAccessor::HasNextPage(*Widget)) { FDominoSocialWidgetTestAccessor::NextPage(*Widget); Fits(TEXT("Newspaper next page")); }
+        Widget->Act(TEXT("friends"));
+    }
+    FlushRenderingCommands();
+    return true;
+}
+#endif

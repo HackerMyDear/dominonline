@@ -269,6 +269,13 @@ namespace
 
 	bool ValidateRoomMode(const TSharedPtr<FJsonObject>& Object)
 	{
+		if (Object->HasField(TEXT("chaos")) && !Object->HasTypedField<EJson::Boolean>(TEXT("chaos"))) return false;
+		if (Object->HasField(TEXT("chaosRule")) && !Object->HasTypedField<EJson::Null>(TEXT("chaosRule")))
+		{
+			FString Rule;
+			if (!Object->TryGetStringField(TEXT("chaosRule"), Rule) ||
+				(Rule != TEXT("double_stakes") && Rule != TEXT("blitz") && Rule != TEXT("big_bonus"))) return false;
+		}
 		FString Mode;
 		if (Object->HasField(TEXT("mode")) &&
 			(!Object->TryGetStringField(TEXT("mode"), Mode) || Mode != TEXT("friends_vs_bots"))) return false;
@@ -293,7 +300,7 @@ namespace
 			TEXT("handCounts"), TEXT("turn"), TEXT("deadline"), TEXT("requiredDouble"), TEXT("opening"),
 			TEXT("setScores"), TEXT("matchWins"), TEXT("target"), TEXT("round"), TEXT("lastRound"),
 			TEXT("continued"), TEXT("winner"), TEXT("completedAt"), TEXT("vote"), TEXT("voteDeadline"), TEXT("placement"),
-			TEXT("mode"), TEXT("bot_seats")}) || !ValidateRoomMode(Patch)) return false;
+			TEXT("mode"), TEXT("bot_seats"), TEXT("chaos"), TEXT("chaosRule")}) || !ValidateRoomMode(Patch)) return false;
 		int64 Version = 0;
 		if (!ReadInteger(Patch, TEXT("version"), Version) || Version != EventVersion) return false;
 		if (Patch->HasField(TEXT("status")))
@@ -411,7 +418,7 @@ namespace
 		if (!ValidateRoomMode(Public)) return false;
 		for (const auto& Pair : Public->Values)
 		{
-			if (Pair.Key == TEXT("mode") || Pair.Key == TEXT("bot_seats")) continue;
+			if (Pair.Key == TEXT("mode") || Pair.Key == TEXT("bot_seats") || Pair.Key == TEXT("chaos") || Pair.Key == TEXT("chaosRule")) continue;
 			bool bAllowed = false;
 			for (const TCHAR* Key : Allowed) if (Pair.Key == Key) { bAllowed = true; break; }
 			if (!bAllowed) return false;
@@ -729,9 +736,10 @@ bool DominoTransportProtocol::ValidateInboundMessage(
 		TEXT("version"), TEXT("status"), TEXT("ownerSeat"), TEXT("players"), TEXT("board"), TEXT("ends"), TEXT("handCounts"),
 		TEXT("turn"), TEXT("deadline"), TEXT("requiredDouble"), TEXT("opening"), TEXT("setScores"), TEXT("matchWins"),
 		TEXT("target"), TEXT("round"), TEXT("lastRound"), TEXT("continued"), TEXT("winner"), TEXT("completedAt"),
-		TEXT("vote"), TEXT("voteDeadline"), TEXT("placement"), TEXT("mode"), TEXT("bot_seats")};
+		TEXT("vote"), TEXT("voteDeadline"), TEXT("placement"), TEXT("mode"), TEXT("bot_seats"),
+		TEXT("chaos"), TEXT("chaosRule")};
 	// Keep in sync with ValidatePatch: the server sends mode/bot_seats to room-mode clients
-	// when friends-vs-bots or Quick Play seats bots.
+	// when friends-vs-bots or Quick Play seats bots, and chaos/chaosRule to room-modes-2 clients.
 	for (const auto& Pair : Patch->Values)
 	{
 		bool bAllowed = false;

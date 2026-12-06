@@ -2,6 +2,8 @@
 
 #include "Domino3DPrototype.h"
 #include "DominoPlayerController.h"
+#include "DominoPresentationState.h"
+#include "HAL/PlatformTime.h"
 #include "DominoPresentationStyle.h"
 #include "DominoTelemetry.h"
 #include "DominoTileFaceWidget.h"
@@ -131,11 +133,42 @@ const FDominoVariantText& GetDominoVariantText(EDominoVariant Mode)
 		TEXT("Hər gedişdə açıq ucların cəmi 5-in mislidirsə, həmin cəm oyunçuya xal kimi yazılır. Açıq ucdakı cütün hər iki yarısı sayılır. Açılış cütü yalnız iki ucla oynanır.\n\n")
 		TEXT("Əlini bitirən oyunçu son gedişin xalına əlavə olaraq rəqibin qalan xallarını ən yaxın 5-in mislinə yuvarlaqlaşdıraraq alır. Ardıcıl iki pas əli bağlayır (balıq). Əlində az xal qalan oyunçu rəqibin qalan xallarını eyni qayda ilə alır. Bərabərlikdə əl üçün xal verilmir. 150 xala çatan və ya onu keçən oyunçu matçı dərhal qazanır.")};
 
+	static const FDominoVariantText Chaos{
+		TEXT("Xaos çayxanası"), TEXT("chaos"),
+		TEXT("Hər əl yeni sürpriz qayda ilə başlayır.\nKim uyğunlaşsa, o qazanır. Hədəf 101 xaldır."),
+		TEXT("Oyun 1v1 Bazar qaydaları ilə oynanır, amma hər əlin əvvəlində təsadüfi bir sürpriz qayda seçilir. Eyni qayda ardıcıl iki dəfə düşmür.\n\n")
+		TEXT("Beşlər bayramı: açıq ucların cəmi 5-in mislidirsə, həmin cəm xal kimi yazılır.\n\n")
+		TEXT("Üçlər bayramı: açıq ucların cəmi 3-ün mislidirsə, həmin cəm xal kimi yazılır.\n\n")
+		TEXT("Açıq bazar: bazarın növbəti daşı hamıya görünür.\n\n")
+		TEXT("Dubl günü: masaya qoyulan hər dubl dərhal +10 xal verir.\n\n")
+		TEXT("Bazar bağlıdır: bu əldə bazardan daş çəkmək olmur, uyğun daş yoxdursa pas ver.\n\n")
+		TEXT("İkiqat xal: əli qazanan oyunçunun xalı iki dəfə sayılır.\n\n")
+		TEXT("Qısa əl: hər oyunçuya 7 yox, 5 daş paylanır.\n\n")
+		TEXT("Blits: hər gedişə 5 saniyən var. Vaxt bitəndə oyun sənin yerinə avtomatik gedir.\n\n")
+		TEXT("Əlini bitirən və ya balıqda az xalı qalan oyunçu rəqibin qalan xallarını alır. 101 xala çatan və ya onu keçən qalibdir.")};
+
 	switch (Mode)
 	{
+	case EDominoVariant::Chaos: return Chaos;
 	case EDominoVariant::Block: return Block;
 	case EDominoVariant::AllFives: return Fives;
 	default: return Draw;
+	}
+}
+
+const TCHAR* GetDominoChaosRuleText(EDominoChaosRule Rule)
+{
+	switch (Rule)
+	{
+	case EDominoChaosRule::FivesFever: return TEXT("Beşlər bayramı (5-in mislinə xal)");
+	case EDominoChaosRule::ThreesFever: return TEXT("Üçlər bayramı (3-ün mislinə xal)");
+	case EDominoChaosRule::PeekMarket: return TEXT("Açıq bazar (növbəti daş görünür)");
+	case EDominoChaosRule::DoubleBonus: return TEXT("Dubl günü (hər dubl +10)");
+	case EDominoChaosRule::ClosedMarket: return TEXT("Bazar bağlıdır (çəkmək yoxdur)");
+	case EDominoChaosRule::DoubleStakes: return TEXT("İkiqat xal (əlin xalı x2)");
+	case EDominoChaosRule::ShortHand: return TEXT("Qısa əl (5 daş)");
+	case EDominoChaosRule::Blitz: return TEXT("Blits (hər gedişə 5 saniyə)");
+	default: return TEXT("");
 	}
 }
 
@@ -144,6 +177,8 @@ void UDominoVariantWidget::BeginMatch(EDominoVariant Mode, int32 Seed)
 	StopMatch();
 	SetIsFocusable(true);
 	Match.Emplace(Mode, Seed);
+	Commentator.Reset(); PassSerial = 0; HandsFinished = 0; bHandCounted = false; CommentaryUntil = 0;
+	CommentarySeed = uint32(Seed);
 	Match->StartNextHand();
 	bAnalyticsActive = true;
 	DominoTelemetry::LogVariantStart(GetDominoVariantText(Mode).AnalyticsMode);
@@ -207,6 +242,11 @@ TSharedRef<SWidget> UDominoVariantWidget::RebuildWidget()
 			[
 				SAssignNew(ScoreLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Body, false)))
 					.ColorAndOpacity(TextMain).AutoWrapText(true)
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+			[
+				SAssignNew(CommentaryLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Body, false), true))
+					.ColorAndOpacity(Gold).AutoWrapText(true).Visibility(EVisibility::Collapsed)
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
 			[
@@ -296,6 +336,7 @@ void UDominoVariantWidget::ReleaseSlateResources(bool bReleaseChildren)
 	MarketLabel.Reset();
 	StatusLabel.Reset();
 	PointsLabel.Reset();
+	CommentaryLabel.Reset();
 	HandRow.Reset();
 	LeftButton.Reset();
 	RightButton.Reset();
@@ -327,8 +368,47 @@ void UDominoVariantWidget::PublishPosition()
 	}
 
 	if (Match->GetMatchWinner() != INDEX_NONE) FinishAnalytics();
+	UpdateCommentary();
 	RefreshHud();
 	ScheduleOpponent();
+}
+
+void UDominoVariantWidget::UpdateCommentary()
+{
+	if (!Match) return;
+	// Seat 0 (you) is team 0, the computer is team 1: the same us/them view as the 2x2 table.
+	if (Match->IsHandOver() && !bHandCounted) { ++HandsFinished; bHandCounted = true; }
+	if (!Match->IsHandOver()) bHandCounted = false;
+	FDominoPresentationState View;
+	View.bHandActive = !Match->IsHandOver();
+	View.CurrentPlayerIndex = Match->GetTurn();
+	View.PublicSeatHandCounts = {Match->GetHand(0).Num(), Match->GetHand(1).Num()};
+	for (const auto& Tile : Match->GetBoard().GetPlayedTiles())
+	{
+		auto& Entry = View.PublicPlayedTiles.AddDefaulted_GetRef();
+		Entry.LeftPip = Tile.PhysicalTile.Left; Entry.RightPip = Tile.PhysicalTile.Right;
+		Entry.PlacementSequence = Tile.PlacementSequence;
+	}
+	View.PlayedTileCount = View.PublicPlayedTiles.Num();
+	View.ConfirmedPassSerial = PassSerial;
+	View.TeamASetScore = Match->GetScore(0); View.TeamBSetScore = Match->GetScore(1);
+	View.LastHandResult.Serial = HandsFinished;
+	View.LastHandResult.WinningTeam = Match->GetHandWinner();
+	View.LastHandResult.Points = Match->GetLastHandPoints();
+	View.LastHandResult.Summary.Reason = Match->GetHandWinner() == INDEX_NONE ? EDominoHandEndReason::EqualityCarry
+		: Match->WasBlocked() ? EDominoHandEndReason::BlockedWin : EDominoHandEndReason::NormalFinish;
+	View.bMatchComplete = Match->GetMatchWinner() != INDEX_NONE;
+	View.WinningTeamIndex = Match->GetMatchWinner();
+	const EDominoCommentEvent Event = Commentator.Observe(View, 0);
+	if (Event == EDominoCommentEvent::None || !FDominoCommentator::IsEnabled()) return;
+	// In 1v1 the chatter moments come often; keep half of them, never more than one every few seconds.
+	const double Now = FPlatformTime::Seconds();
+	if (!FDominoCommentator::IsMajor(Event) && (Now < CommentaryUntil + 3.0 || (CommentarySeed + View.PlayedTileCount) % 2)) return;
+	const FString Line = FDominoCommentator::LineFor(Event, CommentarySeed++);
+	if (Line.IsEmpty() || !CommentaryLabel) return;
+	CommentaryLabel->SetText(FText::FromString(Line));
+	CommentaryLabel->SetVisibility(EVisibility::Visible);
+	CommentaryUntil = Now + 4.0;
 }
 
 void UDominoVariantWidget::RefreshHud()
@@ -337,11 +417,17 @@ void UDominoVariantWidget::RefreshHud()
 	NameLabel->SetText(FText::FromString(GetDominoVariantText(Match->GetMode()).Name));
 	ScoreLabel->SetText(FText::FromString(FString::Printf(TEXT("Sən %d · Kompüter %d · Hədəf %d"),
 		Match->GetScore(Human), Match->GetScore(Bot), Match->GetTarget())));
-	const FString Market = Match->GetMode() == EDominoVariant::Block
+	const bool bNoMarket = Match->GetMode() == EDominoVariant::Block || Match->GetChaosRule() == EDominoChaosRule::ClosedMarket;
+	const FString Market = bNoMarket
 		? FString(TEXT("Bazar yoxdur")) : FString::Printf(TEXT("Bazarda %d daş"), Match->GetMarketCount());
-	MarketLabel->SetText(FText::FromString(FString::Printf(TEXT("%s · Kompüterin əlində %d daş"),
-		*Market, Match->GetHand(Bot).Num())));
+	FString Line = FString::Printf(TEXT("%s · Kompüterin əlində %d daş"), *Market, Match->GetHand(Bot).Num());
+	if (const TOptional<FDominoTile> Peek = Match->GetPeekTile())
+		Line += FString::Printf(TEXT(" · Növbəti bazar daşı: %d|%d"), Peek->Left, Peek->Right);
+	if (Match->GetChaosRule() != EDominoChaosRule::None)
+		Line = FString::Printf(TEXT("Bu əlin sürprizi: %s\n%s"), GetDominoChaosRuleText(Match->GetChaosRule()), *Line);
+	MarketLabel->SetText(FText::FromString(Line));
 	PointsLabel->SetText(MovePoints);
+	if (CommentaryLabel && FPlatformTime::Seconds() > CommentaryUntil) CommentaryLabel->SetVisibility(EVisibility::Collapsed);
 	PointsLabel->SetVisibility(MovePoints.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible);
 
 	HandRow->ClearChildren();
@@ -422,6 +508,7 @@ void UDominoVariantWidget::PlayOpponentTurn()
 	}
 	else if (Match->Pass(Bot))
 	{
+		++PassSerial;
 		ActionMessage = FText::FromString(ActionMessage.ToString() +
 			(ActionMessage.IsEmpty() ? TEXT("Kompüter pas verdi.") : TEXT(" Kompüter pas verdi.")));
 		PublishPosition();
@@ -478,6 +565,7 @@ FReply UDominoVariantWidget::Pass()
 {
 	if (Match && Match->Pass(Human))
 	{
+		++PassSerial;
 		ActionMessage = FText::FromString(TEXT("Pas verdin."));
 		PublishPosition();
 	}
@@ -501,6 +589,72 @@ FReply UDominoVariantWidget::Leave()
 {
 	if (auto* Controller = GetOwningPlayer<ADominoPlayerController>()) Controller->CloseVariant();
 	return FReply::Handled();
+}
+
+void UDominoVariantWidget::NativeTick(const FGeometry& Geometry, float DeltaTime)
+{
+	Super::NativeTick(Geometry, DeltaTime);
+	if (CommentaryLabel && CommentaryLabel->GetVisibility() == EVisibility::Visible && FPlatformTime::Seconds() > CommentaryUntil)
+		CommentaryLabel->SetVisibility(EVisibility::Collapsed);
+
+	// Blitz clock: first draft written with Gemini, reviewed and adjusted here.
+	const bool bHasMatch = Match.IsSet();
+	const bool bHandOver = !bHasMatch || Match->IsHandOver();
+	const int32 CurrentTurn = bHasMatch ? Match->GetTurn() : INDEX_NONE;
+	const bool bBlitzHumanTurn = bHasMatch && Match->GetChaosRule() == EDominoChaosRule::Blitz && !bHandOver
+		&& Match->GetMatchWinner() == INDEX_NONE && CurrentTurn == Human;
+
+	// Reset the countdown whenever it is not an active Blitz human turn.
+	if (!bBlitzHumanTurn)
+	{
+		bBlitzCountdownActive = false;
+		BlitzRemainingSeconds = 0.0f;
+		LastDisplayedBlitzSeconds = INDEX_NONE;
+		LastSeenTurn = CurrentTurn;
+		bLastSeenHandOver = bHandOver;
+		return;
+	}
+	// A new human turn starts a fresh 5 s clock.
+	if (!bBlitzCountdownActive || LastSeenTurn != Human || bLastSeenHandOver)
+	{
+		bBlitzCountdownActive = true;
+		BlitzRemainingSeconds = BlitzTurnDuration;
+		LastDisplayedBlitzSeconds = INDEX_NONE;
+	}
+	LastSeenTurn = Human;
+	bLastSeenHandOver = false;
+
+	BlitzRemainingSeconds = FMath::Max(0.0f, BlitzRemainingSeconds - DeltaTime);
+	const int32 WholeSeconds = FMath::CeilToInt(BlitzRemainingSeconds);
+	// RefreshActions rebuilds the status text; only the prefix is refreshed here.
+	if (StatusLabel.IsValid() && (WholeSeconds != LastDisplayedBlitzSeconds || !StatusLabel->GetText().ToString().StartsWith(TEXT("Blits: "))))
+	{
+		FString BaseStatus = StatusLabel->GetText().ToString();
+		const FString Separator = TEXT(" · ");
+		if (BaseStatus.StartsWith(TEXT("Blits: ")))
+		{
+			const int32 SepIndex = BaseStatus.Find(Separator);
+			if (SepIndex != INDEX_NONE) BaseStatus = BaseStatus.Mid(SepIndex + Separator.Len());
+		}
+		StatusLabel->SetText(FText::FromString(FString::Printf(TEXT("Blits: %d san · %s"), WholeSeconds, *BaseStatus)));
+		LastDisplayedBlitzSeconds = WholeSeconds;
+	}
+	if (BlitzRemainingSeconds <= 0.0f)
+	{
+		bBlitzCountdownActive = false;
+		LastDisplayedBlitzSeconds = INDEX_NONE;
+		BlitzTimeout();
+	}
+}
+
+void UDominoVariantWidget::BlitzTimeout()
+{
+	if (!Match.IsSet() || Match->IsHandOver() || Match->GetMatchWinner() != INDEX_NONE || Match->GetTurn() != Human) return;
+	ActionMessage = FText::FromString(TEXT("Vaxt bitdi, avtomatik gediş edildi."));
+	SelectedTile = INDEX_NONE;
+	Match->DrawUntilPlayable(Human);
+	if (const TOptional<FDominoVariantMove> Move = Match->ChooseMove(Human)) ApplyMove(Human, Move->HandIndex, Move->Side);
+	else if (Match->Pass(Human)) { ++PassSerial; PublishPosition(); }
 }
 
 FReply UDominoVariantWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)

@@ -44,6 +44,21 @@ public:
 	/** Reloads the list; DoneMessage stays visible afterwards (e.g. "request sent"). */
 	void RefreshFriends(const FString& DoneMessage = FString());
 	void FetchBlocked(const FString& DoneMessage = FString());
+	/** Loads this week's friend newspaper (Qəzet tab). */
+	void FetchNewspaper();
+	const TArray<FDominonlineNewsItem>& GetNewspaper() const { return Newspaper; }
+	bool HasNewspaper() const { return bNewspaperLoaded; }
+	const FString& GetSocialOwner() const { return SocialOwner; }
+	/** "Bizim stol": named permanent friend tables with their running score. */
+	void FetchTables(const FString& DoneMessage = FString());
+	const TArray<FDominonlineFriendTable>& GetTables() const { return Tables; }
+	bool HasTables() const { return bTablesLoaded; }
+	void CreateTable(const FString& Name);
+	void AddToTable(const FString& TableId, const FString& FriendUserId);
+	void LeaveTable(const FString& TableId);
+	void RemoveFromTable(const FString& TableId, const FString& UserId);
+	/** Invites every other member of the table to the room you are hosting (or your online match). */
+	void CallTable(const FString& TableId);
 	void AddFriend(const FString& DisplayName);
 	void RespondFriend(const FString& Id, bool Accept);
 	void RemoveFriend(const FString& Id);
@@ -108,6 +123,13 @@ private:
 	UPROPERTY(Transient) TObjectPtr<class UDominonlineSocialInviteWidget> InviteBanner;
 	TArray<FDominonlineSocialFriend> Friends;
 	TMap<FString, FDominonlineFriendRivalry> FriendRivalries;
+	TArray<FDominonlineNewsItem> Newspaper;
+	TArray<FDominonlineFriendTable> Tables;
+	bool bTablesLoaded = false;
+	TArray<FString> TableCallQueue;
+	int32 TableCallSent = 0;
+	void SendNextTableCall();
+	bool bNewspaperLoaded = false;
 	TMap<FString, FDominonlineBringFriendReward> BringFriendRewards;
 	TArray<FDominonlineBlockedPlayer> BlockedPlayers;
 	TArray<FDominonlineSocialInvite> Invites;
@@ -143,5 +165,8 @@ private:
 	bool bObserved = false;
 #if WITH_DEV_AUTOMATION_TESTS
 	friend struct FDominoSocialGiftTestAccessor;
+public:
+	void SetTablesForTest(const TArray<FDominonlineFriendTable>& In) { Tables = In; bTablesLoaded = true; }
+	void SetNewspaperForTest(const TArray<FDominonlineNewsItem>& In) { Newspaper = In; bNewspaperLoaded = true; }
 #endif
 };

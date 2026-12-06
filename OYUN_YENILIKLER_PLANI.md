@@ -70,7 +70,14 @@ Hər üç mənbə (internet, Gemini, Codex) bunları ayrı-ayrılıqda tapıb:
 - [x] 12. Novruz mövsümü: yalnız görünüş, birgə məqsəd (ayrı sessiya, NOVRUZ_SEASON_RESULT.md).
 - [x] 13. Ədalətli stol: çıxma/AFK, sövdələşmə, etibarlı oyunçu nişanı (FAIR_PLAY_RESULT.md).
 - [x] 4-cü mərhələdən: Ustanın stolu (MASTERS_TABLE_RESULT.md).
-- [ ] 4-cü mərhələ qalanı: xaos çayxanası, çayçı şərhçi (mətnlə), selfi avatar emosiyaları, səsli söhbət, AR.
+- [x] Xaos çayxanası, çayçı şərhçi (mətnlə), avatar emosiyaları (tər + gülümsəmə; çay içmə ayrıca sessiyada) — Docs/FUN_FEATURES_RESULT.md.
+- [x] Xaosda 5 saniyəlik blits (vaxt bitəndə avtomatik gediş) və 1v1 rejimlərdə də şərhçi.
+- [x] Həftəlik dost qəzeti: dostlar pəncərəsində "Qəzet" bölməsi (həftənin ustası, cütlük, revanş, seriya, rəqabət, ən fəal). Server canlıdadır.
+- [x] Kafe xatırlayır: klub pəncərəsində "Kafe xatırlayır" (sevimli kreslodakı lövhə, divardakı çərçivəli qələbələr, kubok divarı).
+- [x] Adlı daimi stol ("Bizim stol"): 3 stola qədər, 4 yer, birlikdə hesab, "Stolu çağır" (2026-12-06).
+- [x] Çay içmə animasiyası: rəqiblər və avatar gözləyəndə stəkandan çay içir (2026-12-06).
+- [x] Xaos onlayn: dost otağında "Xaos stolu", hər raund yeni qayda (ikiqat xal / tez gediş / domino üçün +25), reytinqsiz (2026-12-06).
+- [ ] 4-cü mərhələ qalanı: səsli söhbət, AR.
 - Hamısı commit olunmayıb; server deploy və db push sahibin icazəsi ilə.
 
 ## Plan: nə hansı ardıcıllıqla

@@ -196,6 +196,15 @@ bool FMaster96RoomModePatchAccepted::RunTest(const FString&)
 		Event(TEXT("{\"version\":7,\"bot_seats\":[5]}")), Master96MatchId, Message, Type, Error));
 	TestFalse(TEXT("unknown field is still rejected"), DominoTransportProtocol::ValidateInboundMessage(
 		Event(TEXT("{\"version\":7,\"secret\":1}")), Master96MatchId, Message, Type, Error));
+	// Chaos friend rooms (x-domino-room-modes: 2) announce the round's house rule.
+	TestTrue(TEXT("chaos rule patch is accepted"), DominoTransportProtocol::ValidateInboundMessage(
+		Event(TEXT("{\"version\":7,\"chaos\":true,\"chaosRule\":\"blitz\"}")), Master96MatchId, Message, Type, Error));
+	TestTrue(TEXT("null chaos rule is accepted"), DominoTransportProtocol::ValidateInboundMessage(
+		Event(TEXT("{\"version\":7,\"chaosRule\":null}")), Master96MatchId, Message, Type, Error));
+	TestFalse(TEXT("unknown chaos rule is rejected"), DominoTransportProtocol::ValidateInboundMessage(
+		Event(TEXT("{\"version\":7,\"chaosRule\":\"steal\"}")), Master96MatchId, Message, Type, Error));
+	TestFalse(TEXT("non-boolean chaos flag is rejected"), DominoTransportProtocol::ValidateInboundMessage(
+		Event(TEXT("{\"version\":7,\"chaos\":1}")), Master96MatchId, Message, Type, Error));
 	return true;
 }
 #endif

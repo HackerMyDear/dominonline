@@ -6,6 +6,7 @@
 #include "DominoSeatedProxyV2.h"
 #include "Domino3DPrototype.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -25,6 +26,13 @@ namespace
 		TEXT("Extra vertical offset (cm) for the test avatar while its seat pose is tuned."));
 	TAutoConsoleVariable<float> CVarDominoAvatarYaw(TEXT("dom.AvatarTestYaw"), 0.f,
 		TEXT("Extra yaw (degrees) for the test avatar while its facing is tuned."));
+
+	TAutoConsoleVariable<int32> CVarDominoPlayVariant(TEXT("dom.PlayVariant"), -1,
+		TEXT("Opponent tile-place gesture: -1 = random A/B (default), 0 = always A_V2_PlayDomino, 1 = always A_V2_PlayDomino_B."));
+	TAutoConsoleVariable<int32> CVarDominoSitDownIntro(TEXT("dom.SitDownIntro"), 1,
+		TEXT("1 = opponents stand and sit down (chair pulled out, then pushed in) when gameplay first shows them."));
+	TAutoConsoleVariable<int32> CVarDominoTeaSip(TEXT("dom.TeaSip"), 1,
+		TEXT("1 = an opponent who has waited 12 s for the turn lifts the drink at his seat, sips and puts it back (at most every 25 s)."));
 
 	const TCHAR* AvatarMeshPath = TEXT("/Game/Art/V2/Characters/Avatar/SK_Avatar.SK_Avatar");
 	const TCHAR* AvatarIdlePath = TEXT("/Game/Art/V2/Characters/Avatar/Animations/A_Avatar_V2_Idle_Mature.A_Avatar_V2_Idle_Mature");
@@ -90,6 +98,16 @@ ADominoCharacterPresentation::ADominoCharacterPresentation()
 	RightPupilFallback->SetCastShadow(false);
 	RightPupilFallback->SetRelativeScale3D(FVector(0.004f, 0.009f, 0.009f));
 	RightPupilFallback->SetVisibility(false);
+	for (int32 Drop = 0; Drop < 2; ++Drop)
+	{
+		SweatDrops[Drop] = CreateDefaultSubobject<UStaticMeshComponent>(Drop == 0 ? TEXT("SweatDropLeft") : TEXT("SweatDropRight"));
+		SweatDrops[Drop]->SetupAttachment(Root);
+		SweatDrops[Drop]->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SweatDrops[Drop]->SetCastShadow(false);
+		// A 1.1 cm teardrop: slightly taller than wide.
+		SweatDrops[Drop]->SetRelativeScale3D(FVector(0.0085f, 0.0085f, 0.013f));
+		SweatDrops[Drop]->SetVisibility(false);
+	}
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> CharacterAsset(
 		TEXT("/Game/Art/V2/Characters/MainOpponents/Meshes/SK_V2_CartoonGameMan_Seated.SK_V2_CartoonGameMan_Seated"));
 	if (CharacterAsset.Succeeded())
@@ -102,6 +120,9 @@ ADominoCharacterPresentation::ADominoCharacterPresentation()
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> PlayAsset(
 		TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_PlayDomino.A_V2_PlayDomino"));
 	if (PlayAsset.Succeeded()) PlayAnimation = PlayAsset.Object;
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> PlayAssetB(
+		TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_PlayDomino_B.A_V2_PlayDomino_B"));
+	if (PlayAssetB.Succeeded()) PlayAnimationB = PlayAssetB.Object;
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
 	if (CubeMesh.Succeeded())
@@ -115,6 +136,7 @@ ADominoCharacterPresentation::ADominoCharacterPresentation()
 		HeadMesh->SetStaticMesh(SphereMesh.Object);
 		LeftPupilFallback->SetStaticMesh(SphereMesh.Object);
 		RightPupilFallback->SetStaticMesh(SphereMesh.Object);
+		for (UStaticMeshComponent* Drop : SweatDrops) Drop->SetStaticMesh(SphereMesh.Object);
 	}
 
 	// A seated opponent is represented by a clearly visible upper body above the
@@ -202,12 +224,64 @@ void ADominoCharacterPresentation::BeginPlay()
 void ADominoCharacterPresentation::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	UpdateSitDown(DeltaTime);
+	UpdateTeaSip(DeltaTime);
 	UpdateV2Motion(DeltaTime);
 	UpdateTileInteraction(DeltaTime);
+	UpdateSweat(DeltaTime);
+}
+
+void ADominoCharacterPresentation::SetNervous(bool bInNervous)
+{
+	if (bNervous == bInNervous) return;
+	bNervous = bInNervous;
+	SweatTime = 0.f;
+	if (bNervous) CancelTeaSip(true);
+	if (bNervous) TriggerReaction(EDominoCharacterReaction::Pass, 0.9f);
+}
+
+void ADominoCharacterPresentation::UpdateSweat(float DeltaTime)
+{
+	const bool bShow = bNervous && CharacterMesh && CharacterMesh->IsVisible() && !IsHidden() && !bOwnerShuffleArmsOnly
+		&& CharacterMesh->GetBoneIndex(TEXT("CC_Base_L_Eye")) != INDEX_NONE && CharacterMesh->GetBoneIndex(TEXT("CC_Base_R_Eye")) != INDEX_NONE;
+	for (UStaticMeshComponent* Drop : SweatDrops) if (Drop) Drop->SetVisibility(bShow);
+	if (!bShow) return;
+	SweatTime += DeltaTime;
+	if (!SweatMaterial)
+	{
+		// The game's own surface master (always cooked); glossy pale blue reads as water at table distance.
+		if (UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/V2/Materials/M_V2_Surface_Master.M_V2_Surface_Master")))
+			SweatMaterial = UMaterialInstanceDynamic::Create(Surface, this);
+		if (SweatMaterial)
+		{
+			SweatMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(.62f, .86f, 1.f));
+			SweatMaterial->SetScalarParameterValue(TEXT("Roughness"), .08f);
+			SweatMaterial->SetScalarParameterValue(TEXT("DetailStrength"), 0.f);
+		}
+		for (UStaticMeshComponent* Drop : SweatDrops) if (SweatMaterial) Drop->SetMaterial(0, SweatMaterial);
+	}
+	// Eye bones give the head's side axis on every CC rig, the selfie avatar included.
+	const FVector LeftEye = CharacterMesh->GetBoneLocation(TEXT("CC_Base_L_Eye"));
+	const FVector RightEye = CharacterMesh->GetBoneLocation(TEXT("CC_Base_R_Eye"));
+	const FVector Side = (LeftEye - RightEye).GetSafeNormal();
+	const FVector Outward = CharacterMesh->GetRightVector();
+	const FVector Up = FVector::CrossProduct(Outward, Side).GetSafeNormal() * (FVector::DotProduct(FVector::CrossProduct(Outward, Side), FVector::UpVector) < 0.f ? -1.f : 1.f);
+	const FVector Mid = (LeftEye + RightEye) * .5f;
+	for (int32 Drop = 0; Drop < 2; ++Drop)
+	{
+		// Each drop forms at the temple, runs 6 cm down the cheek, then starts again; the two are out of step.
+		const float Cycle = FMath::Fmod(SweatTime / 1.4f + Drop * .5f, 1.f);
+		const float Fall = FMath::InterpEaseIn(0.f, 6.f, Cycle, 2.f);
+		// On the skin at the temple, just outside the eyebrow and above eye level.
+		const FVector Temple = Mid + Side * (Drop == 0 ? 5.6f : -5.6f) + Up * 3.5f + Outward * .6f;
+		SweatDrops[Drop]->SetWorldLocation(Temple - Up * Fall + Outward * (Fall * .12f));
+		SweatDrops[Drop]->SetWorldScale3D(FVector(0.0085f, 0.0085f, 0.013f) * FMath::Clamp(Cycle * 6.f, 0.2f, 1.f));
+	}
 }
 
 void ADominoCharacterPresentation::SetPublicHandCount(int32 Count)
 {
+	SetNervous(Count == 1);
 	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2")) || !PublicTileBacks) return;
 	Count = FMath::Clamp(Count, 0, 7);
 	if (Count == LastPublicHandCount) return;
@@ -237,13 +311,33 @@ void ADominoCharacterPresentation::EndPlay(const EEndPlayReason::Type EndPlayRea
 {
 	if (HandTile) HandTile->Destroy();
 	HandTile = nullptr;
+	CancelTeaSip(false);
+	CancelSitDown();
 	Super::EndPlay(EndPlayReason);
+}
+
+UAnimSequence* ADominoCharacterPresentation::ChoosePlayGesture()
+{
+	if (IsAvatarMesh(CharacterMesh))
+		return LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Art/V2/Characters/Avatar/Animations/A_Avatar_V2_PlayDomino.A_Avatar_V2_PlayDomino"));
+	// Presentation-only variety: both clips share the .42 s release and land the
+	// hand within a few centimetres, so the tile flight is identical. Avoid three
+	// identical gestures in a row without adding replicated state.
+	int32 Variant = CVarDominoPlayVariant.GetValueOnGameThread();
+	if (Variant < 0 || Variant > 1)
+	{
+		Variant = FMath::RandBool() ? 1 : 0;
+		if (Variant == LastPlayVariant && PlayVariantRepeats >= 2) Variant = 1 - Variant;
+	}
+	if (Variant == 1 && !PlayAnimationB) Variant = 0;
+	PlayVariantRepeats = Variant == LastPlayVariant ? PlayVariantRepeats + 1 : 1;
+	LastPlayVariant = Variant;
+	return Variant == 1 ? PlayAnimationB.Get() : PlayAnimation.Get();
 }
 
 bool ADominoCharacterPresentation::TriggerConfirmedTilePlay(int32 LeftPip, int32 RightPip, const FTransform& Placement)
 {
-	UAnimSequence* Gesture = IsAvatarMesh(CharacterMesh) ? LoadObject<UAnimSequence>(nullptr,
-		TEXT("/Game/Art/V2/Characters/Avatar/Animations/A_Avatar_V2_PlayDomino.A_Avatar_V2_PlayDomino")) : PlayAnimation.Get();
+	UAnimSequence* Gesture = ChoosePlayGesture();
 	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2")) || !Gesture ||
 		!IsUsingSkeletalCharacter() || CharacterMesh->GetBoneIndex(TEXT("CC_Base_R_Hand")) == INDEX_NONE) return false;
 	if (HandTile) HandTile->Destroy();
@@ -261,6 +355,8 @@ bool ADominoCharacterPresentation::TriggerConfirmedTilePlay(int32 LeftPip, int32
 	TilePlacement = Placement;
 	TileInteractionElapsed = 0.f;
 	bTileReleased = false;
+	CancelTeaSip(false);
+	CancelSitDown();
 	CharacterMesh->PlayAnimation(Gesture, false);
 	IdleResumeTime = GetWorld()->GetTimeSeconds() + Gesture->GetPlayLength();
 	TriggerReaction(EDominoCharacterReaction::Play, 0.9f);
@@ -307,6 +403,12 @@ void ADominoCharacterPresentation::UpdateState(bool bIsBot, bool bIsActiveTurn)
 	const bool bChanged = bBotControlled != bIsBot || bActiveTurn != bIsActiveTurn;
 	bBotControlled = bIsBot;
 	bActiveTurn = bIsActiveTurn;
+	if (bActiveTurn)
+	{
+		// The turn always wins: the glass goes straight back and the body returns to its idle.
+		TurnWaitSeconds = 0.f;
+		CancelTeaSip(true);
+	}
 
 	if (!TorsoMaterial && TorsoMesh->GetMaterial(0))
 	{
@@ -367,6 +469,8 @@ void ADominoCharacterPresentation::TriggerShuffleReaction()
 {
 	if (!CharacterMesh || !GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2"))) return;
 	if (HandTile) { HandTile->Destroy(); HandTile = nullptr; }
+	CancelTeaSip(false);
+	CancelSitDown();
 	if (auto* Animation = LoadObject<UAnimSequence>(nullptr, IsAvatarMesh(CharacterMesh)
 		? TEXT("/Game/Art/V2/Characters/Avatar/Animations/A_Avatar_V2_Shuffle.A_Avatar_V2_Shuffle")
 		: TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_Shuffle.A_V2_Shuffle")))
@@ -376,9 +480,11 @@ void ADominoCharacterPresentation::TriggerShuffleReaction()
 	}
 }
 
-void ADominoCharacterPresentation::TriggerResultReaction(bool bWon)
+void ADominoCharacterPresentation::TriggerResultReaction(bool bWon, bool bBigMoment)
 {
-	TriggerReaction(bWon ? EDominoCharacterReaction::Win : EDominoCharacterReaction::Loss, 1.25f);
+	SetNervous(false);
+	// A fish (blocked win) earns a long, broad smile; ordinary results stay short.
+	TriggerReaction(bWon ? EDominoCharacterReaction::Win : EDominoCharacterReaction::Loss, bBigMoment ? 2.6f : 1.25f);
 }
 
 void ADominoCharacterPresentation::TriggerSocialReaction(uint8 Id)
@@ -521,6 +627,8 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 				LeftPupilFallback->SetVisibility(false);
 				RightPupilFallback->SetVisibility(false);
 				IdleAnimation = LoadObject<UAnimSequence>(nullptr, AvatarIdlePath);
+				// Retargeted from A_V2_TeaSip_Mature, which starts and ends on the Mature idle's frame 0.
+				TeaSipAnimation = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Art/V2/Characters/Avatar/Animations/A_Avatar_V2_TeaSip.A_Avatar_V2_TeaSip"));
 				IdleResumeTime = -1.f;
 				StartIdentityIdle();
 			}
@@ -552,6 +660,16 @@ void ADominoCharacterPresentation::ApplyRoleStyle()
 				IdleAnimation = LoadObject<UAnimSequence>(nullptr, *IdlePath);
 				IdleResumeTime = -1.f;
 				StartIdentityIdle();
+				if (!bOwnerShuffleArmsOnly)
+				{
+					// Each identity's sit-down ends exactly on its idle frame 0.
+					const FString SitPath = FString::Printf(TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_SitDown_%s.A_V2_SitDown_%s"), Identity, Identity);
+					SitDownAnimation = LoadObject<UAnimSequence>(nullptr, *SitPath);
+					bSitDownPending = SitDownAnimation && !bSitDownConsumed && CVarDominoSitDownIntro.GetValueOnGameThread() != 0;
+					// Each identity's tea sip also starts and ends on its idle frame 0.
+					const FString TeaPath = FString::Printf(TEXT("/Game/Art/V2/Characters/MainOpponents/Animations/A_V2_TeaSip_%s.A_V2_TeaSip_%s"), Identity, Identity);
+					TeaSipAnimation = LoadObject<UAnimSequence>(nullptr, *TeaPath);
+				}
 			}
 		}
 	}
@@ -666,13 +784,205 @@ void ADominoCharacterPresentation::StartIdentityIdle()
 {
 	if (!CharacterMesh || !IdleAnimation || !GetWorld()) return;
 	CharacterMesh->PlayAnimation(IdleAnimation, true);
-	// Each seat has a different clip length and a stable nonzero phase.
-	CharacterMesh->SetPosition(FMath::Fmod(IdlePhase, IdleAnimation->GetPlayLength()), false);
+	// Each seat has a different clip length and a stable nonzero phase. After
+	// the sit-down the idle starts at frame 0, which that clip ends on exactly.
+	CharacterMesh->SetPosition(bIdleFromStart ? 0.f : FMath::Fmod(IdlePhase, IdleAnimation->GetPlayLength()), false);
+	bIdleFromStart = false;
+}
+
+float ADominoCharacterPresentation::SitChairPullback(float Seconds)
+{
+	// Keep identical to chair_pullback() in ArtSource/Blender/Scripts/create_sit_place_animations.py.
+	auto Smooth = [](float A, float B, float T) { const float X = FMath::Clamp((T - A) / (B - A), 0.f, 1.f); return X * X * (3.f - 2.f * X); };
+	return 30.f * (1.f - .5f * Smooth(1.45f, 1.85f, Seconds) - .5f * Smooth(2.f, 2.4f, Seconds));
+}
+
+void ADominoCharacterPresentation::SetSeatChair(UStaticMeshComponent* Chair)
+{
+	if (SeatChair.Get() == Chair) return;
+	if (IsSittingDown()) ApplyChairPullback(0.f);
+	SeatChair = Chair;
+	if (Chair) SeatChairRest = Chair->GetRelativeLocation();
+}
+
+void ADominoCharacterPresentation::ApplyChairPullback(float Distance)
+{
+	UStaticMeshComponent* Chair = SeatChair.Get();
+	if (!Chair) return;
+	// Chair slots are placed around the table centre (the environment origin);
+	// moving along the slot's own radial direction pulls the chair straight back.
+	Chair->SetRelativeLocation(SeatChairRest + SeatChairRest.GetSafeNormal2D() * Distance);
+}
+
+bool ADominoCharacterPresentation::TriggerSitDown()
+{
+	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2")) || !SitDownAnimation || !IsUsingSkeletalCharacter()
+		|| IsHidden() || IsAvatarMesh(CharacterMesh) || bOwnerShuffleArmsOnly) return false;
+	if (HandTile) return false;
+	CancelTeaSip(false);
+	bSitDownPending = false;
+	bSitDownConsumed = true;
+	CharacterMesh->PlayAnimation(SitDownAnimation, false);
+	SitElapsed = 0.f;
+	IdleResumeTime = GetWorld()->GetTimeSeconds() + SitDownAnimation->GetPlayLength();
+	bIdleFromStart = true;
+	ApplyChairPullback(SitChairPullback(0.f));
+	return true;
+}
+
+void ADominoCharacterPresentation::UpdateSitDown(float DeltaTime)
+{
+	if (!GetWorld()) return;
+	// Start on the first frame gameplay actually shows this opponent, unless a
+	// shuffle or tile gesture already claimed the body.
+	if (bSitDownPending && IdleResumeTime < 0.f && !IsHidden() && IsUsingSkeletalCharacter())
+	{
+		TriggerSitDown();
+		return;
+	}
+	if (!IsSittingDown()) return;
+	SitElapsed += DeltaTime;
+	if (!SitDownAnimation || SitElapsed >= SitDownAnimation->GetPlayLength())
+	{
+		SitElapsed = -1.f;
+		ApplyChairPullback(0.f);
+		return;
+	}
+	ApplyChairPullback(SitChairPullback(SitElapsed));
+}
+
+void ADominoCharacterPresentation::CancelSitDown()
+{
+	bSitDownPending = false;
+	bSitDownConsumed = true;
+	bIdleFromStart = false;
+	if (IsSittingDown())
+	{
+		SitElapsed = -1.f;
+		ApplyChairPullback(0.f);
+	}
 }
 
 void ADominoCharacterPresentation::SetPresentationHidden(bool bInHidden)
 {
+	if (bInHidden && !IsHidden()) CancelTeaSip(true);
 	SetActorHiddenInGame(bInHidden);
 	// The owner-only mesh evaluates offscreen while mixing, then stops completely.
 	if (bOwnerShuffleArmsOnly && CharacterMesh) CharacterMesh->SetComponentTickEnabled(!bInHidden);
+}
+
+// ---------------------------------------------------------------- tea sip while waiting
+
+bool ADominoCharacterPresentation::ShouldStartTeaSip(float WaitSeconds, float SecondsSinceLastSip, bool bBusy, bool bInNervous)
+{
+	return !bBusy && !bInNervous && WaitSeconds >= TeaSipWaitSeconds && SecondsSinceLastSip >= TeaSipCooldownSeconds;
+}
+
+void ADominoCharacterPresentation::SetSeatDrink(UStaticMeshComponent* Drink)
+{
+	if (SeatDrink.Get() == Drink) return;
+	CancelTeaSip(true);
+	SeatDrink = Drink;
+}
+
+bool ADominoCharacterPresentation::IsSeatDrinkReachable() const
+{
+	const UStaticMeshComponent* Drink = SeatDrink.Get();
+	if (!Drink || !Drink->GetStaticMesh() || !Drink->IsVisible() || (Drink->GetOwner() && Drink->GetOwner()->IsHidden())) return false;
+	// The clip's hand closes 32 cm to the sitter's right, 47-54 cm forward, on the 76 cm table top
+	// (the actor origin is the 45 cm seat). Anything far from that would be a grab at thin air.
+	const FVector Local = GetActorTransform().InverseTransformPosition(Drink->GetComponentLocation());
+	return FMath::Abs(Local.Y - 32.f) < 8.f && FMath::Abs(Local.Z - 31.f) < 8.f && Local.X > 38.f && Local.X < 63.f;
+}
+
+bool ADominoCharacterPresentation::IsBodyBusy() const
+{
+	return HandTile != nullptr || IdleResumeTime >= 0.f || IsSittingDown() || bSitDownPending || bOwnerShuffleArmsOnly;
+}
+
+bool ADominoCharacterPresentation::TriggerTeaSip()
+{
+	if (!GetWorld() || !GetWorld()->GetMapName().Contains(TEXT("V2")) || !TeaSipAnimation || !IdleAnimation
+		|| !IsUsingSkeletalCharacter() || IsHidden() || bActiveTurn || bNervous || IsBodyBusy()
+		|| CharacterMesh->GetBoneIndex(TEXT("CC_Base_R_Hand")) == INDEX_NONE || !IsSeatDrinkReachable()) return false;
+	CharacterMesh->PlayAnimation(TeaSipAnimation, false);
+	const float Now = GetWorld()->GetTimeSeconds();
+	TeaSipElapsed = 0.f;
+	LastTeaSipStart = Now;
+	IdleResumeTime = Now + TeaSipAnimation->GetPlayLength();
+	bIdleFromStart = true;
+	return true;
+}
+
+void ADominoCharacterPresentation::UpdateTeaSip(float DeltaTime)
+{
+	if (!GetWorld() || !CharacterMesh) return;
+	const float Now = GetWorld()->GetTimeSeconds();
+	UAnimSingleNodeInstance* Single = CharacterMesh->GetSingleNodeInstance();
+	if (!IsSippingTea())
+	{
+		if (!bActiveTurn) TurnWaitSeconds += DeltaTime;
+		// Start only as the looping idle wraps to frame 0, which is where the clip begins: no pop.
+		const bool bIdlePlaying = Single && IdleAnimation && Single->GetAnimationAsset() == IdleAnimation;
+		const float Position = bIdlePlaying ? CharacterMesh->GetPosition() : -1.f;
+		const bool bWrapped = bIdlePlaying && LastIdlePosition >= 0.f && Position < LastIdlePosition;
+		LastIdlePosition = Position;
+		if (bWrapped && CVarDominoTeaSip.GetValueOnGameThread() != 0
+			&& ShouldStartTeaSip(TurnWaitSeconds, Now - LastTeaSipStart, IsBodyBusy(), bNervous))
+			TriggerTeaSip();
+		return;
+	}
+	if (!CharacterMesh->IsVisible() || IsHidden())
+	{
+		// Table view hides the body; never leave the glass floating where the hand was.
+		CancelTeaSip(true);
+		return;
+	}
+	if (!Single || Single->GetAnimationAsset() != TeaSipAnimation)
+	{
+		// The clip ended (the idle resumed) or something else took the body.
+		CancelTeaSip(false);
+		return;
+	}
+	TeaSipElapsed = CharacterMesh->GetPosition();
+	UStaticMeshComponent* Drink = SeatDrink.Get();
+	if (!bTeaGlassHeld && Drink && TeaSipElapsed >= TeaSipGrabSeconds && TeaSipElapsed < TeaSipReleaseSeconds)
+	{
+		// Keep the glass exactly where it stands as the fingers close; from here it rides the hand.
+		SeatDrinkParent = Drink->GetAttachParent();
+		SeatDrinkRest = Drink->GetRelativeTransform();
+		Drink->AttachToComponent(CharacterMesh, FAttachmentTransformRules::KeepWorldTransform, TEXT("CC_Base_R_Hand"));
+		bTeaGlassHeld = true;
+	}
+	else if (bTeaGlassHeld && TeaSipElapsed >= TeaSipReleaseSeconds)
+	{
+		RestoreSeatDrink();
+	}
+}
+
+void ADominoCharacterPresentation::RestoreSeatDrink()
+{
+	if (!bTeaGlassHeld) return;
+	bTeaGlassHeld = false;
+	UStaticMeshComponent* Drink = SeatDrink.Get();
+	if (!Drink) return;
+	Drink->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	if (USceneComponent* Parent = SeatDrinkParent.Get()) Drink->AttachToComponent(Parent, FAttachmentTransformRules::KeepRelativeTransform);
+	// Back on its exact spot, whatever the hand's last few millimetres did.
+	Drink->SetRelativeTransform(SeatDrinkRest);
+}
+
+void ADominoCharacterPresentation::CancelTeaSip(bool bResumeIdle)
+{
+	RestoreSeatDrink();
+	if (!IsSippingTea()) return;
+	TeaSipElapsed = -1.f;
+	LastIdlePosition = -1.f;
+	UAnimSingleNodeInstance* Single = CharacterMesh ? CharacterMesh->GetSingleNodeInstance() : nullptr;
+	if (bResumeIdle && Single && Single->GetAnimationAsset() == TeaSipAnimation)
+	{
+		IdleResumeTime = -1.f;
+		bIdleFromStart = true;
+		StartIdentityIdle();
+	}
 }

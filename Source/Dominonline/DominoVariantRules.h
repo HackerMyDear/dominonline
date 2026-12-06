@@ -8,7 +8,23 @@ enum class EDominoVariant : uint8
 {
 	Draw,
 	Block,
-	AllFives
+	AllFives,
+	Chaos
+};
+
+/** Chaos cafe: every hand draws one surprise rule. */
+enum class EDominoChaosRule : uint8
+{
+	None,
+	FivesFever,    // open ends that sum to a multiple of five score, like All Fives
+	ThreesFever,   // open ends that sum to a multiple of three score
+	PeekMarket,    // the next market tile is shown face up
+	DoubleBonus,   // every double placed scores +10 at once
+	ClosedMarket,  // no market this hand: pass instead of drawing
+	DoubleStakes,  // the hand's points count twice
+	ShortHand,     // five tiles each instead of seven
+	Blitz,         // the player has 5 seconds per turn (timed by the widget)
+	Count
 };
 
 struct FDominoVariantMove
@@ -39,7 +55,13 @@ public:
 	const TArray<FDominoTile>& GetHand(int32 Seat) const { return Hands[Seat]; }
 	int32 GetScore(int32 Seat) const { return Scores[Seat]; }
 	int32 GetTarget() const { return Mode == EDominoVariant::AllFives ? 150 : 101; }
-	int32 GetMarketCount() const { return Mode == EDominoVariant::Block ? 0 : Stock.Num(); }
+	int32 GetMarketCount() const { return Mode == EDominoVariant::Block || ChaosRule == EDominoChaosRule::ClosedMarket ? 0 : Stock.Num(); }
+	EDominoChaosRule GetChaosRule() const { return ChaosRule; }
+	bool ScoresFives() const { return Mode == EDominoVariant::AllFives || ChaosRule == EDominoChaosRule::FivesFever; }
+	bool ScoresEnds() const { return ScoresFives() || ChaosRule == EDominoChaosRule::ThreesFever; }
+	/** The tile the next draw takes, when the hand's rule shows it. */
+	TOptional<FDominoTile> GetPeekTile() const
+	{ return ChaosRule == EDominoChaosRule::PeekMarket && GetMarketCount() > 0 ? TOptional<FDominoTile>(Stock.Last()) : TOptional<FDominoTile>(); }
 	int32 GetTurn() const { return Turn; }
 	bool IsHandOver() const { return bHandOver; }
 	bool WasBlocked() const { return bBlocked; }
@@ -54,6 +76,7 @@ private:
 	void SelectOpening();
 	bool IsTurn(int32 Seat) const;
 	int32 PlacementPoints(const FDominoBoard& Position) const;
+	int32 MovePoints(const FDominoBoard& Position, const FDominoTile& Tile) const;
 	void FinishHand(int32 Winner, int32 OpponentPips, bool bInBlocked);
 	void CheckMatchWinner(int32 Seat);
 
@@ -72,4 +95,5 @@ private:
 	int32 LastHandPoints = 0;
 	bool bHandOver = false;
 	bool bBlocked = false;
+	EDominoChaosRule ChaosRule = EDominoChaosRule::None;
 };

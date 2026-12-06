@@ -10,6 +10,7 @@
 #include "DominoTile.h"
 #include "DominoTransportSubsystem.h"
 #include "DominoOnboarding.h"
+#include "DominoCommentator.h"
 #include "DominoPrototypeHUDWidget.generated.h"
 
 class ADominoPlayerController;
@@ -417,6 +418,21 @@ private:
 	int32 PreviousBScore = 0;
 	float ResultUntil = 0.f;
 	float ResultShownAt = -1.f;
+	// Text commentator caption (Docs/OYUN_YENILIKLER_PLANI.md item 10).
+	FDominoCommentator Commentator;
+	float CommentaryUntil = 0.f;
+	float NextCommentaryAt = 0.f;
+	uint32 CommentarySeed = 0;
+	UPROPERTY(Transient) TObjectPtr<UBorder> CommentaryBorder;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> CommentaryText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SettingsCommentaryText;
+	void UpdateCommentary(const FDominoPresentationState& State, int32 LocalTeam, float Now);
+public:
+	/** Shows one commentator line in the caption for a few seconds (also used by visual tests). */
+	void ShowCommentary(const FString& Line, float Seconds = 4.f);
+	FString GetCommentaryLine() const;
+	bool IsCommentaryVisible() const;
+private:
 	float FeedbackUntil = 0.f;
 	bool bFeedbackWasSuccessful = false;
 	UPROPERTY(Transient)
@@ -474,6 +490,7 @@ private:
 	void HandleSoundToggleClicked();
 	UFUNCTION() void HandleSettingsAmbienceClicked();
 	UFUNCTION() void HandleSettingsHapticsClicked();
+	UFUNCTION() void HandleSettingsCommentaryClicked();
 	UFUNCTION() void HandleSettingsVolumeDownClicked();
 	UFUNCTION() void HandleSettingsVolumeUpClicked();
 	UFUNCTION() void HandleSettingsGyroscopeClicked();

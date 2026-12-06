@@ -1,0 +1,136 @@
+{
+  "grab_seconds": 0.95,
+  "release_seconds": 2.62,
+  "seconds": 3.2,
+  "clips": [
+    {
+      "clip": "A_V2_TeaSip_Young",
+      "frames": 97,
+      "lean_rad": 0.5,
+      "glass_rest_rig_cm": [
+        -32.0,
+        129.0,
+        54.0
+      ],
+      "glass_rest_ue_actor_cm": [
+        54.0,
+        32.0,
+        31.0
+      ],
+      "lips_rest_rig_cm": [
+        0.2536846101284027,
+        153.01339721679688,
+        3.5799508094787598
+      ],
+      "min_arm_surface_cm": 76.77667236328125,
+      "arm_at": [
+        78,
+        [
+          -30.2,
+          129.8,
+          59.9
+        ]
+      ],
+      "min_body_beyond_table_edge_cm": 76.77667236328125,
+      "body_at": [
+        78,
+        [
+          -30.2,
+          129.8,
+          59.9
+        ]
+      ],
+      "max_wrist_error_cm": 5.101043365599187e-05,
+      "max_ankle_drift_cm": 3.814697265625e-06,
+      "first_frame_idle0_error": 0.0,
+      "final_frame_idle0_error": 0.0,
+      "min_wrist_to_lips_cm": 6.302613249218619
+    },
+    {
+      "clip": "A_V2_TeaSip_Mature",
+      "frames": 97,
+      "lean_rad": 0.3,
+      "glass_rest_rig_cm": [
+        -32.0,
+        129.0,
+        47.0
+      ],
+      "glass_rest_ue_actor_cm": [
+        47.0,
+        32.0,
+        31.0
+      ],
+      "lips_rest_rig_cm": [
+        0.148137629032135,
+        153.14639282226562,
+        3.6211299896240234
+      ],
+      "min_arm_surface_cm": 76.7650146484375,
+      "arm_at": [
+        78,
+        [
+          -30.2,
+          129.8,
+          52.9
+        ]
+      ],
+      "min_body_beyond_table_edge_cm": 76.7650146484375,
+      "body_at": [
+        78,
+        [
+          -30.2,
+          129.8,
+          52.9
+        ]
+      ],
+      "max_wrist_error_cm": 3.7826743708179e-05,
+      "max_ankle_drift_cm": 3.814697265625e-06,
+      "first_frame_idle0_error": 0.0,
+      "final_frame_idle0_error": 0.0,
+      "min_wrist_to_lips_cm": 6.453466595713481
+    },
+    {
+      "clip": "A_V2_TeaSip_Elder",
+      "frames": 97,
+      "lean_rad": 0.5,
+      "glass_rest_rig_cm": [
+        -32.0,
+        129.0,
+        54.0
+      ],
+      "glass_rest_ue_actor_cm": [
+        54.0,
+        32.0,
+        31.0
+      ],
+      "lips_rest_rig_cm": [
+        0.27935513854026794,
+        153.00160217285156,
+        3.533499002456665
+      ],
+      "min_arm_surface_cm": 76.77664184570312,
+      "arm_at": [
+        78,
+        [
+          -30.2,
+          129.8,
+          59.9
+        ]
+      ],
+      "min_body_beyond_table_edge_cm": 76.77664184570312,
+      "body_at": [
+        78,
+        [
+          -30.2,
+          129.8,
+          59.9
+        ]
+      ],
+      "max_wrist_error_cm": 4.784081329797367e-05,
+      "max_ankle_drift_cm": 3.814697265625e-06,
+      "first_frame_idle0_error": 0.0,
+      "final_frame_idle0_error": 0.0,
+      "min_wrist_to_lips_cm": 6.3008080403278095
+    }
+  ]
+}

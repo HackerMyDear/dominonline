@@ -24,6 +24,7 @@ namespace
 #include "DominoTextCatalogEconomy.inl"
 #include "DominoTextCatalogAccount.inl"
 #include "DominoTextCatalogAdmin.inl"
+#include "DominoTextCatalogFun.inl"
     };
     // FString's default equality ignores case. Authored labels such as YOUR
     // TURN and Your turn require distinct translations and capitalization.

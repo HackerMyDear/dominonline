@@ -265,6 +265,14 @@ void UDominoPrototypeHUDWidget::UpdateRemoteMatchStatus()
 	ConnectionStatusTextBlock->SetText(DominoText::Text(DominoText::Format(
 		TEXT("%s · %s · Seat %d · Turn %d · %d:%d"), *TransportSubsystem->GetTransportStatusText().ToString(), *Phase, View.LocalSeat + 1,
 		View.Turn == INDEX_NONE ? 0 : View.Turn + 1, View.SetScores[OurTeam], View.SetScores[OtherTeam])));
+	if (View.bChaos)
+	{
+		const TCHAR* RuleKey = View.ChaosRule == TEXT("double_stakes") ? TEXT("Chaos: double stakes")
+			: View.ChaosRule == TEXT("blitz") ? TEXT("Chaos: blitz turns")
+			: View.ChaosRule == TEXT("big_bonus") ? TEXT("Chaos: +25 for the domino") : TEXT("Chaos table · unrated");
+		ConnectionStatusTextBlock->SetText(FText::FromString(ConnectionStatusTextBlock->GetText().ToString()
+			+ TEXT("\n") + DominoText::String(RuleKey)));
+	}
 }
 
 void UDominoPrototypeHUDWidget::HandleTransportStateChanged(EDominoTransportState State, const FText& Status)

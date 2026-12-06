@@ -34,6 +34,9 @@ public:
     void Join(const FString& ClubId);
     void Leave();
     void Kick(const FString& UserId);
+    /** "Kafe xatırlayır": loads the club souvenirs. */
+    void LoadMemories();
+    const FDominoClubMemories& GetMemories() const { return Memories; }
     void ClearMessage() { Message.Empty(); OnChanged.Broadcast(); }
 
     UPROPERTY(BlueprintAssignable) FDominoClubsChanged OnChanged;
@@ -43,12 +46,14 @@ public:
     /** Applies a server reply exactly as a completed request would. */
     void ApplyHomeForTest(const FString& Json) { ApplyHome(Json); }
     void ApplyListForTest(const FString& Json) { ApplyList(Json); }
+    void ApplyMemoriesForTest(const FString& Json) { DominoClubsProtocol::ParseMemories(Json, Memories); OnChanged.Broadcast(); }
 #endif
 private:
     UPROPERTY(Transient) TObjectPtr<class UDominonlineAccountSubsystem> Account;
     UPROPERTY(Transient) TObjectPtr<class UDominoClubsWidget> Sheet;
     TSharedPtr<class IHttpRequest, ESPMode::ThreadSafe> Request;
     FDominoClubHome Home;
+    FDominoClubMemories Memories;
     TArray<FDominoClubCard> List;
     FString Message;
     FString Owner;

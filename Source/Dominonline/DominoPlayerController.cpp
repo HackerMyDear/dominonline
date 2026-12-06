@@ -871,6 +871,22 @@ void ADominoPlayerController::UpdateCharacterPresentation()
 		if (CharAct)
 		{
 			CharAct->SetPresentationRole(VisualRole, i);
+			if (bV2Presentation && CafeEnvironmentV2 && !CharAct->HasSeatChair())
+			{
+				// Physical chair slots: local, across, left, right.
+				TArray<UStaticMeshComponent*> Chairs;
+				CafeEnvironmentV2->GetPremiumChairVisuals(Chairs);
+				const int32 ChairSlot = VisualRole == EDominoCharacterRole::Across ? 1
+					: VisualRole == EDominoCharacterRole::Left ? 2 : VisualRole == EDominoCharacterRole::Right ? 3 : INDEX_NONE;
+				if (Chairs.Num() == 4 && Chairs.IsValidIndex(ChairSlot)) CharAct->SetSeatChair(Chairs[ChairSlot]);
+			}
+			if (bV2Presentation && TablePropPresenter)
+			{
+				// The drink at this seat (the sitter's right) is the glass the tea-sip gesture lifts.
+				const EDominoTableSeat PropSeat = VisualRole == EDominoCharacterRole::Left ? EDominoTableSeat::Left
+					: VisualRole == EDominoCharacterRole::Across ? EDominoTableSeat::Across : EDominoTableSeat::Right;
+				CharAct->SetSeatDrink(TablePropPresenter->GetSlotComponent(PropSeat, EDominoTablePropSlot::Drink));
+			}
 
 			const bool bIsBot = GS->PublicSeatBotControlled.IsValidIndex(i) && GS->PublicSeatBotControlled[i];
 			const bool bActiveTurn = (GS->CurrentPlayerIndex == i);
@@ -1010,7 +1026,8 @@ void ADominoPlayerController::DispatchCharacterPresentationEvents(const FDominoP
 		{
 			const int32 Team = GameState.PublicSeatTeamIndices.IsValidIndex(Pair.Key)
 				? GameState.PublicSeatTeamIndices[Pair.Key] : Pair.Key % 2;
-			if (Pair.Value) Pair.Value->TriggerResultReaction(Team == ResultTeam);
+			if (Pair.Value) Pair.Value->TriggerResultReaction(Team == ResultTeam,
+				GameState.LastHandResult.Summary.Reason == EDominoHandEndReason::BlockedWin);
 		}
 		bCharacterResultHandled = true;
 	}

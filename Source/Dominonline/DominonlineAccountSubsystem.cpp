@@ -795,7 +795,8 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendR
 TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendSocialRequest(
     EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
 {
-    const bool bAllowed=Kind>=EDominonlineAccountRequest::FriendsList && Kind<=EDominonlineAccountRequest::TableGiftSend;
+    // FriendNewspaper and the "Bizim stol" requests follow TableGiftSend in the enum.
+    const bool bAllowed=Kind>=EDominonlineAccountRequest::FriendsList && Kind<=EDominonlineAccountRequest::FriendTableRemove;
     if (!bAllowed || !IsReady() || IsBusy() || !Transport.IsValid() || Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
     { Completion({false,0,FString()}); return nullptr; }
     const uint64 Stamp=Generation; const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);
@@ -831,7 +832,7 @@ TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendA
 TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> UDominonlineAccountSubsystem::SendClubRequest(
     EDominonlineAccountRequest Kind,const FString& Body,FDominonlineHttpCompletion Completion)
 {
-    const bool bAllowed=Kind>=EDominonlineAccountRequest::ClubHome && Kind<=EDominonlineAccountRequest::ClubKick;
+    const bool bAllowed=Kind>=EDominonlineAccountRequest::ClubHome && Kind<=EDominonlineAccountRequest::ClubMemories;
     if (!bAllowed || !IsReady() || IsBusy() || !Transport.IsValid() || Session.NeedsRefresh(FDateTime::UtcNow().ToUnixTimestamp()))
     { Completion({false,0,FString()}); return nullptr; }
     const uint64 Stamp=Generation; const TWeakObjectPtr<UDominonlineAccountSubsystem> Weak(this);

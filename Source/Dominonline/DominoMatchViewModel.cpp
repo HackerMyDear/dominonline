@@ -178,6 +178,8 @@ EDominoMatchViewApplyResult FDominoMatchViewModel::ApplySnapshotInternal(
 	FDominoRemoteMatchView Next;
 	FString Mode;
 	Next.bFriendsVsBots = Public->TryGetStringField(TEXT("mode"), Mode) && Mode == TEXT("friends_vs_bots");
+	Public->TryGetBoolField(TEXT("chaos"), Next.bChaos);
+	if (Next.bChaos) Public->TryGetStringField(TEXT("chaosRule"), Next.ChaosRule);
 	Next.MatchId = MatchId;
 	Next.ReceivedSeconds=FPlatformTime::Seconds();
 	Next.StateVersion = IncomingVersion;

@@ -74,10 +74,10 @@ bool UDominoTransportSubsystem::RefreshOnlineRooms()
     return true;
 }
 
-bool UDominonlineAccountSubsystem::BeginCloudflareOnline(const FString& Url,const FString& Id,bool bCreate)
+bool UDominonlineAccountSubsystem::BeginCloudflareOnline(const FString& Url,const FString& Id,bool bCreate,bool bChaos)
 {
     auto* T=GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
-    return IsReady()&&T&&T->BeginOnlineRoom(Url,Id,Session.AccessToken,bCreate);
+    return IsReady()&&T&&T->BeginOnlineRoom(Url,Id,Session.AccessToken,bCreate,false,bChaos);
 }
 bool UDominonlineAccountSubsystem::BeginFriendsVsBots(const FString& MatchId, bool bCreate)
 {
@@ -115,7 +115,7 @@ void UDominoTransportSubsystem::ScheduleAutoRecovery(double Now)
     if (RecoveryStarted <= 0.0) RecoveryStarted = Now;
     NextRecoveryAttempt = FMath::Max(OnlineRetryNotBefore, Now + OnlineBackoffSeconds(OnlineRecoveryAttempts + 1));
 }
-bool UDominoTransportSubsystem::BeginOnlineRoom(const FString& Url,const FString& Id,const FString& Token,bool bCreate,bool bFriendsVsBots)
+bool UDominoTransportSubsystem::BeginOnlineRoom(const FString& Url,const FString& Id,const FString& Token,bool bCreate,bool bFriendsVsBots,bool bChaos)
 {
     if(!IsInGameThread()||bShuttingDown||TicketRequest||Mode!=EDominoTransportMode::Udp||
         !GetWorld()||GetWorld()->GetNetMode()!=NM_Standalone||!Account||
@@ -124,7 +124,7 @@ bool UDominoTransportSubsystem::BeginOnlineRoom(const FString& Url,const FString
         !IsSafeBaseUrl(Url)||!DominoOnlineEndpoint::IsAllowedByCurrentBuild(Url)||
         (!bCreate&&!DominoTransportProtocol::IsValidMatchId(Id)))return false;
     StopActiveTransport();bOnlineFlow=true;bOnlineSessionAutoRecover=true;bOnlineLobbyLeaveRequested=false;bOnlineLobbyLeaveConfirmed=false;
-    bRetryRoomAdmission=true;bOnlineRoomCreate=bCreate;bFriendsVsBotsRoom=bFriendsVsBots;bSpectating=false;
+    bRetryRoomAdmission=true;bOnlineRoomCreate=bCreate;bFriendsVsBotsRoom=bFriendsVsBots;bChaosRoom=bChaos&&bCreate&&!bFriendsVsBots;bSpectating=false;
     LastNetworkErrorCode.Reset();OnlineRecoveryAttempts=0;AuthRecoveryAttempts=0;NextAuthRecovery=0;RecoveryStarted=NextRecoveryAttempt=PendingStarted=0;
     Mode=EDominoTransportMode::CloudflareWebSocket;BaseUrl=Url;MatchId=Id;TournamentSessionId.Reset();AccessToken=Token;
     ConnectionOwner=GetOnlineCredentials()->UserId;
@@ -284,7 +284,8 @@ bool UDominoTransportSubsystem::StartOnlineRoomRequest()
     R->SetHeader(TEXT("Content-Type"),TEXT("application/json"));
     if(Url.StartsWith(TEXT("http://127.0.0.1:")))R->SetHeader(TEXT("CF-Connecting-IP"),TEXT("127.0.0.1"));
     if (bFriendsVsBotsRoom) R->SetHeader(TEXT("X-Domino-Expected-Mode"), TEXT("friends_vs_bots"));
-    FString Body = bFriendsVsBotsRoom && bCreate ? TEXT("{\"mode\":\"friends_vs_bots\"}") : TEXT("{}");
+    FString Body = bFriendsVsBotsRoom && bCreate ? TEXT("{\"mode\":\"friends_vs_bots\"}")
+        : bChaosRoom && bCreate ? TEXT("{\"mode\":\"chaos\"}") : TEXT("{}");
     if(!bCreate)
     {
         auto A=MakeShared<FJsonObject>();A->SetStringField(TEXT("type"),TEXT("join_match"));FString Error;
@@ -486,11 +487,11 @@ bool UDominoTransportSubsystem::RetryOnlineConnection()
     // Copy before cancellation: BaseUrl/MatchId are transport-owned strings, and
     // retry must acquire the current credential after a possible token refresh.
     const FString Url=BaseUrl,Id=MatchId,Token=GetOnlineCredentials()->AccessToken;
-    const bool Admission=bRetryRoomAdmission,Create=bOnlineRoomCreate,bFriendsVsBots=bFriendsVsBotsRoom;
+    const bool Admission=bRetryRoomAdmission,Create=bOnlineRoomCreate,bFriendsVsBots=bFriendsVsBotsRoom,bChaos=bChaosRoom;
     if(Admission)
     {
         DisconnectTransport();
-        return BeginOnlineRoom(Url,Id,Token,Create,bFriendsVsBots);
+        return BeginOnlineRoom(Url,Id,Token,Create,bFriendsVsBots,bChaos);
     }
     OnlineRecoveryAttempts=0;RecoveryStarted=NextRecoveryAttempt=PendingStarted=0;
     // Existing-match recovery retains the canonical pending move ID/envelope.

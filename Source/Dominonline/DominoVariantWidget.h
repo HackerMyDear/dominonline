@@ -2,6 +2,7 @@
 
 #include "Blueprint/UserWidget.h"
 #include "DominoVariantRules.h"
+#include "DominoCommentator.h"
 #include "TimerManager.h"
 #include "DominoVariantWidget.generated.h"
 
@@ -19,6 +20,7 @@ struct FDominoVariantText
 };
 
 const FDominoVariantText& GetDominoVariantText(EDominoVariant Mode);
+const TCHAR* GetDominoChaosRuleText(EDominoChaosRule Rule);
 
 /** Standalone match presentation and opponent timing. All legality and scoring live in the rules. */
 UCLASS()
@@ -34,6 +36,7 @@ protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 	virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
+	virtual void NativeTick(const FGeometry& Geometry, float DeltaTime) override;
 
 private:
 	friend struct FDominoVariantWidgetTestAccess;
@@ -41,6 +44,8 @@ private:
 	void PublishPosition();
 	void RefreshHud();
 	void RefreshActions();
+	/** Feeds the shared text commentator a two-seat view of this match. */
+	void UpdateCommentary();
 	void ScheduleOpponent();
 	void PlayOpponentTurn();
 	void FinishAnalytics();
@@ -59,6 +64,20 @@ private:
 	int32 SelectedTile = INDEX_NONE;
 	FText ActionMessage;
 	FText MovePoints;
+	// Blitz chaos rule: the human's turn clock (written with Gemini, reviewed).
+	static constexpr float BlitzTurnDuration = 5.0f;
+	float BlitzRemainingSeconds = 0.0f;
+	bool bBlitzCountdownActive = false;
+	int32 LastSeenTurn = INDEX_NONE;
+	bool bLastSeenHandOver = true;
+	int32 LastDisplayedBlitzSeconds = INDEX_NONE;
+	void BlitzTimeout();
+	FDominoCommentator Commentator;
+	uint32 CommentarySeed = 0;
+	int32 PassSerial = 0;
+	int32 HandsFinished = 0;
+	bool bHandCounted = false;
+	double CommentaryUntil = 0;
 
 	UPROPERTY(Transient) TArray<TObjectPtr<UDominoTileFaceWidget>> HandFaces;
 
@@ -67,6 +86,7 @@ private:
 	TSharedPtr<STextBlock> MarketLabel;
 	TSharedPtr<STextBlock> StatusLabel;
 	TSharedPtr<STextBlock> PointsLabel;
+	TSharedPtr<STextBlock> CommentaryLabel;
 	TSharedPtr<SScrollBox> HandRow;
 	TSharedPtr<SButton> LeftButton;
 	TSharedPtr<SButton> RightButton;

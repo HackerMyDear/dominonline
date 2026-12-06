@@ -53,12 +53,40 @@ struct FDominoClubHome
     int64 CooldownUntilMs = 0;
 };
 
+/** "Kafe xatırlayır": souvenirs of the club's real matches (get_club_memories). */
+struct FDominoClubMemoryFrame
+{
+    FString MatchId;
+    int64 AtMs = 0;
+    TArray<FString> Winners, Opponents;
+};
+struct FDominoClubMemoryTrophy
+{
+    FString Kind, WeekStart, Name;
+    int32 Points = 0;
+};
+struct FDominoClubMemories
+{
+    bool bValid = false;
+    bool bHasClub = false;
+    FString ClubName;
+    int32 Matches = 0, Wins = 0;
+    bool bHasPlaque = false;
+    FString PlaqueName;
+    int32 PlaqueGames = 0;
+    TArray<FDominoClubMemoryFrame> Frames;
+    TArray<FDominoClubMemoryTrophy> Trophies;
+};
+
 namespace DominoClubsProtocol
 {
     constexpr int32 EmblemCount = 8;
     constexpr int32 ColorCount = 8;
     constexpr int32 MottoCount = 8;
     DOMINONLINE_API bool ParseHome(const FString& Json, FDominoClubHome& Out);
+    DOMINONLINE_API bool ParseMemories(const FString& Json, FDominoClubMemories& Out);
+    /** "2026-11-30" -> "30.11.2026"; anything else unchanged. */
+    DOMINONLINE_API FString ShortDate(const FString& IsoDate);
     DOMINONLINE_API bool ParseList(const FString& Json, TArray<FDominoClubCard>& Out);
     /** Server error code from a JSON body, or empty. */
     DOMINONLINE_API FString ErrorCode(const FString& Json);

@@ -75,6 +75,9 @@ void UDominoMainMenuWidget::BuildVariantModeCards(UVerticalBox* Parent)
 	const auto Fives = AddCard(EDominoVariant::AllFives, TEXT("AllFivesRules"), TEXT("AllFivesStart"));
 	Fives.Key->OnClicked.AddDynamic(this, &ThisClass::HandleFivesRulesClicked);
 	Fives.Value->OnClicked.AddDynamic(this, &ThisClass::HandleFivesStartClicked);
+	const auto Chaos = AddCard(EDominoVariant::Chaos, TEXT("ChaosRules"), TEXT("ChaosStart"));
+	Chaos.Key->OnClicked.AddDynamic(this, &ThisClass::HandleChaosRulesClicked);
+	Chaos.Value->OnClicked.AddDynamic(this, &ThisClass::HandleChaosStartClicked);
 }
 
 void UDominoMainMenuWidget::HandleVariantModesClicked()
@@ -106,3 +109,5 @@ void UDominoMainMenuWidget::HandleFivesRulesClicked() { ShowVariantRules(EDomino
 void UDominoMainMenuWidget::HandleDrawStartClicked() { StartVariant(EDominoVariant::Draw); }
 void UDominoMainMenuWidget::HandleBlockStartClicked() { StartVariant(EDominoVariant::Block); }
 void UDominoMainMenuWidget::HandleFivesStartClicked() { StartVariant(EDominoVariant::AllFives); }
+void UDominoMainMenuWidget::HandleChaosRulesClicked() { ShowVariantRules(EDominoVariant::Chaos); }
+void UDominoMainMenuWidget::HandleChaosStartClicked() { StartVariant(EDominoVariant::Chaos); }

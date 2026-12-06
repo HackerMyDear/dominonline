@@ -109,7 +109,7 @@ private:
     friend class UDominoQuickPlaySubsystem;
 public:
     /** Account-owned credential bridge; UI never receives an access token. */
-    bool BeginCloudflareOnline(const FString& BaseUrl, const FString& MatchId, bool bCreate);
+    bool BeginCloudflareOnline(const FString& BaseUrl, const FString& MatchId, bool bCreate, bool bChaos = false);
 private:
     EDominonlineAuthState State = EDominonlineAuthState::Unauthenticated;
     FDominonlineSession Session;

@@ -21,13 +21,21 @@ bool FDominoVariantRules::StartNextHand()
 	if (MatchWinner != INDEX_NONE || (Turn != INDEX_NONE && !bHandOver)) return false;
 
 	Board = FDominoBoard{};
+	if (Mode == EDominoVariant::Chaos)
+	{
+		// Never the same surprise twice in a row.
+		const EDominoChaosRule Previous = ChaosRule;
+		do ChaosRule = EDominoChaosRule(Random.RandRange(1, int32(EDominoChaosRule::Count) - 1));
+		while (ChaosRule == Previous);
+	}
+	const int32 HandSize = ChaosRule == EDominoChaosRule::ShortHand ? 5 : 7;
 	Stock = FDominoSet::CreateStandardSet();
 	for (int32 Index = Stock.Num() - 1; Index > 0; --Index)
 		Stock.Swap(Index, Random.RandRange(0, Index));
 	for (auto& Hand : Hands)
 	{
-		Hand.Reset(7);
-		for (int32 Index = 0; Index < 7; ++Index) Hand.Add(Stock.Pop(EAllowShrinking::No));
+		Hand.Reset(HandSize);
+		for (int32 Index = 0; Index < HandSize; ++Index) Hand.Add(Stock.Pop(EAllowShrinking::No));
 	}
 
 	ConsecutivePasses = 0;
@@ -128,7 +136,7 @@ bool FDominoVariantRules::Play(int32 Seat, int32 HandIndex, EDominoBoardSide Sid
 	Hands[Seat].RemoveAt(HandIndex);
 	ConsecutivePasses = 0;
 
-	LastMovePoints = PlacementPoints(Board);
+	LastMovePoints = MovePoints(Board, Tile);
 	Scores[Seat] += LastMovePoints;
 	if (Hands[Seat].IsEmpty()) FinishHand(Seat, VariantPipTotal(Hands[1 - Seat]), false);
 	else CheckMatchWinner(Seat);
@@ -138,7 +146,7 @@ bool FDominoVariantRules::Play(int32 Seat, int32 HandIndex, EDominoBoardSide Sid
 
 int32 FDominoVariantRules::PlacementPoints(const FDominoBoard& Position) const
 {
-	if (Mode != EDominoVariant::AllFives || Position.IsEmpty()) return 0;
+	if (!ScoresEnds() || Position.IsEmpty()) return 0;
 	const auto& Tiles = Position.GetPlayedTiles();
 	int32 Ends = Position.GetLeftOpenPip() + Position.GetRightOpenPip();
 	// A lone tile already contributes both halves through the two open pips.
@@ -147,7 +155,12 @@ int32 FDominoVariantRules::PlacementPoints(const FDominoBoard& Position) const
 		if (Tiles[0].PhysicalTile.IsDouble()) Ends += Position.GetLeftOpenPip();
 		if (Tiles.Last().PhysicalTile.IsDouble()) Ends += Position.GetRightOpenPip();
 	}
-	return Ends % 5 == 0 ? Ends : 0;
+	return Ends % (ScoresFives() ? 5 : 3) == 0 ? Ends : 0;
+}
+
+int32 FDominoVariantRules::MovePoints(const FDominoBoard& Position, const FDominoTile& Tile) const
+{
+	return PlacementPoints(Position) + (ChaosRule == EDominoChaosRule::DoubleBonus && Tile.IsDouble() ? 10 : 0);
 }
 
 void FDominoVariantRules::FinishHand(int32 Winner, int32 OpponentPips, bool bInBlocked)
@@ -158,7 +171,8 @@ void FDominoVariantRules::FinishHand(int32 Winner, int32 OpponentPips, bool bInB
 	HandWinner = Winner;
 	if (Winner == INDEX_NONE) return;
 
-	LastHandPoints = Mode == EDominoVariant::AllFives ? ((OpponentPips + 2) / 5) * 5 : OpponentPips;
+	LastHandPoints = ScoresFives() ? ((OpponentPips + 2) / 5) * 5 : OpponentPips;
+	if (ChaosRule == EDominoChaosRule::DoubleStakes) LastHandPoints *= 2;
 	Scores[Winner] += LastHandPoints;
 	CheckMatchWinner(Winner);
 }
@@ -185,11 +199,11 @@ TOptional<FDominoVariantMove> FDominoVariantRules::ChooseMove(int32 Seat) const
 		for (EDominoBoardSide Side : Board.GetLegalPlacements(Tile))
 		{
 			int32 Points = 0;
-			if (Mode == EDominoVariant::AllFives)
+			if (ScoresEnds() || ChaosRule == EDominoChaosRule::DoubleBonus)
 			{
 				FDominoBoard Candidate = Board;
 				Candidate.PlaceTile(Tile, Side);
-				Points = PlacementPoints(Candidate);
+				Points = MovePoints(Candidate, Tile);
 			}
 			if (Points > BestPoints || (Points == BestPoints && Tile.GetTotalPips() > BestWeight))
 			{

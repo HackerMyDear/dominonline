@@ -50,8 +50,40 @@ public:
 	void TriggerPassReaction();
 	void TriggerShuffleReaction();
 	void SetOwnerShuffleArmsOnly();
-	void TriggerResultReaction(bool bWon);
+	/** Physical chair behind this seat. It is pulled out and pushed back in during the sit-down intro. */
+	void SetSeatChair(class UStaticMeshComponent* Chair);
+	/** Plays the one-time stand-to-seated intro. Normally started automatically on first gameplay visibility. */
+	bool TriggerSitDown();
+	bool HasSeatChair() const { return SeatChair.IsValid(); }
+	bool IsSittingDown() const { return SitElapsed >= 0.f; }
+	bool IsSitDownPending() const { return bSitDownPending; }
+	/** Chair distance (cm) behind its authored slot at a time into the sit-down clip. Mirrors the Blender author script. */
+	static float SitChairPullback(float Seconds);
+	/** 0 = A_V2_PlayDomino, 1 = A_V2_PlayDomino_B for the most recent confirmed tile play. */
+	int32 GetLastPlayVariant() const { return LastPlayVariant; }
+	void TriggerResultReaction(bool bWon, bool bBigMoment = false);
+	/** Avatar emotion: one tile left shows sweat drops at the temples. */
+	void SetNervous(bool bInNervous);
+	bool IsNervous() const { return bNervous; }
 	void TriggerSocialReaction(uint8 ReactionId);
+
+	/** Drink prop at this seat (DominoTableProps drink slot). The tea-sip gesture lifts it and puts it back. */
+	void SetSeatDrink(class UStaticMeshComponent* Drink);
+	bool HasSeatDrink() const { return SeatDrink.IsValid(); }
+	/** Starts the seated sip now if the body is free (skips the wait/cooldown timers). */
+	bool TriggerTeaSip();
+	bool IsSippingTea() const { return TeaSipElapsed >= 0.f; }
+	bool IsHoldingTeaGlass() const { return bTeaGlassHeld; }
+	float GetTurnWaitSeconds() const { return TurnWaitSeconds; }
+	/** Seat drink is where the clip's hand goes (sitter's right, on the table top). */
+	bool IsSeatDrinkReachable() const;
+	/** Timer rule for the automatic sip: 12 s without the turn, 25 s since the last sip, body free, not nervous. */
+	static bool ShouldStartTeaSip(float WaitSeconds, float SecondsSinceLastSip, bool bBusy, bool bNervous);
+	static constexpr float TeaSipWaitSeconds = 12.f;
+	static constexpr float TeaSipCooldownSeconds = 25.f;
+	/** Mirror TEA_GRAB / TEA_RELEASE in ArtSource/Blender/Scripts/create_tea_sip_animation.py. */
+	static constexpr float TeaSipGrabSeconds = .95f;
+	static constexpr float TeaSipReleaseSeconds = 2.62f;
 
 	UFUNCTION(BlueprintPure, Category = "Domino|Presentation")
 	EDominoCharacterRole GetRole() const { return Role; }
@@ -86,6 +118,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Domino|Presentation")
 	TObjectPtr<class UStaticMeshComponent> RightPupilFallback;
 
+	UPROPERTY(VisibleAnywhere, Category = "Domino|Presentation")
+	TObjectPtr<class UStaticMeshComponent> SweatDrops[2];
+
 private:
 	UPROPERTY()
 	TObjectPtr<class UInstancedStaticMeshComponent> PublicTileBacks;
@@ -107,11 +142,48 @@ private:
 	TObjectPtr<class UMaterialInstanceDynamic> HeadMaterial;
 
 	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInstanceDynamic> SweatMaterial;
+
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<class UMaterialInstanceDynamic>> CharacterMaterials;
 	UPROPERTY()
 	TObjectPtr<class UAnimSequence> PlayAnimation;
 	UPROPERTY()
+	TObjectPtr<class UAnimSequence> PlayAnimationB;
+	UPROPERTY()
 	TObjectPtr<class UAnimSequence> IdleAnimation;
+	UPROPERTY()
+	TObjectPtr<class UAnimSequence> SitDownAnimation;
+	TWeakObjectPtr<class UStaticMeshComponent> SeatChair;
+	FVector SeatChairRest = FVector::ZeroVector;
+	bool bSitDownPending = false;
+	bool bSitDownConsumed = false;
+	bool bIdleFromStart = false;
+	float SitElapsed = -1.f;
+	int32 LastPlayVariant = INDEX_NONE;
+	int32 PlayVariantRepeats = 0;
+	void UpdateSitDown(float DeltaTime);
+	void UpdateSweat(float DeltaTime);
+	bool bNervous = false;
+	float SweatTime = 0.f;
+	void CancelSitDown();
+	UPROPERTY()
+	TObjectPtr<class UAnimSequence> TeaSipAnimation;
+	TWeakObjectPtr<class UStaticMeshComponent> SeatDrink;
+	TWeakObjectPtr<class USceneComponent> SeatDrinkParent;
+	FTransform SeatDrinkRest;
+	bool bTeaGlassHeld = false;
+	float TeaSipElapsed = -1.f;
+	float TurnWaitSeconds = 0.f;
+	float LastTeaSipStart = -1000.f;
+	float LastIdlePosition = -1.f;
+	bool IsBodyBusy() const;
+	void UpdateTeaSip(float DeltaTime);
+	/** Puts the glass back and, with bResumeIdle, returns the body to its idle at frame 0. */
+	void CancelTeaSip(bool bResumeIdle);
+	void RestoreSeatDrink();
+	void ApplyChairPullback(float Distance);
+	class UAnimSequence* ChoosePlayGesture();
 	float IdleResumeTime = -1.f;
 	bool HasAuthoredIdentity() const;
 	void StartIdentityIdle();

@@ -120,6 +120,48 @@ bool FDominoClubsProtocolTest::RunTest(const FString&)
 #include "Slate/WidgetRenderer.h"
 #include "UObject/StrongObjectPtr.h"
 
+namespace DominoClubsTestData
+{
+    // Shape produced by public.get_club_memories() (20261206110000_club_memories.sql), worst-case lengths.
+    const TCHAR* MemoriesJson = TEXT(R"({"club":{"id":"a","name":"Yasamal Ustaları"},"totals":{"matches":1234,"wins":987},
+        "plaque":{"user_id":"u1","name":"Əhməd Şükürov Məmmədoğlu","games":1234},
+        "frames":[{"match_id":"m1","at":1796400000000,"winners":["Əhməd Şükürov Məmmədoğlu","Rəşad Qəhrəmanlı Bəşiroğlu"],"opponents":["Şəhriyar Ələkbərov","Gülnarə Məmmədzadə"]},
+                  {"match_id":"m2","at":1796300000000,"winners":["Əhməd Şükürov Məmmədoğlu"],"opponents":["Kamran","Nigar"]},
+                  {"match_id":"m3","at":1796200000000,"winners":["Rəşad"],"opponents":[]},
+                  {"match_id":"m4","at":1796100000000,"winners":["too many"],"opponents":[]}],
+        "trophies":[{"kind":"mvp","week_start":"2026-11-23","name":"Əhməd Şükürov Məmmədoğlu","points":150},
+                    {"kind":"gold","week_start":"2026-11-23","name":null,"points":400},{"kind":"city","week_start":"2026-11-16","name":null,"points":90},
+                    {"kind":"samovar_3","week_start":"2026-11-16","name":null,"points":160},{"kind":"full_table","week_start":"2026-11-09","name":null,"points":60},
+                    {"kind":"silver","week_start":"2026-11-02","name":null,"points":300},{"kind":"bronze","week_start":"2026-10-26","name":null,"points":200},
+                    {"kind":"bogus","week_start":"2026-10-19","name":null,"points":1},
+                    {"kind":"samovar_1","week_start":"2026-10-19","name":null,"points":30}]})");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoClubMemoriesProtocolTest, "Dominonline.Clubs.Memories",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoClubMemoriesProtocolTest::RunTest(const FString&)
+{
+    FDominoClubMemories M;
+    TestTrue(TEXT("memories parse"), DominoClubsProtocol::ParseMemories(DominoClubsTestData::MemoriesJson, M));
+    TestTrue(TEXT("has club"), M.bValid && M.bHasClub && M.ClubName == TEXT("Yasamal Ustaları"));
+    TestTrue(TEXT("totals"), M.Matches == 1234 && M.Wins == 987);
+    TestTrue(TEXT("plaque"), M.bHasPlaque && M.PlaqueGames == 1234);
+    if (!TestEqual(TEXT("at most three frames"), M.Frames.Num(), 3)) return false;
+    TestEqual(TEXT("frame names"), M.Frames[0].Opponents.Num(), 2);
+    if (!TestEqual(TEXT("unknown trophy kinds skipped, eight kept"), M.Trophies.Num(), 8)) return false;
+    TestEqual(TEXT("mvp name"), M.Trophies[0].Name, FString(TEXT("Əhməd Şükürov Məmmədoğlu")));
+    TestEqual(TEXT("short date"), DominoClubsProtocol::ShortDate(TEXT("2026-11-23")), FString(TEXT("23.11.2026")));
+    FDominoClubMemories None;
+    TestTrue(TEXT("no club parses"), DominoClubsProtocol::ParseMemories(TEXT(R"({"club":null})"), None) && None.bValid && !None.bHasClub);
+    FDominoClubMemories Kept = M;
+    TestFalse(TEXT("error rejected"), DominoClubsProtocol::ParseMemories(TEXT(R"({"error":"club_auth_required"})"), Kept));
+    TestEqual(TEXT("error keeps prior memories"), Kept.Matches, 1234);
+    for (const TCHAR* Key : { TEXT("The cafe remembers"), TEXT("Plaque on the favourite chair"), TEXT("Framed on the wall"), TEXT("Trophy wall"),
+        TEXT("Club matches: %d · wins: %d"), TEXT("%d games for the club"), TEXT("Won") })
+        TestTrue(TEXT("memories text translated"), DominoText::HasTranslation(Key));
+    return true;
+}
+
 struct FDominoClubsTestAccessor
 {
     static void Resize(UDominoClubsWidget& W, FIntPoint Size) { W.UpdateResponsiveLayout(Size); }
@@ -208,6 +250,12 @@ bool FDominoClubsWidgetTest::RunTest(const FString&)
         CheckFits(Size, TEXT("Club table filtered"));
         Sheet->Act(TEXT("back"));
         TestTrue(TEXT("Back returns home"), FDominoClubsTestAccessor::View(*Sheet) == UDominoClubsWidget::EView::Home);
+        Sheet->Act(TEXT("memories"));
+        TestTrue(TEXT("Memories view"), FDominoClubsTestAccessor::View(*Sheet) == UDominoClubsWidget::EView::Memories);
+        Clubs->ApplyMemoriesForTest(DominoClubsTestData::MemoriesJson);
+        CheckFits(Size, TEXT("The cafe remembers"));
+        Sheet->Act(TEXT("back"));
+        TestTrue(TEXT("Back from memories returns home"), FDominoClubsTestAccessor::View(*Sheet) == UDominoClubsWidget::EView::Home);
 
         FDominoClubHome NoClub; Clubs->ApplyHomeForTest(DominoClubsTestData::NoClubJson); NoClub = Clubs->GetHome();
         Clubs->SetStateForTest(NoClub, List);

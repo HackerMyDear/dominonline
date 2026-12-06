@@ -220,6 +220,15 @@ void UDominonlineSocialWidget::Build()
     ActionSlot(Tabs, TouchBox(WidgetTree, FriendsTab), true);
     ActionSlot(Tabs, TouchBox(WidgetTree, RequestsTab), true);
     ActionSlot(Tabs, TouchBox(WidgetTree, BlockedTab), true);
+    NewspaperTab = Button(WidgetTree, this, TEXT("Newspaper"), TEXT("newspaper"), FString(), false, TEXT("SocialNewspaperTab"));
+    ActionSlot(Tabs, TouchBox(WidgetTree, NewspaperTab), true);
+    TablesTab = Button(WidgetTree, this, TEXT("Tables"), TEXT("tables"), FString(), false, TEXT("SocialTablesTab"));
+    ActionSlot(Tabs, TouchBox(WidgetTree, TablesTab), true);
+    TableNameInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("SocialTableName"));
+    DominoPresentationStyle::Input(TableNameInput);
+    TableNameInput->SetWidgetStyle(InputStyle);
+    TableNameInput->SetHintText(DominoText::Text(TEXT("Name your table, e.g. Corner table")));
+    TableNameInput->SetClearKeyboardFocusOnCommit(false);
     Status = Label(WidgetTree, FString(), 20);
     Body->AddChildToVerticalBox(Status)->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
     Rows = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SocialRows"));
@@ -256,7 +265,8 @@ int32 UDominonlineSocialWidget::ItemsPerPage() const
 {
     // Reward progress adds a text line; leave room for it and full-size touch targets.
     // Use one capacity across all pages so changing pages never skips a friend.
-    if (!bRequests && !bBlocked && Social)
+    if (bTables) return bPortrait ? 3 : 1;
+    if (!bRequests && !bBlocked && !bNewspaper && !bTables && Social)
         for (const auto& Friend : Social->GetFriends())
             if (Friend.Status == TEXT("accepted"))
                 if (const auto* Reward = Social->GetBringFriendRewards().Find(Friend.FriendId.ToLower()); Reward && !Reward->bClaimed)
@@ -271,18 +281,23 @@ void UDominonlineSocialWidget::Refresh()
     PageItems = 0;
     if (Social)
     {
-        if (bBlocked) PageItems = Social->GetBlockedPlayers().Num();
+        if (bTables) PageItems = Social->GetTables().Num();
+        else if (bNewspaper) PageItems = Social->GetNewspaper().Num();
+        else if (bBlocked) PageItems = Social->GetBlockedPlayers().Num();
         else for (const auto& Friend : Social->GetFriends()) if (bRequests != (Friend.Status == TEXT("accepted"))) ++PageItems;
     }
     const int32 PerPage=ItemsPerPage();
     DominoUi::UpdatePager(Pager,PagePrev,PageLabel,PageNext,PageIndex,PageItems,PerPage);
+    if (TableNameInput) TableNameInput->RemoveFromParent();
     Rows->ClearChildren();
     const bool bBusy = Social && Social->IsBusy();
-    if (BringFriendHint) BringFriendHint->SetVisibility(!bRequests && !bBlocked ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    if (BringFriendHint) BringFriendHint->SetVisibility(!bRequests && !bBlocked && !bNewspaper && !bTables ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     bLastCanInvite = Social && Social->CanInvite();
-    DominoUi::StyleTile(FriendsTab, !bRequests && !bBlocked);
-    DominoUi::StyleTile(RequestsTab, bRequests && !bBlocked);
-    if (BlockedTab) DominoUi::StyleTile(BlockedTab, bBlocked);
+    DominoUi::StyleTile(FriendsTab, !bRequests && !bBlocked && !bNewspaper && !bTables);
+    DominoUi::StyleTile(RequestsTab, bRequests && !bBlocked && !bNewspaper && !bTables);
+    if (BlockedTab) DominoUi::StyleTile(BlockedTab, bBlocked && !bNewspaper && !bTables);
+    if (NewspaperTab) DominoUi::StyleTile(NewspaperTab, bNewspaper);
+    if (TablesTab) DominoUi::StyleTile(TablesTab, bTables);
     NameChanged(NameInput->GetText());
     const int64 MyNumber = MyPlayerNumber();
     if (MyIdText) MyIdText->SetText(FText::AsCultureInvariant(DominoText::String(TEXT("Your player ID")) + TEXT(": ") + GroupedId(MyNumber)));
@@ -290,7 +305,30 @@ void UDominonlineSocialWidget::Refresh()
     Status->SetText(Social ? DominoText::Text(Social->GetMessage()) : FText::GetEmpty());
     Status->SetVisibility(Status->GetText().IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
     int32 Count = 0;
-    if (Social && bBlocked)
+    if (Social && bTables) BuildTables(PerPage, Count, bBusy);
+    else if (Social && bNewspaper)
+    {
+        const bool bAz = DominoText::GetLanguage() == TEXT("az");
+        for (const auto& Item : Social->GetNewspaper())
+        {
+            FString Body;
+            const FString Headline = DominoFriendNewspaperHeadline(Item, Social->GetSocialOwner(), bAz, Body);
+            if (Headline.IsEmpty()) continue;
+            const int32 ItemIndex = Count++;
+            if (ItemIndex < PageIndex * PerPage || ItemIndex >= (PageIndex + 1) * PerPage) continue;
+            auto* Card = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Panel);
+            Card->SetPadding(FMargin(16.f, 10.f));
+            Rows->AddChildToVerticalBox(Card)->SetPadding(FMargin(0, 0, 0, 12));
+            auto* Stack = WidgetTree->ConstructWidget<UVerticalBox>(); Card->SetContent(Stack);
+            auto* Title = Label(WidgetTree, Headline, 21, true);
+            Title->SetColorAndOpacity(DominoPresentationStyle::AntiqueGold);
+            Stack->AddChildToVerticalBox(Title);
+            auto* BodyText = Label(WidgetTree, Body, 16, true);
+            BodyText->SetColorAndOpacity(DominoPresentationStyle::TextDim);
+            Stack->AddChildToVerticalBox(BodyText)->SetPadding(FMargin(0, 4, 0, 0));
+        }
+    }
+    else if (Social && bBlocked)
     {
         for (const auto& Blocked : Social->GetBlockedPlayers())
         {
@@ -405,12 +443,94 @@ void UDominonlineSocialWidget::Refresh()
         }
     }
     if (!Count) Rows->AddChildToVerticalBox(Label(WidgetTree,
+        bTables ? ((bBusy || !(Social && Social->HasTables())) ? TEXT("Setting the tables...") : TEXT("Open your own table: give it a name and seat up to three friends.")) :
+        bNewspaper ? ((bBusy || !(Social && Social->HasNewspaper())) ? TEXT("Loading the newspaper...") : TEXT("A quiet week. Play with friends and make the news!")) :
         bBlocked ? (bBusy ? TEXT("Loading blocked players...") : TEXT("No blocked players"))
                  : (bBusy ? TEXT("Loading friends...") : (bRequests ? TEXT("No pending friend requests") : TEXT("Your friends will appear here"))), 22))->SetPadding(FMargin(8.f, 20.f));
-    const int32 TabKey = bBlocked ? 2 : (bRequests ? 1 : 0);
+    const int32 TabKey = bTables ? 4 : (bNewspaper ? 3 : (bBlocked ? 2 : (bRequests ? 1 : 0)));
     if(Count>0&&AnimatedTab!=TabKey){DominoUiMotion::Stagger(Rows->GetAllChildren());AnimatedTab=TabKey;}
     if (Scroll) Scroll->SetScrollOffset(0.f);
     RefreshSafetyOverlay();
+}
+
+void UDominonlineSocialWidget::BuildTables(int32 PerPage, int32& Count, bool bBusy)
+{
+    using namespace DominonlineSocialUI;
+    const auto& Tables = Social->GetTables();
+    // Open a new table: name field + button (three tables at most).
+    if (Social->HasTables() && Tables.Num() < 3 && PageIndex == 0 && TableNameInput)
+    {
+        auto* CreateRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+        Rows->AddChildToVerticalBox(CreateRow)->SetPadding(FMargin(0, 0, 0, 8));
+        CreateRow->AddChildToHorizontalBox(TouchBox(WidgetTree, TableNameInput))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        auto* Open = Button(WidgetTree, this, TEXT("Open a table"), TEXT("create_table"), FString(), true);
+        Open->SetIsEnabled(!bBusy);
+        CreateRow->AddChildToHorizontalBox(TouchBox(WidgetTree, Open))->SetPadding(FMargin(8, 0, 0, 0));
+    }
+    for (const FDominonlineFriendTable& Table : Tables)
+    {
+        const int32 ItemIndex = Count++;
+        if (ItemIndex < PageIndex * PerPage || ItemIndex >= (PageIndex + 1) * PerPage) continue;
+        auto* Card = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Panel);
+        Card->SetPadding(FMargin(14.f, 8.f));
+        Rows->AddChildToVerticalBox(Card)->SetPadding(FMargin(0, 0, 0, 10));
+        auto* Stack = WidgetTree->ConstructWidget<UVerticalBox>(); Card->SetContent(Stack);
+        auto* Title = Label(WidgetTree, Table.Name, 22, true);
+        Title->SetColorAndOpacity(DominoPresentationStyle::AntiqueGold);
+        DominoUi::SingleLine(Title);
+        // Name and "N games together · date" share one line to keep the card short.
+        auto* TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+        Stack->AddChildToVerticalBox(TitleRow);
+        TitleRow->AddChildToHorizontalBox(Title)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        FString Detail = DominoText::Format(TEXT("%d games together"), Table.Matches);
+        if (Table.LastPlayedMs > 0) Detail += TEXT("  ·  ") + FDateTime::FromUnixTimestamp(Table.LastPlayedMs / 1000).ToString(TEXT("%d.%m.%Y"));
+        auto* DetailText = Label(WidgetTree, Detail, 15, true);
+        DetailText->SetColorAndOpacity(DominoPresentationStyle::TextDim);
+        DominoUi::SingleLine(DetailText);
+        auto* DetailSlot = TitleRow->AddChildToHorizontalBox(DetailText);
+        DetailSlot->SetVerticalAlignment(VAlign_Center); DetailSlot->SetPadding(FMargin(12, 0, 0, 0));
+        // The table's own score: wins / games per seated friend, leader first in gold.
+        TArray<FDominonlineFriendTableMember> Ranked = Table.Members;
+        Ranked.StableSort([](const auto& A, const auto& B) { return A.Wins != B.Wins ? A.Wins > B.Wins : A.Games < B.Games; });
+        TArray<FString> Parts;
+        for (const auto& Member : Ranked) Parts.Add(FString::Printf(TEXT("%s %d/%d"), *Member.Name, Member.Wins, Member.Games));
+        auto* Score = Label(WidgetTree, FString::Join(Parts, TEXT("  ·  ")), 17, true);
+        Stack->AddChildToVerticalBox(Score)->SetPadding(FMargin(0, 6, 0, 0));
+
+        auto* Actions = WidgetTree->ConstructWidget<UHorizontalBox>();
+        Stack->AddChildToVerticalBox(Actions)->SetPadding(FMargin(0, 8, 0, 0));
+        auto* Call = Button(WidgetTree, this, TEXT("Call to the table"), TEXT("call_table"), Table.Id, true);
+        Call->SetIsEnabled(bLastCanInvite && !bBusy && Table.Members.Num() > 1);
+        if (!bLastCanInvite) Call->SetToolTipText(DominoText::Text(TEXT("Open a room first to invite")));
+        ActionSlot(Actions, TouchBox(WidgetTree, Call, 150.f));
+        // Seat a friend: accepted friends who are not at this table yet; "›" offers the next one.
+        if (Table.Members.Num() < 4)
+        {
+            TArray<const FDominonlineSocialFriend*> Candidates;
+            for (const auto& Friend : Social->GetFriends())
+                if (Friend.Status == TEXT("accepted") && !Table.Members.ContainsByPredicate([&Friend](const auto& M) { return M.UserId == Friend.FriendId.ToLower(); }))
+                    Candidates.Add(&Friend);
+            if (!Candidates.IsEmpty())
+            {
+                const FDominonlineSocialFriend& Pick = *Candidates[SeatPick.FindRef(Table.Id) % Candidates.Num()];
+                auto* Seat = Button(WidgetTree, this, TEXT("Seat"), TEXT("seat"), Table.Id + TEXT("|") + Pick.FriendId.ToLower());
+                if (auto* Caption = Cast<UTextBlock>(Seat->GetContent()))
+                    Caption->SetText(FText::AsCultureInvariant(DominoText::Format(TEXT("Seat %s"), *Pick.DisplayName.Left(14))));
+                Seat->SetIsEnabled(!bBusy);
+                ActionSlot(Actions, TouchBox(WidgetTree, Seat, 150.f));
+                if (Candidates.Num() > 1)
+                {
+                    auto* NextFriend = Button(WidgetTree, this, TEXT("›"), TEXT("seat_next"), Table.Id);
+                    NextFriend->SetToolTipText(DominoText::Text(TEXT("Next friend")));
+                    ActionSlot(Actions, TouchBox(WidgetTree, NextFriend, 56.f));
+                }
+            }
+        }
+        const bool bConfirm = PendingLeaveTable == Table.Id;
+        auto* Leave = Button(WidgetTree, this, bConfirm ? TEXT("Sure?") : TEXT("Leave"), TEXT("leave_table"), Table.Id, false, NAME_None, bConfirm);
+        Leave->SetIsEnabled(!bBusy);
+        ActionSlot(Actions, TouchBox(WidgetTree, Leave, 100.f));
+    }
 }
 
 void UDominonlineSocialWidget::RefreshSafetyOverlay()
@@ -503,15 +623,39 @@ void UDominonlineSocialWidget::Act(const FString& Action, const FString& Payload
 {
     if (Action == TEXT("back")) { if (!SafetyTargetUserId.IsEmpty()) CloseSafetyOverlay(); else Close(); return; }
     if (Action == TEXT("close_safety")) { CloseSafetyOverlay(); return; }
-    if (Action == TEXT("friends") || Action == TEXT("requests") || Action == TEXT("blocked"))
+    if (Action != TEXT("leave_table")) PendingLeaveTable.Empty();
+    if (Action == TEXT("friends") || Action == TEXT("requests") || Action == TEXT("blocked") || Action == TEXT("newspaper") || Action == TEXT("tables"))
     {
         CloseSafetyOverlay();
         PageIndex = 0;
         bRequests = Action == TEXT("requests");
         bBlocked = Action == TEXT("blocked");
+        bNewspaper = Action == TEXT("newspaper");
+        bTables = Action == TEXT("tables");
         if (Scroll) Scroll->SetScrollOffset(0.f);
         if (bBlocked && Social && !Social->IsBusy()) Social->FetchBlocked();
+        if (bNewspaper && Social && !Social->IsBusy()) Social->FetchNewspaper();
+        if (bTables && Social && !Social->IsBusy()) Social->FetchTables();
         Refresh();
+        return;
+    }
+    if (Action == TEXT("create_table"))
+    {
+        if (Social && TableNameInput) { Social->CreateTable(TableNameInput->GetText().ToString()); TableNameInput->SetText(FText::GetEmpty()); }
+        return;
+    }
+    if (Action == TEXT("call_table")) { if (Social) Social->CallTable(Payload); return; }
+    if (Action == TEXT("seat_next")) { ++SeatPick.FindOrAdd(Payload); Refresh(); return; }
+    if (Action == TEXT("seat"))
+    {
+        FString TableId, FriendId;
+        if (Social && Payload.Split(TEXT("|"), &TableId, &FriendId)) Social->AddToTable(TableId, FriendId);
+        return;
+    }
+    if (Action == TEXT("leave_table"))
+    {
+        if (PendingLeaveTable == Payload) { PendingLeaveTable.Empty(); if (Social) Social->LeaveTable(Payload); }
+        else { PendingLeaveTable = Payload; Refresh(); }
         return;
     }
     if (Action == TEXT("more"))

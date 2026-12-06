@@ -720,7 +720,7 @@ void UDominoTransportSubsystem::HandleTicketResponse(uint64 Generation, FHttpReq
 	TMap<FString, FString> Headers;
 	Headers.Add(TEXT("Authorization"), TEXT("Bearer ") + AccessToken);
 	Headers.Add(TEXT("X-WebSocket-Ticket"), Ticket);
-	Headers.Add(TEXT("X-Domino-Room-Modes"), TEXT("1"));
+	Headers.Add(TEXT("X-Domino-Room-Modes"), TEXT("2")); // 2 = room modes plus chaos rooms
 	TicketJson->TryGetBoolField(TEXT("tableProps"), bWorkerSupportsTableProps);
 	TicketJson->TryGetBoolField(TEXT("social"), bWorkerSupportsSocial);
 	if (bWorkerSupportsTableProps) Headers.Add(TEXT("X-Domino-Table-Props"), TEXT("1"));

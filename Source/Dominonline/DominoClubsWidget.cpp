@@ -272,6 +272,11 @@ void UDominoClubsWidget::Refresh()
         HeaderActionLabel->SetText(DominoText::Text(TEXT("Create a club")));
         BuildBrowse();
         break;
+    case EView::Memories:
+        Title->SetText(DominoText::Text(TEXT("The cafe remembers")));
+        HeaderAction->SetVisibility(ESlateVisibility::Collapsed);
+        if (bHasClub) BuildMemories(); else { View = EView::Home; BuildIntro(); }
+        break;
     case EView::Create:
         Title->SetText(DominoText::Text(TEXT("Create a club")));
         HeaderAction->SetVisibility(ESlateVisibility::Collapsed);
@@ -393,9 +398,13 @@ void UDominoClubsWidget::BuildHome()
     LeftBox->AddChildToVerticalBox(LastText)->SetPadding(FMargin(0.f, 2.f, 0.f, 6.f));
     auto* Rules = Label(TEXT("Points: finished game 1 · win +2 · with a club-mate +1 · beat another club +1"), 14, TextDim);
     LeftBox->AddChildToVerticalBox(Rules)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+    auto* HomeButtons = WidgetTree->ConstructWidget<UHorizontalBox>();
+    LeftBox->AddChildToVerticalBox(HomeButtons)->SetHorizontalAlignment(HAlign_Left);
+    AddSlot(HomeButtons, DominoUi::TouchTarget(*WidgetTree, MakeAction(TEXT("The cafe remembers"), TEXT("memories"), FString(), 1,
+        NAME_None)), false, 0.f);
     auto* LeaveBox = DominoUi::TouchTarget(*WidgetTree, MakeAction(bConfirmLeave ? TEXT("Tap again to leave the club") : TEXT("Leave club"),
         TEXT("leave"), FString(), bConfirmLeave ? 3 : 2, NAME_None));
-    LeftBox->AddChildToVerticalBox(LeaveBox)->SetHorizontalAlignment(HAlign_Left);
+    AddSlot(HomeButtons, LeaveBox, false, 8.f);
 
     // Members, paged; the head can remove members with a confirming second tap.
     RightBox->AddChildToVerticalBox(DominoUi::MakeSectionLabel(*WidgetTree, FText::AsCultureInvariant(
@@ -422,6 +431,80 @@ void UDominoClubsWidget::BuildHome()
             AddSlot(Line, DominoUi::TouchTarget(*WidgetTree, MakeAction(bConfirm ? TEXT("Sure?") : TEXT("Remove"), TEXT("kick"),
                 Member.UserId, bConfirm ? 3 : 2, NAME_None), 48.f));
         }
+    }
+}
+
+void UDominoClubsWidget::BuildMemories()
+{
+    using namespace DominoClubsUI;
+    using namespace DominoPresentationStyle;
+    const FDominoClubMemories& M = Clubs->GetMemories();
+    DominoUi::UpdatePager(Pager, PagePrev, PageLabel, PageNext, PageIndex, 0, 1);
+    if (!M.bValid)
+    {
+        Body->AddChildToVerticalBox(Label(Clubs->IsBusy() ? TEXT("Dusting off the souvenirs...") : TEXT("Souvenirs could not be loaded."), 20, TextDim));
+        return;
+    }
+    UVerticalBox* LeftBox = WidgetTree->ConstructWidget<UVerticalBox>();
+    UVerticalBox* RightBox = WidgetTree->ConstructWidget<UVerticalBox>();
+    if (bPortrait) { Body->AddChildToVerticalBox(LeftBox); Body->AddChildToVerticalBox(RightBox)->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f)); }
+    else
+    {
+        auto* Columns = WidgetTree->ConstructWidget<UHorizontalBox>(); Body->AddChildToVerticalBox(Columns);
+        Columns->AddChildToHorizontalBox(LeftBox)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        auto* RS = Columns->AddChildToHorizontalBox(RightBox); RS->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); RS->SetPadding(FMargin(16.f, 0.f, 0.f, 0.f));
+    }
+
+    // Brass plaque on the chair of the member who sat at the club's tables most often.
+    auto* Plaque = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Panel, NAME_None);
+    Plaque->SetPadding(FMargin(14.f, 10.f));
+    LeftBox->AddChildToVerticalBox(Plaque)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+    auto* PlaqueStack = WidgetTree->ConstructWidget<UVerticalBox>(); Plaque->SetContent(PlaqueStack);
+    PlaqueStack->AddChildToVerticalBox(Label(TEXT("Plaque on the favourite chair"), 15, AntiqueGold));
+    auto* PlaqueName = Label(M.bHasPlaque ? M.PlaqueName : DominoText::String(TEXT("This chair is still waiting for its regular")),
+        M.bHasPlaque ? 24 : 18, Ivory, true);
+    if (M.bHasPlaque) BrandText(PlaqueName, 24);
+    DominoUi::SingleLine(PlaqueName);
+    PlaqueStack->AddChildToVerticalBox(PlaqueName);
+    if (M.bHasPlaque) PlaqueStack->AddChildToVerticalBox(Label(DominoText::Format(TEXT("%d games for the club"), M.PlaqueGames), 16, TextDim, true));
+    LeftBox->AddChildToVerticalBox(Label(DominoText::Format(TEXT("Club matches: %d · wins: %d"), M.Matches, M.Wins), 17, TextMain, true))
+        ->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+
+    // Framed scores: the latest memorable wins.
+    LeftBox->AddChildToVerticalBox(DominoUi::MakeSectionLabel(*WidgetTree, DominoText::Text(TEXT("Framed on the wall")), bPortrait))
+        ->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
+    if (M.Frames.IsEmpty())
+        LeftBox->AddChildToVerticalBox(Label(TEXT("Win with a club-mate or beat another club to hang the first frame."), 16, TextDim));
+    for (const FDominoClubMemoryFrame& Frame : M.Frames)
+    {
+        auto* Card = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Panel, NAME_None);
+        Card->SetPadding(FMargin(12.f, 6.f));
+        LeftBox->AddChildToVerticalBox(Card)->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
+        auto* Stack = WidgetTree->ConstructWidget<UVerticalBox>(); Card->SetContent(Stack);
+        FString Line = FString::Join(Frame.Winners, TEXT(", "));
+        if (!Frame.Opponents.IsEmpty()) Line += TEXT("  ›  ") + FString::Join(Frame.Opponents, TEXT(", "));
+        auto* Who = Label(Line, 18, Ivory, true); DominoUi::SingleLine(Who); Stack->AddChildToVerticalBox(Who);
+        const FString When = Frame.AtMs > 0 ? FDateTime::FromUnixTimestamp(Frame.AtMs / 1000).ToString(TEXT("%d.%m.%Y")) : FString();
+        Stack->AddChildToVerticalBox(Label(DominoText::String(TEXT("Won")) + (When.IsEmpty() ? FString() : TEXT(" · ") + When), 14, TextDim, true));
+    }
+
+    // Trophy wall: every cup, flag and samovar with its week.
+    RightBox->AddChildToVerticalBox(DominoUi::MakeSectionLabel(*WidgetTree, DominoText::Text(TEXT("Trophy wall")), bPortrait))
+        ->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
+    if (M.Trophies.IsEmpty())
+        RightBox->AddChildToVerticalBox(Label(TEXT("The shelf is empty for now. Weekly trophies land here every Monday."), 16, TextDim));
+    for (const FDominoClubMemoryTrophy& Trophy : M.Trophies)
+    {
+        auto* Row = DominoUi::MakeGlass(*WidgetTree, EDominoGlassKind::Panel, NAME_None);
+        Row->SetPadding(FMargin(12.f, 4.f));
+        RightBox->AddChildToVerticalBox(Row)->SetPadding(FMargin(0.f, 0.f, 0.f, 5.f));
+        auto* Line = WidgetTree->ConstructWidget<UHorizontalBox>(); Row->SetContent(Line);
+        const bool bCup = Trophy.Kind == TEXT("gold") || Trophy.Kind == TEXT("silver") || Trophy.Kind == TEXT("bronze") || Trophy.Kind == TEXT("city");
+        FString Caption = DominoText::String(DominoClubsProtocol::TrophyLabel(Trophy.Kind));
+        if (!Trophy.Name.IsEmpty()) Caption += TEXT(": ") + Trophy.Name;
+        auto* What = Label(Caption, 17, bCup ? AntiqueGold : Ivory, true); DominoUi::SingleLine(What);
+        AddSlot(Line, What, true, 0.f);
+        AddSlot(Line, Label(DominoClubsProtocol::ShortDate(Trophy.WeekStart), 14, TextDim, true));
     }
 }
 
@@ -542,6 +625,11 @@ void UDominoClubsWidget::Act(const FString& Action, const FString& Payload)
     {
         View = EView::Browse; PageIndex = 0;
         if (Clubs) { Clubs->ClearMessage(); Clubs->LoadList(FilterCity < 0 ? FString() : DominoClubsProtocol::CityKeys()[FilterCity], SearchInput->GetText().ToString()); }
+    }
+    else if (Action == TEXT("memories"))
+    {
+        View = EView::Memories; PageIndex = 0;
+        if (Clubs) { Clubs->ClearMessage(); Clubs->LoadMemories(); }
     }
     else if (Action == TEXT("create_view")) { View = EView::Create; PageIndex = 0; if (Clubs) Clubs->ClearMessage(); }
     else if (Action == TEXT("filter_city") || Action == TEXT("search"))

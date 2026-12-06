@@ -91,7 +91,7 @@ public:
 
 	/** Native integration seam for a future authenticated client. No production request is made by this subsystem automatically. */
 	bool BeginCloudflareConnection(const FString& HttpsBaseUrl, const FString& MatchId, const FString& AccessToken);
-	bool BeginOnlineRoom(const FString& HttpsBaseUrl, const FString& InMatchId, const FString& Token, bool bCreate, bool bFriendsVsBots = false);
+	bool BeginOnlineRoom(const FString& HttpsBaseUrl, const FString& InMatchId, const FString& Token, bool bCreate, bool bFriendsVsBots = false, bool bChaos = false);
 	/** Rejoins a previously active online/Quick Play/FvB match using the current authenticated session. */
 	bool RejoinActiveMatch(const FString& InMatchId, const FString& InMode);
 	/** Sends a narrow authenticated JSON request to the configured Worker origin without exposing the token. */
@@ -193,6 +193,8 @@ private:
 	bool bOnlineSessionAutoRecover = false;
 	bool bRetryRoomAdmission = false;
 	bool bFriendsVsBotsRoom = false;
+	/** Creating a chaos friend room (one random house rule per round, unrated). */
+	bool bChaosRoom = false;
 	bool bFvbFriendLogged = false, bFvbStartLogged = false, bFvbEndLogged = false;
 	bool bOnlineRoomCreate = false;
 	/** "İzlə": watching a full or running table without a seat (server spectator ticket). */

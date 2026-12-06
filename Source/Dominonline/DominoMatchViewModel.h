@@ -54,6 +54,9 @@ struct DOMINONLINE_API FDominoRemoteMatchView
 	bool bPrivateHandSynchronized = false;
 	FString MatchId;
 	bool bFriendsVsBots = false;
+	/** Chaos friend room: one house rule per round ("double_stakes", "blitz", "big_bonus"). */
+	bool bChaos = false;
+	FString ChaosRule;
 	FString Status;
 	int64 StateVersion = INDEX_NONE;
 	int64 ServerTime = 0;

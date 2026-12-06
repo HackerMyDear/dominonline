@@ -239,6 +239,17 @@ void UDominoPrototypeHUDWidget::BuildCafeWidgetTree()
     ResultText->SetJustification(ETextJustify::Center);
     ResultBorder->SetVisibility(ESlateVisibility::Collapsed);
 
+    // Commentator caption: a quiet pill under the result banner, never in the way of input.
+    UVerticalBox* Commentary = PanelAt(TEXT("CafeCommentary"), FVector2D(380, 158), FVector2D(520, 40));
+    CommentaryBorder = Cast<UBorder>(Commentary->GetParent());
+    CommentaryBorder->SetBrush(FSlateRoundedBoxBrush(BgDeep.CopyWithNewOpacity(.72f), 20.f, Hairline, 1.f));
+    CommentaryBorder->SetPadding(FMargin(16.f, 6.f));
+    CommentaryText = Label(Commentary, TEXT("CommentaryLine"), 15, Ivory);
+    CommentaryText->SetJustification(ETextJustify::Center);
+    CommentaryText->SetAutoWrapText(true);
+    CommentaryBorder->SetVisibility(ESlateVisibility::Collapsed);
+    CommentarySeed = FMath::Rand();
+
     UVerticalBox* RoomInvite = PanelAt(TEXT("CafeRoomInvite"), FVector2D(300, 110), FVector2D(680, 112));
     RoomInviteBorder = Cast<UBorder>(RoomInvite->GetParent());
     RoomInviteBorder->SetPadding(FMargin(10.f, 5.f));
@@ -490,6 +501,7 @@ void UDominoPrototypeHUDWidget::UpdateCafePresentation()
         ResultUntil = Now + 1.f;
     }
     ResultBorder->SetVisibility(Now < ResultUntil ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    UpdateCommentary(State, bTeamA ? 0 : 1, Now);
     {
         // The banner pops in slightly oversized and settles over its first half second.
         if (ResultBorder->GetVisibility() == ESlateVisibility::Collapsed) ResultShownAt = -1.f;
@@ -749,6 +761,7 @@ void UDominoPrototypeHUDWidget::UpdateResponsiveLayout(FIntPoint Viewport)
         CoachText->SetMinDesiredWidth(TextWidth);
     }
     Place(TEXT("CafeResult"), FVector2D(160, 414), FVector2D(400, 54), FVector2D((W - 410) * .5f, 98), FVector2D(410, 54));
+    Place(TEXT("CafeCommentary"), FVector2D(100, 476), FVector2D(520, 40), FVector2D((W - 520) * .5f, 158), FVector2D(520, 40));
     Place(TEXT("CafeRoomInvite"), FVector2D(24, 310), FVector2D(672, 126), FVector2D((W - 680) * .5f, 110), FVector2D(680, 112));
     Place(TEXT("VoteContainer"), FVector2D(60, H * .5f - 65), FVector2D(600, 130), FVector2D((W - 520) * .5f, H * .5f - 106), FVector2D(520, 106));
     for (const TCHAR* Name : { TEXT("InGameSettings"), TEXT("InGameGlassBlur") })
@@ -913,6 +926,9 @@ void UDominoPrototypeHUDWidget::BuildInGameSettings(UCanvasPanel* Canvas)
     auto* Ambience = Action(Audio, TEXT("InGameAmbience"), TEXT("Cafe ambience"));
     SettingsAmbienceText = Cast<UTextBlock>(Ambience->GetContent());
     Ambience->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsAmbienceClicked);
+    auto* CommentaryToggle = Action(Audio, TEXT("InGameCommentary"), TEXT("Commentator"));
+    SettingsCommentaryText = Cast<UTextBlock>(CommentaryToggle->GetContent());
+    CommentaryToggle->OnClicked.AddDynamic(this, &UDominoPrototypeHUDWidget::HandleSettingsCommentaryClicked);
 #if PLATFORM_ANDROID
     auto* Haptics = Action(Audio, TEXT("InGameHaptics"), TEXT("Vibration"));
     SettingsHapticsText = Cast<UTextBlock>(Haptics->GetContent());
@@ -962,6 +978,8 @@ void UDominoPrototypeHUDWidget::RefreshGameMenuSettings()
         *DominoText::String(UDominoPresentationAudio::AmbienceLevelName(UDominoPresentationAudio::GetAmbienceVolume(this))))));
     if (SettingsVolumeText) SettingsVolumeText->SetText(DominoText::Text(DominoText::Format(TEXT("Volume  %d%%"),
         FMath::RoundToInt(UDominoPresentationAudio::GetMasterVolume(this) * 100.f))));
+    if (SettingsCommentaryText) SettingsCommentaryText->SetText(DominoText::Text(DominoText::Format(TEXT("Commentator: %s"),
+        *DominoText::String(FDominoCommentator::IsEnabled() ? TEXT("on") : TEXT("off")))));
     if (SettingsHapticsText) SettingsHapticsText->SetText(DominoText::Text(DominoText::Format(TEXT("Vibration: %s"),
         *DominoText::String(UDominoPresentationAudio::IsHapticsEnabled(this) ? TEXT("on") : TEXT("off")))));
     if (auto* AzBtn = Cast<UButton>(GetWidgetFromName(TEXT("LanguageAz")))) DominoPresentationStyle::RaisedGlassButton(AzBtn, DominoPresentationStyle::Secondary, SettingsLanguage == TEXT("az"));
@@ -1032,6 +1050,42 @@ void UDominoPrototypeHUDWidget::HandleSettingsHapticsClicked()
     RefreshGameMenuSettings();
 }
 void UDominoPrototypeHUDWidget::HandleSettingsResumeClicked() { SetSettingsVisible(false); }
+void UDominoPrototypeHUDWidget::HandleSettingsCommentaryClicked()
+{
+    FDominoCommentator::SetEnabled(!FDominoCommentator::IsEnabled());
+    UDominoPresentationAudio::PlayCue(this, EDominoPresentationCue::UIClick);
+    RefreshGameMenuSettings();
+}
+
+void UDominoPrototypeHUDWidget::ShowCommentary(const FString& Line, float Seconds)
+{
+    if (!CommentaryText) return;
+    const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+    CommentaryText->SetText(FText::FromString(Line));
+    CommentaryUntil = Now + Seconds;
+    NextCommentaryAt = Now + 7.f;
+}
+FString UDominoPrototypeHUDWidget::GetCommentaryLine() const { return CommentaryText ? CommentaryText->GetText().ToString() : FString(); }
+bool UDominoPrototypeHUDWidget::IsCommentaryVisible() const { return CommentaryBorder && CommentaryBorder->GetVisibility() != ESlateVisibility::Collapsed; }
+
+void UDominoPrototypeHUDWidget::UpdateCommentary(const FDominoPresentationState& State, int32 LocalTeam, float Now)
+{
+    if (!CommentaryBorder) return;
+    // Always observe, so turning the commentator back on never comments on stale moments.
+    const EDominoCommentEvent Event = Commentator.Observe(State, LocalTeam);
+    if (Event != EDominoCommentEvent::None && FDominoCommentator::IsEnabled())
+    {
+        const bool bMajor = FDominoCommentator::IsMajor(Event);
+        // Table chatter is occasional: at most one line every few seconds, and only about half the moments.
+        const bool bChatty = Now >= NextCommentaryAt && (CommentarySeed + State.PlayedTileCount + State.ConfirmedPassSerial) % 2 == 0;
+        const FString Line = (bMajor || bChatty) ? FDominoCommentator::LineFor(Event, CommentarySeed++) : FString();
+        if (!Line.IsEmpty()) ShowCommentary(Line, bMajor ? 4.f : 3.f);
+    }
+    if (!FDominoCommentator::IsEnabled()) CommentaryUntil = 0.f;
+    CommentaryBorder->SetVisibility(Now < CommentaryUntil ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    // Fade the last half second instead of snapping away.
+    CommentaryBorder->SetRenderOpacity(FMath::Clamp((CommentaryUntil - Now) / .5f, 0.f, 1.f));
+}
 void UDominoPrototypeHUDWidget::HandleLanguageAz(){DominoText::SetLanguage(TEXT("az"),GGameUserSettingsIni); RefreshFromReplicatedState(); RefreshGameMenuSettings();}
 void UDominoPrototypeHUDWidget::HandleLanguageEn(){DominoText::SetLanguage(TEXT("en"),GGameUserSettingsIni); RefreshFromReplicatedState(); RefreshGameMenuSettings();}
 void UDominoPrototypeHUDWidget::SetLeaveCaption(bool bArmed)

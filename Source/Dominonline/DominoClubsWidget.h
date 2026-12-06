@@ -38,7 +38,7 @@ class DOMINONLINE_API UDominoClubsWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
-    enum class EView : uint8 { Home, Browse, Create };
+    enum class EView : uint8 { Home, Browse, Create, Memories };
     void Configure(UDominoClubsSubsystem* InClubs);
     void Act(const FString& Action, const FString& Payload = FString());
 protected:
@@ -81,6 +81,8 @@ private:
     void BuildIntro();
     void BuildBrowse();
     void BuildCreate();
+    /** "Kafe xatırlayır": plaque, framed scores and the trophy wall. */
+    void BuildMemories();
     UFUNCTION() void Refresh();
     UFUNCTION() void PreviousPage();
     UFUNCTION() void NextPage();

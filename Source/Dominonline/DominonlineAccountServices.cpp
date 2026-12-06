@@ -174,12 +174,19 @@ FString DominonlineAccountServices::Endpoint(EDominonlineAccountRequest Kind, co
     case EDominonlineAccountRequest::ReportPlayer: return TEXT("/rest/v1/rpc/report_player");
     case EDominonlineAccountRequest::BlockedList: return TEXT("/rest/v1/rpc/list_blocked_players");
     case EDominonlineAccountRequest::FriendRivalries: return TEXT("/rest/v1/rpc/get_friend_rivalries");
+    case EDominonlineAccountRequest::FriendNewspaper: return TEXT("/rest/v1/rpc/get_friend_newspaper");
+    case EDominonlineAccountRequest::FriendTablesList: return TEXT("/rest/v1/rpc/list_friend_tables");
+    case EDominonlineAccountRequest::FriendTableCreate: return TEXT("/rest/v1/rpc/create_friend_table");
+    case EDominonlineAccountRequest::FriendTableAdd: return TEXT("/rest/v1/rpc/add_friend_table_member");
+    case EDominonlineAccountRequest::FriendTableLeave: return TEXT("/rest/v1/rpc/leave_friend_table");
+    case EDominonlineAccountRequest::FriendTableRemove: return TEXT("/rest/v1/rpc/remove_friend_table_member");
     case EDominonlineAccountRequest::BringFriendRewards: return TEXT("/rest/v1/rpc/get_bring_friend_rewards");
     case EDominonlineAccountRequest::BringFriendClaim: return TEXT("/rest/v1/rpc/claim_bring_friend_reward");
     case EDominonlineAccountRequest::PendingMatchRewards: return TEXT("/rest/v1/rpc/list_my_pending_match_rewards");
     // Məhəllə klubları (20261202100000_neighbourhood_clubs.sql).
     case EDominonlineAccountRequest::ClubHome: return TEXT("/rest/v1/rpc/get_club_home");
     case EDominonlineAccountRequest::ClubList: return TEXT("/rest/v1/rpc/list_clubs");
+    case EDominonlineAccountRequest::ClubMemories: return TEXT("/rest/v1/rpc/get_club_memories");
     case EDominonlineAccountRequest::ClubCreate: return TEXT("/rest/v1/rpc/create_club");
     case EDominonlineAccountRequest::ClubJoin: return TEXT("/rest/v1/rpc/join_club");
     case EDominonlineAccountRequest::ClubLeave: return TEXT("/rest/v1/rpc/leave_club");

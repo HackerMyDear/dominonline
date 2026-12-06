@@ -276,7 +276,7 @@ void UDominoMainMenuWidget::HandleAccountState(EDominonlineAuthState NewState)
 		? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (ComputerActionButton) ComputerActionButton->SetIsEnabled(bReady || bOfflineGuest);
 	for (UButton* Button : { OnlineActionButton.Get(), OnlineModeButton.Get(),
-		OnlineCreateButton.Get(), OnlineJoinButton.Get() })
+		OnlineCreateButton.Get(), OnlineChaosButton.Get(), OnlineJoinButton.Get() })
 		if (Button) Button->SetIsEnabled(bReady);
 	for (UButton* Button : { LanActionButton.Get(), HostActionButton.Get(), JoinActionButton.Get(), HostModeButton.Get(), JoinModeButton.Get() })
 		if (Button) Button->SetIsEnabled(bReady || bOfflineGuest);
@@ -341,7 +341,7 @@ bool UDominoMainMenuWidget::IsMenuSurfaceVisibleForTest() const
 bool UDominoMainMenuWidget::AreGuestOnlineActionsDisabledForTest() const
 {
 	if (!AccountSubsystem || !AccountSubsystem->IsOfflineGuest()) return false;
-	for (const UButton* Button : { OnlineActionButton.Get(), OnlineModeButton.Get(), OnlineCreateButton.Get(), OnlineJoinButton.Get() })
+	for (const UButton* Button : { OnlineActionButton.Get(), OnlineModeButton.Get(), OnlineCreateButton.Get(), OnlineChaosButton.Get(), OnlineJoinButton.Get() })
 		if (Button && Button->GetIsEnabled()) return false;
 	return OnlineActionButton && OnlineCreateButton && OnlineJoinButton
 		&& (!bCafeLayout || OnlineModeButton);
@@ -561,6 +561,9 @@ void UDominoMainMenuWidget::BuildFriendRoomControls(UVerticalBox* Parent)
 	OnlineCreateButton = Control(TEXT("OnlineCreate"), TEXT("ONLAYN OTAQ YARAT"), true);
 	AddField(OnlineControls, OnlineCreateButton);
 	OnlineCreateButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleOnlineCreate);
+	OnlineChaosButton = Control(TEXT("OnlineChaosCreate"), TEXT("XAOS STOLU YARAT"));
+	AddField(OnlineControls, OnlineChaosButton);
+	OnlineChaosButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleOnlineChaosCreate);
 	OnlineJoinButton = Control(TEXT("OnlineJoin"), TEXT("REFRESH ROOMS"));
 	AddField(OnlineControls, OnlineJoinButton);
     OnlineJoinButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleOnlineRefresh);
@@ -1633,6 +1636,7 @@ void UDominoMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
             const bool Idle=T->GetTransportMode()==EDominoTransportMode::Udp;
             const bool bAccountReady=AccountSubsystem && AccountSubsystem->IsReady();
             if(OnlineCreateButton)OnlineCreateButton->SetIsEnabled(Idle && bAccountReady);
+            if(OnlineChaosButton)OnlineChaosButton->SetIsEnabled(Idle && bAccountReady);
             if(OnlineJoinButton)OnlineJoinButton->SetIsEnabled(Idle && bAccountReady && !T->IsOnlineRoomListBusy());
             if(OnlineRetryButton)
             {
@@ -1772,6 +1776,16 @@ void UDominoMainMenuWidget::RefreshOnlineRoomControls()
         OnlineRoomList->AddChildToVerticalBox(Size)->SetPadding(FMargin(0,6));OnlineRoomButtons.Add(Row);
         Row->SetIsEnabled(T->GetTransportMode()==EDominoTransportMode::Udp);
     }
+}
+void UDominoMainMenuWidget::HandleOnlineChaosCreate()
+{
+    if(AccountSubsystem && AccountSubsystem->IsOfflineGuest()){SetNetworkPanelMessage(DominoGuestFeature::Message());return;}
+    if(!OwningDominoController)return;
+    auto* T=OwningDominoController->GetGameInstance()->GetSubsystem<UDominoTransportSubsystem>();
+    const FString Url=T?T->GetConfiguredOnlineBaseUrl():FString();
+    if(!AccountSubsystem || !AccountSubsystem->IsReady()){SetNetworkPanelMessage(TEXT("Əvvəlcə hesabınıza daxil olun."));return;}
+    if(Url.IsEmpty()){SetNetworkPanelMessage(TEXT("Onlayn server ünvanı hələ konfiqurasiya edilməyib."));return;}
+    if(!AccountSubsystem->BeginCloudflareOnline(Url,FString(),true,true))SetNetworkPanelMessage(TEXT("Otaq açıla bilmədi. Yenidən cəhd edin."));
 }
 void UDominoMainMenuWidget::HandleOnlineCreate()
 {

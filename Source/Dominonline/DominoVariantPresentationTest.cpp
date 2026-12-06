@@ -15,6 +15,10 @@ struct FDominoVariantWidgetTestAccess
 	static FText MarketLabel(const UDominoVariantWidget& Widget) { return Widget.MarketLabel->GetText(); }
 	static FText PointsLabel(const UDominoVariantWidget& Widget) { return Widget.PointsLabel->GetText(); }
 	static FTimerHandle Timer(const UDominoVariantWidget& Widget) { return Widget.OpponentTimer; }
+	static void Tick(UDominoVariantWidget& Widget, float Seconds) { Widget.NativeTick(FGeometry(), Seconds); }
+	static FString Status(const UDominoVariantWidget& Widget) { return Widget.StatusLabel->GetText().ToString(); }
+	static FString Commentary(const UDominoVariantWidget& Widget) { return Widget.CommentaryLabel->GetText().ToString(); }
+	static FString Action(const UDominoVariantWidget& Widget) { return Widget.ActionMessage.ToString(); }
 	static void PlayOpening(UDominoVariantWidget& Widget)
 	{
 		const auto Move = Widget.Match->ChooseMove(0);
@@ -126,6 +130,49 @@ bool FDominoVariantBoardPresentationTest::RunTest(const FString&)
 
 	Board->SetPresentationHistory(nullptr, false);
 	TestFalse(TEXT("Leaving the variant removes its physical tiles"), !!TActorIterator<ADominoTileActor>(World));
+	return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDominoVariantBlitzTest, "Dominonline.Variants.Presentation.ChaosBlitzAndCommentary",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+bool FDominoVariantBlitzTest::RunTest(const FString&)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::GamePreview, false);
+	if (!TestNotNull(TEXT("Variant preview world"), World)) return false;
+	GEngine->CreateNewWorldContext(World->WorldType).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
+	auto* Widget = NewObject<UDominoVariantWidget>(World);
+	if (!TestTrue(TEXT("Variant HUD initializes"), Widget->Initialize())) return false;
+	const auto Slate = Widget->TakeWidget();
+	using FAccess = FDominoVariantWidgetTestAccess;
+
+	// Find a seed whose first chaos hand is Blitz and opens on the player's turn.
+	int32 Seed = INDEX_NONE;
+	for (int32 Candidate = 1; Candidate < 400 && Seed == INDEX_NONE; ++Candidate)
+	{
+		FDominoVariantRules Probe(EDominoVariant::Chaos, Candidate);
+		Probe.StartNextHand();
+		if (Probe.GetChaosRule() == EDominoChaosRule::Blitz && Probe.GetTurn() == 0) Seed = Candidate;
+	}
+	if (!TestTrue(TEXT("a blitz opening exists"), Seed != INDEX_NONE)) return false;
+	Widget->BeginMatch(EDominoVariant::Chaos, Seed);
+	TestEqual(TEXT("blitz hand"), FAccess::Rules(*Widget).GetChaosRule(), EDominoChaosRule::Blitz);
+	TestTrue(TEXT("match start is commented"), !FAccess::Commentary(*Widget).IsEmpty());
+	FAccess::Tick(*Widget, .1f);
+	TestTrue(TEXT("countdown shows"), FAccess::Status(*Widget).StartsWith(TEXT("Blits: 5 san")));
+	FAccess::Tick(*Widget, 2.f);
+	TestTrue(TEXT("countdown runs"), FAccess::Status(*Widget).StartsWith(TEXT("Blits: 3 san")));
+	const int32 TilesBefore = FAccess::Rules(*Widget).GetBoard().GetPlayedTiles().Num();
+	FAccess::Tick(*Widget, 3.f);
+	TestTrue(TEXT("time out moves for the player"), FAccess::Rules(*Widget).GetTurn() != 0);
+	TestEqual(TEXT("the opening tile was placed automatically"), FAccess::Rules(*Widget).GetBoard().GetPlayedTiles().Num(), TilesBefore + 1);
+	TestEqual(TEXT("player is told"), FAccess::Action(*Widget), FString(TEXT("Vaxt bitdi, avtomatik gediş edildi.")));
+	FAccess::Tick(*Widget, 10.f);
+	TestFalse(TEXT("no clock on the computer's turn"), FAccess::Status(*Widget).StartsWith(TEXT("Blits")));
+	Widget->StopMatch();
 	return true;
 }
 #endif

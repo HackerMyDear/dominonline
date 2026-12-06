@@ -19,12 +19,13 @@ public:
 };
 
 enum class EDominonlineAccountRequest : uint8 { Signup, Login, Refresh, Profile, Logout, Role, Progression, ChangePassword, RewardLookup, RewardClaim, CosmeticsSnapshot, CosmeticsPurchase, CosmeticsEquip, CosmeticsUnequip, GiftLookup, GiftSend, GiftHistory, GiftRead, TournamentList, TournamentDetails, TournamentJoin, TournamentWithdraw, TournamentAdmin, TournamentFinalize, TournamentGenerate, TournamentRewardRetry, TournamentDispute, TournamentOperations, TournamentTeamCreate, TournamentTeamInvite, TournamentTeamRespond, TournamentTeamManage, TournamentTeamRegister, TournamentCheckIn, TournamentMatchReady, TournamentOperationsAdmin, TournamentTeamSearch, TournamentNotifications, TournamentNotificationRead, MatchRouting, MatchJoin, VerifySignup, ResendSignup, GoogleCodeExchange, GuestSignup, FriendRoomCreate, FriendRoomList, FriendRoomJoin, FriendRoomUpdate, FriendRoomClose, DeleteAccount,
-    FriendsList, FriendRequest, FriendRespond, FriendRemove, PresenceTouch, RoomInviteSend, RoomInviteList, RoomInviteAccept, MatchInviteSend, FriendRequestByNumber, BlockPlayer, UnblockPlayer, ReportPlayer, BlockedList, FriendRivalries, BringFriendRewards, BringFriendClaim, TableGiftSend,
+    FriendsList, FriendRequest, FriendRespond, FriendRemove, PresenceTouch, RoomInviteSend, RoomInviteList, RoomInviteAccept, MatchInviteSend, FriendRequestByNumber, BlockPlayer, UnblockPlayer, ReportPlayer, BlockedList, FriendRivalries, BringFriendRewards, BringFriendClaim, TableGiftSend, FriendNewspaper,
+    FriendTablesList, FriendTableCreate, FriendTableAdd, FriendTableLeave, FriendTableRemove,
     DailyStatus, DailyClaim, DailyTaskClaim, AchievementClaims, AchievementClaim, PendingMatchRewards, SeasonStatus, SeasonClaim, RatingMine,
     AdStatus, AdBegin, AdResult,
     OfflineMatchBegin, OfflineMatchFinish,
     PushRegisterDevice, PushUnregisterDevice, PushSetPrefs,
-    ClubHome, ClubList, ClubCreate, ClubJoin, ClubLeave, ClubKick,
+    ClubHome, ClubList, ClubCreate, ClubJoin, ClubLeave, ClubKick, ClubMemories,
     ProfileRename, PasswordRecover,
     // Admin / GM powers (Docs/ADMIN_GM_PLAN.md). Keep AdminDashboard first and AdminListRecentMatches last:
     // UDominonlineAccountSubsystem::SendAdminRequest allows exactly this range, and only for a verified admin.

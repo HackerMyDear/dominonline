@@ -107,6 +107,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> OnlineControls;
 	UPROPERTY(Transient) TObjectPtr<UEditableTextBox> OnlineMatchInput;
 	UPROPERTY(Transient) TObjectPtr<UButton> OnlineCreateButton;
+	/** Creates a chaos friend room: one random house rule per round, unrated. */
+	UPROPERTY(Transient) TObjectPtr<UButton> OnlineChaosButton;
 	UPROPERTY(Transient) TObjectPtr<UButton> OnlineJoinButton;
     UPROPERTY(Transient) TObjectPtr<UButton> OnlineRetryButton;
     UPROPERTY(Transient) TObjectPtr<UVerticalBox> OnlineRoomList;
@@ -118,6 +120,7 @@ private:
     void RefreshOnlineRoomControls();
 	UFUNCTION() void HandleOnlineClicked();
 	UFUNCTION() void HandleOnlineCreate();
+	UFUNCTION() void HandleOnlineChaosCreate();
 	UFUNCTION() void HandleOnlineJoin();
 	UFUNCTION() void HandleLanClicked();
 
@@ -358,6 +361,8 @@ private:
 	UFUNCTION() void HandleDrawStartClicked();
 	UFUNCTION() void HandleBlockStartClicked();
 	UFUNCTION() void HandleFivesStartClicked();
+	UFUNCTION() void HandleChaosRulesClicked();
+	UFUNCTION() void HandleChaosStartClicked();
 	void BuildFriendRoomControls(UVerticalBox* Parent);
 	void RefreshFriendRoomControls();
 	void ClearRoomPasswords();

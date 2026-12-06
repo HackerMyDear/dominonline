@@ -72,6 +72,10 @@ private:
     UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> FriendsTab;
     UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> RequestsTab;
     UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> BlockedTab;
+    UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> NewspaperTab;
+    UPROPERTY(Transient) TObjectPtr<UDominonlineSocialActionButton> TablesTab;
+    /** "Bizim stol" name field, re-added to the rows on the Tables tab. */
+    UPROPERTY(Transient) TObjectPtr<UEditableTextBox> TableNameInput;
     UPROPERTY(Transient) TObjectPtr<UBorder> SafetyOverlay;
     UPROPERTY(Transient) TObjectPtr<UVerticalBox> SafetyBody;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> Status;
@@ -85,6 +89,14 @@ private:
     int32 AnimatedTab=-1;
     bool bRequests = false;
     bool bBlocked = false;
+    /** Weekly friend newspaper tab ("Qəzet"). */
+    bool bNewspaper = false;
+    /** "Bizim stol" tab: named permanent friend tables. */
+    bool bTables = false;
+    /** Which friend each table's "Seat" button offers (index into the candidates). */
+    TMap<FString, int32> SeatPick;
+    FString PendingLeaveTable;
+    void BuildTables(int32 PerPage, int32& Count, bool bBusy);
     bool bReportReasonStep = false;
     bool bPortrait = false;
     bool bLastCanInvite = false;
