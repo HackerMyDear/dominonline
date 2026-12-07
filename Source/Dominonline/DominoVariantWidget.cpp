@@ -206,124 +206,125 @@ void UDominoVariantWidget::FinishAnalytics()
 TSharedRef<SWidget> UDominoVariantWidget::RebuildWidget()
 {
 	using namespace DominoPresentationStyle;
-	const auto Header = SNew(SBorder)
+	// Compact info card in the top-left corner; the table stays visible behind it.
+	const auto Header = SNew(SBox).MaxDesiredWidth(560.f)
+	[
+		SNew(SBorder)
 		.BorderImage(VariantGlassPanelBrush())
-		.Padding(FMargin(Space16, Space12))
+		.Padding(FMargin(Space12, Space8))
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()
 			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-				[
-					SAssignNew(NameLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::H2, false), true))
-						.ColorAndOpacity(Gold)
-				]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(Space8, 0.f)
-				[
-					SNew(SBorder)
-					.BorderImage(VariantPillBadgeBrush())
-					.Padding(FMargin(10.f, 3.f))
-					[
-						MakeVariantHudLabel(TEXT("Sınaq rejimi"), TypeSize(ETypeRole::Caption, false), Gold, true)
-					]
-				]
-				+ SHorizontalBox::Slot().AutoWidth()
-				[
-					SNew(SButton)
-					.ButtonStyle(&VariantGlassButtonStyle(false))
-					.OnClicked_UObject(this, &ThisClass::Leave)
-					[
-						MakeVariantHudLabel(TEXT("Menyu"), 15, TextMain, true)
-					]
-				]
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
-			[
-				SAssignNew(ScoreLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Body, false)))
-					.ColorAndOpacity(TextMain).AutoWrapText(true)
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
-			[
-				SAssignNew(CommentaryLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Body, false), true))
-					.ColorAndOpacity(Gold).AutoWrapText(true).Visibility(EVisibility::Collapsed)
+				SAssignNew(NameLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Body, false), true))
+					.ColorAndOpacity(Gold)
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
 			[
-				SAssignNew(MarketLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Caption, false)))
-					.ColorAndOpacity(TextDim).AutoWrapText(true)
+				SAssignNew(ScoreLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Body, false), true))
+					.ColorAndOpacity(TextMain).WrapTextAt(500.f)
 			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f).HAlign(HAlign_Left)
+			[
+				SAssignNew(RuleBadge, SBorder)
+				.BorderImage(VariantPillBadgeBrush())
+				.Padding(FMargin(10.f, 3.f))
+				.Visibility(EVisibility::Collapsed)
+				[
+					SAssignNew(RuleLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Caption, false), true))
+						.ColorAndOpacity(Gold).WrapTextAt(500.f)
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
+			[
+				SAssignNew(MarketLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Caption, false)))
+					.ColorAndOpacity(TextDim).WrapTextAt(500.f)
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f, 0.f, 0.f)
+			[
+				SAssignNew(CommentaryLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Caption, false), true))
+					.ColorAndOpacity(Gold).WrapTextAt(500.f).Visibility(EVisibility::Collapsed)
+			]
+		]
+	];
+
+	const auto MenuButton = SNew(SButton)
+		.ButtonStyle(&VariantGlassButtonStyle(false))
+		.OnClicked_UObject(this, &ThisClass::Leave)
+		[
+			MakeVariantHudLabel(TEXT("Menyu"), 15, TextMain, true)
 		];
 
-	const auto Footer = SNew(SBorder)
+	auto ActionButton = [this](TSharedPtr<SButton>& Out, const TCHAR* Label, bool bPrimary, FOnClicked OnClicked)
+	{
+		return SAssignNew(Out, SButton)
+			.ButtonStyle(&VariantGlassButtonStyle(bPrimary))
+			.ContentPadding(FMargin(DominoPresentationStyle::Space16, 10.f))
+			.OnClicked(OnClicked)
+			[ MakeVariantHudLabel(Label, 17, bPrimary ? DominoPresentationStyle::OnGold : DominoPresentationStyle::TextMain, true) ];
+	};
+
+	// Hand dock: centred, only as wide as the hand, so the near table edge stays visible.
+	const auto Footer = SNew(SBox).MaxDesiredWidth(1100.f)
+	[
+		SNew(SBorder)
 		.BorderImage(VariantGlassPanelBrush())
-		.Padding(FMargin(Space16, Space12))
+		.Padding(FMargin(Space12, Space8))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 2.f)
-			[
-				SAssignNew(StatusLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Body, false)))
-					.ColorAndOpacity(TextMain).AutoWrapText(true)
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 0.f)
-			[
-				SAssignNew(PointsLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::H2, false), true))
-					.ColorAndOpacity(Gold).AutoWrapText(true)
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)
-			[
-				SAssignNew(HandRow, SScrollBox).Orientation(Orient_Horizontal)
-					.ScrollBarAlwaysVisible(false)
-					.NavigationDestination(EDescendantScrollDestination::IntoView)
-			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(4.f, 0.f)
 			[
 				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					SAssignNew(LeftButton, SButton)
-					.ButtonStyle(&VariantGlassButtonStyle(false))
-					.OnClicked_UObject(this, &ThisClass::PlaySelected, VariantLeft)
-					[ MakeVariantHudLabel(TEXT("Sol uc"), 15, TextMain, true) ]
+					SAssignNew(StatusLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Body, false), true))
+						.ColorAndOpacity(TextMain).Justification(ETextJustify::Center)
 				]
-				+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(Space12, 0.f, 0.f, 0.f)
 				[
-					SAssignNew(RightButton, SButton)
-					.ButtonStyle(&VariantGlassButtonStyle(false))
-					.OnClicked_UObject(this, &ThisClass::PlaySelected, VariantRight)
-					[ MakeVariantHudLabel(TEXT("Sağ uc"), 15, TextMain, true) ]
-				]
-				+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
-				[
-					SAssignNew(DrawButton, SButton)
-					.ButtonStyle(&VariantGlassButtonStyle(false))
-					.OnClicked_UObject(this, &ThisClass::Draw)
-					[ MakeVariantHudLabel(TEXT("Bazardan çək"), 15, TextMain, true) ]
-				]
-				+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
-				[
-					SAssignNew(PassButton, SButton)
-					.ButtonStyle(&VariantGlassButtonStyle(false))
-					.OnClicked_UObject(this, &ThisClass::Pass)
-					[ MakeVariantHudLabel(TEXT("Pas"), 15, TextMain, true) ]
-				]
-				+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
-				[
-					SAssignNew(NextButton, SButton)
-					.ButtonStyle(&VariantGlassButtonStyle(true))
-					.OnClicked_UObject(this, &ThisClass::NextHand)
-					[ MakeVariantHudLabel(TEXT("Növbəti əl"), 15, OnGold, true) ]
+					SAssignNew(PointsLabel, STextBlock).Font(VariantFont(TypeSize(ETypeRole::Body, false), true))
+						.ColorAndOpacity(Gold)
 				]
 			]
-		];
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SBox).MaxDesiredWidth(860.f)
+					[
+						SAssignNew(HandRow, SScrollBox).Orientation(Orient_Horizontal)
+							.ScrollBarAlwaysVisible(false)
+							.NavigationDestination(EDescendantScrollDestination::IntoView)
+					]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(Space8, 0.f, 0.f, 0.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+					[ ActionButton(LeftButton, TEXT("◀ Sol uc"), true, FOnClicked::CreateUObject(this, &ThisClass::PlaySelected, VariantLeft)) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+					[ ActionButton(RightButton, TEXT("Sağ uc ▶"), true, FOnClicked::CreateUObject(this, &ThisClass::PlaySelected, VariantRight)) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+					[ ActionButton(DrawButton, TEXT("Bazardan çək"), true, FOnClicked::CreateUObject(this, &ThisClass::Draw)) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+					[ ActionButton(PassButton, TEXT("Pas"), true, FOnClicked::CreateUObject(this, &ThisClass::Pass)) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+					[ ActionButton(NextButton, TEXT("Növbəti əl"), true, FOnClicked::CreateUObject(this, &ThisClass::NextHand)) ]
+				]
+			]
+		]
+	];
 
 	RefreshHud();
 	return SNew(SSafeZone).IsTitleSafe(true)
 		[
 			SNew(SOverlay)
-			+ SOverlay::Slot().VAlign(VAlign_Top).Padding(Space8)
+			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(Space8)
 			[ Header ]
-			+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(Space8)
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(Space8)
+			[ MenuButton ]
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(Space8)
 			[ Footer ]
 		];
 }
@@ -337,6 +338,8 @@ void UDominoVariantWidget::ReleaseSlateResources(bool bReleaseChildren)
 	StatusLabel.Reset();
 	PointsLabel.Reset();
 	CommentaryLabel.Reset();
+	RuleLabel.Reset();
+	RuleBadge.Reset();
 	HandRow.Reset();
 	LeftButton.Reset();
 	RightButton.Reset();
@@ -423,8 +426,11 @@ void UDominoVariantWidget::RefreshHud()
 	FString Line = FString::Printf(TEXT("%s · Kompüterin əlində %d daş"), *Market, Match->GetHand(Bot).Num());
 	if (const TOptional<FDominoTile> Peek = Match->GetPeekTile())
 		Line += FString::Printf(TEXT(" · Növbəti bazar daşı: %d|%d"), Peek->Left, Peek->Right);
-	if (Match->GetChaosRule() != EDominoChaosRule::None)
-		Line = FString::Printf(TEXT("Bu əlin sürprizi: %s\n%s"), GetDominoChaosRuleText(Match->GetChaosRule()), *Line);
+	const bool bChaosRule = Match->GetChaosRule() != EDominoChaosRule::None;
+	RuleLabel->SetText(bChaosRule
+		? FText::FromString(FString::Printf(TEXT("Bu əlin sürprizi: %s"), GetDominoChaosRuleText(Match->GetChaosRule())))
+		: FText::GetEmpty());
+	RuleBadge->SetVisibility(bChaosRule ? EVisibility::Visible : EVisibility::Collapsed);
 	MarketLabel->SetText(FText::FromString(Line));
 	PointsLabel->SetText(MovePoints);
 	if (CommentaryLabel && FPlatformTime::Seconds() > CommentaryUntil) CommentaryLabel->SetVisibility(EVisibility::Collapsed);
@@ -440,19 +446,25 @@ void UDominoVariantWidget::RefreshHud()
 		Face->Configure(Tile.Left, Tile.Right, Index == SelectedTile);
 		HandFaces.Add(Face);
 		const bool bPlayable = Match->CanPlay(Human, Index, VariantLeft) || Match->CanPlay(Human, Index, VariantRight);
-		HandRow->AddSlot().Padding(3.f, 2.f)
-		[
-			SNew(SButton)
-				.ButtonStyle(&VariantTileButtonStyle(Index == SelectedTile))
-				.ContentPadding(FMargin(2.f))
-				.IsEnabled(bPlayable)
-				.TouchMethod(EButtonTouchMethod::PreciseTap)
-				.OnClicked_UObject(this, &ThisClass::PickTile, Index)
-				.AccessibleText(FText::FromString(Tile.ToString()))
+		// On your turn the tiles you can play stand up and the rest fade, so the choice is obvious.
+		const bool bYourTurn = !Match->IsHandOver() && Match->GetTurn() == Human;
+		const bool bSelected = Index == SelectedTile;
+		TSharedRef<SButton> TileButton = SNew(SButton)
+			.ButtonStyle(&VariantTileButtonStyle(bSelected))
+			.ContentPadding(FMargin(2.f))
+			.IsEnabled(bPlayable)
+			.TouchMethod(EButtonTouchMethod::PreciseTap)
+			.OnClicked_UObject(this, &ThisClass::PickTile, Index)
+			.AccessibleText(FText::FromString(Tile.ToString()))
 			[
-				SNew(SBox).WidthOverride(35.f).HeightOverride(62.f)
+				SNew(SBox).WidthOverride(HandTileWidth).HeightOverride(HandTileHeight)
 				[ Face->TakeWidget() ]
-			]
+			];
+		TileButton->SetRenderOpacity(bYourTurn && !bPlayable ? .38f : 1.f);
+		TileButton->SetRenderTransform(FSlateRenderTransform(FVector2D(0.f, bSelected ? -12.f : (bYourTurn && bPlayable ? -5.f : 0.f))));
+		HandRow->AddSlot().Padding(4.f, 14.f, 4.f, 2.f)
+		[
+			TileButton
 		];
 	}
 	HandRow->SetVisibility(Hand.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible);

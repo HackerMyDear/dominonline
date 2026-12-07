@@ -6,6 +6,7 @@
 #include "TimerManager.h"
 #include "DominoVariantWidget.generated.h"
 
+class SBorder;
 class SButton;
 class SScrollBox;
 class STextBlock;
@@ -58,6 +59,8 @@ private:
 	FReply Leave();
 
 	static constexpr float OpponentDelaySeconds = .9f;
+	static constexpr float HandTileWidth = 54.f;
+	static constexpr float HandTileHeight = 96.f;
 	TOptional<FDominoVariantRules> Match;
 	FTimerHandle OpponentTimer;
 	bool bAnalyticsActive = false;
@@ -87,6 +90,8 @@ private:
 	TSharedPtr<STextBlock> StatusLabel;
 	TSharedPtr<STextBlock> PointsLabel;
 	TSharedPtr<STextBlock> CommentaryLabel;
+	TSharedPtr<STextBlock> RuleLabel;
+	TSharedPtr<SBorder> RuleBadge;
 	TSharedPtr<SScrollBox> HandRow;
 	TSharedPtr<SButton> LeftButton;
 	TSharedPtr<SButton> RightButton;
