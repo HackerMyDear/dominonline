@@ -71,7 +71,7 @@ async function main() {
   }
   await db.exec(tap);
   let passed = 0, failed = 0;
-  for (const suite of ['economy_audit_2026_11_22.sql', 'offline_matches.sql', 'tournament_tick.sql', 'admin_moderation.sql', 'push_notifications.sql', 'quickplay_bots.sql', 'friends_vs_bots.sql', 'wave6_security.sql', 'economy_hardening.sql', 'computer_level_rewards.sql', 'admin_unlock_cosmetics.sql', 'admin_gm_powers.sql']) {
+  for (const suite of ['economy_audit_2026_11_22.sql', 'offline_matches.sql', 'tournament_tick.sql', 'admin_moderation.sql', 'push_notifications.sql', 'quickplay_bots.sql', 'friends_vs_bots.sql', 'wave6_security.sql', 'economy_hardening.sql', 'computer_level_rewards.sql', 'admin_unlock_cosmetics.sql', 'admin_gm_powers.sql', 'sales_price_role.sql']) {
     const sql = fs.readFileSync(path.join(__dirname, suite), 'utf8').replace(/create extension if not exists pgtap[^;]*;/i, '');
     const results = await db.exec(sql);
     for (const result of results)

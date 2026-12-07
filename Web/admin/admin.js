@@ -67,6 +67,8 @@
   // and are shown in Azerbaijani; an unknown code is shown as-is so nothing fails silently.
   const ERR = {
     admin_required: "Admin hüququ yoxdur. Yenidən daxil ol.",
+    price_editor_required: "Qiymət dəyişmək hüququn yoxdur. Yenidən daxil ol.",
+    price_invalid: "Qiymət 0–10 000 000 arası tam ədəd olmalıdır.",
     club_admin_required: "Admin hüququ yoxdur.",
     admin_self_ban: "Özünü bloklaya bilməzsən.",
     admin_self_demote: "Özünü adminlikdən çıxara bilməzsən.",
@@ -163,6 +165,7 @@
 
   // Tabs ------------------------------------------------------------------------------------------
   const loaders = {};
+  let salesMode = false;
   const loaded = new Set();
   function showTab(name, force) {
     document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", String(x.dataset.tab === name)));
@@ -296,6 +299,15 @@
     $("gm-admin-btn").disabled = !!(p.is_admin && myId && p.id === myId);
     const clubId = club && (club.id || club.club_id);
     $("gm-club-btn").hidden = !clubId;
+    $("gm-sales-btn").hidden = !!p.is_admin;
+    $("gm-sales-btn").textContent = "Satış mütəxəssisi…";
+    curRole = null;
+    call("admin_get_role", { p_user: p.id }).then(role => {
+      if (cur?.profile?.id !== p.id) return;
+      curRole = typeof role === "string" ? role : null;
+      $("gm-sales-btn").textContent = curRole === "sales" ? "Satış mütəxəssisliyindən çıxar" : "Satış mütəxəssisi et";
+      $("gm-sales-btn").className = "btn block " + (curRole === "sales" ? "danger" : "");
+    });
 
     const inv = cur.inventory || [];
     $("pc-inv-n").textContent = `(${inv.length})`;
@@ -448,6 +460,17 @@
       afterPlayerChange(curId);
     }
   };
+  let curRole = null;
+  $("gm-sales-btn").onclick = async () => {
+    if (!curId || !cur || !curRole || cur.profile?.is_admin) return;
+    const make = curRole !== "sales";
+    if (make && !sure(`${curName()} SATIŞ MÜTƏXƏSSİSİ edilsin? O, yalnız mağaza qiymətlərini dəyişə biləcək.`)) return;
+    if (!make && !sure(`${curName()} satış mütəxəssisliyindən çıxarılsın?`)) return;
+    if (await call("admin_set_sales", { p_user: curId, p_is_sales: make }, $("gm-out"))) {
+      say($("gm-out"), make ? "Satış mütəxəssisi edildi. Qiymətləri bu paneldə dəyişə biləcək." : "Satış mütəxəssisliyindən çıxarıldı.", true);
+      afterPlayerChange(curId);
+    }
+  };
   $("gm-club-btn").onclick = async () => {
     const club = cur?.club;
     const clubId = club && (club.id || club.club_id);
@@ -462,7 +485,7 @@
   // Cosmetics (shared by the shop tab and the grant-item select) ----------------------------------
   let cosmetics = null;
   async function fetchCosmetics(msgEl) {
-    const r = await call("admin_list_cosmetics", {}, msgEl);
+    const r = await call(salesMode ? "sales_list_prices" : "admin_list_cosmetics", {}, msgEl);
     if (r) cosmetics = Array.isArray(r) ? r : [];
     return cosmetics;
   }
@@ -498,6 +521,7 @@
     fill($("sh-list"), rows.map(shopRow), "Əşya yoxdur.");
   }
   function shopRow(c) {
+    if (salesMode) return priceRow(c);
     const field = (key, label, type, attrs) => h("div", null, h("label", { text: label }),
       h("input", { type, value: c[key] ?? "", "data-k": key, "aria-label": label, ...attrs }));
     const box = (key, label) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!c[key], "data-k": key }), label);
@@ -549,6 +573,30 @@
     Object.assign(c, patch, r && typeof r === "object" && r.item ? r.item : {});
     say($("sh-msg"), `"${c.display_name || c.item_key}" yadda saxlandı.`, true);
     row.replaceWith(shopRow(c));
+  }
+  // Sales specialist: only the price can be changed.
+  function priceRow(c) {
+    const input = h("input", { type: "number", value: c.coin_price ?? "", min: 0, max: 10000000, step: 1, "aria-label": "Qiymət (coin)" });
+    const row = h("li", null,
+      h("div", { class: "row-actions" },
+        grow(c.display_name || c.item_key, [c.item_key, c.category, c.rarity].filter(Boolean).join(" · ")),
+        c.is_active === false ? badge("Deaktiv", "bad") : badge("Aktiv", "on")),
+      h("div", { class: "edit-grid" }, h("div", null, h("label", { text: "Qiymət (coin)" }), input)));
+    const save = btn("Saxla", async () => {
+      const v = Number(input.value);
+      if (input.value.trim() === "" || !Number.isInteger(v) || v < 0 || v > 10000000)
+        return say($("sh-msg"), ERR.price_invalid);
+      if (!sure(`"${c.display_name || c.item_key}" qiyməti ${fmt(c.coin_price)} → ${fmt(v)} coin olsun?`)) return;
+      const r = await call("sales_set_price", { p_item_key: c.item_key, p_coin_price: v }, $("sh-msg"));
+      if (!r) return;
+      c.coin_price = v;
+      say($("sh-msg"), `"${c.display_name || c.item_key}" qiyməti ${fmt(v)} coin oldu.`, true);
+      row.replaceWith(priceRow(c));
+    }, "primary");
+    save.disabled = true;
+    row.append(h("div", { class: "row-actions" }, h("span", { class: "grow" }), save));
+    input.addEventListener("input", () => { const dirty = input.value.trim() !== "" && Number(input.value) !== Number(c.coin_price); save.disabled = !dirty; row.classList.toggle("dirty", dirty); });
+    return row;
   }
   loaders.shop = loadShop;
   $("sh-refresh").onclick = loadShop;
@@ -863,7 +911,7 @@
   // Audit log -------------------------------------------------------------------------------------
   const LOGACT = { ban: "Blok", unban: "Blokdan çıxarma", coin_rule: "Coin qaydası", xp_rule: "XP qaydası",
     coins: "Coin", xp: "XP", grant_item: "Əşya verildi", revoke_item: "Əşya götürüldü", unlock_cosmetics: "Bütün əşyalar açıldı",
-    rename: "Ad dəyişdi", role: "Rol", message: "Şəxsi mesaj", announcement: "Oyun elanı", cosmetic: "Mağaza əşyası",
+    rename: "Ad dəyişdi", role: "Rol", message: "Şəxsi mesaj", announcement: "Oyun elanı", cosmetic: "Mağaza əşyası", price: "Qiymət",
     config: "Ayar", season: "Mövsüm", report: "Şikayət həlli", fair_play: "Fair play", club: "Klub", tournament: "Turnir" };
   async function loadLog() {
     const rows = await call("admin_get_audit_log", { p_limit: 200 }, $("log-msg"));
@@ -1018,12 +1066,21 @@
     if (!s) return location.replace("/login/");
     myId = s.user?.id || null;
     const { data: role, error } = await client.rpc("get_my_role");
-    if (error || role !== "admin") {
+    if (error || (role !== "admin" && role !== "sales")) {
       $("gate").textContent = error ? "Rol yoxlanmadı. Səhifəni yenilə." : "Bu səhifə yalnız adminlər üçündür.";
       return;
     }
     $("gate").hidden = true;
     $("panel").hidden = false;
+    if (role === "sales") {
+      // Sales specialist: only the shop prices tab.
+      salesMode = true;
+      document.querySelectorAll("[data-tab], .tab-group").forEach(x => { x.hidden = x.dataset?.tab !== "shop"; });
+      $("sh-unlock-me").hidden = true;
+      $("sh-hint").textContent = "Satış mütəxəssisi: yalnız qiyməti dəyişə bilərsən. Yeni qiyməti yaz və \"Saxla\" bas. Qiymət 0–10 000 000 coin.";
+      showTab("shop");
+      return;
+    }
     newsReset();
     annReset();
     loadBans();

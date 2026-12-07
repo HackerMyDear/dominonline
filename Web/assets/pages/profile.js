@@ -26,7 +26,8 @@
     $("p-xp").textContent = fmt(p.xp);
     $("p-coins").textContent = fmt(p.coins);
     $("name").value = p.display_name;
-    client.rpc("get_my_role").then(({ data }) => { $("admin-link").hidden = data !== "admin"; });
+    client.rpc("get_my_role").then(({ data }) => { $("admin-link").hidden = data !== "admin" && data !== "sales";
+      if (data === "sales") $("admin-link").textContent = "Qiymətlər paneli"; });
 
     const g = Array.isArray(prog) ? prog[0] : prog;
     if (g && g.next_level_xp != null) {
