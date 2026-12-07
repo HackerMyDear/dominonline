@@ -32,6 +32,8 @@ class UDominoVariantWidget : public UUserWidget
 public:
 	void BeginMatch(EDominoVariant Mode, int32 Seed);
 	void StopMatch();
+	/** True when a touch at this viewport pixel lands on the open table, not on a HUD panel. */
+	bool IsCameraOrbitStartAllowed(const FVector2D& ScreenPosition) const;
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -98,4 +100,8 @@ private:
 	TSharedPtr<SButton> DrawButton;
 	TSharedPtr<SButton> PassButton;
 	TSharedPtr<SButton> NextButton;
+	TSharedPtr<SWidget> HeaderPanel;
+	TSharedPtr<SWidget> TopRightPanel;
+	TSharedPtr<SWidget> FooterPanel;
+	FReply ResetCamera();
 };

@@ -457,7 +457,8 @@ void ADominoPlayerController::Tick(float DeltaTime)
 
 void ADominoPlayerController::TickCameraControls(float DeltaTime)
 {
-	if (bInMainMenu || !ViewRig || DeltaTime < 0.f) return;
+	// The 1v1 variant modes reuse the normal table camera, gestures and gyroscope.
+	if ((bInMainMenu && !VariantWidget) || !ViewRig || DeltaTime < 0.f) return;
 	if(auto* Brand=GetGameInstance()?GetGameInstance()?GetGameInstance()->GetSubsystem<UDominoBrandTransitionSubsystem>():nullptr:nullptr; Brand && Brand->IsActive())
 	{bTouchCandidate=false;bTouchOrbitActive=false;bTwoFingerGesture=false;TableDoubleTap.Cancel();TouchOrbitVelocity=0;bTouchSuppressedUntilRelease=true;return;}
 	const bool bSettingsOpen = PrototypeHUDWidget && PrototypeHUDWidget->IsSettingsVisible();
@@ -612,7 +613,11 @@ void ADominoPlayerController::ApplyCameraPointerDelta(float HorizontalPixels, fl
 
 bool ADominoPlayerController::CanStartCameraOrbitAt(const FVector2D& ScreenPosition) const
 {
-	if (bInMainMenu || !PrototypeHUDWidget ||
+	if (VariantWidget)
+	{
+		if (!VariantWidget->IsCameraOrbitStartAllowed(ScreenPosition)) return false;
+	}
+	else if (bInMainMenu || !PrototypeHUDWidget ||
 		!PrototypeHUDWidget->IsCameraOrbitStartAllowed(ScreenPosition, PresentationViewport)) return false;
 	FHitResult Hit;
 	if (GetHitResultAtScreenPosition(ScreenPosition, ECC_Visibility, true, Hit) && Cast<ADominoTileActor>(Hit.GetActor()))
@@ -1314,8 +1319,11 @@ bool ADominoPlayerController::StartVariantFromMainMenu(EDominoVariant Mode)
 	if (ViewRig) ViewRig->SetFrontEndComposition(false);
 	if (CafeEnvironmentV2) CafeEnvironmentV2->SetFrontEndPresentation(false);
 	RequestPresentationOrientation(false);
+	ResetCameraOrbit();
 	VariantWidget->BeginMatch(Mode, FMath::Rand());
-	FInputModeUIOnly ModeInput;
+	// Game and UI, like a normal match, so table touches reach the camera controls.
+	FInputModeGameAndUI ModeInput;
+	ModeInput.SetHideCursorDuringCapture(false);
 	ModeInput.SetWidgetToFocus(VariantWidget->TakeWidget());
 	SetInputMode(ModeInput);
 	return true;
@@ -1327,6 +1335,7 @@ void ADominoPlayerController::CloseVariant()
 	VariantWidget->StopMatch();
 	VariantWidget->RemoveFromParent();
 	VariantWidget = nullptr;
+	ResetCameraOrbit();
 	if (BoardVisualizer) BoardVisualizer->SetPresentationHistory(nullptr, false);
 	if (ViewRig) ViewRig->SetFrontEndComposition(true);
 	if (CafeEnvironmentV2) CafeEnvironmentV2->SetFrontEndPresentation(true);

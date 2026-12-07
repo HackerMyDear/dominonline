@@ -9,6 +9,7 @@
 #include "DominoTileFaceWidget.h"
 #include "DominoUiKit.h"
 #include "Engine/World.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Input/Events.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
@@ -248,11 +249,26 @@ TSharedRef<SWidget> UDominoVariantWidget::RebuildWidget()
 		]
 	];
 
-	const auto MenuButton = SNew(SButton)
-		.ButtonStyle(&VariantGlassButtonStyle(false))
-		.OnClicked_UObject(this, &ThisClass::Leave)
+	// Same camera as the normal game: drag to look around, pinch to zoom; this button re-centres it.
+	const auto TopRight = SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, Space8, 0.f)
 		[
-			MakeVariantHudLabel(TEXT("Menyu"), 15, TextMain, true)
+			SNew(SButton)
+			.ButtonStyle(&VariantGlassButtonStyle(false))
+			.OnClicked_UObject(this, &ThisClass::ResetCamera)
+			.ToolTipText(FText::FromString(TEXT("Kameranı yerinə qaytar")))
+			[
+				MakeVariantHudLabel(TEXT("Kamera"), 15, TextMain, true)
+			]
+		]
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			SNew(SButton)
+			.ButtonStyle(&VariantGlassButtonStyle(false))
+			.OnClicked_UObject(this, &ThisClass::Leave)
+			[
+				MakeVariantHudLabel(TEXT("Menyu"), 15, TextMain, true)
+			]
 		];
 
 	auto ActionButton = [this](TSharedPtr<SButton>& Out, const TCHAR* Label, bool bPrimary, FOnClicked OnClicked)
@@ -316,6 +332,9 @@ TSharedRef<SWidget> UDominoVariantWidget::RebuildWidget()
 		]
 	];
 
+	HeaderPanel = Header;
+	TopRightPanel = TopRight;
+	FooterPanel = Footer;
 	RefreshHud();
 	return SNew(SSafeZone).IsTitleSafe(true)
 		[
@@ -323,7 +342,7 @@ TSharedRef<SWidget> UDominoVariantWidget::RebuildWidget()
 			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(Space8)
 			[ Header ]
 			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(Space8)
-			[ MenuButton ]
+			[ TopRight ]
 			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(Space8)
 			[ Footer ]
 		];
@@ -347,6 +366,9 @@ void UDominoVariantWidget::ReleaseSlateResources(bool bReleaseChildren)
 	PassButton.Reset();
 	NextButton.Reset();
 	HandFaces.Reset();
+	HeaderPanel.Reset();
+	TopRightPanel.Reset();
+	FooterPanel.Reset();
 }
 
 void UDominoVariantWidget::PublishPosition()
@@ -594,6 +616,22 @@ FReply UDominoVariantWidget::NextHand()
 		PublishPosition();
 		if (HandRow) HandRow->ScrollToStart();
 	}
+	return FReply::Handled();
+}
+
+bool UDominoVariantWidget::IsCameraOrbitStartAllowed(const FVector2D& ScreenPosition) const
+{
+	const float Scale = FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(this));
+	const FVector2D Absolute = UWidgetLayoutLibrary::GetViewportWidgetGeometry(this).LocalToAbsolute(ScreenPosition / Scale);
+	for (const TSharedPtr<SWidget>& Panel : {HeaderPanel, TopRightPanel, FooterPanel})
+		if (Panel.IsValid() && Panel->GetVisibility().IsVisible() && Panel->GetTickSpaceGeometry().IsUnderLocation(Absolute))
+			return false;
+	return true;
+}
+
+FReply UDominoVariantWidget::ResetCamera()
+{
+	if (auto* Controller = GetOwningPlayer<ADominoPlayerController>()) Controller->ResetCameraOrbit();
 	return FReply::Handled();
 }
 

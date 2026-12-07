@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR && PLATFORM_WINDOWS && !UE_BUILD_SHIPPING
 #include "DominoPlayerController.h"
 #include "DominoVariantRules.h"
+#include "DominoVariantWidget.h"
 #include "DominoViewRig.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -75,7 +76,21 @@ namespace DominoVariantHudVisual
             case 1:
                 if (!Test->TestTrue(TEXT("Chaos variant starts"), Controller->StartVariantFromMainMenu(EDominoVariant::Chaos))) return Finish();
                 Next = Now + 3.; ++Step; return false;
-            case 2: Capture(TEXT("01_XaosAcilis")); return false;
+            case 2:
+            {
+                // Camera parity with the normal game: the open table accepts gestures, HUD panels do not.
+                const auto* Widget = Controller->GetVariantWidget();
+                FVector2D Size(1280., 720.);
+                if (GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(Size);
+                if (Test->TestNotNull(TEXT("Variant widget"), Widget))
+                {
+                    Test->TestTrue(TEXT("Table centre starts a camera gesture"), Widget->IsCameraOrbitStartAllowed(Size * FVector2D(.5, .45)));
+                    Test->TestFalse(TEXT("Hand dock blocks camera gestures"), Widget->IsCameraOrbitStartAllowed(Size * FVector2D(.5, .93)));
+                    Test->TestFalse(TEXT("Info card blocks camera gestures"), Widget->IsCameraOrbitStartAllowed(Size * FVector2D(.04, .04)));
+                }
+                Test->TestEqual(TEXT("Variant starts with a centred camera"), Controller->GetCameraOrbitYaw(), 0.f);
+                Capture(TEXT("01_XaosAcilis")); return false;
+            }
             case 3: Next = Now + 4.; ++Step; return false; // let the computer move
             case 4: Capture(TEXT("02_XaosGedis")); return false;
             case 5:

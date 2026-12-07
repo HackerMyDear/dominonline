@@ -131,6 +131,7 @@ public:
 
 	UDominoPrototypeHUDWidget* GetPrototypeHUDWidget() const;
 	UDominoMainMenuWidget* GetMainMenuWidget() const { return MainMenuWidget; }
+	UDominoVariantWidget* GetVariantWidget() const { return VariantWidget; }
 	bool IsShowingMainMenu() const { return bInMainMenu && MainMenuWidget != nullptr && VariantWidget == nullptr; }
 	bool IsInitialShuffleReady() const;
 	virtual void PreClientTravel(const FString& PendingURL,ETravelType TravelType,bool bIsSeamlessTravel) override;
