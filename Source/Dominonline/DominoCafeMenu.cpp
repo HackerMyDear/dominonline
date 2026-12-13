@@ -107,7 +107,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     auto* Brand = WidgetTree->ConstructWidget<UVerticalBox>();
     auto* BrandSlot=Header->AddChildToHorizontalBox(Brand); BrandSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     BrandSlot->SetVerticalAlignment(VAlign_Center); BrandSlot->SetPadding(FMargin(12,0));
-    CafeWordmark=Label(TEXT("DOMİNONLİNE"),28,LoungeGold); BrandText(CafeWordmark,28);
+    CafeWordmark=Label(TEXT("DOMINONLINE"),28,LoungeGold); BrandText(CafeWordmark,28);
     Brand->AddChildToVerticalBox(CafeWordmark);
     Brand->AddChildToVerticalBox(Label(TEXT("AZƏRBAYCAN DOMİNOSU"),20,Muted));
     SeasonalGreeting=Label(TEXT(""),16,LoungeGold);

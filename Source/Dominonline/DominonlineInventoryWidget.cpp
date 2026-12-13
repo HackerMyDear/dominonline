@@ -91,7 +91,7 @@ void UDominonlineInventoryWidget::Build()
  ShowcaseContent->AddChildToHorizontalBox(DominoUi::MakeChip(*WidgetTree,FText::GetEmpty(),DominoUi::EChipTone::Gold,18,NAME_None,&CoinText))->SetPadding(FMargin(8,0));
  CoinBalance=CoinText;CoinText->SetAutoWrapText(false);CoinText->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
  auto* Filters=WidgetTree->ConstructWidget<UVerticalBox>();CategoryFilters=Filters;Content->AddChildToVerticalBox(Filters)->SetPadding(FMargin(0,0,0,4));
- const TArray<FString> Captions={TEXT("Ad"),TEXT("Masa"),TEXT("İçki"),TEXT("Çərəz"),TEXT("Xüsusi")};
+ const TArray<FString> Captions={TEXT("Ad"),TEXT("Masa"),TEXT("İçki"),TEXT("Çərəz"),TEXT("Qəlyan, nişan")};
  CategoryFilterButtons.Reset();
  for(const auto& Caption:Captions)CategoryFilterButtons.Add(InventoryButton(WidgetTree,Caption));
  CategoryFilterButtons[0]->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::Names);CategoryFilterButtons[1]->OnClicked.AddDynamic(this,&UDominonlineInventoryWidget::Tables);
@@ -127,7 +127,7 @@ void UDominonlineInventoryWidget::LayoutCategoryFilters()
  if(!CategoryFilters)return;
  for(const auto& Button:CategoryFilterButtons)if(Button)Button->RemoveFromParent();CategoryFilters->ClearChildren();
  auto* Row=WidgetTree->ConstructWidget<UHorizontalBox>();CategoryFilters->AddChildToVerticalBox(Row);
- for(const auto& Button:CategoryFilterButtons){auto* FilterSlot=Row->AddChildToHorizontalBox(DominoUi::TouchTarget(*WidgetTree,Button));FilterSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));FilterSlot->SetPadding(FMargin(3,0));}
+ for(const auto& Button:CategoryFilterButtons){if(Button==CategoryFilterButtons[1])continue;auto* FilterSlot=Row->AddChildToHorizontalBox(DominoUi::TouchTarget(*WidgetTree,Button));FilterSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));FilterSlot->SetPadding(FMargin(3,0));}
 
 }
 FReply UDominonlineInventoryWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
@@ -187,7 +187,7 @@ void UDominonlineInventoryWidget::Refresh()
  if(Balance&&Balance->GetParent()&&Balance->GetParent()->GetParent())Balance->GetParent()->GetParent()->SetVisibility(Modal==0&&View<2?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
  if(Modal==0)AnimatedModal=0;
  if(Modal!=0){BuildModal();return;}if(View>=2){BuildHistory();return;}
- Cards->AddChildToWrapBox(InventoryLabel(WidgetTree,View==1?TEXT("Əşyalarım · sahib olduğunuz əşyalar"):TEXT("Mağaza · yeni nüsxə alın və ya hədiyyə edin"),16))->SetFillSpanWhenLessThan(2000.f);
+ Cards->AddChildToWrapBox(InventoryLabel(WidgetTree,Filter==TEXT("drink")?TEXT("Masada: sağ əlinizdə · yenisini seçəndə əvvəlki əvəz olunur"):Filter==TEXT("snack")?TEXT("Masada: sol əlinizdə · yenisini seçəndə əvvəlki əvəz olunur"):Filter==TEXT("special")?TEXT("Qəlyan kreslonun sağında durur · yenisini seçəndə əvvəlki əvəz olunur"):View==1?TEXT("Əşyalarım · sahib olduğunuz əşyalar"):TEXT("Mağaza · yeni nüsxə alın və ya hədiyyə edin"),16))->SetFillSpanWhenLessThan(2000.f);
  if(View==0)Snapshot.Catalog.StableSort([](const auto& A,const auto& B){return !A.bOwned&&B.bOwned;});
  TArray<UWidget*> RevealedCards;
  const auto Matches=[this](const auto& I){const bool Match=Filter==TEXT("special")?I.Category!=TEXT("name_style")&&I.Category!=TEXT("table_prop")&&I.Category!=TEXT("drink")&&I.Category!=TEXT("snack"):I.Category==Filter;return Match&&(View!=1||I.bOwned);};
@@ -214,14 +214,13 @@ void UDominonlineInventoryWidget::Refresh()
   const TMap<FString,FLinearColor> RarityRims={{TEXT("uncommon"),DominoPresentationStyle::Secondary},{TEXT("rare"),RarityRare},{TEXT("epic"),RarityEpic},{TEXT("legendary"),DominoPresentationStyle::AntiqueGold},{TEXT("exclusive"),RarityExclusive}};
   if(I.bEquipped)Card->SetAccentRim(DominoPresentationStyle::Mint,2.f);else if(const auto* Rim=RarityRims.Find(I.Rarity))Card->SetAccentRim(*Rim,1.f);
   const FString RarityText=Rarity?DominoText::String(*Rarity):I.Rarity;
-  if(I.bEquipped){UTextBlock* EquippedText=nullptr;auto* Equipped=DominoUi::MakeChip(*WidgetTree,DominoText::Text(TEXT("Geyinilib")),DominoUi::EChipTone::Neutral,15,NAME_None,&EquippedText);EquippedText->SetAutoWrapText(false);EquippedText->SetColorAndOpacity(DominoPresentationStyle::Success);Details->AddChildToVerticalBox(Equipped)->SetHorizontalAlignment(HAlign_Left);}
   auto* Ownership=InventoryLabel(WidgetTree,FString(),15);
   // Price has its own chip; the remaining metadata occupies one secondary line.
   Ownership->SetText(FText::AsCultureInvariant(RarityText+TEXT(" · ")+DominoText::Format(TEXT("Səviyyə %d"),I.RequiredLevel)+TEXT(" · ")+Owned));
   DominoUi::SingleLine(Ownership);Ownership->SetClipping(EWidgetClipping::ClipToBounds);Details->AddChildToVerticalBox(Ownership)->SetPadding(FMargin(0,6));
   UTextBlock* PriceText=nullptr;auto* PriceChip=DominoUi::MakeChip(*WidgetTree,DominoText::Text(Price),DominoUi::EChipTone::Gold,15,NAME_None,&PriceText);PriceText->SetAutoWrapText(false);Details->AddChildToVerticalBox(PriceChip)->SetHorizontalAlignment(HAlign_Left);
   if(I.bTournamentExclusive)Ownership->SetToolTipText(DominoText::Text(TEXT("Turnir mükafatı · Eksklüziv")));
-  auto* Desc=InventoryLabel(WidgetTree,I.Description,15);DominoUi::SingleLine(Desc);Details->AddChildToVerticalBox(Desc)->SetPadding(FMargin(0,5));
+  auto* Desc=InventoryLabel(WidgetTree,I.Description,15);DominoUi::SingleLine(Desc);Desc->SetClipping(EWidgetClipping::ClipToBounds);Details->AddChildToVerticalBox(Desc)->SetPadding(FMargin(0,5));
   auto Action=[&](const TCHAR* Caption,int32 Kind,bool Enabled)
   {
    auto* B=WidgetTree->ConstructWidget<UDominonlineCosmeticActionButton>();B->Configure(Inventory,I.ItemKey,I.Category,Kind);B->SetShop(this);

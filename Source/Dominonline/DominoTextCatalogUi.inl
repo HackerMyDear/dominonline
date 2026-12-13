@@ -129,3 +129,7 @@
 {TEXT("Won"), TEXT("Qalib gəldi")},
 {TEXT("Trophy wall"), TEXT("Kubok divarı")},
 {TEXT("The shelf is empty for now. Weekly trophies land here every Monday."), TEXT("Rəf hələ boşdur. Həftəlik kuboklar hər bazar ertəsi bura gəlir.")},
+{TEXT("On the table: at your right hand · a new pick replaces the old one"), TEXT("Masada: sağ əlinizdə · yenisini seçəndə əvvəlki əvəz olunur")},
+{TEXT("On the table: at your left hand · a new pick replaces the old one"), TEXT("Masada: sol əlinizdə · yenisini seçəndə əvvəlki əvəz olunur")},
+{TEXT("The hookah stands right of your chair · a new pick replaces the old one"), TEXT("Qəlyan kreslonun sağında durur · yenisini seçəndə əvvəlki əvəz olunur")},
+{TEXT("Hookah, badges"), TEXT("Qəlyan, nişan")},
