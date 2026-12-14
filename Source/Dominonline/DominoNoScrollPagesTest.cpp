@@ -215,7 +215,7 @@ bool FDominoNoScrollPagesTest::RunTest(const FString&)
     {
         const bool Portrait=Size.Y>Size.X;
         FDominoNoScrollAccessor::Resize(*Shop,Size);Shop->ViewForTest(0);
-        TestEqual(TEXT("Section heading plus one fixed page of shop cards is mounted"),Shop->CardCountForTest(),Portrait?5:4);
+        TestEqual(TEXT("Section heading plus one fixed page of shop cards is mounted"),Shop->CardCountForTest(),5);
         CheckPages(Shop,Size,3,TEXT("Shop"));
         Shop->ViewForTest(1);CheckPages(Shop,Size,2,TEXT("Owned items"));
         Shop->ViewForTest(3);CheckPages(Shop,Size,3,TEXT("Received gifts"));

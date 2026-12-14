@@ -67,6 +67,8 @@ DOMINONLINE_API void UpdatePager(UHorizontalBox* Pager, UButton* Prev, UTextBloc
 DOMINONLINE_API USizeBox* TouchTarget(UWidgetTree& Tree, UWidget* Content, float Height = 56.f);
 /** Secondary copy keeps its full tooltip while hard line breaks become spaces. */
 DOMINONLINE_API void SingleLine(UTextBlock* Text);
+/** Tooltip drawn in the game font: Slate's default tooltip font has no Azerbaijani letters such as Ə. */
+DOMINONLINE_API void ReadableToolTip(UWidget* Target, const FText& Text);
 
 /** Pass 2: a glass sheet (UBorder subclass). Put content in it like any border. */
 DOMINONLINE_API UDominoGlassBorder* MakeGlass(UWidgetTree& Tree, EDominoGlassKind Kind = EDominoGlassKind::Panel, FName Name = NAME_None);

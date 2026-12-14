@@ -133,3 +133,5 @@
 {TEXT("On the table: at your left hand · a new pick replaces the old one"), TEXT("Masada: sol əlinizdə · yenisini seçəndə əvvəlki əvəz olunur")},
 {TEXT("The hookah stands right of your chair · a new pick replaces the old one"), TEXT("Qəlyan kreslonun sağında durur · yenisini seçəndə əvvəlki əvəz olunur")},
 {TEXT("Hookah, badges"), TEXT("Qəlyan, nişan")},
+{TEXT("Gift"), TEXT("Hədiyyə")},
+{TEXT("Gift: %lld Coin"), TEXT("Hədiyyə: %lld Coin")},

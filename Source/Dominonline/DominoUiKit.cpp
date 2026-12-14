@@ -32,11 +32,27 @@ using namespace DominoPresentationStyle;
 
 namespace DominoUi
 {
+void ReadableToolTip(UWidget* Target, const FText& Text)
+{
+    if(!Target)return;
+    Target->SetToolTipText(Text);
+    UWidgetTree* Tree=Cast<UWidgetTree>(Target->GetOuter());
+    if(!Tree||Text.IsEmpty())return;
+    auto* Box=Tree->ConstructWidget<UBorder>();
+    Box->SetBrush(FSlateRoundedBoxBrush(Color(TEXT("0B1411"),.94f),8.f,HairlineStrong,1.f));
+    Box->SetPadding(FMargin(10.f,6.f));
+    auto* Label=Tree->ConstructWidget<UTextBlock>();
+    DominoPresentationStyle::Text(Label,16,TextMain);
+    Label->SetText(Text);Label->SetAutoWrapText(true);Label->SetWrapTextAt(420.f);
+    Box->SetContent(Label);
+    Target->SetToolTip(Box);
+}
+
 void SingleLine(UTextBlock* Text)
 {
     if(!Text)return;
     const FText Full=Text->GetText();
-    Text->SetToolTipText(Full);
+    ReadableToolTip(Text,Full);
     Text->SetText(FText::AsCultureInvariant(Full.ToString().Replace(TEXT("\r"),TEXT(" ")).Replace(TEXT("\n"),TEXT(" "))));
     Text->SetAutoWrapText(false);Text->SetWrapTextAt(0.f);Text->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
 }

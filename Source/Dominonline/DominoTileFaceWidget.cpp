@@ -217,6 +217,20 @@ public:
             Line({{11,11},{37,37}}, 3.2f); Line({{37,11},{11,37}}, 3.2f); break;
         case EDominoPresentationGlyph::Copy:
             Shape({16,14},{24,28},4,false); Line({{10,32},{10,8},{30,8}}); break;
+        case EDominoPresentationGlyph::Gift:
+            Shape({9,20},{30,22},3,false); Line({{6,14},{42,14},{42,20},{6,20},{6,14}}); Line({{24,14},{24,42}});
+            Line({{24,14},{17,6},{13,10},{24,14}}); Line({{24,14},{31,6},{35,10},{24,14}}); break;
+        case EDominoPresentationGlyph::Bowl:
+            Shape({11,12},{8,8},4,true); Shape({20,9},{8,8},4,true); Shape({29,12},{8,8},4,true);
+            Line({{5,21},{43,21}}); Line({{6,21},{9,30},{16,37},{32,37},{39,30},{42,21}}); Line({{17,42},{31,42}}); break;
+        case EDominoPresentationGlyph::Hookah:
+            Line({{18,10},{30,10},{27,4},{21,4},{18,10}}); Line({{15,15},{33,15}}); Line({{24,10},{24,27}});
+            Line({{18,27},{30,27},{34,34},{30,42},{18,42},{14,34},{18,27}}); Line({{24,21},{35,19},{41,25},{41,40}}); break;
+        case EDominoPresentationGlyph::Tag:
+            Line({{6,14},{31,14},{43,24},{31,34},{6,34},{6,14}}); Shape({11,21},{6,6},3,false); break;
+        case EDominoPresentationGlyph::Clipboard:
+            Shape({10,8},{28,36},4,false); Line({{18,5},{30,5},{30,11},{18,11},{18,5}});
+            Line({{16,20},{32,20}}); Line({{16,27},{32,27}}); Line({{16,34},{26,34}}); break;
         }
         return Layer + 1;
     }

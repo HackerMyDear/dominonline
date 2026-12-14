@@ -66,8 +66,8 @@ void UDominonlineInventoryWidget::Build()
  const FVector2D InitialViewport=UWidgetLayoutLibrary::GetViewportSize(this);bPortraitLayout=InitialViewport.X>0.f&&InitialViewport.Y>InitialViewport.X;
  SetIsFocusable(true);
  auto* Canvas=DominoPresentationStyle::LandscapeCanvas(WidgetTree);DesignSize=Cast<USizeBox>(Canvas->GetParent());
- auto* Background=WidgetTree->ConstructWidget<UBorder>();Background->SetBrushColor(DominoPresentationStyle::MenuTint);Background->SetVisibility(ESlateVisibility::HitTestInvisible);auto* BackgroundSlot=Canvas->AddChildToCanvas(Background);BackgroundSlot->SetAnchors(FAnchors(0,0,1,1));BackgroundSlot->SetOffsets(FMargin(0));
- auto* StitchBg=WidgetTree->ConstructWidget<UDominoStitchBackdrop>();StitchBg->SetVisibility(ESlateVisibility::HitTestInvisible);auto* StitchSlot=Canvas->AddChildToCanvas(StitchBg);StitchSlot->SetAnchors(FAnchors(0,0,1,1));StitchSlot->SetOffsets(FMargin(0));
+ auto* Background=WidgetTree->ConstructWidget<UBorder>();Background->SetBrushColor(DominoPresentationStyle::MenuTint);Background->SetVisibility(ESlateVisibility::HitTestInvisible);auto* BackgroundSlot=Canvas->AddChildToCanvas(Background);BackgroundSlot->SetAnchors(FAnchors(0,0,1,1));BackgroundSlot->SetOffsets(FMargin(-1200.f));
+ auto* StitchBg=WidgetTree->ConstructWidget<UDominoStitchBackdrop>();StitchBg->SetVisibility(ESlateVisibility::HitTestInvisible);auto* StitchSlot=Canvas->AddChildToCanvas(StitchBg);StitchSlot->SetAnchors(FAnchors(0,0,1,1));StitchSlot->SetOffsets(FMargin(-1200.f));
  auto* Panel=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Strong);LayoutPanel=Panel;DominoUiMotion::EnterPanel(Panel);Panel->SetPadding(FMargin(24));auto* PanelSlot=Canvas->AddChildToCanvas(Panel);PanelSlot->SetAnchors(FAnchors(0,0,1,1));PanelSlot->SetOffsets(FMargin(24));
  auto* Content=WidgetTree->ConstructWidget<UVerticalBox>();Panel->SetContent(Content);
  auto* Reload=DominoUi::MakeButton(*WidgetTree,DominoUi::EButtonKind::Ghost,DominoText::Text(TEXT("Yenilə")),false);
@@ -192,7 +192,7 @@ void UDominonlineInventoryWidget::Refresh()
  TArray<UWidget*> RevealedCards;
  const auto Matches=[this](const auto& I){const bool Match=Filter==TEXT("special")?I.Category!=TEXT("name_style")&&I.Category!=TEXT("table_prop")&&I.Category!=TEXT("drink")&&I.Category!=TEXT("snack"):I.Category==Filter;return Match&&(View!=1||I.bOwned);};
  PageItems=0;for(const auto& I:Snapshot.Catalog)if(Matches(I))++PageItems;
- const int32 PerPage=bPortraitLayout?4:3;
+ const int32 PerPage=4;
  DominoUi::UpdatePager(Pager,PagePrev,PageLabel,PageNext,PageIndex,PageItems,PerPage);
  int32 VisibleItems=0;for(const auto& I:Snapshot.Catalog)
  {
@@ -201,10 +201,12 @@ void UDominonlineInventoryWidget::Refresh()
    : I.Category.Equals(Filter,ESearchCase::CaseSensitive);
   if(!Match||(View==1&&!I.bOwned))continue;
   const int32 ItemIndex=VisibleItems++;if(ItemIndex<PageIndex*PerPage||ItemIndex>=(PageIndex+1)*PerPage)continue;
-  auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);Card->SetPadding(FMargin(12));auto* TileSize=WidgetTree->ConstructWidget<USizeBox>();TileSize->SetWidthOverride(bPortraitLayout?288.f:368.f);TileSize->SetHeightOverride(bPortraitLayout?280.f:240.f);TileSize->SetContent(Card);Cards->AddChildToWrapBox(TileSize)->SetPadding(FMargin(8));RevealedCards.Add(Card);
+  auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);Card->SetPadding(FMargin(12));auto* TileSize=WidgetTree->ConstructWidget<USizeBox>();TileSize->SetWidthOverride(bPortraitLayout?288.f:272.f);TileSize->SetHeightOverride(bPortraitLayout?280.f:240.f);TileSize->SetContent(Card);Cards->AddChildToWrapBox(TileSize)->SetPadding(FMargin(8));RevealedCards.Add(Card);
   auto* Body=WidgetTree->ConstructWidget<UVerticalBox>();Card->SetContent(Body);auto* Details=WidgetTree->ConstructWidget<UVerticalBox>();Body->AddChildToVerticalBox(Details)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));auto* Actions=WidgetTree->ConstructWidget<UHorizontalBox>();Body->AddChildToVerticalBox(Actions)->SetPadding(FMargin(0,10,0,0));
   auto* TitleRow=WidgetTree->ConstructWidget<UHorizontalBox>();Details->AddChildToVerticalBox(TitleRow);
-  auto* Icon=WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>();Icon->Configure(EDominoPresentationGlyph::Bag,24.f,DominoPresentationStyle::Mint);TitleRow->AddChildToHorizontalBox(Icon)->SetPadding(FMargin(0,0,8,0));
+  // Each category gets its own picture until per-item thumbnails exist.
+  const EDominoPresentationGlyph ItemGlyph=I.bTournamentExclusive?EDominoPresentationGlyph::Trophy:I.Category==TEXT("name_style")?EDominoPresentationGlyph::Tag:I.Category==TEXT("table_prop")?EDominoPresentationGlyph::Domino:I.Category==TEXT("drink")?EDominoPresentationGlyph::Tea:I.Category==TEXT("snack")?EDominoPresentationGlyph::Bowl:I.Category==TEXT("smoking_prop")||I.ItemKey.Contains(TEXT("hookah"))?EDominoPresentationGlyph::Hookah:EDominoPresentationGlyph::Ornament;
+  auto* Icon=WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>();Icon->Configure(ItemGlyph,28.f,DominoPresentationStyle::Mint);TitleRow->AddChildToHorizontalBox(Icon)->SetPadding(FMargin(0,0,8,0));
   auto* Name=InventoryLabel(WidgetTree,I.DisplayName,22);if(I.Category==TEXT("name_style"))DominonlineNameRenderer::Apply(Name,I.DisplayName,I.NameStyle);Name->SetAutoWrapText(false);Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);TitleRow->AddChildToHorizontalBox(Name)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
   const FString Owned=DominoText::String(I.bEquipped?TEXT("Seçilib"):I.bOwned?TEXT("Sizindir"):I.bLockedByLevel?TEXT("Bağlıdır"):TEXT("Əldə edilməyib"));
   const FString Price=I.bHasCoinPrice?DominoText::Format(TEXT("%lld Coin"),static_cast<long long>(I.CoinPrice)):DominoText::String(TEXT("Xüsusi mükafat"));
@@ -213,19 +215,24 @@ void UDominonlineInventoryWidget::Refresh()
   // Rarity stays on its chip; equipped cards use only the mint selection rim.
   const TMap<FString,FLinearColor> RarityRims={{TEXT("uncommon"),DominoPresentationStyle::Secondary},{TEXT("rare"),RarityRare},{TEXT("epic"),RarityEpic},{TEXT("legendary"),DominoPresentationStyle::AntiqueGold},{TEXT("exclusive"),RarityExclusive}};
   if(I.bEquipped)Card->SetAccentRim(DominoPresentationStyle::Mint,2.f);else if(const auto* Rim=RarityRims.Find(I.Rarity))Card->SetAccentRim(*Rim,1.f);
+  if(const auto* Rim=RarityRims.Find(I.Rarity))Icon->Configure(ItemGlyph,28.f,*Rim);
   const FString RarityText=Rarity?DominoText::String(*Rarity):I.Rarity;
   auto* Ownership=InventoryLabel(WidgetTree,FString(),15);
   // Price has its own chip; the remaining metadata occupies one secondary line.
   Ownership->SetText(FText::AsCultureInvariant(RarityText+TEXT(" · ")+DominoText::Format(TEXT("Səviyyə %d"),I.RequiredLevel)+TEXT(" · ")+Owned));
   DominoUi::SingleLine(Ownership);Ownership->SetClipping(EWidgetClipping::ClipToBounds);Details->AddChildToVerticalBox(Ownership)->SetPadding(FMargin(0,6));
-  UTextBlock* PriceText=nullptr;auto* PriceChip=DominoUi::MakeChip(*WidgetTree,DominoText::Text(Price),DominoUi::EChipTone::Gold,15,NAME_None,&PriceText);PriceText->SetAutoWrapText(false);Details->AddChildToVerticalBox(PriceChip)->SetHorizontalAlignment(HAlign_Left);
-  if(I.bTournamentExclusive)Ownership->SetToolTipText(DominoText::Text(TEXT("Turnir mükafatı · Eksklüziv")));
+  // Owned items need no price: Əşyalarım shows none, the shop shows the gift price when the item can still be gifted.
+  const bool OwnedOnce=I.bOwned&&!I.bStackable;
+  const FString ChipText=OwnedOnce&&I.bGiftable&&I.bHasCoinPrice?DominoText::Format(TEXT("Hədiyyə: %lld Coin"),static_cast<long long>(I.CoinPrice)):Price;
+  UTextBlock* PriceText=nullptr;auto* PriceChip=DominoUi::MakeChip(*WidgetTree,DominoText::Text(ChipText),DominoUi::EChipTone::Gold,15,NAME_None,&PriceText);PriceText->SetAutoWrapText(false);Details->AddChildToVerticalBox(PriceChip)->SetHorizontalAlignment(HAlign_Left);
+  if(View==1||(OwnedOnce&&!(I.bGiftable&&I.bHasCoinPrice)))PriceChip->SetVisibility(ESlateVisibility::Collapsed);
+  if(I.bTournamentExclusive)DominoUi::ReadableToolTip(Ownership,DominoText::Text(TEXT("Turnir mükafatı · Eksklüziv")));
   auto* Desc=InventoryLabel(WidgetTree,I.Description,15);DominoUi::SingleLine(Desc);Desc->SetClipping(EWidgetClipping::ClipToBounds);Details->AddChildToVerticalBox(Desc)->SetPadding(FMargin(0,5));
   auto Action=[&](const TCHAR* Caption,int32 Kind,bool Enabled)
   {
    auto* B=WidgetTree->ConstructWidget<UDominonlineCosmeticActionButton>();B->Configure(Inventory,I.ItemKey,I.Category,Kind);B->SetShop(this);
    DominoUi::StyleButton(B,Kind==0?DominoUi::EButtonKind::Primary:DominoUi::EButtonKind::Secondary);DominoUiMotion::AttachPress(B);auto S=B->GetStyle();const float Vertical=16.f;S.SetNormalPadding(FMargin(8,Vertical)).SetPressedPadding(FMargin(8,Vertical));B->SetStyle(S);
-   auto* L=InventoryLabel(WidgetTree,Caption,18);L->SetJustification(ETextJustify::Center);L->SetColorAndOpacity(FSlateColor::UseForeground());B->SetContent(L);if(Kind==3){auto* GiftIcon=WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>();GiftIcon->Configure(EDominoPresentationGlyph::Plus,24.f,DominoPresentationStyle::TextMain);GiftIcon->SetVisibility(ESlateVisibility::HitTestInvisible);B->SetContent(GiftIcon);B->SetToolTipText(DominoText::Text(TEXT("Hədiyyə")));DominoUi::StyleButton(B,DominoUi::EButtonKind::Ghost);}B->SetIsEnabled(!Busy&&Enabled);
+   auto* L=InventoryLabel(WidgetTree,Caption,18);L->SetJustification(ETextJustify::Center);L->SetColorAndOpacity(FSlateColor::UseForeground());B->SetContent(L);if(!bPortraitLayout){auto Font=L->GetFont();Font.Size=16;L->SetFont(Font);}B->SetIsEnabled(!Busy&&Enabled);
    auto* ActionSlot=Actions->AddChildToHorizontalBox(DominoUi::TouchTarget(*WidgetTree,B));ActionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));ActionSlot->SetPadding(FMargin(4,0));
   };
   const bool CoinAllowed=I.bCoinPurchasable&&I.bHasCoinPrice&&!I.bAdminGrantOnly&&(!I.bTournamentExclusive||I.bTournamentCoinPurchase)&&!I.bLockedByLevel&&(!I.bSeasonPass||I.bSeasonSaleOpen);
@@ -234,7 +241,7 @@ void UDominonlineInventoryWidget::Refresh()
   if(I.bSeasonPass&&!I.bSeasonSaleOpen&&!I.bOwned){Ownership->SetText(DominoText::Text(TEXT("Sold only during the season")));Ownership->SetColorAndOpacity(DominoPresentationStyle::TextDim);}
   const bool EnoughCoins=Account&&Account->GetProfile().Coins>=I.CoinPrice;
   if(CoinAllowed&&EnoughCoins&&(!I.bOwned||I.bStackable))Action(TEXT("Al"),0,Inventory->CanPurchase(I.ItemKey)&&!(Gifts&&Gifts->HasPendingGift()));
-  if(CoinAllowed&&EnoughCoins&&I.bGiftable)Action(TEXT("HƏDİYYƏ"),3,!Inventory->HasPendingPurchase()&&Gifts&&Gifts->CanGift(I.ItemKey));
+  if(CoinAllowed&&EnoughCoins&&I.bGiftable)Action(TEXT("Hədiyyə"),3,!Inventory->HasPendingPurchase()&&Gifts&&Gifts->CanGift(I.ItemKey));
   if(CoinAllowed&&!EnoughCoins){Ownership->SetText(DominoText::Text(TEXT("Coin balansı kifayət etmir")));Ownership->SetColorAndOpacity(DominoPresentationStyle::DangerText);}
   if(I.bOwned&&!I.bLockedByLevel&&I.ItemKey!=TEXT("name_standard")&&!I.bSeasonPass)Action(I.bEquipped?TEXT("Çıxar"):TEXT("Seç"),I.bEquipped?2:1,!Inventory->HasPendingPurchase()&&(I.bEquipped||Inventory->CanEquip(I.ItemKey)));
  }
@@ -333,7 +340,7 @@ void UDominonlineInventoryWidget::BuildHistory()
 {
  Cards->AddChildToWrapBox(InventoryLabel(WidgetTree,View==3?TEXT("Gələn hədiyyələr"):TEXT("Göndərilən hədiyyələr"),24))->SetFillSpanWhenLessThan(2000.f);
  PageItems=0;if(Gifts)for(const auto& G:Gifts->GetHistory())if(G.bReceived==(View==3))++PageItems;
- const int32 PerPage=bPortraitLayout?4:3;DominoUi::UpdatePager(Pager,PagePrev,PageLabel,PageNext,PageIndex,PageItems,PerPage);
+ const int32 PerPage=4;DominoUi::UpdatePager(Pager,PagePrev,PageLabel,PageNext,PageIndex,PageItems,PerPage);
  int32 Count=0;if(Gifts)for(const auto& G:Gifts->GetHistory()){
   if(G.bReceived!=(View==3))continue;const int32 ItemIndex=Count++;if(ItemIndex<PageIndex*PerPage||ItemIndex>=(PageIndex+1)*PerPage)continue;auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);Card->SetPadding(FMargin(8));auto* GiftSize=WidgetTree->ConstructWidget<USizeBox>();GiftSize->SetWidthOverride(bPortraitLayout?288.f:368.f);GiftSize->SetHeightOverride(bPortraitLayout?260.f:220.f);GiftSize->SetContent(Card);Cards->AddChildToWrapBox(GiftSize)->SetPadding(FMargin(8));auto* Content=WidgetTree->ConstructWidget<UVerticalBox>();Card->SetContent(Content);
   const FString GiftTitle=DominoText::String(G.ItemName)+(G.bReceived&&!G.bRead?DominoText::String(TEXT(" · YENİ")):FString());
@@ -355,4 +362,4 @@ void UDominonlineInventoryWidget::SearchForTest(const FString& Name){SearchText=
 #endif
 
 void UDominonlineInventoryWidget::PreviousPage(){PageIndex=FMath::Max(0,PageIndex-1);Refresh();}
-void UDominonlineInventoryWidget::NextPage(){PageIndex=FMath::Min(DominoUi::PageCount(PageItems,bPortraitLayout?4:3)-1,PageIndex+1);Refresh();}
+void UDominonlineInventoryWidget::NextPage(){PageIndex=FMath::Min(DominoUi::PageCount(PageItems,4)-1,PageIndex+1);Refresh();}
