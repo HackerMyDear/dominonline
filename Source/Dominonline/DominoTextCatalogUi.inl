@@ -136,3 +136,4 @@
 {TEXT("Gift"), TEXT("Hədiyyə")},
 {TEXT("Gift: %lld Coin"), TEXT("Hədiyyə: %lld Coin")},
 {TEXT("Rules"), TEXT("Qaydalar")},
+{TEXT("LOG IN"), TEXT("GİRİŞ")},

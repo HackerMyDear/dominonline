@@ -88,7 +88,8 @@ namespace
                     +SOverlay::Slot()
                     [SNew(SImage).Image_Lambda([this]{return Data->HeldAt>=0 ? &Data->Still : &Data->Video;})
                         .Visibility(EVisibility::HitTestInvisible)]
-                    +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(100,497,0,0)
+                    // Centred under the logo; y 560 stays inside the cropped area of ScaleToFill on 20:9 phones.
+                    +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0,560,0,0)
                     [SNew(SBox).WidthOverride(378).HAlign(HAlign_Center)
                         [SAssignNew(Hint,STextBlock).Text(INVTEXT("Ötürmək üçün toxun")).Font(Args._Font)
                             .ColorAndOpacity(FLinearColor(FColor(222,211,195))).Visibility(EVisibility::Hidden)]]]]

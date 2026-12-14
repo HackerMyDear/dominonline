@@ -220,7 +220,7 @@ void UDominonlineAccountWidget::Build()
     GuestFeedback->SetVisibility(ESlateVisibility::Collapsed);
     Content->AddChildToVerticalBox(GuestFeedback)->SetPadding(FMargin(0,0,0,8));
     Tabs = WidgetTree->ConstructWidget<UHorizontalBox>(); Content->AddChildToVerticalBox(Tabs)->SetPadding(FMargin(0,0,0,10));
-    auto* LoginTab = Button(TEXT("DAXİL OL")); auto* RegisterTab = Button(TEXT("QEYDİYYAT"));
+    auto* LoginTab = Button(TEXT("GİRİŞ")); // The tab differs from the "DAXİL OL" submit button below it. auto* RegisterTab = Button(TEXT("QEYDİYYAT"));
     LoginTabButton = LoginTab; RegisterTabButton = RegisterTab;
     for (auto* Tab : {LoginTab, RegisterTab}) { auto* TabSlot = Tabs->AddChildToHorizontalBox(DominoUi::TouchTarget(*WidgetTree,Tab)); TabSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); TabSlot->SetPadding(FMargin(3,0)); }
     LoginTab->OnClicked.AddDynamic(this, &UDominonlineAccountWidget::ShowLogin);
@@ -315,7 +315,9 @@ void UDominonlineAccountWidget::Build()
     AuthActionsColumn=WidgetTree->ConstructWidget<USizeBox>();AuthActionsColumn->SetContent(Actions);
     AuthColumns->AddChildToWrapBox(AuthFieldsColumn)->SetPadding(FMargin(4));AuthColumns->AddChildToWrapBox(AuthActionsColumn)->SetPadding(FMargin(4));
     for(UWidget* FieldWidget:{static_cast<UWidget*>(Form.Get()),static_cast<UWidget*>(OtpForm.Get())}){FieldWidget->RemoveFromParent();Fields->AddChildToVerticalBox(FieldWidget);}
-    for(UWidget* ActionWidget:{static_cast<UWidget*>(GuestSignIn.Get()),static_cast<UWidget*>(GuestFeedback.Get()),static_cast<UWidget*>(Submit.Get()),static_cast<UWidget*>(ForgotPassword.Get()),static_cast<UWidget*>(GoogleSeparator.Get()),static_cast<UWidget*>(GoogleSignIn.Get()),static_cast<UWidget*>(Status.Get()),static_cast<UWidget*>(Retry.Get()),static_cast<UWidget*>(Cancel.Get())}){ActionWidget->RemoveFromParent();UWidget* LayoutAction=Cast<UButton>(ActionWidget)?static_cast<UWidget*>(DominoUi::TouchTarget(*WidgetTree,ActionWidget)):ActionWidget;Actions->AddChildToVerticalBox(LayoutAction)->SetPadding(FMargin(0,3));}
+    // Error text and its recovery buttons go under the fields: the actions column is already full, and there they ran off screen.
+    for(UWidget* RecoveryWidget:{static_cast<UWidget*>(Status.Get()),static_cast<UWidget*>(Retry.Get()),static_cast<UWidget*>(Cancel.Get())}){RecoveryWidget->RemoveFromParent();UWidget* LayoutRecovery=Cast<UButton>(RecoveryWidget)?static_cast<UWidget*>(DominoUi::TouchTarget(*WidgetTree,RecoveryWidget)):RecoveryWidget;Fields->AddChildToVerticalBox(LayoutRecovery)->SetPadding(FMargin(0,3));}
+    for(UWidget* ActionWidget:{static_cast<UWidget*>(GuestSignIn.Get()),static_cast<UWidget*>(GuestFeedback.Get()),static_cast<UWidget*>(Submit.Get()),static_cast<UWidget*>(ForgotPassword.Get()),static_cast<UWidget*>(GoogleSeparator.Get()),static_cast<UWidget*>(GoogleSignIn.Get())}){ActionWidget->RemoveFromParent();UWidget* LayoutAction=Cast<UButton>(ActionWidget)?static_cast<UWidget*>(DominoUi::TouchTarget(*WidgetTree,ActionWidget)):ActionWidget;Actions->AddChildToVerticalBox(LayoutAction)->SetPadding(FMargin(0,3));}
 
     // The Stitch welcome card uses only the signed-in player's live account
     // data. Its whole identity area opens the existing account sheet.
