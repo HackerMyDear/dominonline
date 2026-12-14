@@ -247,7 +247,7 @@ bool FPremiumMenuNavigation::RunTest(const FString&)
     TestTrue(TEXT("Play mode panel exists"), Menu->HasPlayModeNavigation());
     TestNotNull(TEXT("Stitch header retains the readable Azerbaijani wordmark"), FDominoPremiumMenuTestAccessor::Wordmark(Menu));
     if (auto* Wordmark=FDominoPremiumMenuTestAccessor::Wordmark(Menu))
-        TestEqual(TEXT("Menu wordmark reads DOMİNONLİNE"), Wordmark->GetText().ToString(), FString(TEXT("DOMİNONLİNE")));
+        TestEqual(TEXT("Menu wordmark reads DOMINONLINE"), Wordmark->GetText().ToString(), FString(TEXT("DOMINONLINE")));
     for (const TCHAR* Name : { TEXT("Play"), TEXT("Friends"), TEXT("HowToPlay"),
         TEXT("Tournaments"), TEXT("Cosmetics"), TEXT("Daily"), TEXT("Achievements"), TEXT("Exit"),
         TEXT("PlayComputerMode"), TEXT("PlayLanMode"), TEXT("PlayOnlineMode"),

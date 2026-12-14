@@ -135,3 +135,4 @@
 {TEXT("Hookah, badges"), TEXT("Qəlyan, nişan")},
 {TEXT("Gift"), TEXT("Hədiyyə")},
 {TEXT("Gift: %lld Coin"), TEXT("Hədiyyə: %lld Coin")},
+{TEXT("Rules"), TEXT("Qaydalar")},

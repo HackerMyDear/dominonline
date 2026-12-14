@@ -99,7 +99,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     CafeLogoBorder->SetPadding(FMargin(12.f,6.f));
     Place(CafeLogoBorder,{24,8},{1232,104});
     auto* Header = WidgetTree->ConstructWidget<UHorizontalBox>(); CafeLogoBorder->SetContent(Header);
-    auto* LogoSize = WidgetTree->ConstructWidget<USizeBox>(); LogoSize->SetWidthOverride(64); LogoSize->SetHeightOverride(64);
+    auto* LogoSize = WidgetTree->ConstructWidget<USizeBox>(); LogoSize->SetWidthOverride(88); LogoSize->SetHeightOverride(88);
     auto* Logo = WidgetTree->ConstructWidget<UImage>();
     BrandLogoImage = Logo;
     RefreshBrandLogo();
@@ -107,9 +107,12 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     auto* Brand = WidgetTree->ConstructWidget<UVerticalBox>();
     auto* BrandSlot=Header->AddChildToHorizontalBox(Brand); BrandSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     BrandSlot->SetVerticalAlignment(VAlign_Center); BrandSlot->SetPadding(FMargin(12,0));
-    CafeWordmark=Label(TEXT("DOMINONLINE"),28,LoungeGold); BrandText(CafeWordmark,28);
+    CafeWordmark=Label(TEXT("DOMINONLINE"),32,LoungeGold); BrandText(CafeWordmark,32);
     Brand->AddChildToVerticalBox(CafeWordmark);
-    Brand->AddChildToVerticalBox(Label(TEXT("AZƏRBAYCAN DOMİNOSU"),20,Muted));
+    // Bright text with a soft shadow keeps the subtitle readable over the lit cafe photo.
+    auto* BrandSubtitle=Label(TEXT("AZƏRBAYCAN DOMİNOSU"),20,TextMain.CopyWithNewOpacity(.92f));
+    BrandSubtitle->SetShadowOffset(FVector2D(1.f,1.5f)); BrandSubtitle->SetShadowColorAndOpacity(FLinearColor(0.f,0.f,0.f,.75f));
+    Brand->AddChildToVerticalBox(BrandSubtitle);
     SeasonalGreeting=Label(TEXT(""),16,LoungeGold);
     SeasonalGreeting->SetAutoWrapText(false);
     SeasonRibbonButton=WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(),TEXT("SeasonRibbon"));
@@ -293,7 +296,7 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
             return Button;
         };
         UTextBlock* FriendsCaption = nullptr;
-        FriendsVsBotsActionButton = ModeAction(TEXT("FriendsVsBots"), TEXT("Dostla botlara qarşı"), TEXT("Dostunla bir komanda"), EDominoPresentationGlyph::People, 210.f, FriendsCaption, FriendsVsBotsActionSize);
+        FriendsVsBotsActionButton = ModeAction(TEXT("FriendsVsBots"), TEXT("Dostla botlara qarşı"), TEXT("Dostunla bir komanda"), EDominoPresentationGlyph::Computer, 210.f, FriendsCaption, FriendsVsBotsActionSize);
         FriendsVsBotsActionCaption = FriendsCaption;
         FriendsVsBotsActionButton->OnClicked.AddDynamic(this, &UDominoMainMenuWidget::HandleFriendsVsBotsClicked);
         UTextBlock* TutorialCaption = nullptr;
@@ -307,12 +310,12 @@ void UDominoMainMenuWidget::BuildCafeWidgetTree()
     TournamentActionButton->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleTournamentsClicked);
     Action(TEXT("Daily"),TEXT("Gündəlik"),nullptr,EDominoPresentationGlyph::Tea)->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleDailyClicked);
     Action(TEXT("Achievements"),TEXT("Nailiyyətlər"),nullptr,EDominoPresentationGlyph::Ornament)->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleAchievementsClicked);
-    Action(TEXT("HowToPlay"),TEXT("Oyun qaydaları"),nullptr,EDominoPresentationGlyph::Book)->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleHowToPlayClicked);
+    Action(TEXT("HowToPlay"),TEXT("Qaydalar"),nullptr,EDominoPresentationGlyph::Clipboard)->OnClicked.AddDynamic(this,&UDominoMainMenuWidget::HandleHowToPlayClicked);
 
     CafeModalDimmer = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CafeModalDimmer"));
     // Pass 2: a deeper ink scrim so the glass modal reads clearly over the lit cafe.
     CafeModalDimmer->SetBrushColor(Color(TEXT("080C0A"), .55f));
-    Place(CafeModalDimmer, FVector2D::ZeroVector, FVector2D(1280,720));
+    Place(CafeModalDimmer, FVector2D(-1200.f, -1200.f), FVector2D(1280.f + 2400.f, 720.f + 2400.f));
     Cast<UCanvasPanelSlot>(CafeModalDimmer->Slot)->SetZOrder(10);
     CafeModalDimmer->SetVisibility(ESlateVisibility::Collapsed);
     auto* ModalGlass = FrostedGlass(WidgetTree, TEXT("CafeModalGlass"));
@@ -739,7 +742,7 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     Place(CafeActionsBorder,bPortrait?FVector2D(24,HomeTop):FVector2D(426,HomeTop),
         bPortrait?FVector2D(672,FMath::Max(220.f,static_cast<float>(Design.Y)-HomeTop-24.f))
             :FVector2D(834,FMath::Max(250.f,static_cast<float>(Design.Y)-HomeTop-16.f)));
-    if(CafeWordmark){auto Font=CafeWordmark->GetFont();Font.Size=bPortrait?26:28;CafeWordmark->SetFont(Font);}
+    if(CafeWordmark){auto Font=CafeWordmark->GetFont();Font.Size=bPortrait?26:32;CafeWordmark->SetFont(Font);}
     const bool bRoomPanel = LastPanelName == TEXT("CREATE ROOM") || LastPanelName == TEXT("FRIEND ROOMS");
     const bool bInputPanel = bRoomPanel || LastPanelName == TEXT("ONLAYN OYUN") || LastPanelName == TEXT("Dostla botlara qarşı");
     const bool bRoomKeyboard = bInputPanel && bMenuKeyboardVisible;
@@ -772,7 +775,8 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
         ModalGlass->SetVisibility(bShowingSubPanel && DominoPresentationStyle::IsGlassBlurEnabled() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     }
     const bool bMenuModalOpen = bShowingSubPanel || IsAccountModalBlocking();
-    Place(CafeModalDimmer, FVector2D::ZeroVector, Design);
+    // Like the backdrop, the scrim overhangs the design canvas so wide screens are dimmed edge to edge.
+    Place(CafeModalDimmer, FVector2D(-1200.f, -1200.f), Design + FVector2D(2400.f, 2400.f));
     if (CafeModalDimmer) CafeModalDimmer->SetVisibility(bShowingSubPanel ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     if (CafeLogoBorder) CafeLogoBorder->SetVisibility(bRoomKeyboard || bMenuModalOpen ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
     if (CafeNewsCard) CafeNewsCard->SetVisibility(bNewsContent && !bRoomKeyboard && !bMenuModalOpen ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
@@ -831,7 +835,12 @@ void UDominoMainMenuWidget::UpdateResponsiveLayout(FIntPoint Viewport)
     for (USizeBox* ActionSize : CafeActionSizes)
     {
         ActionSize->SetWidthOverride(bPortrait ? 328.f : 270.f);
+        // Two landscape rows of 144 fill the area under the mode cards instead of leaving an empty band.
+        ActionSize->SetHeightOverride(bPortrait ? 112.f : 144.f);
     }
+    // Landscape mode cards are twice as wide as on a phone, so titles such as "Dostla botlara qarşı" stay on one line.
+    if (QuickPlayActionCaption) QuickPlayActionCaption->SetWrapTextAt(bPortrait ? 220.f : 320.f);
+    if (FriendsVsBotsActionCaption) FriendsVsBotsActionCaption->SetWrapTextAt(bPortrait ? 220.f : 320.f);
     const float ModalContent = PanelSize.X - 48.f;
     if(StitchModeWrap)StitchModeWrap->SetWrapSize(bPortrait?614.f:ModalContent);
     const float ModeWidth = bPortrait ? 604.f : FMath::FloorToFloat((ModalContent - 30.f) / 3.f);

@@ -3,12 +3,14 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "DominoPlayerController.h"
 #include "DominoPresentationStyle.h"
+#include "DominoTileFaceWidget.h"
 #include "DominoVariantWidget.h"
 
 namespace
@@ -34,6 +36,25 @@ namespace
 void UDominoMainMenuWidget::AddVariantModeEntry(UVerticalBox* Parent)
 {
 	auto* Entry = MakeVariantMenuButton(*WidgetTree, TEXT("VariantModes"), TEXT("Yeni oyun növləri"), false);
+	// An icon and a chevron make the entry read as a button rather than a section heading.
+	if (UWidget* Caption = Entry->GetContent())
+	{
+		auto* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+		auto* Lead = WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>();
+		Lead->Configure(EDominoPresentationGlyph::Domino, 28.f, DominoPresentationStyle::AntiqueGold);
+		Lead->SetVisibility(ESlateVisibility::HitTestInvisible);
+		auto* Arrow = WidgetTree->ConstructWidget<UDominoPresentationGlyphWidget>();
+		Arrow->Configure(EDominoPresentationGlyph::Chevron, 22.f, DominoPresentationStyle::Ivory);
+		Arrow->SetVisibility(ESlateVisibility::HitTestInvisible);
+		Entry->SetContent(Row);
+		Row->AddChildToHorizontalBox(Lead)->SetVerticalAlignment(VAlign_Center);
+		auto* CaptionSlot = Row->AddChildToHorizontalBox(Caption);
+		CaptionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		CaptionSlot->SetVerticalAlignment(VAlign_Center);
+		CaptionSlot->SetPadding(FMargin(12.f, 0.f));
+		Row->AddChildToHorizontalBox(Arrow)->SetVerticalAlignment(VAlign_Center);
+		if (auto* RowSlot = Cast<UButtonSlot>(Row->Slot)) RowSlot->SetHorizontalAlignment(HAlign_Fill);
+	}
 	Entry->OnClicked.AddDynamic(this, &ThisClass::HandleVariantModesClicked);
 	// Keep the entry above the existing cards so it is visible on the shorter viewport.
 	Parent->AddChildToVerticalBox(Entry)->SetPadding(FMargin(5.f, 6.f));
