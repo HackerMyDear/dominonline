@@ -108,8 +108,11 @@ FTransform DominoTableProps::Placement(EDominoTableSeat Seat, EDominoTablePropSl
 	switch (Slot)
 	{
 	// Inset past the raised walnut rim onto the felt border.
-	case EDominoTablePropSlot::Drink: P = D * (HalfTable - Inset) + Right * 32.f; Yaw += 25.f; break;
-	case EDominoTablePropSlot::Snack: P = D * (HalfTable - Inset - 2.f) - Right * 30.f; break;
+	// End seats sit on the short edges: the drink goes far right, clear of the local player's
+	// reaction button and hand panel. Side seats keep both items near the middle of their own
+	// long edge so they never sit beside a neighbour's items in the table corners.
+	case EDominoTablePropSlot::Drink: P = D * (HalfTable - Inset) + Right * (bAlongX ? 50.f : 12.f); Yaw += 25.f; break;
+	case EDominoTablePropSlot::Snack: P = D * (HalfTable - Inset - 2.f) - Right * (bAlongX ? 30.f : 12.f); break;
 	default:
 	{
 		// On the floor at the sitter's right hand, hose turned toward them. Every
