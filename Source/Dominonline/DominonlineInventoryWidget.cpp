@@ -343,7 +343,7 @@ void UDominonlineInventoryWidget::BuildHistory()
  PageItems=0;if(Gifts)for(const auto& G:Gifts->GetHistory())if(G.bReceived==(View==3))++PageItems;
  const int32 PerPage=4;DominoUi::UpdatePager(Pager,PagePrev,PageLabel,PageNext,PageIndex,PageItems,PerPage);
  int32 Count=0;if(Gifts)for(const auto& G:Gifts->GetHistory()){
-  if(G.bReceived!=(View==3))continue;const int32 ItemIndex=Count++;if(ItemIndex<PageIndex*PerPage||ItemIndex>=(PageIndex+1)*PerPage)continue;auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);Card->SetPadding(FMargin(8));auto* GiftSize=WidgetTree->ConstructWidget<USizeBox>();GiftSize->SetWidthOverride(bPortraitLayout?288.f:272.f);GiftSize->SetHeightOverride(bPortraitLayout?260.f:220.f);GiftSize->SetContent(Card);Cards->AddChildToWrapBox(GiftSize)->SetPadding(FMargin(8));auto* Content=WidgetTree->ConstructWidget<UVerticalBox>();Card->SetContent(Content);
+  if(G.bReceived!=(View==3))continue;const int32 ItemIndex=Count++;if(ItemIndex<PageIndex*PerPage||ItemIndex>=(PageIndex+1)*PerPage)continue;auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);Card->SetPadding(FMargin(8));auto* GiftSize=WidgetTree->ConstructWidget<USizeBox>();GiftSize->SetWidthOverride(bPortraitLayout?288.f:272.f);GiftSize->SetHeightOverride(bPortraitLayout?260.f:220.f);GiftSize->SetClipping(EWidgetClipping::ClipToBounds);GiftSize->SetContent(Card);Cards->AddChildToWrapBox(GiftSize)->SetPadding(FMargin(8));auto* Content=WidgetTree->ConstructWidget<UVerticalBox>();Card->SetContent(Content);
   const FString GiftTitle=DominoText::String(G.ItemName)+(G.bReceived&&!G.bRead?DominoText::String(TEXT(" · YENİ")):FString());
   auto* Name=InventoryLabel(WidgetTree,GiftTitle,24,false);if(const auto* I=Inventory->FindItem(G.ItemKey))if(I->Category==TEXT("name_style"))DominonlineNameRenderer::Apply(Name,GiftTitle,I->NameStyle);Content->AddChildToVerticalBox(Name);
   Content->AddChildToVerticalBox(InventoryLabel(WidgetTree,DominoText::Format(TEXT("%s: %s · @%s"),G.bReceived?*DominoText::String(TEXT("Göndərən")):*DominoText::String(TEXT("Alıcı")),G.bReceived?*G.SenderName:*G.RecipientName,G.bReceived?*G.SenderUsername:*G.RecipientUsername),20));
@@ -353,7 +353,8 @@ void UDominonlineInventoryWidget::BuildHistory()
  }
  if(Count==0)Cards->AddChildToWrapBox(InventoryLabel(WidgetTree,TEXT("Hələ hədiyyə yoxdur."),20));
  Cards->AddChildToWrapBox(InventoryLabel(WidgetTree,TEXT("Ən son 50 əməliyyat göstərilir."),16))->SetFillSpanWhenLessThan(2000.f);
- TFunction<void(UWidget*)> Compact=[&](UWidget* Widget){if(auto* Text=Cast<UTextBlock>(Widget)){DominoUi::SingleLine(Text);}if(auto* Panel=Cast<UPanelWidget>(Widget))for(auto* Child:Panel->GetAllChildren())Compact(Child);};Compact(Cards);
+ // Ellipsis alone does not stop a long line from drawing over the next card: clip each line and each card like the shop cards do.
+ TFunction<void(UWidget*)> Compact=[&](UWidget* Widget){if(auto* Text=Cast<UTextBlock>(Widget)){DominoUi::SingleLine(Text);Text->SetClipping(EWidgetClipping::ClipToBounds);}if(auto* Panel=Cast<UPanelWidget>(Widget))for(auto* Child:Panel->GetAllChildren())Compact(Child);};Compact(Cards);
  if(Count>0&&AnimatedView!=View){DominoUiMotion::Stagger(Cards->GetAllChildren());AnimatedView=View;}
 }
 #if WITH_DEV_AUTOMATION_TESTS
