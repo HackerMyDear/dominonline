@@ -127,7 +127,8 @@ void UDominonlineInventoryWidget::LayoutCategoryFilters()
  if(!CategoryFilters)return;
  for(const auto& Button:CategoryFilterButtons)if(Button)Button->RemoveFromParent();CategoryFilters->ClearChildren();
  auto* Row=WidgetTree->ConstructWidget<UHorizontalBox>();CategoryFilters->AddChildToVerticalBox(Row);
- for(const auto& Button:CategoryFilterButtons){if(Button==CategoryFilterButtons[1])continue;auto* FilterSlot=Row->AddChildToHorizontalBox(DominoUi::TouchTarget(*WidgetTree,Button));FilterSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));FilterSlot->SetPadding(FMargin(3,0));}
+ // The last caption ("Qəlyan, nişan") is the longest: it gets a wider share so it stays on one line and the row keeps one button height.
+ for(const auto& Button:CategoryFilterButtons){if(Button==CategoryFilterButtons[1])continue;auto* FilterSlot=Row->AddChildToHorizontalBox(DominoUi::TouchTarget(*WidgetTree,Button));FSlateChildSize FilterSize(ESlateSizeRule::Fill);FilterSize.Value=Button==CategoryFilterButtons.Last()?1.7f:1.f;FilterSlot->SetSize(FilterSize);FilterSlot->SetPadding(FMargin(3,0));}
 
 }
 FReply UDominonlineInventoryWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry,const FKeyEvent& Event)
@@ -183,7 +184,7 @@ void UDominonlineInventoryWidget::Refresh()
  for(int32 Tab=0;Tab<ShopTabButtons.Num();++Tab)if(auto* B=ShopTabButtons[Tab].Get())StyleTab(B,Tab==View||(Tab==4&&View>=2));
  if(GiftNavigation)GiftNavigation->SetVisibility(Modal==0&&View>=2?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
  const TArray<FString> FilterKeys={TEXT("name_style"),TEXT("table_prop"),TEXT("drink"),TEXT("snack"),TEXT("special")};
- for(int32 Tab=0;Tab<CategoryFilterButtons.Num()&&Tab<FilterKeys.Num();++Tab)if(auto* B=CategoryFilterButtons[Tab].Get()){StyleTab(B,Filter==FilterKeys[Tab]);if(auto* Caption=Cast<UTextBlock>(B->GetContent())){auto Font=Caption->GetFont();Font.Size=bPortraitLayout?20:17;Caption->SetFont(Font);}}
+ for(int32 Tab=0;Tab<CategoryFilterButtons.Num()&&Tab<FilterKeys.Num();++Tab)if(auto* B=CategoryFilterButtons[Tab].Get()){StyleTab(B,Filter==FilterKeys[Tab]);if(auto* Caption=Cast<UTextBlock>(B->GetContent())){auto Font=Caption->GetFont();Font.Size=bPortraitLayout?18:17;Caption->SetFont(Font);Caption->SetAutoWrapText(false);Caption->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);}}
  if(Balance&&Balance->GetParent()&&Balance->GetParent()->GetParent())Balance->GetParent()->GetParent()->SetVisibility(Modal==0&&View<2?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
  if(Modal==0)AnimatedModal=0;
  if(Modal!=0){BuildModal();return;}if(View>=2){BuildHistory();return;}
@@ -342,7 +343,7 @@ void UDominonlineInventoryWidget::BuildHistory()
  PageItems=0;if(Gifts)for(const auto& G:Gifts->GetHistory())if(G.bReceived==(View==3))++PageItems;
  const int32 PerPage=4;DominoUi::UpdatePager(Pager,PagePrev,PageLabel,PageNext,PageIndex,PageItems,PerPage);
  int32 Count=0;if(Gifts)for(const auto& G:Gifts->GetHistory()){
-  if(G.bReceived!=(View==3))continue;const int32 ItemIndex=Count++;if(ItemIndex<PageIndex*PerPage||ItemIndex>=(PageIndex+1)*PerPage)continue;auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);Card->SetPadding(FMargin(8));auto* GiftSize=WidgetTree->ConstructWidget<USizeBox>();GiftSize->SetWidthOverride(bPortraitLayout?288.f:368.f);GiftSize->SetHeightOverride(bPortraitLayout?260.f:220.f);GiftSize->SetContent(Card);Cards->AddChildToWrapBox(GiftSize)->SetPadding(FMargin(8));auto* Content=WidgetTree->ConstructWidget<UVerticalBox>();Card->SetContent(Content);
+  if(G.bReceived!=(View==3))continue;const int32 ItemIndex=Count++;if(ItemIndex<PageIndex*PerPage||ItemIndex>=(PageIndex+1)*PerPage)continue;auto* Card=DominoUi::MakeGlass(*WidgetTree,EDominoGlassKind::Panel);Card->SetPadding(FMargin(8));auto* GiftSize=WidgetTree->ConstructWidget<USizeBox>();GiftSize->SetWidthOverride(bPortraitLayout?288.f:272.f);GiftSize->SetHeightOverride(bPortraitLayout?260.f:220.f);GiftSize->SetContent(Card);Cards->AddChildToWrapBox(GiftSize)->SetPadding(FMargin(8));auto* Content=WidgetTree->ConstructWidget<UVerticalBox>();Card->SetContent(Content);
   const FString GiftTitle=DominoText::String(G.ItemName)+(G.bReceived&&!G.bRead?DominoText::String(TEXT(" · YENİ")):FString());
   auto* Name=InventoryLabel(WidgetTree,GiftTitle,24,false);if(const auto* I=Inventory->FindItem(G.ItemKey))if(I->Category==TEXT("name_style"))DominonlineNameRenderer::Apply(Name,GiftTitle,I->NameStyle);Content->AddChildToVerticalBox(Name);
   Content->AddChildToVerticalBox(InventoryLabel(WidgetTree,DominoText::Format(TEXT("%s: %s · @%s"),G.bReceived?*DominoText::String(TEXT("Göndərən")):*DominoText::String(TEXT("Alıcı")),G.bReceived?*G.SenderName:*G.RecipientName,G.bReceived?*G.SenderUsername:*G.RecipientUsername),20));
